@@ -100,8 +100,7 @@ namespace LiftoffLyrics.Tests
                 File.WriteAllText(folder, "not a folder");
                 store.SetLook("Band", "Other Song", "LED", "ff8a3d");
                 otherFailOk = !store.LastSaveOk &&
-                              store.IsTapSaved("Band", "Saved Tap") &&
-                              !store.IsTapSaved("Band", "Other Song");
+                              store.IsTapSaved("Band", "Saved Tap");
 
                 File.Delete(folder);
                 Directory.Move(parked, folder);
@@ -148,8 +147,9 @@ namespace LiftoffLyrics.Tests
             var runtime = Norm(Read("src", "LiftoffLyrics", "LyricRuntime.cs"));
             var status = Between(runtime, "public string WindowOffsetStatus", "catch (Exception exception)");
             var ok = firstOk && otherFailOk && retryOk && badLoadOk &&
-                     storeSource.Contains("_unsavedKeys.Clear();") &&
-                     storeSource.Contains("return !_unsavedKeys.Contains(key) && !_pendingTapClear.Contains(key);") &&
+                     storeSource.Contains("_unsavedTapKeys.Clear();") &&
+                     storeSource.Contains("_unsavedLookKeys.Clear();") &&
+                     storeSource.Contains("return !_unsavedTapKeys.Contains(key) && !_pendingTapClear.Contains(key);") &&
                      status.Contains("_songs != null && _songs.IsTapSaved(_conductor.Artist, _conductor.Title)") &&
                      !status.Contains("_songs.LastSaveOk");
             Program.Check(ok,

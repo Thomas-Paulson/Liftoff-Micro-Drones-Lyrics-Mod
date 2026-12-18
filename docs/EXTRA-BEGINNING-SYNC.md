@@ -15,8 +15,9 @@ press the key or click the button **once**:
   `Align first line to now`.
 - In the in-game F2 control window: click `Align first line to now`.
 
-The mod then saves an offset for that recording and uses it from that moment on, and on
-the next play of the same audio length. From 1.116.0 the saved key is the cleaned artist
+With `Remember timing per song` on, the mod saves the offset for this audio length and
+uses it from that moment on and on the next play of the same audio length.
+With it off, it applies live only and is not saved. From 1.116.0 the saved key is the cleaned artist
 and title plus the audio length rounded to a 5 s bucket (for example
 `artist|title|240`); old song-only lines are still read as a fallback. The companion app
 shows one quiet hint, `Length differs; align if line one is off.`, when the audio and
@@ -56,7 +57,7 @@ offset, and no automatic change to other songs.
   - no usable playback time yet: `no playback time yet`
   - needed offset over 600 seconds: `the needed offset is over 600 s`
 - If it saves but the file cannot be written, it says
-  `aligned, but could not save the song offset` instead of claiming success.
+  `aligned, but could not save the offset` instead of claiming success.
 - Pressing it by mistake is visible at once (the words jump to line one) and is easy to
   correct: press it again when the first line really starts, or undo it.
 

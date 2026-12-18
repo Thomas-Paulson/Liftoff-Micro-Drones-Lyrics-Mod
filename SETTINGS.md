@@ -11,7 +11,7 @@ One table lists every F key and every numpad key. The default keys are shown.
 | --- | --- | --- |
 | `F1` | Tap the beat | First press turns tap sync on. `Ctrl+F1` forgets the tap for this song. |
 | `F2` | Control window | Opens or closes the in-game control window. |
-| `F3` | Align first line to now | Press once at the first sung line to save the offset for this recording. `Numpad 9` undoes it. |
+| `F3` | Align first line to now | Press once at the first sung line to align line one. With Remember timing per song on, it saves the offset for this audio length; with it off, it applies live only and is not saved. `Numpad 9` undoes it. |
 | `F4` | No default action | Free unless set in section `9 - Keys`. |
 | `F5` | No default action | Free unless set in section `9 - Keys`. |
 | `F6` | Keep LED word style | LED is the only style. `Shift+F6` changes the line colour. |

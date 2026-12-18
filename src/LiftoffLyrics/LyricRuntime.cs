@@ -6308,9 +6308,13 @@ namespace LiftoffLyrics
                         }
 
                         if (!timingOff && _nudges != null &&
-                            !string.IsNullOrEmpty(_conductor.SongKey) &&
-                            _nudges.IsSaved(_conductor.Artist, _conductor.Title, _conductor.AudioLength))
+                            !string.IsNullOrEmpty(_conductor.SongKey))
                         {
+                            if (!_nudges.IsSaved(_conductor.Artist, _conductor.Title, _conductor.AudioLength))
+                            {
+                                return "Live offset is 0.0 s, but LyricOffsets.txt could not be updated; an old saved offset may come back on the next play.";
+                            }
+
                             var savedZero = RecordingOffsets.Get(_nudges, _conductor.Artist,
                                 _conductor.Title, _conductor.AudioLength);
                             if (Math.Abs(savedZero) >= 0.005)

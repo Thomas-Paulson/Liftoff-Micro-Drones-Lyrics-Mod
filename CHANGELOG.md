@@ -1,5 +1,12 @@
 # Liftoff Lyrics changelog
 
+## 1.141.0 - 2026-12-18
+- A failed look write for a song no longer makes its restored tap shift show as not saved in `Songs.txt`.
+- After a failed offset clear or save, the zero-shift status says `LyricOffsets.txt could not be updated; an old saved offset may come back on the next play.` instead of `no offset saved`.
+- `SETTINGS.md` and `docs/EXTRA-BEGINNING-SYNC.md` now state the `Remember timing per song` on/off rule for the `F3` align, and the error text matches the current message.
+- `scripts/check.ps1` and `scripts/proof.sh` now take the version from the plugin csproj instead of expecting 1.50.0.
+- Full offline suite prints `4356 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.141.0.md` in place of `INSTALL_1.140.0.md`.
+
 ## 1.140.0 - 2026-12-18
 - `StartNow` now clears the aligned flag, and a zero live offset says when a saved offset is still in `LyricOffsets.txt` and will apply on the next play.
 - Tap saved status in `Songs.txt` is now per song, so another song's failed write or a failed bad-line rewrite no longer makes a restored tap show as not saved.

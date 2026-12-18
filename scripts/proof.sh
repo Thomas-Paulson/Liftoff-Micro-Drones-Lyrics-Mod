@@ -24,7 +24,7 @@ if [ -z "$PWSH" ]; then
     done
 fi
 if [ -z "$PWSH" ]; then PWSH="pwsh"; fi
-EXPECTED_VERSION="1.50.0"
+EXPECTED_VERSION="$(grep -oE "<Version>[0-9.]+</Version>" src/LiftoffLyrics/LiftoffLyrics.csproj | head -1 | sed 's/<[^>]*>//g')"
 GAME_BASH="${LIFTOFF_GAME:-/t/SteamLibrary/steamapps/common/Liftoff Micro Drones}"
 GAME_WIN="${LIFTOFF_GAME_WIN:-T:\\SteamLibrary\\steamapps\\common\\Liftoff Micro Drones}"
 PLUGIN="src/LiftoffLyrics/bin/Release/netstandard2.1/LiftoffLyrics.dll"
@@ -164,7 +164,7 @@ echo "8/14  a real lrclib lookup from this network"
 LIVE_JSON="$LOG/live-lrclib.json"
 # lrclib asks for a User-Agent and throttles a bare request; one retry covers a busy minute.
 live_fetch() {
-    curl -s -m 25 -A "LiftoffLyrics/1.50.0 (proof script)" \
+    curl -s -m 25 -A "LiftoffLyrics/$EXPECTED_VERSION (proof script)" \
         "https://lrclib.net/api/get?artist_name=Weezer&track_name=Buddy%20Holly&duration=157" \
         -o "$LIVE_JSON" 2>/dev/null
 }

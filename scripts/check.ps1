@@ -6,7 +6,12 @@ param(
 )
 
 $ErrorActionPreference = "Continue"
-$expectedVersion = "1.50.0"
+$expectedVersion = "1.141.0"
+$versionFile = Join-Path (Split-Path -Parent $PSScriptRoot) "src\LiftoffLyrics\LiftoffLyrics.csproj"
+if (Test-Path -LiteralPath $versionFile) {
+    $versionMatch = [regex]::Match((Get-Content -LiteralPath $versionFile -Raw), '<Version>([0-9]+\.[0-9]+\.[0-9]+)</Version>')
+    if ($versionMatch.Success) { $expectedVersion = $versionMatch.Groups[1].Value }
+}
 $problems = 0
 
 function Pass([string]$text) {

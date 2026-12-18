@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.140.0.
+The current release is 1.141.0.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.140.0.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.141.0.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -31,6 +31,14 @@ Do these steps in order.
    To use the desktop control app, double-click `LiftoffLyricsControl.exe`.
 
 If `Verify.bat` fails, send the `FAIL` line, the end lines and `verify.txt`.
+
+## Round 29 bug hunt 16 fixes (1.141.0)
+- **Restored tap and look writes:** `SongStore` keeps tap and look write failures apart, so a failed look write for the same song no longer makes its restored tap show as not saved.
+- **Zero-offset status:** after a failed offset clear or save, the zero-shift status says `Live offset is 0.0 s, but LyricOffsets.txt could not be updated; an old saved offset may come back on the next play.` instead of `no offset saved`.
+- **Player docs:** `SETTINGS.md` and `docs/EXTRA-BEGINNING-SYNC.md` state the `Remember timing per song` on/off rule for `F3` and the current error text.
+- **Check scripts:** `scripts/check.ps1` and `scripts/proof.sh` take the version from the plugin csproj and no longer expect 1.50.0.
+- **Checks and release:** `Round29Check` adds 4 offline checks; full suite prints `4356 checks, 0 failed.` `LiftoffLyrics-1.141.0.zip` has 29 entries and replaces `LiftoffLyrics-1.140.0.zip`.
+- **Windows check:** see the Windows test sheet, section 50 (in the source tree only).
 
 ## Round 28 bug hunt 15 fixes (1.140.0)
 - **StartNow status:** `StartNow` clears `_alignedKey`, and the zero-shift status branch checks `NudgeFile.IsSaved` and reports the saved offset that will apply on the next play instead of `no offset saved` or `no offset needed`.
