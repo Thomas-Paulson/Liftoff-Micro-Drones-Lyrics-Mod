@@ -13,6 +13,33 @@ namespace LiftoffLyrics.Core
         public const string Tricks = "Tricks";
         public const double TricksHoldSeconds = 10.0;
 
+        /// <summary>1.143.3: Tricks words are fully shown at or beyond this distance from the eyes.</summary>
+        public const double TricksNearFullMetres = 4.0;
+
+        /// <summary>1.143.3: Tricks words are fully hidden at or inside this distance from the eyes.</summary>
+        public const double TricksNearGoneMetres = 2.5;
+
+        /// <summary>
+        /// 1.143.3: Tricks near fade. 1 at 4 m or more, smooth fade to 0 at 2.5 m or less, so the
+        /// word and its collision box go away before the drone reaches it and you can fly through.
+        /// </summary>
+        public static double TricksNearAlpha(double distanceToPieceMetres)
+        {
+            if (double.IsNaN(distanceToPieceMetres) || distanceToPieceMetres <= TricksNearGoneMetres)
+            {
+                return 0.0;
+            }
+
+            if (distanceToPieceMetres >= TricksNearFullMetres)
+            {
+                return 1.0;
+            }
+
+            var t = (distanceToPieceMetres - TricksNearGoneMetres) /
+                    (TricksNearFullMetres - TricksNearGoneMetres);
+            return t * t * (3.0 - 2.0 * t);
+        }
+
         public static readonly string[] Names = { Normal, Tricks };
 
         public static bool IsTricks(string value)

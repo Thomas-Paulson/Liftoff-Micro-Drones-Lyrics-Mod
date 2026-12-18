@@ -207,6 +207,15 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
+        /// 1.143.3: true while the piece is really on screen and not fading, docked or a ghost.
+        /// Tricks collision follows this, so an invisible word never blocks the drone.
+        /// </summary>
+        public bool ShowsCollision
+        {
+            get { return IsShowing && !FadingGhost; }
+        }
+
+        /// <summary>
         /// 1.143.0: Tricks mode collision. On adds one solid box over the word so the drone
         /// can hit it and fly tricks around it. The box sits on the raycast-ignore layer, so
         /// word placement and occlusion checks still see the wall behind it.

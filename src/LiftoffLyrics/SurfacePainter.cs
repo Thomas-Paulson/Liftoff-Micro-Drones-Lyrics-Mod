@@ -540,8 +540,7 @@ namespace LiftoffLyrics
 
                 if (tricks || patch.HasCollider)
                 {
-                    patch.SetCollision(tricks && patch.Active && !patch.Fading && !patch.Docked &&
-                                       !patch.FadingGhost);
+                    patch.SetCollision(tricks && patch.ShowsCollision);
                 }
             }
         }
@@ -1086,11 +1085,12 @@ namespace LiftoffLyrics
 
             UpdateDock(cam, now, songTime);
             UpdateBillboard(cam);
-            UpdateCollision();
 
             // A piece behind the camera or off the screen is hidden, not retired: it comes
             // back when the camera turns to it. The reference does the same in `wsh_alpha`.
             UpdateVisibility(cam, now, songTime);
+            // 1.143.3: after visibility, so a hidden word drops its Tricks collision this frame.
+            UpdateCollision();
             FadeInvalidLines(cam, now);
             UpdateWordLod(cam);
 
@@ -5582,6 +5582,19 @@ namespace LiftoffLyrics
                     VrRules.PieceHalfThicknessMetres);
                 var comfort = VrRules.ComfortAlphaForEyes(head, camRight, centre, ToCore(pieceRight),
                     ToCore(pieceUp), halfW, halfH);
+                if (TricksMode)
+                {
+                    // 1.143.3: Tricks words fade away when the drone gets close, so they never
+                    // block the flight path and you can do tricks through the empty spot.
+                    var nearPiece = VrRules.NearestEyeDistance(head, camRight, centre,
+                        ToCore(pieceRight), ToCore(pieceUp), halfW, halfH);
+                    var nearAlpha = TextModes.TricksNearAlpha(nearPiece);
+                    if (nearAlpha < comfort)
+                    {
+                        comfort = nearAlpha;
+                    }
+                }
+
                 patch.SetComfortAlpha((float)(nearClear ? comfort : 0.0));
                 // Far words keep their brightness at every distance in reach.
                 patch.SetDistanceAlpha(1f);
