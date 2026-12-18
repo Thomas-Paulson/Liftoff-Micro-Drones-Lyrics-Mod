@@ -165,7 +165,7 @@ namespace LiftoffLyrics.Tests
             var ok = failed && saved &&
                      tap.Contains("_songs != null && _songs.LastSaveOk") &&
                      tap.Contains("\", live only; not saved.\"") &&
-                     status.Contains("_songs != null && _songs.LastSaveOk") &&
+                     status.Contains("_songs != null && _songs.IsTapSaved(_conductor.Artist, _conductor.Title)") &&
                      status.Contains("\"Saved for this recording (tap sync).\"") &&
                      status.Contains("\"Tap sync is live only. Not saved.\"");
             Program.Check(ok,

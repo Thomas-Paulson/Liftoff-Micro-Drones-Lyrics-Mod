@@ -348,6 +348,11 @@ namespace LiftoffLyrics.Tests
                 return false;
             }
 
+            public bool IsTapSaved(string artist, string title)
+            {
+                return LastSaveOk;
+            }
+
             public SongEntry Get(string artist, string title)
             {
                 return new SongEntry();

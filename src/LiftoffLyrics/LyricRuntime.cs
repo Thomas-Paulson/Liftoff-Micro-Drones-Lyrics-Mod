@@ -6291,7 +6291,7 @@ namespace LiftoffLyrics
                             return "Tap sync is live only. Not saved.";
                         }
 
-                        return _songs != null && _songs.LastSaveOk
+                        return _songs != null && _songs.IsTapSaved(_conductor.Artist, _conductor.Title)
                             ? "Saved for this recording (tap sync)."
                             : "Tap sync is live only. Not saved.";
                     }
@@ -6305,6 +6305,20 @@ namespace LiftoffLyrics
                             return _alignedKey == RecordingIdentity()
                                 ? "Aligned first line to now; old tap shift in Songs.txt may still apply."
                                 : "Reset to 0.0 s; the old tap shift in Songs.txt may override it.";
+                        }
+
+                        if (!timingOff && _nudges != null &&
+                            !string.IsNullOrEmpty(_conductor.SongKey) &&
+                            _nudges.IsSaved(_conductor.Artist, _conductor.Title, _conductor.AudioLength))
+                        {
+                            var savedZero = RecordingOffsets.Get(_nudges, _conductor.Artist,
+                                _conductor.Title, _conductor.AudioLength);
+                            if (Math.Abs(savedZero) >= 0.005)
+                            {
+                                return "Live offset is 0.0 s, but the saved offset " +
+                                       FormatSecondsOffset(savedZero) +
+                                       " is still in LyricOffsets.txt and will apply on the next play.";
+                            }
                         }
 
                         return _alignedKey == RecordingIdentity()
@@ -7293,6 +7307,7 @@ namespace LiftoffLyrics
         {
             _manualTrack = null;
             _manualKey = string.Empty;
+            _alignedKey = string.Empty;
             _conductor.StartNow();
             if (_media != null)
             {

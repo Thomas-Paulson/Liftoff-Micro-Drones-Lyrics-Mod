@@ -606,11 +606,12 @@ namespace LiftoffLyrics.Tests
 
             var installer = Text("Install.ps1");
             var readme = Text("README.md");
-            var installDoc = Text("INSTALL_1.139.0.md");
+            var installDoc = Text("INSTALL_1.140.0.md");
             var testingDoc = Text("docs", "TESTING.md");
             Program.Check(Has(installer, "LiftoffLyricsControl.exe",
                               "Join-Path $pluginRel \"LiftoffLyricsControl.exe\"") &&
-                          Has(readme, "# Liftoff Lyrics 1.139.0", "LiftoffLyrics-1.139.0.zip",
+                          Has(readme, "# Liftoff Lyrics 1.140.0", "LiftoffLyrics-1.140.0.zip",
+                              "Round 28 bug hunt 15 fixes (1.140.0)", "Round28Check", "4352 checks, 0 failed.",
                               "Round 27 bug hunt 14 fixes (1.139.0)", "Round27Check", "4349 checks, 0 failed.",
                               "Round 26 bug hunt 13 fixes (1.138.0)", "Round26Check", "4342 checks, 0 failed.",
                               "Round 25 bug hunt 12 fixes (1.137.0)", "Round25Check", "4336 checks, 0 failed.",
@@ -762,8 +763,9 @@ namespace LiftoffLyrics.Tests
                               "turns", "stands still", "Max live at once", "testout/soak.txt",
                               "Bad or missing files (1.89.0)", ".bad-<time>", "ResilienceCheck",
                               "3789 checks, 0 failed.") &&
-                          Has(installDoc, "# Liftoff Lyrics 1.139.0 - install and quick try",
-                              "LiftoffLyrics-1.139.0.zip",
+                          Has(installDoc, "# Liftoff Lyrics 1.140.0 - install and quick try",
+                              "LiftoffLyrics-1.140.0.zip",
+                              "Round 28 bug hunt 15 fixes (1.140.0)", "Round28Check", "4352 checks, 0 failed.",
                               "Round 27 bug hunt 14 fixes (1.139.0)", "Round27Check", "4349 checks, 0 failed.",
                               "Round 26 bug hunt 13 fixes (1.138.0)", "Round26Check", "4342 checks, 0 failed.",
                               "Round 25 bug hunt 12 fixes (1.137.0)", "Round25Check", "4336 checks, 0 failed.",
@@ -917,9 +919,10 @@ namespace LiftoffLyrics.Tests
                               "Test the lyric clock on Windows",
                               "22 checks, 0 failed."),
                 "the installer and 1.106.0 docs carry the focused bug pass, the updated Windows test sheet, non-word line skipping and checks, fault isolation and the complete F10 diagnostics report, the app, several music sources at once, lyric file formats and clean words, placement focus check and eye band, song match for messy browser titles, end of song and stopping music, steady frame cost and hour soak, look-around dock fade and latch, HUD line wrap and safe view margin, long-song clock drift and sleep resume, lyric clock edge cases, bad or missing files, full-song soak, lyric file tolerances, retire safety, simulated player, phrase page movement, phrase page, phrase spacing, phrase placement, local placement, music source proof, stage cost re-measure, rule audit, installer safety, diagnostics report and earlier features");
-            Program.Check(Has(testingDoc, "# Liftoff Lyrics 1.139.0 - Windows test sheet",
-                              "Expected offline result for 1.139.0", "4349 checks, 0 failed.",
-                              "## Release check (1.139.0)",
+            Program.Check(Has(testingDoc, "# Liftoff Lyrics 1.140.0 - Windows test sheet",
+                              "Expected offline result for 1.140.0", "4352 checks, 0 failed.",
+                              "## Release check (1.140.0)",
+                              "## 49. Round 28 bug hunt 15 fixes (1.140.0)", "Round28Check",
                               "## 48. Round 27 bug hunt 14 fixes (1.139.0)", "Round27Check",
                               "## 47. Round 26 bug hunt 13 fixes (1.138.0)", "Round26Check",
                               "## 46. Round 25 bug hunt 12 fixes (1.137.0)", "Round25Check",

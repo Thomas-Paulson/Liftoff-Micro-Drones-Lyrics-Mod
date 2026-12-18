@@ -110,7 +110,7 @@ namespace LiftoffLyrics.Tests
                 last = at;
             }
 
-            var start = changelog.IndexOf("## 1.139.0", StringComparison.Ordinal);
+            var start = changelog.IndexOf("## 1.140.0", StringComparison.Ordinal);
             var end = changelog.IndexOf("## 1.117.0", StringComparison.Ordinal);
             var entries = start >= 0 && end > start ? changelog.Substring(start, end - start) : string.Empty;
             var codeWords = new[]
@@ -129,7 +129,7 @@ namespace LiftoffLyrics.Tests
                 }
             }
 
-            var releaseAt = testing.IndexOf("## Release check (1.139.0)", StringComparison.Ordinal);
+            var releaseAt = testing.IndexOf("## Release check (1.140.0)", StringComparison.Ordinal);
             var firstSection = testing.IndexOf("## 1. Song match", StringComparison.Ordinal);
             var lines = manifest.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
             var ok = orderOk && plain &&
@@ -144,19 +144,19 @@ namespace LiftoffLyrics.Tests
                      entries.Contains("comma-decimal") &&
                      entries.Contains("more than 35%") &&
                      entries.Contains("3, then 3, then 1") &&
-                     testing.Contains("# Liftoff Lyrics 1.139.0 - Windows test sheet") &&
-                     testing.Contains("Expected offline result for 1.139.0") &&
-                     testing.Contains("4349 checks, 0 failed.") &&
+                     testing.Contains("# Liftoff Lyrics 1.140.0 - Windows test sheet") &&
+                     testing.Contains("Expected offline result for 1.140.0") &&
+                     testing.Contains("4352 checks, 0 failed.") &&
                      releaseAt > 0 && releaseAt < firstSection &&
                      testing.Contains("**9. Uninstall.**") &&
                      !testing.Contains("**10. ") &&
-                     readme.Contains("# Liftoff Lyrics 1.139.0") &&
-                     controls.Contains("The current release is 1.139.0.") &&
+                     readme.Contains("# Liftoff Lyrics 1.140.0") &&
+                     controls.Contains("The current release is 1.140.0.") &&
                      lines.Length == 29 &&
-                     manifest.Contains("INSTALL_1.139.0.md") &&
-                     !manifest.Contains("INSTALL_1.138.0.md");
+                     manifest.Contains("INSTALL_1.140.0.md") &&
+                     !manifest.Contains("INSTALL_1.139.0.md");
             Program.Check(ok,
-                "RC3: changelog has one short plain-language entry for 1.118.0 to 1.139.0, the Release check list is at the top of the test sheet, and version, manifest and release docs agree at 1.139.0");
+                "RC3: changelog has one short plain-language entry for 1.118.0 to 1.140.0, the Release check list is at the top of the test sheet, and version, manifest and release docs agree at 1.140.0");
         }
 
         private static string Read(params string[] parts)

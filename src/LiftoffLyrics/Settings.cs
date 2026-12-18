@@ -695,14 +695,15 @@ namespace LiftoffLyrics
             MoveKeysForThePanel(config, keys);
             KeyTap = config.Bind(keys, "Tap the beat", KeyCode.F1,
                 "Default F1. The first press turns tap sync on; then press it on the beat of a line " +
-                "and the words move to match, averaged over the presses and saved for that song. " +
-                "Ctrl with it forgets the tap shift. Shift with the style key (Numpad 4 or F6) is the " +
-                "next line colour.");
+                "and the words move to match, averaged over the presses. " +
+                "With Remember timing per song on, the tap shift is saved for this song; with it off, it applies live only and is not saved. " +
+                "Ctrl with it forgets the tap shift. Shift with the style key " +
+                "(Numpad 4 or F6) is the next line colour.");
             KeyAlign = config.Bind(keys, "Align first line to now", KeyCode.F3,
                 "Default F3. While the first sung line of a song with an extra beginning (long " +
-                "intro, spoken intro or video intro) is starting, press once. The mod saves an " +
-                "offset for this song so line one starts now. It never guesses an intro. " +
-                "Numpad 9 or the Reset button undoes it.");
+                "intro, spoken intro or video intro) is starting, press once. " +
+                "With Remember timing per song on, the mod saves the offset for this audio length so line one starts now; with it off, it applies live only and is not saved. " +
+                "It never guesses an intro. Numpad 9 or the Reset button undoes it.");
             TapSyncOnStart = config.Bind(general, "Tap sync at start", false,
                 "Start with tap sync listening, so the first F1 press is a tap. Off by default: the " +
                 "first press turns it on.");

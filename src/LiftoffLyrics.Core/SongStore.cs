@@ -50,6 +50,9 @@ namespace LiftoffLyrics.Core
 
         /// <summary>1.139.0: true when a tap clear for this song has not reached Songs.txt.</summary>
         bool HasPendingTapClear(string artist, string title);
+
+        /// <summary>1.140.0: true when this song's saved tap reached Songs.txt or came from it.</summary>
+        bool IsTapSaved(string artist, string title);
     }
 
     public sealed class EmptySongStore : ISongStore
@@ -80,6 +83,11 @@ namespace LiftoffLyrics.Core
         {
             return false;
         }
+
+        public bool IsTapSaved(string artist, string title)
+        {
+            return true;
+        }
     }
 
     /// <summary>
@@ -103,6 +111,9 @@ namespace LiftoffLyrics.Core
         // 1.139.0: keys whose tap clear did not reach Songs.txt. A retry must write
         // even when the memory entry is already gone, and status must not claim saved.
         private readonly HashSet<string> _pendingTapClear = new HashSet<string>(StringComparer.Ordinal);
+        // 1.140.0: keys whose last tap or look write failed. Another song's failure
+        // must not make a restored tap look unsaved.
+        private readonly HashSet<string> _unsavedKeys = new HashSet<string>(StringComparer.Ordinal);
 
         private readonly string _path;
         private readonly Action<string> _log;
@@ -146,6 +157,7 @@ namespace LiftoffLyrics.Core
         {
             _values.Clear();
             _pendingTapClear.Clear();
+            _unsavedKeys.Clear();
             _capNoted = false;
             LastMessage = string.Empty;
             UsedDefault = false;
@@ -340,6 +352,10 @@ namespace LiftoffLyrics.Core
             entry.TapShift = Math.Round(seconds, 2);
             entry.Taps = Math.Max(0, Math.Min(10000, taps));
             Store(key, entry);
+            if (!LastSaveOk)
+            {
+                _unsavedKeys.Add(key);
+            }
         }
 
         public void ClearTap(string artist, string title)
@@ -373,6 +389,7 @@ namespace LiftoffLyrics.Core
                 else
                 {
                     _pendingTapClear.Add(key);
+                    _unsavedKeys.Add(key);
                 }
 
                 return;
@@ -396,6 +413,7 @@ namespace LiftoffLyrics.Core
                 else
                 {
                     _pendingTapClear.Add(key);
+                    _unsavedKeys.Add(key);
                 }
             }
             else
@@ -408,6 +426,7 @@ namespace LiftoffLyrics.Core
                 else
                 {
                     _pendingTapClear.Add(key);
+                    _unsavedKeys.Add(key);
                 }
             }
         }
@@ -416,6 +435,17 @@ namespace LiftoffLyrics.Core
         {
             var key = TitleClean.Key(artist, title);
             return key.Length > 0 && _pendingTapClear.Contains(key);
+        }
+
+        public bool IsTapSaved(string artist, string title)
+        {
+            var key = TitleClean.Key(artist, title);
+            if (key.Length == 0)
+            {
+                return true;
+            }
+
+            return !_unsavedKeys.Contains(key) && !_pendingTapClear.Contains(key);
         }
 
         public void SetLook(string artist, string title, string style, string colour)
@@ -432,6 +462,10 @@ namespace LiftoffLyrics.Core
             entry.Style = style ?? string.Empty;
             entry.Colour = colour ?? string.Empty;
             Store(key, entry);
+            if (!LastSaveOk)
+            {
+                _unsavedKeys.Add(key);
+            }
         }
 
         private void Store(string key, SongEntry entry)
@@ -526,6 +560,7 @@ namespace LiftoffLyrics.Core
                     LegacyFormatNotice = false;
                     LastSaveOk = true;
                     _pendingTapClear.Clear();
+                    _unsavedKeys.Clear();
                     return true;
                 }
 

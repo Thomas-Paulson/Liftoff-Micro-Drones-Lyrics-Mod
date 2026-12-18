@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.139.0.
+The current release is 1.140.0.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.139.0.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.140.0.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -31,6 +31,12 @@ Do these steps in order.
    To use the desktop control app, double-click `LiftoffLyricsControl.exe`.
 
 If `Verify.bat` fails, send the `FAIL` line, the end lines and `verify.txt`.
+
+## Round 28 bug hunt 15 fixes (1.140.0)
+- **StartNow status:** `StartNow` clears `_alignedKey`, and the zero-shift status branch checks `NudgeFile.IsSaved` and reports the saved offset that will apply on the next play instead of `no offset saved` or `no offset needed`.
+- **Tap saved per song:** `SongStore.IsTapSaved` tracks `_unsavedKeys` per song key, so a failed look write for another song or a failed bad-line rewrite in `Load` no longer makes a restored tap show as not saved.
+- **Config help:** the `Tap the beat` and `Align first line to now` help text states the `Remember timing per song` on/off rule and says `for this audio length`; `PublishCheck` guards both phrases.
+- **Checks and release:** `Round28Check` adds 3 offline checks; full suite prints `4352 checks, 0 failed.` `LiftoffLyrics-1.140.0.zip` has 29 entries and replaces `LiftoffLyrics-1.139.0.zip`.
 
 ## Round 27 bug hunt 14 fixes (1.139.0)
 - **Failed offset clear:** `NudgeFile` marks a failed clear unsaved even when the value is gone, and `Clear` retries the write so Save and Reset can recover.

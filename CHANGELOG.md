@@ -1,5 +1,11 @@
 # Liftoff Lyrics changelog
 
+## 1.140.0 - 2026-12-18
+- `StartNow` now clears the aligned flag, and a zero live offset says when a saved offset is still in `LyricOffsets.txt` and will apply on the next play.
+- Tap saved status in `Songs.txt` is now per song, so another song's failed write or a failed bad-line rewrite no longer makes a restored tap show as not saved.
+- The `Tap the beat` and `Align first line to now` config help now states the `Remember timing per song` on/off rule and says `for this audio length`.
+- Full offline suite prints `4352 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.140.0.md` in place of `INSTALL_1.139.0.md`.
+
 ## 1.139.0 - 2026-12-18
 - A failed offset clear in `LyricOffsets.txt` now shows as unsaved and retries the write on the next Clear or Save.
 - A failed tap clear in `Songs.txt` now retries the write from `Ctrl+F1`, nudge, reset, StartNow and Align, even with no live tap.
