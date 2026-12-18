@@ -111,7 +111,7 @@ namespace LiftoffLyrics.Tests
             Program.Check(project.Contains("ControlAppPaths.cs") &&
                           project.Contains("ControlAppSelfCheck.cs") &&
                           project.Contains("SteamGameFinder.cs") &&
-                          project.Contains("<Version>1.135.0</Version>") &&
+                          project.Contains("<Version>1.136.0</Version>") &&
                           project.Contains("<ApplicationManifest>app.manifest</ApplicationManifest>") &&
                           !project.Contains("SelfContained") &&
                           !project.Contains("PublishSingleFile") &&

@@ -643,7 +643,9 @@ namespace LiftoffLyrics.Core
             // 1.135.0: StartNow on a track past 10 minutes leaves a temporary shift above
             // the 600 s save limit. A nudge must move that shift by the step, not clamp it
             // to 600 s and jump the words or save the clamped value.
-            if (_manualOwn || Math.Abs(_clock.Offset) > LyricClock.MaxOffsetSeconds + 1e-9)
+            // 1.136.0: only a temporary shift above the 600 s limit stays unsaved. After
+            // StartNow or Numpad - below the limit, a nudge saves the live offset again.
+            if (Math.Abs(_clock.Offset) > LyricClock.MaxOffsetSeconds + 1e-9)
             {
                 _clock.ShiftOffset(seconds);
                 _offsetTouched = true;

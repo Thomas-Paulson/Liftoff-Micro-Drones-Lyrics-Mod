@@ -6381,7 +6381,15 @@ namespace LiftoffLyrics
                     return false;
                 }
 
+                // 1.136.0: a live temporary shift above the 600 s save limit is refused here,
+                // so the app never reports a saved value that differs from the file.
                 var shift = _conductor.Clock.AppliedShift;
+                if (Math.Abs(shift) > LyricClock.MaxOffsetSeconds + 1e-9)
+                {
+                    ShowErrorNow(UserMessages.OffsetLimited);
+                    return false;
+                }
+
                 if (Math.Abs(shift) < 0.005)
                 {
                     RecordingOffsets.Clear(_nudges, _conductor.Artist, _conductor.Title,

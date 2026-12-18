@@ -1,5 +1,12 @@
 # Liftoff Lyrics changelog
 
+## 1.136.0 - 2026-12-18
+- `scripts/package.ps1` now copies `LiftoffLyricsControl.exe` and ships exactly the 29 files in `RELEASE-FILES.txt`, with no dev or test files. A zip built with it installs and passes the release check.
+- A nudge after `StartNow` or `Numpad -` below 600 s saves the live offset again, as normal nudging does.
+- `Save offset for this recording` after `StartNow` above 600 s is refused with `offset must be between -600.0 and 600.0 s`. What is saved and what the app reports agree.
+- `docs/TROUBLESHOOTING.md` names the current plugin version, and all release docs say 1.136.0. A release check guards the current version in the shipped docs.
+- Full offline suite prints `4330 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.136.0.md` in place of `INSTALL_1.135.0.md`.
+
 ## 1.135.0 - 2026-12-18
 - A dangling bullet, middle dot or dash after removed noise is cleaned from both ends, so `Get Lucky • Official Video` becomes `Get Lucky`. A bullet or middle dot inside a real name or label, such as `AC•DC` or `Beyoncé • Live`, stays.
 - The Edge profile check rejects a capitalized headline such as `Today's News`, and accepts real profiles such as `John A. Smith`, `Mr. Thomas`, `Thomas's Work Laptop` and `[Work]`. Earlier lowercase headline cases and `(Update)` still fail.
