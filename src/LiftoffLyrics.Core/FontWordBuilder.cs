@@ -810,12 +810,11 @@ namespace LiftoffLyrics.Core
             }
 
             // Every non-Neon glyph is appended three times: two dark shadow copies and the
-            // main copy. Each box has a front face, a back face and side walls: about 4
-            // triangles per outline point, so three copies cost about 12 per point. Channel
-            // adds a back plate, rails and tabs for each row. The old guess of 6 per point
-            // was half the real cost, so long phrases hit the hard cap and lost their last
-            // letters (or showed only the dark shadow copies).
-            return points * 14 + rows * 100;
+            // main copy. 1.143.4: each letter now has a chamfer ring and a trim ring too, so
+            // the box styles cost more triangles per outline point. Channel adds a back
+            // plate, rails and tabs for each row. A conservative guess keeps long phrases
+            // inside the cap so the last letters are never cut off.
+            return points * 22 + rows * 100;
         }
 
         private static WordBuildResult BuildOnce(TrueTypeFont font, string text, int fromChar, int visibleChars,

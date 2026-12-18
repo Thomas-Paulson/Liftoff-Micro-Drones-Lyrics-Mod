@@ -208,41 +208,426 @@ namespace LiftoffLyrics.Core
             }
         }
 
-        /// <summary>Flat letters with a straight return: front face, back face and side walls.</summary>
+        /// <summary>
+        /// 1.143.4: solid block letters with a wide chamfered front edge, smooth side
+        /// normals and lit side walls, so the letters read as heavy painted blocks.
+        /// </summary>
         public static SimpleMesh BuildBlock(List<List<PointD>> contours, double depth, int segmentsPerLoop)
         {
-            return BuildBoxLetters(contours, depth, ColorRGBA.White);
-        }
-
-        /// <summary>Shallow boxes with a lit front face. The caller passes the shallow depth.</summary>
-        public static SimpleMesh BuildLed(List<List<PointD>> contours, double depth, int segmentsPerLoop)
-        {
-            return BuildBoxLetters(contours, depth, ColorRGBA.White);
+            return BuildBeveledLetters(contours, depth,
+                new ColorRGBA(1f, 1f, 1f, 1f),
+                new ColorRGBA(0.50f, 0.53f, 0.58f, 1f),
+                new ColorRGBA(0.76f, 0.79f, 0.84f, 1f),
+                depth * 0.16, 0.0, ColorRGBA.White);
         }
 
         /// <summary>
-        /// Deep channel letters: a bright face at z = 0, a dark back at -depth and darker
-        /// returns between them. All three depths are vertex colours in one mesh.
+        /// 1.143.4: shallow LED modules. A bright lit face sits inside a dark trim border
+        /// with a raised chamfer and dark return, like a real LED letter module.
+        /// </summary>
+        public static SimpleMesh BuildLed(List<List<PointD>> contours, double depth, int segmentsPerLoop)
+        {
+            return BuildBeveledLetters(contours, depth,
+                new ColorRGBA(1f, 1f, 1f, 1f),
+                new ColorRGBA(0.08f, 0.10f, 0.14f, 1f),
+                new ColorRGBA(0.24f, 0.30f, 0.40f, 1f),
+                depth * 0.24, depth * 0.34,
+                new ColorRGBA(0.16f, 0.22f, 0.32f, 1f));
+        }
+
+        /// <summary>
+        /// 1.143.4: deep channel letters with a bright face inside a thin trim-cap border,
+        /// a chamfered edge, smooth dark returns and a dark back. All in one vertex-coloured
+        /// mesh.
         /// </summary>
         public static SimpleMesh BuildChannel(List<List<PointD>> contours, double depth, int segmentsPerLoop)
         {
-            return BuildBoxLetters(contours, depth,
-                new ColorRGBA(0.86f, 0.88f, 0.92f, 1f),
+            return BuildBeveledLetters(contours, depth,
+                new ColorRGBA(0.90f, 0.92f, 0.96f, 1f),
                 new ColorRGBA(0.20f, 0.22f, 0.27f, 1f),
-                new ColorRGBA(0.34f, 0.36f, 0.42f, 1f));
+                new ColorRGBA(0.34f, 0.36f, 0.42f, 1f),
+                depth * 0.16, depth * 0.10,
+                new ColorRGBA(0.56f, 0.60f, 0.68f, 1f));
         }
 
         /// <summary>
-        /// 1.143.0: industrial metal letters. Deep solid boxes with a bright brushed steel
-        /// face, a dark back and mid steel side walls, so every letter reads as heavy
-        /// physical metal with real 3D depth.
+        /// 1.143.4: industrial metal letters. Deep chamfered steel faces with a machined
+        /// trim line, dark backs and smoothly shaded steel returns, so every letter reads
+        /// as heavy physical metal under the light.
         /// </summary>
         public static SimpleMesh BuildMetal(List<List<PointD>> contours, double depth, int segmentsPerLoop)
         {
-            return BuildBoxLetters(contours, depth,
-                new ColorRGBA(0.82f, 0.85f, 0.90f, 1f),
+            return BuildBeveledLetters(contours, depth,
+                new ColorRGBA(0.86f, 0.89f, 0.94f, 1f),
                 new ColorRGBA(0.10f, 0.11f, 0.14f, 1f),
-                new ColorRGBA(0.40f, 0.44f, 0.51f, 1f));
+                new ColorRGBA(0.42f, 0.46f, 0.54f, 1f),
+                depth * 0.14, depth * 0.12,
+                new ColorRGBA(0.60f, 0.64f, 0.72f, 1f));
+        }
+
+        // Shared light for the unlit vertex colours of the solid styles: from the upper
+        // left and the viewer side, so top and left bevels catch a bright edge and the
+        // bottom and right returns sit in shade.
+        private const double StyleLightX = -0.32;
+        private const double StyleLightY = 0.72;
+        private const double StyleLightZ = 0.62;
+
+        private static ColorRGBA LitColour(ColorRGBA colour, Point3D normal, double level)
+        {
+            double len = Math.Sqrt(normal.X * normal.X + normal.Y * normal.Y + normal.Z * normal.Z);
+            double dot = len < 1e-12
+                ? 0.0
+                : (normal.X * StyleLightX + normal.Y * StyleLightY + normal.Z * StyleLightZ) / len;
+            double f = level + 0.36 * Math.Max(0.0, dot);
+            if (f > 1.0) f = 1.0;
+            if (f < 0.32) f = 0.32;
+            return new ColorRGBA((float)(colour.R * f), (float)(colour.G * f),
+                (float)(colour.B * f), colour.A);
+        }
+
+        private static ColorRGBA BlendColour(ColorRGBA a, ColorRGBA b, double t)
+        {
+            return new ColorRGBA((float)(a.R + (b.R - a.R) * t), (float)(a.G + (b.G - a.G) * t),
+                (float)(a.B + (b.B - a.B) * t), (float)(a.A + (b.A - a.A) * t));
+        }
+
+        /// <summary>
+        /// 1.143.4: high quality solid letters. The front face is inset by a chamfer, a
+        /// smooth bevel ring joins it to the outer edge, the side walls are lit with smooth
+        /// vertex normals, and an optional thin trim ring frames the face.
+        /// </summary>
+        private static SimpleMesh BuildBeveledLetters(List<List<PointD>> contours, double depth,
+            ColorRGBA face, ColorRGBA back, ColorRGBA side, double bevel, double bezel,
+            ColorRGBA bezelColour)
+        {
+            var mesh = new SimpleMesh();
+            if (contours == null || contours.Count == 0)
+            {
+                return mesh;
+            }
+
+            depth = Math.Max(0.0001, depth);
+            double limit = depth * 0.45;
+            bevel = Math.Max(0.00001, Math.Min(bevel, limit));
+            bezel = Math.Max(0.0, Math.Min(bezel, limit * 0.6));
+            var bevelContours = InsetContours(contours, bevel);
+            var faceContours = bezel > 0.0 ? InsetContours(bevelContours, bezel) : bevelContours;
+            var frontNormal = new Point3D(0, 0, 1);
+            var backNormal = new Point3D(0, 0, -1);
+
+            // Front face, drawn inside the trim ring when there is one.
+            if (!AppendFlatFace(mesh, faceContours, 0.0, frontNormal, face, false))
+            {
+                // A tiny glyph whose inset collapsed: fall back to a plain flat face
+                // with no chamfer, so no gap or folded ring can show.
+                AppendFlatFace(mesh, contours, 0.0, frontNormal, face, false);
+                bevel = 0.0;
+                bezel = 0.0;
+                bevelContours = contours;
+                faceContours = contours;
+            }
+
+            // Dark trim ring between the chamfer edge and the lit face.
+            if (bezel > 0.0 && faceContours.Count == bevelContours.Count)
+            {
+                var ringNormal = new Point3D(0, 0, 1);
+                var ringColour = LitColour(bezelColour, ringNormal, 0.78);
+                for (int c = 0; c < bevelContours.Count; c++)
+                {
+                    var outer = bevelContours[c];
+                    var inner = faceContours[c];
+                    if (outer == null || inner == null || outer.Count != inner.Count || outer.Count < 2)
+                    {
+                        continue;
+                    }
+
+                    int n = outer.Count;
+                    for (int i = 0; i < n; i++)
+                    {
+                        int next = (i + 1) % n;
+                        int start = mesh.Positions.Count;
+                        mesh.Add(new Point3D(outer[i].X, outer[i].Y, 0.0), ringNormal,
+                            new PointD(0, 0), ringColour);
+                        mesh.Add(new Point3D(outer[next].X, outer[next].Y, 0.0), ringNormal,
+                            new PointD(1, 0), ringColour);
+                        mesh.Add(new Point3D(inner[i].X, inner[i].Y, 0.0), ringNormal,
+                            new PointD(0, 1), ringColour);
+                        mesh.Add(new Point3D(inner[next].X, inner[next].Y, 0.0), ringNormal,
+                            new PointD(1, 1), ringColour);
+                        mesh.AddTriangle(start, start + 1, start + 2);
+                        mesh.AddTriangle(start + 2, start + 1, start + 3);
+                    }
+                }
+            }
+
+            // Back face, facing away from the viewer.
+            AppendFlatFace(mesh, contours, -depth, backNormal, back, true);
+
+            for (int c = 0; c < contours.Count; c++)
+            {
+                var contour = contours[c];
+                if (contour == null || contour.Count < 3)
+                {
+                    continue;
+                }
+
+                int n = contour.Count;
+                var inset = c < bevelContours.Count ? bevelContours[c] : null;
+                var normals = new Point3D[n];
+                for (int i = 0; i < n; i++)
+                {
+                    var cur = contour[i];
+                    var prev = contour[(i + n - 1) % n];
+                    var next = contour[(i + 1) % n];
+                    double ax = cur.X - prev.X;
+                    double ay = cur.Y - prev.Y;
+                    double bx = next.X - cur.X;
+                    double by = next.Y - cur.Y;
+                    double al = Math.Sqrt(ax * ax + ay * ay);
+                    double bl = Math.Sqrt(bx * bx + by * by);
+                    double sx;
+                    double sy;
+                    if (al > 1e-12 && bl > 1e-12)
+                    {
+                        sx = ay / al + by / bl;
+                        sy = -ax / al - bx / bl;
+                    }
+                    else if (al > 1e-12)
+                    {
+                        sx = ay / al;
+                        sy = -ax / al;
+                    }
+                    else if (bl > 1e-12)
+                    {
+                        sx = by / bl;
+                        sy = -bx / bl;
+                    }
+                    else
+                    {
+                        sx = 0;
+                        sy = 1;
+                    }
+
+                    double sl = Math.Sqrt(sx * sx + sy * sy);
+                    if (sl < 1e-12)
+                    {
+                        sx = 0;
+                        sy = 0;
+                    }
+                    else
+                    {
+                        sx /= sl;
+                        sy /= sl;
+                    }
+
+                    normals[i] = new Point3D(sx, sy, 0);
+                }
+
+                // Side wall from the back edge up to the start of the chamfer.
+                for (int i = 0; i < n; i++)
+                {
+                    int next = (i + 1) % n;
+                    var a = contour[i];
+                    var b = contour[next];
+                    var n0 = normals[i];
+                    var n1 = normals[next];
+                    ColorRGBA top0 = LitColour(side, n0, 0.70);
+                    ColorRGBA top1 = LitColour(side, n1, 0.70);
+                    ColorRGBA bot0 = LitColour(side, n0, 0.50);
+                    ColorRGBA bot1 = LitColour(side, n1, 0.50);
+                    int start = mesh.Positions.Count;
+                    mesh.Add(new Point3D(a.X, a.Y, -bevel), n0, new PointD(0, 0), top0);
+                    mesh.Add(new Point3D(b.X, b.Y, -bevel), n1, new PointD(1, 0), top1);
+                    mesh.Add(new Point3D(a.X, a.Y, -depth), n0, new PointD(0, 1), bot0);
+                    mesh.Add(new Point3D(b.X, b.Y, -depth), n1, new PointD(1, 1), bot1);
+                    mesh.AddTriangle(start, start + 1, start + 2);
+                    mesh.AddTriangle(start + 2, start + 1, start + 3);
+                }
+
+                // Smooth chamfer ring from the outer edge up to the inset front face.
+                if (bevel > 0.0 && inset != null && inset.Count == n)
+                {
+                    var high = BlendColour(side, face, 0.70);
+                    for (int i = 0; i < n; i++)
+                    {
+                        int next = (i + 1) % n;
+                        var a = contour[i];
+                        var b = contour[next];
+                        var ia = inset[i];
+                        var ib = inset[next];
+                        var n0 = normals[i];
+                        var n1 = normals[next];
+                        var bn0 = Normalize(new Point3D(n0.X * 0.62, n0.Y * 0.62, 0.78));
+                        var bn1 = Normalize(new Point3D(n1.X * 0.62, n1.Y * 0.62, 0.78));
+                        ColorRGBA low0 = LitColour(side, n0, 0.70);
+                        ColorRGBA low1 = LitColour(side, n1, 0.70);
+                        ColorRGBA high0 = LitColour(high, bn0, 0.78);
+                        ColorRGBA high1 = LitColour(high, bn1, 0.78);
+                        int start = mesh.Positions.Count;
+                        mesh.Add(new Point3D(a.X, a.Y, -bevel), n0, new PointD(0, 0), low0);
+                        mesh.Add(new Point3D(b.X, b.Y, -bevel), n1, new PointD(1, 0), low1);
+                        mesh.Add(new Point3D(ia.X, ia.Y, 0.0), bn0, new PointD(0, 1), high0);
+                        mesh.Add(new Point3D(ib.X, ib.Y, 0.0), bn1, new PointD(1, 1), high1);
+                        mesh.AddTriangle(start, start + 1, start + 2);
+                        mesh.AddTriangle(start + 2, start + 1, start + 3);
+                    }
+                }
+            }
+
+            return mesh;
+        }
+
+        private static Point3D Normalize(Point3D n)
+        {
+            double len = Math.Sqrt(n.X * n.X + n.Y * n.Y + n.Z * n.Z);
+            return len < 1e-12 ? new Point3D(0, 0, 1) : new Point3D(n.X / len, n.Y / len, n.Z / len);
+        }
+
+        private static bool AppendFlatFace(SimpleMesh mesh, List<List<PointD>> contours, double z,
+            Point3D normal, ColorRGBA colour, bool reverse)
+        {
+            if (contours == null || contours.Count == 0)
+            {
+                return false;
+            }
+
+            var tris = OutlineTriangulator.TriangulateGlyph(contours);
+            if (tris == null || tris.Count == 0)
+            {
+                return false;
+            }
+
+            for (int p = 0; p < tris.Count; p++)
+            {
+                var poly = tris[p];
+                int baseIndex = mesh.Positions.Count;
+                for (int v = 0; v < poly.Vertices.Count; v++)
+                {
+                    var point = poly.Vertices[v];
+                    mesh.Add(new Point3D(point.X, point.Y, z), normal,
+                        new PointD(point.X, point.Y), colour);
+                }
+
+                for (int t = 0; t < poly.Triangles.Count; t += 3)
+                {
+                    if (reverse)
+                    {
+                        mesh.AddTriangle(baseIndex + poly.Triangles[t],
+                            baseIndex + poly.Triangles[t + 2], baseIndex + poly.Triangles[t + 1]);
+                    }
+                    else
+                    {
+                        mesh.AddTriangle(baseIndex + poly.Triangles[t],
+                            baseIndex + poly.Triangles[t + 1], baseIndex + poly.Triangles[t + 2]);
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// 1.143.4: move every contour edge inward by the bevel amount to make the front
+        /// face and chamfer rings. Outer contours shrink and counters grow, which is the
+        /// right inset for a glyph face. Small features clamp so a thin stroke never folds.
+        /// </summary>
+        private static List<List<PointD>> InsetContours(List<List<PointD>> contours, double amount)
+        {
+            var result = new List<List<PointD>>(contours != null ? contours.Count : 0);
+            if (contours == null || amount <= 0.0)
+            {
+                if (contours != null)
+                {
+                    for (int c = 0; c < contours.Count; c++)
+                    {
+                        result.Add(contours[c] == null ? null : new List<PointD>(contours[c]));
+                    }
+                }
+
+                return result;
+            }
+
+            for (int c = 0; c < contours.Count; c++)
+            {
+                var contour = contours[c];
+                if (contour == null || contour.Count < 3)
+                {
+                    result.Add(contour == null ? null : new List<PointD>(contour));
+                    continue;
+                }
+
+                int n = contour.Count;
+                double minEdge = double.MaxValue;
+                for (int i = 0; i < n; i++)
+                {
+                    var a = contour[i];
+                    var b = contour[(i + 1) % n];
+                    double dx = b.X - a.X;
+                    double dy = b.Y - a.Y;
+                    double len = Math.Sqrt(dx * dx + dy * dy);
+                    if (len > 1e-9 && len < minEdge) minEdge = len;
+                }
+
+                double d = minEdge == double.MaxValue ? 0.0 : Math.Min(amount, minEdge * 0.32);
+                var inset = new List<PointD>(n);
+                for (int i = 0; i < n; i++)
+                {
+                    var cur = contour[i];
+                    var prev = contour[(i + n - 1) % n];
+                    var next = contour[(i + 1) % n];
+                    double ax = cur.X - prev.X;
+                    double ay = cur.Y - prev.Y;
+                    double bx = next.X - cur.X;
+                    double by = next.Y - cur.Y;
+                    double al = Math.Sqrt(ax * ax + ay * ay);
+                    double bl = Math.Sqrt(bx * bx + by * by);
+                    double inx = 0.0;
+                    double iny = 0.0;
+                    if (al > 1e-12)
+                    {
+                        inx += -ay / al;
+                        iny += ax / al;
+                    }
+
+                    if (bl > 1e-12)
+                    {
+                        inx += -by / bl;
+                        iny += bx / bl;
+                    }
+
+                    double il = Math.Sqrt(inx * inx + iny * iny);
+                    if (il < 1e-12)
+                    {
+                        inset.Add(new PointD(cur.X, cur.Y));
+                        continue;
+                    }
+
+                    inx /= il;
+                    iny /= il;
+                    // Miter clamp keeps sharp junctions from spiking.
+                    double miter = Math.Min(1.65, 1.0 / Math.Max(0.60, 1.0));
+                    double ux = 0.0;
+                    double uy = 0.0;
+                    if (al > 1e-12)
+                    {
+                        ux = -ay / al;
+                        uy = ax / al;
+                    }
+                    else if (bl > 1e-12)
+                    {
+                        ux = -by / bl;
+                        uy = bx / bl;
+                    }
+
+                    double cosHalf = Math.Max(0.45, inx * ux + iny * uy);
+                    miter = Math.Min(1.65, 1.0 / cosHalf);
+                    inset.Add(new PointD(cur.X + inx * d * miter, cur.Y + iny * d * miter));
+                }
+
+                result.Add(inset);
+            }
+
+            return result;
         }
 
         /// <summary>
