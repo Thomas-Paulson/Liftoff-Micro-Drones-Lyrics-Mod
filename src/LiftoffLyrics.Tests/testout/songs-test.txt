@@ -1,4 +1,0 @@
-# Liftoff Lyrics - what you chose for each song.
-# One line per song, tab separated: song key, then tap=<seconds>, taps=<count>,
-# style=<Block, Neon or LED>, colour=<hex>.
-# Positive tap = words later. Safe to delete: a song then uses the normal look.

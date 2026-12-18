@@ -8,3 +8,8 @@ TestResults/
 .dotnet-home/
 tools/refs/lib/
 tools/refs/**/obj/
+
+src/LiftoffLyrics.Tests/testout/
+tools/refs/tmpro-real/*.dll
+fixtures/lyrics/
+fixtures/lrclib-live-*.json
