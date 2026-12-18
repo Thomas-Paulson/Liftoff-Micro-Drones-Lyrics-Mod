@@ -1,0 +1,45 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.8.34309.116
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "LiftoffLyrics", "src\LiftoffLyrics\LiftoffLyrics.csproj", "{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A01}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "LiftoffLyrics.Core", "src\LiftoffLyrics.Core\LiftoffLyrics.Core.csproj", "{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A02}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "LiftoffLyrics.Tests", "src\LiftoffLyrics.Tests\LiftoffLyrics.Tests.csproj", "{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A03}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "LiftoffLyrics.Preview", "src\LiftoffLyrics.Preview\LiftoffLyrics.Preview.csproj", "{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A04}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "LiftoffLyrics.Bench", "src\LiftoffLyrics.Bench\LiftoffLyrics.Bench.csproj", "{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A05}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A01}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A01}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A01}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A01}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A02}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A02}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A02}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A02}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A03}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A03}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A03}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A03}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A04}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A04}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A04}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A04}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A05}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A05}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A05}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3B9A1F41-6C2E-4E4A-9C41-2E7B3A1D5A05}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

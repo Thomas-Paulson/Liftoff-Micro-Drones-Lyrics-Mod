@@ -1,0 +1,23 @@
+{
+  "name": "after-turn",
+  "title": "Straight after a hard 90 degree turn",
+  "subtitle": "camera turned right 90 deg: the old wall is behind it",
+  "footer": "Offline preview: layout, surface choice, angle and colour from the plugin code. Letters are a system font.",
+  "caption": "",
+  "view": { "width": 1920, "height": 1080, "hfovDeg": 90 },
+  "camera": { "pos": [0, 1.7, 0], "forward": [1, 0.009, 0] },
+  "surfaces": [
+    { "material": "brick", "tile": 2.4, "shade": 0.753, "fog": 0, "points": [[-2.416, 821.073], [1922.416, 821.073], [1916.281, 118.035], [3.719, 118.035]], "uv": [[-2.5, -0.917], [2.5, -0.917], [2.5, 0.917], [-2.5, 0.917]] }
+  ],
+  "words": [
+    { "text": "say", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[-44.751, 714.588], [110.466, 714.588], [110.961, 650.299], [-44.165, 650.299]] },
+    { "text": "it", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[137.227, 714.588], [202.347, 714.588], [202.789, 650.299], [137.707, 650.299]] },
+    { "text": "ain't", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[229.108, 714.588], [426.251, 714.588], [426.563, 650.299], [229.535, 650.299]] },
+    { "text": "so,", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[3.223, 788.614], [134.443, 788.614], [134.925, 724.238], [3.782, 724.238]] },
+    { "text": "i", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[161.222, 788.614], [188.894, 788.614], [189.344, 724.238], [161.689, 724.238]] },
+    { "text": "will", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[215.674, 788.614], [377.243, 788.614], [377.583, 724.238], [216.108, 724.238]] },
+    { "text": "not", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[45.456, 862.74], [195.522, 862.74], [195.968, 798.277], [45.99, 798.277]] },
+    { "text": "go", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[222.319, 862.74], [333.975, 862.74], [334.341, 798.277], [222.75, 798.277]] }
+  ],
+  "notes": ["The words on the old wall are out of view: nothing follows the camera.", "The plugin notices the line is not in view and paints it again on a surface ahead.", "That is why the same line appears on the new wall, not in the middle of the view."]
+}

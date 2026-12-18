@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SourceCheck - the proof tool he runs without the game.
+
+    It reads the same Windows media session the mod reads (GlobalSystemMediaTransportControls,
+    through the .NET Framework WinRT bridge), falls back to the window title, and prints one
+    line per second: player app, title, artist, position, route, matched lyric file and fit.
+    It stops after 30 seconds and writes sourcecheck.txt next to itself.
+
+    .NET Framework 4.7.2 is used because Windows 10 and 11 already have it, so the exe needs
+    no runtime install. Build:  dotnet build tools/SourceCheck -c Release
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>SourceCheck</AssemblyName>
+    <RootNamespace>LiftoffLyrics.SourceCheck</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <NoWarn>$(NoWarn);CS0649;CS0169;CS0618</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.19041.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="WinRtMedia.cs" />
+    <Compile Include="LyricLookup.cs" />
+    <!-- The mod's own core, unchanged: the source parsers, the lyric rules and the cache. -->
+    <Compile Include="..\..\src\LiftoffLyrics.Core\*.cs" Link="Core\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Runtime.WindowsRuntime" />
+  </ItemGroup>
+</Project>

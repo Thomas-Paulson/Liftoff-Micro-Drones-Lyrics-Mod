@@ -1,0 +1,75 @@
+--- a/Runtime/UI/Core/Utility/VertexHelper.cs
++++ b/Runtime/UI/Core/Utility/VertexHelper.cs
+@@ -40,10 +40,10 @@
+     {
+         private List<Vector3> m_Positions;
+         private List<Color32> m_Colors;
+-        private List<Vector2> m_Uv0S;
+-        private List<Vector2> m_Uv1S;
+-        private List<Vector2> m_Uv2S;
+-        private List<Vector2> m_Uv3S;
++        private List<Vector4> m_Uv0S;
++        private List<Vector4> m_Uv1S;
++        private List<Vector4> m_Uv2S;
++        private List<Vector4> m_Uv3S;
+         private List<Vector3> m_Normals;
+         private List<Vector4> m_Tangents;
+         private List<int> m_Indices;
+@@ -62,25 +62,34 @@
+ 
+             m_Positions.AddRange(m.vertices);
+             m_Colors.AddRange(m.colors32);
+-            m_Uv0S.AddRange(m.uv);
+-            m_Uv1S.AddRange(m.uv2);
+-            m_Uv2S.AddRange(m.uv3);
+-            m_Uv3S.AddRange(m.uv4);
++            AddVector2Range(m_Uv0S, m.uv);
++            AddVector2Range(m_Uv1S, m.uv2);
++            AddVector2Range(m_Uv2S, m.uv3);
++            AddVector2Range(m_Uv3S, m.uv4);
+             m_Normals.AddRange(m.normals);
+             m_Tangents.AddRange(m.tangents);
+             m_Indices.AddRange(m.GetIndices(0));
+         }
+ 
++
++        private static void AddVector2Range(List<Vector4> target, Vector2[] source)
++        {
++            for (var i = 0; i < source.Length; i++)
++            {
++                target.Add(source[i]);
++            }
++        }
++
+         private void InitializeListIfRequired()
+         {
+             if (!m_ListsInitalized)
+             {
+                 m_Positions = ListPool<Vector3>.Get();
+                 m_Colors = ListPool<Color32>.Get();
+-                m_Uv0S = ListPool<Vector2>.Get();
+-                m_Uv1S = ListPool<Vector2>.Get();
+-                m_Uv2S = ListPool<Vector2>.Get();
+-                m_Uv3S = ListPool<Vector2>.Get();
++                m_Uv0S = ListPool<Vector4>.Get();
++                m_Uv1S = ListPool<Vector4>.Get();
++                m_Uv2S = ListPool<Vector4>.Get();
++                m_Uv3S = ListPool<Vector4>.Get();
+                 m_Normals = ListPool<Vector3>.Get();
+                 m_Tangents = ListPool<Vector4>.Get();
+                 m_Indices = ListPool<int>.Get();
+@@ -97,10 +106,10 @@
+             {
+                 ListPool<Vector3>.Release(m_Positions);
+                 ListPool<Color32>.Release(m_Colors);
+-                ListPool<Vector2>.Release(m_Uv0S);
+-                ListPool<Vector2>.Release(m_Uv1S);
+-                ListPool<Vector2>.Release(m_Uv2S);
+-                ListPool<Vector2>.Release(m_Uv3S);
++                ListPool<Vector4>.Release(m_Uv0S);
++                ListPool<Vector4>.Release(m_Uv1S);
++                ListPool<Vector4>.Release(m_Uv2S);
++                ListPool<Vector4>.Release(m_Uv3S);
+                 ListPool<Vector3>.Release(m_Normals);
+                 ListPool<Vector4>.Release(m_Tangents);
+                 ListPool<int>.Release(m_Indices);

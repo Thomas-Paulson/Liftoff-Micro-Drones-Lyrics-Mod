@@ -1,0 +1,83 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Liftoff Lyrics - BepInEx 5 plugin for Liftoff: Micro Drones (Unity 2022.3, Mono).
+
+    Normal build on the user's PC: the project references the game's own DLLs.
+      Visual Studio: open LiftoffLyrics.sln and press Build.
+      Command line:  dotnet build src\LiftoffLyrics\LiftoffLyrics.csproj -c Release
+    If the game is not in the default place, pass the folder:
+      dotnet build ... -c Release -p:GameDir="X:\path\to\Liftoff Micro Drones"
+
+    Developer check without the game (not for release):
+      dotnet build ... -c Release -p:UseOfflineRefs=true
+  -->
+  <PropertyGroup>
+    <!-- Unity 2022.3 player assemblies use .NET Standard 2.1. Compiling against them from a
+         netstandard2.0 project fails with CS1705, so this follows the game. -->
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>LiftoffLyrics</AssemblyName>
+    <RootNamespace>LiftoffLyrics</RootNamespace>
+    <Version>1.132.0</Version>
+    <Product>Liftoff Lyrics</Product>
+    <Description>Lyrics painted on the level in 3D, in time with the song.</Description>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <Deterministic>true</Deterministic>
+    <DebugType>portable</DebugType>
+    <NoWarn>$(NoWarn);CS0169;CS0649;CS0414</NoWarn>
+
+    <GameDir Condition="'$(GameDir)' == ''">T:\SteamLibrary\steamapps\common\Liftoff Micro Drones</GameDir>
+    <ManagedDir Condition="'$(ManagedDir)' == ''">$(GameDir)\Liftoff Micro Drones_Data\Managed</ManagedDir>
+    <BepInExCoreDir Condition="'$(BepInExCoreDir)' == ''">$(GameDir)\BepInEx\core</BepInExCoreDir>
+  </PropertyGroup>
+
+  <!-- The lyric engine is shared source: one DLL to install. -->
+  <ItemGroup>
+    <Compile Include="..\LiftoffLyrics.Core\*.cs" Link="Core\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- The outline font and the old stroke table: data, not code. Copied next to the DLL. -->
+  <ItemGroup>
+    <None Update="NeonGlyphs.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\..\tools\fonts\ArchivoBlack-Regular.ttf" Link="ArchivoBlack-Regular.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Developer-only references, see tools/refs/README.md. Never used for a release build. -->
+  <Import Project="..\..\tools\refs\refs.props" Condition="'$(UseOfflineRefs)' == 'true'" />
+
+  <PropertyGroup Condition="'$(UseOfflineRefs)' != 'true'">
+    <NoTmp Condition="'$(AllowNoTmp)' == 'true'">true</NoTmp>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(NoTmp)' == 'true'">
+    <DefineConstants>$(DefineConstants);NO_TMP</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(UseOfflineRefs)' != 'true'">
+    <Reference Include="$(ManagedDir)\UnityEngine*.dll">
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="$(ManagedDir)\Unity.TextMeshPro.dll" Condition="Exists('$(ManagedDir)\Unity.TextMeshPro.dll')">
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="$(BepInExCoreDir)\BepInEx.dll" Condition="Exists('$(BepInExCoreDir)\BepInEx.dll')">
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="$(BepInExCoreDir)\0Harmony.dll" Condition="Exists('$(BepInExCoreDir)\0Harmony.dll')">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- One clear line per missing file, instead of a wall of type errors. -->
+  <Target Name="CheckGameReferences" BeforeTargets="BeforeBuild" Condition="'$(UseOfflineRefs)' != 'true'">
+    <Error Condition="!Exists('$(ManagedDir)\UnityEngine.dll')"
+           Text="Missing UnityEngine.dll. Expected at: $(ManagedDir)\UnityEngine.dll. Check that GameDir points at the game folder (the folder with Liftoff Micro Drones.exe), then build again." />
+    <Error Condition="'$(AllowNoTmp)' != 'true' and !Exists('$(ManagedDir)\Unity.TextMeshPro.dll')"
+           Text="Missing Unity.TextMeshPro.dll. Expected at: $(ManagedDir)\Unity.TextMeshPro.dll. Start the game once with BepInEx installed, then build again (or build without it with -p:AllowNoTmp=true)." />
+    <Error Condition="!Exists('$(BepInExCoreDir)\BepInEx.dll')"
+           Text="Missing BepInEx.dll. Expected at: $(BepInExCoreDir)\BepInEx.dll. Install BepInEx 5 in the game folder (BepInEx\core\BepInEx.dll), then build again." />
+  </Target>
+</Project>

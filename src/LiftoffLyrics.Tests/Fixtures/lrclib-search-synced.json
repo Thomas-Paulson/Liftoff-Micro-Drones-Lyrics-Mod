@@ -1,0 +1,18 @@
+[
+  {
+    "id": 1001,
+    "trackName": "Blue Hour",
+    "artistName": "Maya Lane",
+    "duration": 180.0,
+    "plainLyrics": "Blue hour line\nSecond line",
+    "syncedLyrics": null
+  },
+  {
+    "id": 1002,
+    "trackName": "Blue Hour",
+    "artistName": "Maya Lane",
+    "duration": 182.0,
+    "plainLyrics": "Blue hour line\nSecond line",
+    "syncedLyrics": "[00:12.00]Blue hour\n[00:16.50]Second line"
+  }
+]

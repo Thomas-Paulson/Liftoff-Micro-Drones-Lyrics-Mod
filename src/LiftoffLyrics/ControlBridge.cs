@@ -1,0 +1,483 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Threading;
+using LiftoffLyrics.Core;
+
+namespace LiftoffLyrics
+{
+    /// <summary>
+    /// Small file bridge for the desktop control app. It lives under
+    /// &lt;plugin folder&gt;\control\. The app drops one .cmd file per action into commands\;
+    /// this class polls that folder four times a second, checks each file, applies it once
+    /// and deletes it. It writes status.txt as a whole file through a temp file, so the app
+    /// never sees a half-written status. A missing or bad file changes nothing.
+    /// </summary>
+    internal sealed class ControlBridge
+    {
+        private const double PollSeconds = 0.25;
+        private const int MaxCommandsPerPoll = 16;
+        private readonly string _folder;
+        private readonly string _commandsFolder;
+        private readonly string _statusPath;
+        private readonly UTF8Encoding _utf8 = new UTF8Encoding(false);
+        private readonly HashSet<string> _done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly StringBuilder _statusBuffer = new StringBuilder(1024);
+        private readonly object _writeLock = new object();
+        private Thread _writerThread;
+        private string _pendingStatus;
+        private string _writeError;
+        private volatile bool _hasWriteError;
+        private double _nextPoll;
+        private double _lastTickUnix;
+        private readonly DateTime _startedUtc;
+        private readonly Func<DateTime> _utcNow;
+        private bool _staleCommandLogged;
+        private bool _foldersReady;
+        private bool _folderErrorLogged;
+        private bool _statusErrorLogged;
+        private bool _commandErrorLogged;
+        private bool _invalidCommandLogged;
+        private bool _applyErrorLogged;
+
+        public ControlBridge(string pluginFolder, Func<DateTime> utcNow = null)
+        {
+            var root = string.IsNullOrEmpty(pluginFolder) ? "." : pluginFolder;
+            _folder = Path.Combine(root, ControlProtocol.FolderName);
+            _commandsFolder = Path.Combine(_folder, ControlProtocol.CommandsFolderName);
+            _statusPath = Path.Combine(_folder, ControlProtocol.StatusFileName);
+            _utcNow = utcNow ?? (() => DateTime.UtcNow);
+            _startedUtc = _utcNow();
+        }
+
+        public string ControlFolder
+        {
+            get { return _folder; }
+        }
+
+        /// <summary>The last plain control-file problem, or empty when all is well.</summary>
+        public string LastProblem { get; private set; }
+
+        public void Tick(double unixNow, Func<ControlStatus> buildStatus,
+            Func<ControlCommand, bool> applyCommand, Action<string> note)
+        {
+            // 1.118.0: a wall-clock step back (NTP, resume, manual clock change) resets the
+            // cooldown instead of freezing status and commands until the old time returns.
+            if (unixNow < _lastTickUnix - PollSeconds * 2.0)
+            {
+                _nextPoll = 0.0;
+            }
+
+            _lastTickUnix = unixNow;
+            if (unixNow < _nextPoll)
+            {
+                return;
+            }
+
+            _nextPoll = unixNow + PollSeconds;
+            if (!EnsureFolders(note))
+            {
+                return;
+            }
+
+            ProcessCommands(applyCommand, note);
+
+            ReportStatusError(note);
+            if (buildStatus == null)
+            {
+                return;
+            }
+
+            try
+            {
+                ControlProtocol.FormatStatus(buildStatus(), _statusBuffer);
+                QueueStatus(_statusBuffer.ToString());
+            }
+            catch (Exception exception)
+            {
+                NoteStatusError(exception.Message, note);
+            }
+        }
+
+        /// <summary>
+        /// Hand the latest status to the background writer. Only the newest text waits, so a
+        /// slow disk never stacks writes or holds the game frame. The file content, order and
+        /// atomic replace are the same as a direct write. 1.71.0.
+        /// </summary>
+        private void QueueStatus(string text)
+        {
+            lock (_writeLock)
+            {
+                _pendingStatus = text;
+                if (_writerThread == null)
+                {
+                    _writerThread = new Thread(StatusWriterLoop);
+                    _writerThread.IsBackground = true;
+                    _writerThread.Name = "LiftoffLyrics control status";
+                    _writerThread.Start();
+                }
+
+                Monitor.Pulse(_writeLock);
+            }
+        }
+
+        private void StatusWriterLoop()
+        {
+            while (true)
+            {
+                string text;
+                lock (_writeLock)
+                {
+                    while (_pendingStatus == null)
+                    {
+                        Monitor.Wait(_writeLock);
+                    }
+
+                    text = _pendingStatus;
+                    _pendingStatus = null;
+                }
+
+                try
+                {
+                    WriteStatus(text);
+                }
+                catch (Exception exception)
+                {
+                    lock (_writeLock)
+                    {
+                        _writeError = exception.Message;
+                        _hasWriteError = true;
+                    }
+                }
+            }
+        }
+
+        private void ReportStatusError(Action<string> note)
+        {
+            if (!_hasWriteError)
+            {
+                return;
+            }
+
+            string message;
+            lock (_writeLock)
+            {
+                message = _writeError;
+                _writeError = null;
+                _hasWriteError = false;
+            }
+
+            if (!string.IsNullOrEmpty(message))
+            {
+                NoteStatusError(message, note);
+            }
+        }
+
+        private void NoteStatusError(string message, Action<string> note)
+        {
+            if (_statusErrorLogged)
+            {
+                return;
+            }
+
+            _statusErrorLogged = true;
+            LastProblem = "Control status: " + message + ". The other parts keep going.";
+            if (note != null)
+            {
+                note(LastProblem);
+            }
+        }
+
+        private bool EnsureFolders(Action<string> note)
+        {
+            if (_foldersReady)
+            {
+                return true;
+            }
+
+            try
+            {
+                Directory.CreateDirectory(_folder);
+                Directory.CreateDirectory(_commandsFolder);
+                _foldersReady = true;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                if (!_folderErrorLogged)
+                {
+                    _folderErrorLogged = true;
+                    LastProblem = "Control folder could not be made: " + exception.Message +
+                                  ". The game controls still work.";
+                    if (note != null)
+                    {
+                        note(LastProblem);
+                    }
+                }
+
+                return false;
+            }
+        }
+
+        private void ProcessCommands(Func<ControlCommand, bool> applyCommand, Action<string> note)
+        {
+            if (applyCommand == null)
+            {
+                return;
+            }
+
+            string[] files;
+            try
+            {
+                files = Directory.GetFiles(_commandsFolder, "*" + ControlProtocol.CommandExtension);
+            }
+            catch (Exception exception)
+            {
+                if (!_commandErrorLogged)
+                {
+                    _commandErrorLogged = true;
+                    LastProblem = "Control commands could not be read: " + exception.Message + ".";
+                    if (note != null)
+                    {
+                        note(LastProblem);
+                    }
+                }
+
+                return;
+            }
+
+            if (files == null || files.Length == 0)
+            {
+                return;
+            }
+
+            Array.Sort(files, StringComparer.Ordinal);
+            if (_done.Count > 512)
+            {
+                // Keep undeletable paths so a command can never run twice.
+                _done.RemoveWhere(p => !File.Exists(p));
+            }
+
+            var handled = 0;
+            for (var i = 0; i < files.Length && handled < MaxCommandsPerPoll; i++)
+            {
+                var path = files[i];
+                if (_done.Contains(path))
+                {
+                    continue;
+                }
+
+                string raw;
+                try
+                {
+                    var read = FileResilience.ReadText(path, 65536);
+                    if (read.State == SafeFileState.Busy || read.State == SafeFileState.Missing)
+                    {
+                        // The app is writing the file right now. Leave it for the next poll.
+                        continue;
+                    }
+
+                    if (read.State != SafeFileState.Ok)
+                    {
+                        NoteInvalidCommand(read.Message, note);
+                        DeleteOldInvalid(path);
+                        continue;
+                    }
+
+                    raw = read.Text;
+                }
+                catch (IOException)
+                {
+                    // The app is writing the file right now. Leave it for the next poll.
+                    continue;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    continue;
+                }
+
+                ControlCommand command;
+                string problem;
+                if (!ControlProtocol.TryParseCommand(raw, out command, out problem))
+                {
+                    NoteInvalidCommand(problem, note);
+                    DeleteOldInvalid(path);
+                    continue;
+                }
+
+                handled++;
+                _done.Add(path);
+                // 1.118.0: a command left from an earlier game session must not run now.
+                var stale = false;
+                try
+                {
+                    // 1.121.0: after a backward wall-clock step, a new command is recent in
+                    // current time even when its timestamp is before the old start time.
+                    var stamp = File.GetLastWriteTimeUtc(path);
+                    stale = stamp < _startedUtc.AddSeconds(-2.0) &&
+                            stamp < _utcNow().AddSeconds(-2.0);
+                }
+                catch (Exception)
+                {
+                }
+
+                if (stale)
+                {
+                    if (!_staleCommandLogged)
+                    {
+                        _staleCommandLogged = true;
+                        LastProblem = "Control command ignored: it was left from an earlier session.";
+                        if (note != null)
+                        {
+                            note(LastProblem);
+                        }
+                    }
+
+                    try
+                    {
+                        File.Delete(path);
+                    }
+                    catch (Exception)
+                    {
+                    }
+
+                    continue;
+                }
+
+                var rejected = false;
+                try
+                {
+                    if (!applyCommand(command))
+                    {
+                        rejected = true;
+                        if (!_applyErrorLogged)
+                        {
+                            _applyErrorLogged = true;
+                            LastProblem = "Control command '" + command.Action +
+                                          "' was ignored: the value or action is not valid.";
+                            if (note != null)
+                            {
+                                note(LastProblem);
+                            }
+                        }
+                    }
+                }
+                catch (Exception exception)
+                {
+                    rejected = true;
+                    if (!_applyErrorLogged)
+                    {
+                        _applyErrorLogged = true;
+                        LastProblem = "Control command '" + command.Action + "' failed: " + exception.Message + ".";
+                        if (note != null)
+                        {
+                            note(LastProblem);
+                        }
+                    }
+                }
+
+                try
+                {
+                    if (rejected)
+                    {
+                        FileResilience.BackupBad(path);
+                    }
+
+                    File.Delete(path);
+                }
+                catch (Exception)
+                {
+                    // The path stays in _done, so a file that cannot be deleted never repeats
+                    // a command. The game stays smooth.
+                }
+            }
+        }
+
+        private void NoteInvalidCommand(string problem, Action<string> note)
+        {
+            if (_invalidCommandLogged)
+            {
+                return;
+            }
+
+            _invalidCommandLogged = true;
+            LastProblem = "Control command ignored: " + problem +
+                          ". The file is old or bad; it is removed after 10 s.";
+            if (note != null)
+            {
+                note(LastProblem);
+            }
+        }
+
+        private static void DeleteOldInvalid(string path)
+        {
+            try
+            {
+                if (DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < TimeSpan.FromSeconds(10.0))
+                {
+                    return;
+                }
+
+                FileResilience.BackupBad(path);
+                File.Delete(path);
+            }
+            catch (Exception)
+            {
+                // A file that cannot be removed must not stop the poll.
+            }
+        }
+
+        private void WriteStatus(string text)
+        {
+            if (File.Exists(_statusPath))
+            {
+                var old = FileResilience.ReadText(_statusPath, 65536);
+                if (old.State == SafeFileState.Corrupt || old.State == SafeFileState.Empty)
+                {
+                    var backup = FileResilience.BackupBad(_statusPath);
+                    if (string.IsNullOrEmpty(backup))
+                    {
+                        throw new IOException("the corrupt status file could not be backed up");
+                    }
+                }
+
+                if (FileResilience.IsReadOnly(_statusPath))
+                {
+                    throw new IOException("status file is read-only");
+                }
+            }
+
+            var temp = _statusPath + ".tmp";
+            var bytes = _utf8.GetBytes(text ?? string.Empty);
+            using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush(true);
+            }
+
+            if (!File.Exists(_statusPath))
+            {
+                File.Move(temp, _statusPath);
+                return;
+            }
+
+            try
+            {
+                File.Replace(temp, _statusPath, null);
+            }
+            catch (Exception)
+            {
+                File.Copy(temp, _statusPath, true);
+                try
+                {
+                    File.Delete(temp);
+                }
+                catch (Exception)
+                {
+                    // The next status write overwrites the temp file.
+                }
+            }
+        }
+    }
+}

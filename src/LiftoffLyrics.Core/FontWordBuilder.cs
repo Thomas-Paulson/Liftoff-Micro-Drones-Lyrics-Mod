@@ -1,0 +1,1194 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace LiftoffLyrics.Core
+{
+    public sealed class LetterMeshInfo
+    {
+        public char Character;
+        public int Vertices;
+        public int Triangles;
+    }
+
+    public sealed class WordBuildResult
+    {
+        public SimpleMesh Mesh = new SimpleMesh();
+
+        /// <summary>The outer glass tube and the bright gas tube of the new neon look.</summary>
+        public SimpleMesh GlassMesh = new SimpleMesh();
+        public SimpleMesh GasMesh = new SimpleMesh();
+
+        /// <summary>The dark backing plate and standoffs, the soft wall shadow and the glow plane.</summary>
+        public SimpleMesh PlateMesh = new SimpleMesh();
+        public SimpleMesh ShadowMesh = new SimpleMesh();
+        public SimpleMesh GlowMesh = new SimpleMesh();
+
+        /// <summary>Letter-shaped glow used for drawing: silhouettes of each letter, never a rectangle.</summary>
+        public SimpleMesh LetterGlowMesh = new SimpleMesh();
+
+        /// <summary>Letter-shaped wall shadow used for drawing: again no whole-word rectangle.</summary>
+        public SimpleMesh LetterShadowMesh = new SimpleMesh();
+
+        public readonly List<LetterMeshInfo> Letters = new List<LetterMeshInfo>(8);
+        public int MaterialCount = 1;
+
+        /// <summary>Width of the laid-out text in metres, left edge at x = 0.</summary>
+        public double Width;
+
+        /// <summary>Height from the lowest descender to the highest cap, in metres.</summary>
+        public double Height;
+
+        public double MinX;
+        public double MinY;
+        public double MaxX;
+        public double MaxY;
+
+        /// <summary>The outline flattening used by every level, in font units.</summary>
+        public double OutlineFlatness;
+
+        /// <summary>Number of flattened contour points in the visible letters.</summary>
+        public int OutlinePoints;
+
+        /// <summary>New neon look numbers, printed by the checks and the report.</summary>
+        public int GlassVertices;
+        public int GasVertices;
+        public int TubeSides;
+        public double TubeRadius;
+        public bool PlateIncluded;
+        public bool ShadowIncluded;
+        public int StandoffCount;
+        public int GlowLayers;
+        public double GlowStrength;
+        public double PlateBackZ;
+        public double PlateFrontZ;
+
+        public int Triangles
+        {
+            get
+            {
+                if (GlassMesh != null && GasMesh != null && ReferenceEquals(Mesh, GlassMesh))
+                {
+                    return GlassMesh.TriangleCount + GasMesh.TriangleCount;
+                }
+
+                return Mesh.Triangles.Count / 3;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Builds one word from the font outlines. A glyph is built once per style, level and
+    /// quality and cached in font units, so every word that uses the letter reuses it. All
+    /// levels use the same flattened outline, so a level change keeps the word's shape. The
+    /// word is one mesh with one material; the shadow, the depth copy and the halo are vertex
+    /// coloured parts of that same mesh, so a word costs one draw call per layer.
+    /// </summary>
+    public static class FontWordBuilder
+    {
+        public const int MaxTriangles = 4000;
+        /// <summary>Neon words keep a lower triangle target so the new look stays inside the frame budget.</summary>
+        public const int NeonTrianglesBudget = 2600;
+        public const double DefaultLineSpacing = 1.15;
+        public const double TrackingShare = 0.04;
+        public const double OutlineFlatness = 0.75;
+
+        private const int MaxWordEntries = 128;
+        private const int MaxGlyphEntries = 8192;
+
+        private sealed class GlyphParts
+        {
+            public SimpleMesh Core;
+            public SimpleMesh Glass;
+            public SimpleMesh Gas;
+            public SimpleMesh Silhouette;
+            public double OutlineFlatness;
+            public int OutlinePoints;
+        }
+
+        private static readonly object Gate = new object();
+        private struct AdvanceKey : IEquatable<AdvanceKey>
+        {
+            public TrueTypeFont Font;
+            public double Size;
+            public char Character;
+
+            public bool Equals(AdvanceKey other)
+            {
+                return ReferenceEquals(Font, other.Font) && Size == other.Size &&
+                       Character == other.Character;
+            }
+
+            public override bool Equals(object obj)
+            {
+                return obj is AdvanceKey && Equals((AdvanceKey)obj);
+            }
+
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    var hash = Font != null ? Font.GetHashCode() : 0;
+                    hash = hash * 397 ^ Size.GetHashCode();
+                    return hash * 397 ^ Character.GetHashCode();
+                }
+            }
+        }
+
+        private static readonly Dictionary<string, GlyphParts> Glyphs =
+            new Dictionary<string, GlyphParts>(512);
+        private static readonly Queue<string> GlyphOrder = new Queue<string>(512);
+        private static readonly Dictionary<string, WordBuildResult> Words =
+            new Dictionary<string, WordBuildResult>(128);
+        private static readonly Queue<string> WordOrder = new Queue<string>(128);
+        private static readonly Dictionary<string, int> WordQualities =
+            new Dictionary<string, int>(128);
+        private static readonly Queue<string> QualityOrder = new Queue<string>(128);
+        private static readonly Dictionary<string, int> PointCounts = new Dictionary<string, int>(256);
+        private static readonly Dictionary<AdvanceKey, double> Advances =
+            new Dictionary<AdvanceKey, double>(256);
+        private static readonly Queue<AdvanceKey> AdvanceOrder = new Queue<AdvanceKey>(256);
+        private const int MaxAdvanceEntries = 2048;
+        private static long _letterMeshBuilds;
+        private static long _letterMeshReuses;
+        private static long _widthHits;
+        private static long _widthMisses;
+
+        public static WordBuildResult Build(TrueTypeFont font, string text, WorldStyle style, double capHeight)
+        {
+            return Build(font, text, style, capHeight, DefaultLineSpacing, WordLodLevel.Close);
+        }
+
+        public static WordBuildResult Build(TrueTypeFont font, string text, WorldStyle style, double capHeight,
+            double lineSpacing)
+        {
+            return Build(font, text, style, capHeight, lineSpacing, WordLodLevel.Close);
+        }
+
+        public static WordBuildResult Build(TrueTypeFont font, string text, WorldStyle style, double capHeight,
+            WordLodLevel level)
+        {
+            return Build(font, text, style, capHeight, DefaultLineSpacing, level);
+        }
+
+        public static WordBuildResult Build(TrueTypeFont font, string text, WorldStyle style, double capHeight,
+            double lineSpacing, WordLodLevel level)
+        {
+            return BuildVisible(font, text, int.MaxValue, style, capHeight, lineSpacing, level);
+        }
+
+        public static WordBuildResult BuildVisible(TrueTypeFont font, string text, int visibleChars,
+            WorldStyle style, double capHeight)
+        {
+            return BuildVisible(font, text, visibleChars, style, capHeight, DefaultLineSpacing,
+                WordLodLevel.Close);
+        }
+
+        public static WordBuildResult BuildVisible(TrueTypeFont font, string text, int visibleChars,
+            WorldStyle style, double capHeight, double lineSpacing)
+        {
+            return BuildVisible(font, text, visibleChars, style, capHeight, lineSpacing, WordLodLevel.Close);
+        }
+
+        /// <summary>
+        /// Build the first <paramref name="visibleChars"/> characters of <paramref name="text"/>.
+        /// The hidden characters still take their place in the layout, so a bright prefix sits
+        /// exactly over the same letters of the dim base.
+        /// </summary>
+        public static WordBuildResult BuildVisible(TrueTypeFont font, string text, int visibleChars,
+            WorldStyle style, double capHeight, double lineSpacing, WordLodLevel level)
+        {
+            return BuildVisible(font, text, visibleChars, style, capHeight, lineSpacing, level,
+                NeonLookSettings.Default);
+        }
+
+        /// <summary>The same build with the neon look settings (tube, glow, plate, shadow, quality).</summary>
+        public static WordBuildResult BuildVisible(TrueTypeFont font, string text, int visibleChars,
+            WorldStyle style, double capHeight, double lineSpacing, WordLodLevel level,
+            NeonLookSettings look)
+        {
+            return BuildRange(font, text, 0, visibleChars, style, capHeight, lineSpacing, level, look);
+        }
+
+        /// <summary>
+        /// 1.60.0: build only the characters in [fromChar, visibleChars) while the full text
+        /// still takes its layout space. Used for the current-word bright layer.
+        /// </summary>
+        public static WordBuildResult BuildRange(TrueTypeFont font, string text, int fromChar, int visibleChars,
+            WorldStyle style, double capHeight, double lineSpacing, WordLodLevel level,
+            NeonLookSettings look)
+        {
+            if (font == null || string.IsNullOrEmpty(text) || capHeight <= 0.0 || style == WorldStyle.Off)
+            {
+                return new WordBuildResult();
+            }
+
+            if (lineSpacing <= 0.0)
+            {
+                lineSpacing = DefaultLineSpacing;
+            }
+
+            if (fromChar < 0)
+            {
+                fromChar = 0;
+            }
+
+            if (visibleChars < 0)
+            {
+                visibleChars = 0;
+            }
+
+            if (visibleChars > text.Length)
+            {
+                visibleChars = text.Length;
+            }
+
+            if (fromChar > text.Length)
+            {
+                fromChar = text.Length;
+            }
+
+            string key = Key(font, text, style, capHeight, lineSpacing, fromChar, visibleChars, level, look);
+            lock (Gate)
+            {
+                WordBuildResult cached;
+                if (Words.TryGetValue(key, out cached))
+                {
+                    return cached;
+                }
+
+                // One outline quality for every level and every word, so a level change or
+                // a long word never changes the shape of a letter. Neon picks the quality
+                // from a cheap point count, not a second mesh build.
+                int quality = style == WorldStyle.Neon
+                    ? NeonQualityFor(font, text, fromChar, visibleChars, capHeight, lineSpacing, look)
+                    : QualityFor(font, text, fromChar, visibleChars, style, capHeight, lineSpacing, look);
+                WordBuildResult result = BuildOnce(font, text, fromChar, visibleChars, style, capHeight,
+                    lineSpacing, quality, level, look);
+
+                // A hard cap: even a pathological word can never exceed the budget.
+                if (result.Triangles > MaxTriangles)
+                {
+                    if (style == WorldStyle.Neon && result.GlassMesh != null && result.GasMesh != null &&
+                        ReferenceEquals(result.Mesh, result.GlassMesh))
+                    {
+                        int glassTris = result.GlassMesh.TriangleCount;
+                        int gasTris = result.GasMesh.TriangleCount;
+                        int total = glassTris + gasTris;
+                        int keepGlass = total > 0 ? (int)((long)MaxTriangles * glassTris / total) : 0;
+                        TrimTriangles(result.GlassMesh, keepGlass);
+                        TrimTriangles(result.GasMesh, MaxTriangles - keepGlass);
+                    }
+                    else
+                    {
+                        TrimTriangles(result.Mesh, MaxTriangles);
+                    }
+                }
+
+                if (style == WorldStyle.Neon)
+                {
+                    // Glass and gas were assembled from the cached split glyph meshes. Only a
+                    // capped word needs a new split of the trimmed combined mesh.
+                    if (result.GlassMesh == null || result.GlassMesh.Positions.Count == 0 ||
+                        result.GasMesh == null || result.GasMesh.Positions.Count == 0 ||
+                        result.GlassMesh.TriangleCount + result.GasMesh.TriangleCount != result.Triangles)
+                    {
+                        SimpleMesh glassMesh;
+                        SimpleMesh gasMesh;
+                        int glassCount;
+                        int gasCount;
+                        NeonSignLook.SplitParts(result.Mesh, out glassMesh, out gasMesh,
+                            out glassCount, out gasCount);
+                        result.GlassMesh = glassMesh;
+                        result.GasMesh = gasMesh;
+                    }
+
+                    result.GlassVertices = result.GlassMesh.Positions.Count;
+                    result.GasVertices = result.GasMesh.Positions.Count;
+                }
+
+                Words[key] = result;
+                WordOrder.Enqueue(key);
+                while (WordOrder.Count > MaxWordEntries)
+                {
+                    var old = WordOrder.Dequeue();
+                    Words.Remove(old);
+                }
+
+                return result;
+            }
+        }
+
+        /// <summary>Width of one line of a word in metres, matching the word builder's layout.</summary>
+        public static double Measure(TrueTypeFont font, string word, double capHeight)
+        {
+            if (font == null || string.IsNullOrEmpty(word) || capHeight <= 0.0)
+            {
+                return 0.0;
+            }
+
+            double tracking = capHeight * TrackingShare;
+            double width = 0.0;
+            for (int i = 0; i < word.Length; i++)
+            {
+                char c = word[i];
+                if (c == ' ')
+                {
+                    width += SpaceWidth(font, capHeight);
+                    continue;
+                }
+
+                width += AdvanceWidth(font, c, capHeight);
+            }
+
+            // The builder adds tracking after every character and drops the last one, so a
+            // space carries tracking too. The fitter must see the same width.
+            if (word.Length > 1)
+            {
+                width += tracking * (word.Length - 1);
+            }
+
+            return width;
+        }
+
+        public static double SpaceWidth(TrueTypeFont font, double capHeight)
+        {
+            if (font == null || capHeight <= 0.0)
+            {
+                return 0.0;
+            }
+
+            return Math.Max(AdvanceWidth(font, ' ', capHeight), capHeight * 0.35);
+        }
+
+        /// <summary>One character's advance width, cached per font, size and character.</summary>
+        private static double AdvanceWidth(TrueTypeFont font, char character, double capHeight)
+        {
+            var size = Math.Max(0.0001, capHeight);
+            // 1.95.0: a typed key avoids building a string for every letter measured.
+            var key = new AdvanceKey { Font = font, Size = size, Character = character };
+            lock (Gate)
+            {
+                double cached;
+                if (Advances.TryGetValue(key, out cached))
+                {
+                    _widthHits++;
+                    return cached;
+                }
+
+                var scale = size / Math.Max(1.0, font.CapHeightUnits);
+                var width = font.AdvanceUnits(character) * scale;
+                _widthMisses++;
+                Advances[key] = width;
+                AdvanceOrder.Enqueue(key);
+                while (AdvanceOrder.Count > MaxAdvanceEntries)
+                {
+                    Advances.Remove(AdvanceOrder.Dequeue());
+                }
+
+                return width;
+            }
+        }
+
+        /// <summary>Build every printable ASCII glyph for one style on a worker thread.</summary>
+        public static int Warm(TrueTypeFont font, WorldStyle style)
+        {
+            if (font == null || style == WorldStyle.Off)
+            {
+                return 0;
+            }
+
+            int before;
+            lock (Gate)
+            {
+                before = Glyphs.Count;
+            }
+
+            for (int code = 32; code <= 126; code++)
+            {
+                if (code == ' ')
+                {
+                    continue;
+                }
+
+                lock (Gate)
+                {
+                    GetGlyph(font, (char)code, style, WordLodLevel.Close, 0, NeonLookSettings.Default);
+                    GetGlyph(font, (char)code, style, WordLodLevel.Mid, 0, NeonLookSettings.Default);
+                    GetGlyph(font, (char)code, style, WordLodLevel.Far, 0, NeonLookSettings.Default);
+                }
+            }
+
+            lock (Gate)
+            {
+                return Glyphs.Count - before;
+            }
+        }
+
+        /// <summary>
+        /// Warm the neon glyph cache for every outline quality, so a timing check measures
+        /// word assembly and not first-time glyph construction.
+        /// </summary>
+        public static int WarmNeon(TrueTypeFont font, string text, double capHeight, double lineSpacing,
+            NeonLookSettings look)
+        {
+            if (font == null || string.IsNullOrEmpty(text) || capHeight <= 0.0)
+            {
+                return 0;
+            }
+
+            var before = 0;
+            lock (Gate)
+            {
+                before = Glyphs.Count;
+                for (int i = 0; i < text.Length; i++)
+                {
+                    char c = text[i];
+                    if (c == '\n' || c == '\r' || char.IsWhiteSpace(c))
+                    {
+                        continue;
+                    }
+
+                    for (int q = 0; q <= 3; q++)
+                    {
+                        GetGlyph(font, c, WorldStyle.Neon, WordLodLevel.Close, q, look);
+                    }
+                }
+
+                return Glyphs.Count - before;
+            }
+        }
+
+        /// <summary>Drop only built words, keeping the warm glyph cache for repeat timings.</summary>
+        public static void ClearWordCache()
+        {
+            lock (Gate)
+            {
+                Words.Clear();
+                WordOrder.Clear();
+                WordQualities.Clear();
+                QualityOrder.Clear();
+                PointCounts.Clear();
+            }
+        }
+
+        public static void ClearCache()
+        {
+            lock (Gate)
+            {
+                Glyphs.Clear();
+                GlyphOrder.Clear();
+                Words.Clear();
+                WordOrder.Clear();
+                WordQualities.Clear();
+                QualityOrder.Clear();
+                PointCounts.Clear();
+                Advances.Clear();
+                AdvanceOrder.Clear();
+                _letterMeshBuilds = 0;
+                _letterMeshReuses = 0;
+                _widthHits = 0;
+                _widthMisses = 0;
+            }
+        }
+
+        public static int CachedGlyphs
+        {
+            get
+            {
+                lock (Gate)
+                {
+                    return Glyphs.Count;
+                }
+            }
+        }
+
+        /// <summary>One mesh is built per unique letter and style/level/quality, then reused.</summary>
+        public static long LetterMeshBuilds
+        {
+            get { lock (Gate) { return _letterMeshBuilds; } }
+        }
+
+        public static long LetterMeshReuses
+        {
+            get { lock (Gate) { return _letterMeshReuses; } }
+        }
+
+        public static int LetterMeshes
+        {
+            get { lock (Gate) { return Glyphs.Count; } }
+        }
+
+        /// <summary>Letter advance widths read from the per-font-size cache.</summary>
+        public static long WidthCacheHits
+        {
+            get { lock (Gate) { return _widthHits; } }
+        }
+
+        public static long WidthCacheMisses
+        {
+            get { lock (Gate) { return _widthMisses; } }
+        }
+
+        public static void ResetPerfCounters()
+        {
+            lock (Gate)
+            {
+                _letterMeshBuilds = 0;
+                _letterMeshReuses = 0;
+                _widthHits = 0;
+                _widthMisses = 0;
+            }
+        }
+
+        public static int CachedWords
+        {
+            get
+            {
+                lock (Gate)
+                {
+                    return Words.Count;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Pick one outline quality for the word from the Close level, which has the most
+        /// triangles. Mid and Far then use the same outline, so a level change never changes
+        /// the shape of a letter.
+        /// </summary>
+        private static int NeonQualityFor(TrueTypeFont font, string text, int fromChar, int visibleChars,
+            double capHeight, double lineSpacing, NeonLookSettings look)
+        {
+            string key = "neon|" + FontKey(font) + "|" + capHeight.ToString("0.000") + "|" +
+                         lineSpacing.ToString("0.000") + "|" + fromChar + "-" + visibleChars + "|" + look.Key +
+                         "|" + text;
+            int cached;
+            if (WordQualities.TryGetValue(key, out cached))
+            {
+                return cached;
+            }
+
+            var profile = look.Profile;
+            var chosen = 3;
+            var shown = Math.Min(text.Length, Math.Max(0, visibleChars));
+            for (var q = 0; q <= 3; q++)
+            {
+                var flatness = q == 0 ? OutlineFlatness : Flatness(q);
+                var points = 0;
+                for (var c = Math.Max(0, fromChar); c < shown; c++)
+                {
+                    var ch = text[c];
+                    if (ch == '\n' || ch == '\r' || char.IsWhiteSpace(ch))
+                    {
+                        continue;
+                    }
+
+                    var countKey = FontKey(font) + "|" + (int)ch + "|" + q;
+                    int count;
+                    if (!PointCounts.TryGetValue(countKey, out count))
+                    {
+                        count = CountPoints(font.GetGlyph(ch).FlattenedContours(flatness));
+                        if (PointCounts.Count > 4096)
+                        {
+                            PointCounts.Clear();
+                        }
+
+                        PointCounts[countKey] = count;
+                    }
+
+                    points += count;
+                }
+
+                // Both tubes (glass and gas), two triangles per segment, and the rounded
+                // corner points at the Close level decide the triangle count.
+                var estimate = 4 * profile.TubeSides * (profile.JointSteps + 1) * points;
+                if (estimate <= NeonTrianglesBudget)
+                {
+                    chosen = q;
+                    break;
+                }
+            }
+
+            WordQualities[key] = chosen;
+            QualityOrder.Enqueue(key);
+            while (QualityOrder.Count > MaxWordEntries)
+            {
+                var old = QualityOrder.Dequeue();
+                WordQualities.Remove(old);
+            }
+
+            return chosen;
+        }
+
+        private static int QualityFor(TrueTypeFont font, string text, int fromChar, int visibleChars, WorldStyle style,
+            double capHeight, double lineSpacing, NeonLookSettings look)
+        {
+            string key = FontKey(font) + "|" + (int)style + "|" + capHeight.ToString("0.000") + "|" +
+                         lineSpacing.ToString("0.000") + "|" + fromChar + "-" + visibleChars + "|" +
+                         (style == WorldStyle.Neon ? look.Key : "old") + "|" + text;
+            int quality;
+            if (WordQualities.TryGetValue(key, out quality))
+            {
+                return quality;
+            }
+
+            quality = 3;
+            for (int q = 0; q <= 3; q++)
+            {
+                var probe = BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing, q,
+                    WordLodLevel.Close, look);
+                if (probe.Triangles <= MaxTriangles)
+                {
+                    quality = q;
+                    break;
+                }
+            }
+
+            WordQualities[key] = quality;
+            QualityOrder.Enqueue(key);
+            while (QualityOrder.Count > MaxWordEntries)
+            {
+                var old = QualityOrder.Dequeue();
+                WordQualities.Remove(old);
+            }
+
+            return quality;
+        }
+
+        private static WordBuildResult BuildOnce(TrueTypeFont font, string text, int fromChar, int visibleChars,
+            WorldStyle style, double capHeight, double lineSpacing, int quality, WordLodLevel level,
+            NeonLookSettings look)
+        {
+            var result = new WordBuildResult();
+            double capUnits = Math.Max(1.0, font.CapHeightUnits);
+            double scale = capHeight / capUnits;
+            double tracking = capHeight * TrackingShare;
+            double space = SpaceWidth(font, capHeight);
+            double rowStep = capHeight * lineSpacing;
+            var profile = look.Profile;
+            var neonWallZ = Math.Max(0.0005, capHeight * 0.0020);
+            var shadowFront = style == WorldStyle.Neon && look.Shadow ? new SimpleMesh() : null;
+            var letterShadow = style == WorldStyle.Neon && look.Shadow ? new SimpleMesh() : null;
+            var letterGlow = style == WorldStyle.Neon && look.CleanGlow > 0.0 ? new SimpleMesh() : null;
+            var tubeRadiusMetres = look.CleanThickness * capHeight;
+            var neonTubeZ = style == WorldStyle.Neon
+                ? (look.Plate
+                    ? NeonPlateRules.TubeCenterZ(capHeight, tubeRadiusMetres)
+                    : tubeRadiusMetres)
+                : 0.0;
+            // Letter shadow sits on the plate face (or the wall when there is no plate);
+            // the letter glow sits just in front of the tubes so it reads as a halo.
+            var letterShadowZ = look.Plate
+                ? NeonPlateRules.StandoffDepth(capHeight) + NeonPlateRules.PlateDepth(capHeight) + 0.0003
+                : neonWallZ + 0.0002;
+            var letterGlowZ = neonTubeZ + tubeRadiusMetres + 0.0006;
+
+            var back = new SimpleMesh();
+            var front = new SimpleMesh();
+            var glassFront = style == WorldStyle.Neon ? new SimpleMesh() : null;
+            var gasFront = style == WorldStyle.Neon ? new SimpleMesh() : null;
+            var rowMin = new List<double>(4);
+            var rowMax = new List<double>(4);
+            var rowBaseline = new List<double>(4);
+            double xCursor = 0.0;
+            double yCursor = 0.0;
+            double minX = double.MaxValue;
+            double maxX = double.MinValue;
+            double minY = double.MaxValue;
+            double maxY = double.MinValue;
+            double layoutWidth = 0.0;
+            int visibleLetters = 0;
+            int outlinePoints = 0;
+            double outlineFlatness = 0.0;
+            int row = 0;
+            EnsureRow(rowMin, rowMax, rowBaseline, row, yCursor);
+
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (c == '\n')
+                {
+                    layoutWidth = Math.Max(layoutWidth, xCursor);
+                    row++;
+                    xCursor = 0.0;
+                    yCursor -= rowStep;
+                    EnsureRow(rowMin, rowMax, rowBaseline, row, yCursor);
+                    continue;
+                }
+
+                if (c == ' ')
+                {
+                    xCursor += space + tracking;
+                    continue;
+                }
+
+                var glyph = font.GetGlyph(c);
+                double advance = font.AdvanceUnits(c) * scale;
+                if (glyph.Contours.Count == 0)
+                {
+                    xCursor += advance + tracking;
+                    continue;
+                }
+
+                if (i >= fromChar && i < visibleChars)
+                {
+                    var parts = GetGlyph(font, c, style, level, quality, look);
+                    outlineFlatness = parts.OutlineFlatness;
+                    outlinePoints += parts.OutlinePoints;
+                    double x = xCursor - glyph.XMin * scale;
+                    double y = yCursor;
+
+                    if (style == WorldStyle.Neon)
+                    {
+                        // Glass tube and bright gas tube only: the shadow, glow, plate and
+                        // standoffs are separate meshes from the same word bounds.
+                        // Split glyph meshes are cached, so a word only copies each vertex once.
+                        if (parts.Glass != null && parts.Gas != null)
+                        {
+                            FontMeshBuilder.Append(glassFront, parts.Glass, x, y, neonTubeZ, scale);
+                            FontMeshBuilder.Append(gasFront, parts.Gas, x, y, neonTubeZ, scale);
+                        }
+                        else
+                        {
+                            FontMeshBuilder.Append(front, parts.Core, x, y, neonTubeZ, scale);
+                        }
+                        if (look.Shadow && parts.Silhouette != null && parts.Silhouette.Positions.Count > 0)
+                        {
+                            var copies = Math.Max(1, profile.ShadowCopies);
+                            for (var copy = 0; copy < copies; copy++)
+                            {
+                                var dx = capHeight * (0.008 + copy * 0.006);
+                                var dy = -capHeight * (0.010 + copy * 0.005);
+                                var alpha = (float)(0.24 / (copy + 1));
+                                FontMeshBuilder.Append(shadowFront, parts.Silhouette, x + dx, y + dy,
+                                    neonWallZ + 0.0002, scale, new ColorRGBA(0.0f, 0.0f, 0.0f, alpha));
+                                if (letterShadow != null)
+                                {
+                                    FontMeshBuilder.Append(letterShadow, parts.Silhouette, x + dx, y + dy,
+                                        letterShadowZ, scale, new ColorRGBA(0.0f, 0.0f, 0.0f, alpha));
+                                }
+                            }
+                        }
+
+                        if (letterGlow != null && parts.Silhouette != null && parts.Silhouette.Positions.Count > 0)
+                        {
+                            var layers = Math.Max(1, profile.GlowLayers);
+                            for (var layer = 0; layer < layers; layer++)
+                            {
+                                var grow = 1.12 + layer * 0.15;
+                                var alpha = (float)Math.Min(1.0, look.CleanGlow * (0.26 / (layer + 1)));
+                                AppendGrown(letterGlow, parts.Silhouette, x, y, letterGlowZ,
+                                    scale, grow, new ColorRGBA(1f, 1f, 1f, alpha));
+                            }
+                        }
+                    }
+                    else
+                    {
+                        FontMeshBuilder.Append(front, parts.Core, x + 0.02 * capHeight,
+                            y - 0.02 * capHeight, -0.01 * capHeight, scale,
+                            new ColorRGBA(0.04f, 0.05f, 0.06f, 0.35f));
+                        FontMeshBuilder.Append(front, parts.Core, x, y, -0.014 * capHeight, scale,
+                            new ColorRGBA(0.02f, 0.02f, 0.03f, 0.48f));
+                        FontMeshBuilder.Append(front, parts.Core, x, y, 0.0, scale);
+                    }
+
+                    result.Letters.Add(new LetterMeshInfo
+                    {
+                        Character = c,
+                        Vertices = parts.Core.VertexCount,
+                        Triangles = parts.Core.TriangleCount
+                    });
+                    visibleLetters++;
+
+                    double left = xCursor;
+                    double right = xCursor + advance;
+                    double top = yCursor + glyph.YMax * scale;
+                    double bottom = yCursor + glyph.YMin * scale;
+                    if (left < minX) minX = left;
+                    if (right > maxX) maxX = right;
+                    if (top > maxY) maxY = top;
+                    if (bottom < minY) minY = bottom;
+                    if (right > rowMax[row]) rowMax[row] = right;
+                    if (left < rowMin[row]) rowMin[row] = left;
+                }
+
+                xCursor += advance + tracking;
+            }
+
+            layoutWidth = Math.Max(layoutWidth, xCursor > 0.0 ? xCursor - tracking : 0.0);
+
+            if (style == WorldStyle.Channel && level != WordLodLevel.Far &&
+                layoutWidth > 0.0 && visibleLetters > 0)
+            {
+                AddChannelBack(back, rowMin, rowMax, rowBaseline, capHeight);
+            }
+
+            if (style == WorldStyle.Neon && back.Positions.Count == 0)
+            {
+                if (glassFront != null && glassFront.Positions.Count > 0 &&
+                    gasFront != null && gasFront.Positions.Count > 0)
+                {
+                    result.GlassMesh = glassFront;
+                    result.GasMesh = gasFront;
+                    // The renderer binds the glass and gas meshes directly. Mesh points at the
+                    // glass part so a word does not copy every vertex a second time.
+                    result.Mesh = glassFront;
+                }
+                else
+                {
+                    result.Mesh = front;
+                }
+            }
+            else
+            {
+                var mesh = new SimpleMesh();
+                FontMeshBuilder.Append(mesh, back, 0, 0, 0, 1.0);
+                FontMeshBuilder.Append(mesh, front, 0, 0, 0, 1.0);
+                result.Mesh = mesh;
+            }
+            result.Width = layoutWidth;
+            result.MinX = minX == double.MaxValue ? 0.0 : minX;
+            result.MaxX = maxX == double.MinValue ? layoutWidth : maxX;
+            result.MinY = minY == double.MaxValue ? 0.0 : minY;
+            result.MaxY = maxY == double.MinValue ? 0.0 : maxY;
+            result.Height = result.MaxY - result.MinY;
+            result.OutlineFlatness = outlineFlatness;
+            result.OutlinePoints = outlinePoints;
+            if (style == WorldStyle.Neon)
+            {
+                result.LetterGlowMesh = letterGlow ?? new SimpleMesh();
+                result.LetterShadowMesh = letterShadow ?? new SimpleMesh();
+                result.TubeRadius = tubeRadiusMetres;
+                result.TubeSides = level == WordLodLevel.Close
+                    ? profile.TubeSides
+                    : (level == WordLodLevel.Mid ? Math.Max(3, profile.TubeSides - 1) : 3);
+                result.GlowLayers = profile.GlowLayers;
+                result.GlowStrength = look.CleanGlow;
+                if (look.Plate)
+                {
+                    int standoffs;
+                    double wallZ;
+                    double backZ;
+                    double frontZ;
+                    result.PlateMesh = NeonSignLook.BuildHardware(result.MinX, result.MinY, result.MaxX,
+                        result.MaxY, capHeight, profile, out standoffs, out wallZ, out backZ, out frontZ);
+                    result.StandoffCount = standoffs;
+                    result.PlateIncluded = result.PlateMesh.Positions.Count > 0;
+                    result.PlateBackZ = backZ;
+                    result.PlateFrontZ = frontZ;
+                }
+
+                if (look.Shadow && shadowFront != null)
+                {
+                    var copies = Math.Max(1, profile.ShadowCopies);
+                    var margin = NeonPlateRules.PlateMargin(capHeight);
+                    for (var copy = 0; copy < copies; copy++)
+                    {
+                        var grow = copy * capHeight * 0.012;
+                        var dx = capHeight * (0.008 + copy * 0.006);
+                        var dy = -capHeight * (0.010 + copy * 0.005);
+                        var alpha = (float)(0.24 / (copy + 1));
+                        FontMeshBuilder.AppendQuad(shadowFront, result.MinX - margin - grow + dx,
+                            result.MinY - margin - grow + dy, result.MaxX + margin + grow + dx,
+                            result.MaxY + margin + grow + dy, neonWallZ,
+                            new ColorRGBA(0.0f, 0.0f, 0.0f, alpha));
+                    }
+
+                    result.ShadowMesh = shadowFront;
+                    result.ShadowIncluded = result.ShadowMesh.Positions.Count > 0;
+                }
+
+                if (look.CleanGlow > 0.0)
+                {
+                    result.GlowMesh = NeonSignLook.BuildGlow(result.MinX, result.MinY, result.MaxX,
+                        result.MaxY, capHeight, profile, look.CleanGlow);
+                }
+            }
+
+            return result;
+        }
+
+        private static void AppendGrown(SimpleMesh target, SimpleMesh source, double x, double y, double z,
+            double scale, double grow, ColorRGBA colour)
+        {
+            if (target == null || source == null || source.Positions.Count == 0)
+            {
+                return;
+            }
+
+            var minX = double.MaxValue;
+            var minY = double.MaxValue;
+            var maxX = double.MinValue;
+            var maxY = double.MinValue;
+            for (var i = 0; i < source.Positions.Count; i++)
+            {
+                var p = source.Positions[i];
+                if (p.X < minX) minX = p.X;
+                if (p.X > maxX) maxX = p.X;
+                if (p.Y < minY) minY = p.Y;
+                if (p.Y > maxY) maxY = p.Y;
+            }
+
+            var cx = (minX + maxX) * 0.5;
+            var cy = (minY + maxY) * 0.5;
+            var ox = x + cx * (1.0 - grow) * scale;
+            var oy = y + cy * (1.0 - grow) * scale;
+            FontMeshBuilder.Append(target, source, ox, oy, z, scale * grow, colour);
+        }
+
+        private static void AddChannelBack(SimpleMesh back, List<double> rowMin, List<double> rowMax,
+            List<double> rowBaseline, double capHeight)
+        {
+            double depth = 0.12 * capHeight;
+            double standOff = 0.03 * capHeight;
+            double zBack = -(depth + standOff);
+            double zFront = zBack - 0.01 * capHeight;
+
+            // The inner back plate sits behind the rails and the letters. Each depth has its
+            // own z, so the face, the return and the plate never share a face and never flicker.
+            double zPlateFront = zBack - 0.020 * capHeight;
+            double zPlateBack = zBack - 0.030 * capHeight;
+            double railHeight = 0.04 * capHeight;
+            double tabWidth = 0.07 * capHeight;
+            double tabPad = 0.02 * capHeight;
+            double zTabFront = zBack + 0.030 * capHeight;
+            double zTabBack = zBack + 0.005 * capHeight;
+
+            for (int r = 0; r < rowMin.Count; r++)
+            {
+                if (rowMax[r] <= rowMin[r])
+                {
+                    continue;
+                }
+
+                double left = rowMin[r] - 0.05 * capHeight;
+                double right = rowMax[r] + 0.05 * capHeight;
+                double baseline = rowBaseline[r];
+
+                // A soft wall halo: three flat layers, fainter as they grow. One set per row,
+                // not one mesh or one quad per letter.
+                double[] pad = new double[] { 0.15, 0.30, 0.45 };
+                float[] alpha = new float[] { 0.10f, 0.06f, 0.03f };
+                for (int i = 0; i < pad.Length; i++)
+                {
+                    double grow = pad[i] * capHeight;
+                    FontMeshBuilder.AppendQuad(back, left - grow, baseline - grow,
+                        right + grow, baseline + capHeight + grow, zFront - 0.001 * capHeight * (i + 1),
+                        new ColorRGBA(1f, 1f, 1f, alpha[i]));
+                }
+
+                // The inner back plate: a dark board behind the returns.
+                FontMeshBuilder.AppendBox(back, left, baseline, right, baseline + capHeight,
+                    zPlateFront, zPlateBack, new ColorRGBA(0.13f, 0.15f, 0.19f, 1f));
+
+                // Two rails behind the row, as a channel sign is mounted.
+                FontMeshBuilder.AppendBox(back, left, baseline + 0.20 * capHeight,
+                    right, baseline + 0.20 * capHeight + railHeight, zBack, zFront,
+                    new ColorRGBA(0.16f, 0.16f, 0.18f, 1f));
+                FontMeshBuilder.AppendBox(back, left, baseline + 0.76 * capHeight,
+                    right, baseline + 0.76 * capHeight + railHeight, zBack, zFront,
+                    new ColorRGBA(0.16f, 0.16f, 0.18f, 1f));
+
+                // Mounting tabs on both rails, at the two ends of the row.
+                for (int rail = 0; rail < 2; rail++)
+                {
+                    double railY = baseline + (rail == 0 ? 0.20 : 0.76) * capHeight;
+                    for (int tab = 0; tab < 2; tab++)
+                    {
+                        double tabX = tab == 0 ? left : right - tabWidth;
+                        FontMeshBuilder.AppendBox(back, tabX, railY - tabPad,
+                            tabX + tabWidth, railY + railHeight + tabPad, zTabFront, zTabBack,
+                            new ColorRGBA(0.52f, 0.54f, 0.58f, 1f));
+                    }
+                }
+            }
+        }
+
+        private static void EnsureRow(List<double> min, List<double> max, List<double> baseline, int row,
+            double y)
+        {
+            while (min.Count <= row)
+            {
+                min.Add(double.MaxValue);
+                max.Add(double.MinValue);
+                baseline.Add(y);
+            }
+        }
+
+        private static GlyphParts GetGlyph(TrueTypeFont font, char character, WorldStyle style,
+            WordLodLevel level, int quality, NeonLookSettings look)
+        {
+            string lookKey = style == WorldStyle.Neon ? look.Key : "old";
+            string key = FontKey(font) + "|" + (int)style + "|" + (int)character + "|" +
+                         (int)level + "|" + quality + "|" + lookKey;
+            GlyphParts parts;
+            if (Glyphs.TryGetValue(key, out parts))
+            {
+                _letterMeshReuses++;
+                return parts;
+            }
+
+            double capUnits = Math.Max(1.0, font.CapHeightUnits);
+            double flatness = quality == 0 ? OutlineFlatness : Flatness(quality);
+            var profile = look.Profile;
+            int segments = style == WorldStyle.Neon
+                ? (level == WordLodLevel.Close ? profile.TubeSides
+                    : (level == WordLodLevel.Mid ? Math.Max(3, profile.TubeSides - 1) : 3))
+                : (level == WordLodLevel.Close ? 5 : 3);
+            var glyph = font.GetGlyph(character);
+            var flat = glyph.FlattenedContours(flatness);
+            parts = new GlyphParts();
+            parts.OutlineFlatness = flatness;
+            parts.OutlinePoints = CountPoints(flat);
+            switch (style)
+            {
+                case WorldStyle.Neon:
+                {
+                    // Round tube at every level, with the same tube size across the word.
+                    // The old flat radius was BuildNeon(flat, 0.05 * capUnits, segments); the
+                    // new look uses the configured tube thickness and round joints.
+                    var radius = Math.Max(0.004, look.CleanThickness) * capUnits;
+                    var jointSteps = level == WordLodLevel.Far ? 1 : profile.JointSteps;
+                    parts.Core = FontMeshBuilder.BuildNeon(flat, radius, segments, ColorRGBA.White, true,
+                        jointSteps);
+                    int splitGlass;
+                    int splitGas;
+                    NeonSignLook.SplitParts(parts.Core, out parts.Glass, out parts.Gas,
+                        out splitGlass, out splitGas);
+                    parts.Silhouette = NeonSignLook.BuildSilhouette(flat);
+                    break;
+                }
+                case WorldStyle.Channel:
+                    if (level == WordLodLevel.Far)
+                    {
+                        parts.Core = FontMeshBuilder.BuildFlatReturn(flat, 0.12 * capUnits,
+                            new ColorRGBA(0.86f, 0.88f, 0.92f, 1f),
+                            new ColorRGBA(0.34f, 0.36f, 0.42f, 1f));
+                    }
+                    else
+                    {
+                        parts.Core = FontMeshBuilder.BuildChannel(flat, 0.12 * capUnits, segments);
+                    }
+                    break;
+                case WorldStyle.Block:
+                    if (level == WordLodLevel.Far)
+                    {
+                        parts.Core = FontMeshBuilder.BuildFlatReturn(flat, 0.08 * capUnits,
+                            ColorRGBA.White, ColorRGBA.White);
+                    }
+                    else
+                    {
+                        parts.Core = FontMeshBuilder.BuildBlock(flat, 0.08 * capUnits, segments);
+                    }
+                    break;
+                case WorldStyle.Led:
+                    if (level == WordLodLevel.Far)
+                    {
+                        parts.Core = FontMeshBuilder.BuildFlatReturn(flat, 0.03 * capUnits,
+                            ColorRGBA.White, ColorRGBA.White);
+                    }
+                    else
+                    {
+                        parts.Core = FontMeshBuilder.BuildLed(flat, 0.03 * capUnits, segments);
+                    }
+                    break;
+                default:
+                    parts.Core = new SimpleMesh();
+                    break;
+            }
+
+            Glyphs[key] = parts;
+            _letterMeshBuilds++;
+            GlyphOrder.Enqueue(key);
+            while (GlyphOrder.Count > MaxGlyphEntries)
+            {
+                Glyphs.Remove(GlyphOrder.Dequeue());
+            }
+
+            return parts;
+        }
+
+        private static void TrimTriangles(SimpleMesh mesh, int keepTriangles)
+        {
+            int keep = Math.Max(0, keepTriangles) * 3;
+            if (mesh.Triangles.Count > keep)
+            {
+                mesh.Triangles.RemoveRange(keep, mesh.Triangles.Count - keep);
+            }
+        }
+
+        private static int CountPoints(List<List<PointD>> contours)
+        {
+            int count = 0;
+            if (contours == null)
+            {
+                return count;
+            }
+
+            for (int i = 0; i < contours.Count; i++)
+            {
+                if (contours[i] != null)
+                {
+                    count += contours[i].Count;
+                }
+            }
+
+            return count;
+        }
+
+        private static double Flatness(int quality)
+        {
+            switch (quality)
+            {
+                case 1:
+                    return 3.0;
+                case 2:
+                    return 12.0;
+                case 3:
+                    return 40.0;
+                default:
+                    return OutlineFlatness;
+            }
+        }
+
+        private static string FontKey(TrueTypeFont font)
+        {
+            return (font.Path ?? string.Empty) + "|" + font.UnitsPerEm + "|" + font.NumGlyphs;
+        }
+
+        private static string Key(TrueTypeFont font, string text, WorldStyle style, double capHeight,
+            double lineSpacing, int fromChar, int visibleChars, WordLodLevel level, NeonLookSettings look)
+        {
+            return FontKey(font) + "|" + (int)style + "|" + capHeight.ToString("0.000") + "|" +
+                   lineSpacing.ToString("0.000") + "|" + fromChar + "-" + visibleChars + "|" + (int)level + "|" +
+                   (style == WorldStyle.Neon ? look.Key : "old") + "|" + text;
+        }
+    }
+
+    /// <summary>
+    /// Word width as the outline font lays it out, in metres. The surface fitter uses this so
+    /// the room left for a word matches the mesh that will be drawn on the wall.
+    /// </summary>
+    public sealed class FontWordMeasure : IWordMeasure
+    {
+        private readonly TrueTypeFont _font;
+        private readonly double _capHeight;
+
+        public FontWordMeasure(TrueTypeFont font, double capHeight)
+        {
+            _font = font;
+            _capHeight = Math.Max(0.001, capHeight);
+        }
+
+        public double SpaceWidth
+        {
+            get { return FontWordBuilder.SpaceWidth(_font, _capHeight); }
+        }
+
+        public double Measure(string word)
+        {
+            return FontWordBuilder.Measure(_font, word, _capHeight);
+        }
+    }
+}

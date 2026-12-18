@@ -1,0 +1,22 @@
+Liftoff Lyrics 1.132.0 - install
+
+1. Install BepInEx 5.4 in your Liftoff: Micro Drones game folder.
+2. Unzip the whole LiftoffLyrics-1.132.0.zip into one folder and double-click INSTALL.bat.
+   If it cannot find the game folder, drag the game folder onto INSTALL.bat.
+   The installer copies the six plugin files to:
+   <game folder>\BepInEx\plugins\LiftoffLyrics\
+   and keeps your Music, lyrics, LyricOffsets.txt, Songs.txt, logs, control and BepInEx config files.
+   A manual copy of the BepInEx folder also works: copy it into the game folder.
+3. The finished folder must contain LiftoffLyrics.dll, LiftoffLyricsControl.exe,
+   ArchivoBlack-Regular.ttf, NeonGlyphs.txt, MediaWatcher.ps1 and SourceCheck.exe.
+4. The zip includes one sample lyric, example.lrc. INSTALL.bat adds it only when your
+   Music and lyrics folders are empty. Your songs and lyric files are never overwritten.
+5. Start the game and play a song. The words show with no key press.
+   Press F3 once at the first sung line for a song with a long intro.
+6. To remove the mod, run UNINSTALL.bat from the unzipped folder. If you copied the
+   BepInEx folder by hand, delete BepInEx\plugins\LiftoffLyrics yourself and keep your
+   Music, lyrics, LyricOffsets.txt and Songs.txt if you want them.
+
+Read QUICKSTART.md for the short start, docs\CONTROLS.md for every key and app button,
+SETTINGS.md for every setting, and docs\TROUBLESHOOTING.md for common fixes.
+The short notes for this version are in INSTALL_1.132.0.md.

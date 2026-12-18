@@ -1,0 +1,40 @@
+{
+  "metadata": {
+    "identifier": "blue-hour-sessions",
+    "title": "Blue Hour Sessions",
+    "creator": "Maya Lane",
+    "mediatype": "audio"
+  },
+  "files": [
+    {
+      "name": "__ia_thumb.jpg",
+      "source": "original",
+      "format": "Item Tile",
+      "size": "14820"
+    },
+    {
+      "name": "cover.jpg",
+      "source": "original",
+      "format": "JPEG",
+      "size": "84210"
+    },
+    {
+      "name": "blue-hour-sessions.flac",
+      "source": "original",
+      "format": "Flac",
+      "size": "31457280"
+    },
+    {
+      "name": "blue-hour-sessions.ogg",
+      "source": "original",
+      "format": "Ogg Vorbis",
+      "size": "10485760"
+    },
+    {
+      "name": "blue-hour-sessions.mp3",
+      "source": "original",
+      "format": "VBR MP3",
+      "size": "5242880"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "responseHeader": {
+    "status": 0,
+    "QTime": 11,
+    "params": {
+      "q": "collection:audio_music AND mediatype:audio AND night flight",
+      "rows": 20,
+      "output": "json"
+    }
+  },
+  "response": {
+    "numFound": 2,
+    "start": 0,
+    "docs": [
+      {
+        "identifier": "blue-hour-sessions",
+        "title": "Blue Hour Sessions",
+        "creator": "Maya Lane"
+      },
+      {
+        "identifier": "night-flight-radio",
+        "title": "Night Flight Radio",
+        "creator": [
+          "Jon Bell",
+          "The Night Owls"
+        ]
+      }
+    ]
+  }
+}

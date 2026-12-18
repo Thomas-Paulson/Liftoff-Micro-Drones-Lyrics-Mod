@@ -1,0 +1,89 @@
+Stub (tools/refs/tmpro-stub) vs real TextMeshPro 3.0.6, built from Unity's own source.
+Every member the stub declares was looked up in the real assembly (Mono.Cecil, names + full parameter and return types).
+
+Result: 76 of 78 match. The 2 differences:
+  * AtlasPopulationMode.DynamicOS - the stub declares it, real TMP 3.0.6 does not have it (added in a later TMP). The plugin never uses it.
+  * TMP_FontAsset.material - real TMP gets 'material' from its base class TMP_Asset, the stub declares it on TMP_FontAsset. The plugin reads font.material, which still compiles against the real one.
+
+------------------------------------------------------------------------
+
+type          TMPro.TextAlignmentOptions  ->  base System.Enum
+  field Int32 value__
+  field TextAlignmentOptions TopLeft
+  field TextAlignmentOptions Top
+  field TextAlignmentOptions TopRight
+  field TextAlignmentOptions Left
+  field TextAlignmentOptions Center
+  field TextAlignmentOptions Right
+  field TextAlignmentOptions BottomLeft
+  field TextAlignmentOptions Bottom
+  field TextAlignmentOptions BottomRight
+  field TextAlignmentOptions MidlineLeft
+  field TextAlignmentOptions Midline
+  field TextAlignmentOptions MidlineRight
+type          TMPro.FontStyles  ->  base System.Enum
+  field Int32 value__
+  field FontStyles Normal
+  field FontStyles Bold
+  field FontStyles Italic
+  field FontStyles Underline
+  field FontStyles LowerCase
+  field FontStyles UpperCase
+  field FontStyles SmallCaps
+  field FontStyles Strikethrough
+  field FontStyles Superscript
+  field FontStyles Subscript
+type          TMPro.TextOverflowModes  ->  base System.Enum
+  field Int32 value__
+  field TextOverflowModes Overflow
+  field TextOverflowModes Ellipsis
+  field TextOverflowModes Masking
+  field TextOverflowModes Truncate
+  field TextOverflowModes ScrollRect
+  field TextOverflowModes Page
+  field TextOverflowModes Linked
+type          TMPro.AtlasPopulationMode  ->  base System.Enum
+  field Int32 value__
+  field AtlasPopulationMode Static
+  field AtlasPopulationMode Dynamic
+  DIFF field   AtlasPopulationMode DynamicOS
+type          TMPro.TMP_Text  ->  base UnityEngine.UI.MaskableGraphic
+  prop String text get set
+  prop TMP_FontAsset font get set
+  prop Material fontSharedMaterial get set
+  prop Single fontSize get set
+  prop Boolean enableAutoSizing get set
+  prop Single fontSizeMin get set
+  prop Single fontSizeMax get set
+  prop FontStyles fontStyle get set
+  prop TextAlignmentOptions alignment get set
+  prop Single characterSpacing get set
+  prop Single lineSpacing get set
+  prop Boolean enableWordWrapping get set
+  prop TextOverflowModes overflowMode get set
+  prop Boolean enableKerning get set
+  prop Boolean richText get set
+  prop Vector4 margin get set
+  prop Color color get set
+  meth Vector2 GetPreferredValues()
+  meth Vector2 GetPreferredValues(Single width, Single height)
+  meth Vector2 GetPreferredValues(String text)
+  meth Vector2 GetPreferredValues(String text, Single width, Single height)
+  meth void ForceMeshUpdate(Boolean ignoreActiveState, Boolean forceTextReparsing)  [opt ignoreActiveState=False, opt forceTextReparsing=False]
+  meth void .ctor()
+type          TMPro.TextMeshPro  ->  base TMPro.TMP_Text
+  prop Renderer renderer get
+  meth void .ctor()
+type          TMPro.TMP_FontAsset  ->  base TMPro.TMP_Asset
+  DIFF PROperty get Material material  real=<none>
+  prop Texture2D atlasTexture get
+  prop FaceInfo faceInfo get set
+  meth TMP_FontAsset CreateFontAsset(Font font)
+  meth TMP_FontAsset CreateFontAsset(Font font, Int32 samplingPointSize, Int32 atlasPadding, GlyphRenderMode renderMode, Int32 atlasWidth, Int32 atlasHeight, AtlasPopulationMode atlasPopulationMode, Boolean enableMultiAtlasSupport)  [opt atlasPopulationMode=1, opt enableMultiAtlasSupport=True]
+  meth void ClearFontAssetData(Boolean setAtlasSizeToZero)  [opt setAtlasSizeToZero=False]
+  meth void .ctor()
+type          TMPro.TMP_Settings  ->  base UnityEngine.ScriptableObject
+  prop TMP_FontAsset defaultFontAsset get
+  meth void .ctor()
+
+checked 78 members: 76 match, 2 differ or missing

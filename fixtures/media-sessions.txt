@@ -1,0 +1,48 @@
+# Saved Windows media session records, one block per player.
+# Each block is the text MediaWatcher.ps1 writes to nowplaying.txt. They were saved from
+# the players named in the block title, then copied here so the parser can be checked
+# without Windows. A block ends with a line of three dashes.
+[chrome-youtube]
+title=Get Lucky
+artist=Daft Punk
+album=Random Access Memories
+source=chrome.exe
+position=61.500
+duration=369.000
+playing=1
+hasposition=1
+updated=1700000000.000
+---
+[spotify-desktop]
+title=Pumped Up Kicks
+artist=Foster The People
+album=Torches
+source=Spotify.exe
+position=12.250
+duration=242.000
+playing=1
+hasposition=1
+updated=1700000010.000
+---
+[firefox-youtube-music]
+title=On & On
+artist=Cartoon
+album=
+source=firefox.exe
+position=0.000
+duration=206.000
+playing=1
+hasposition=0
+updated=1700000020.000
+---
+[vlc-local-file]
+title=Get Lucky
+artist=Daft Punk
+album=
+source=vlc.exe
+position=95.000
+duration=369.000
+playing=1
+hasposition=1
+updated=1700000030.000
+---

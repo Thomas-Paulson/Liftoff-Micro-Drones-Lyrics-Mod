@@ -1,0 +1,17 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1100' height='720' viewBox='0 0 1100 720'>
+<rect width='1100' height='720' fill='#20232a'/>
+<text x='40' y='48' fill='#e8e8e8' font-family='Segoe UI,Arial' font-size='24' font-weight='bold'>Liftoff Lyrics - surface storyboard (offline proof)</text>
+<text x='40' y='76' fill='#9aa0a6' font-family='Segoe UI,Arial' font-size='15'>Words fill the first surface, run out of room, and continue on the next one. Surface widths are drawn to scale.</text>
+<text x='40' y='120' fill='#9aa0a6' font-family='Segoe UI,Arial' font-size='13'>surface 1 - 1.60 m x 0.30 m - 9 words</text>
+<rect x='40' y='130' width='608' height='76' fill='#2d333b' stroke='#444c56' stroke-width='2' rx='3'/>
+<text x='54' y='154' fill='#ff8a3d' font-family='Consolas,monospace' font-size='20'>all the other kids with</text>
+<text x='54' y='184' fill='#ff8a3d' font-family='Consolas,monospace' font-size='20'>the pumped up kicks</text>
+<text x='40' y='250' fill='#9aa0a6' font-family='Segoe UI,Arial' font-size='13'>surface 2 - 1.00 m x 0.20 m - 4 words</text>
+<rect x='40' y='260' width='380' height='76' fill='#2d333b' stroke='#444c56' stroke-width='2' rx='3'/>
+<text x='54' y='284' fill='#7ee787' font-family='Consolas,monospace' font-size='20'>you'd better</text>
+<text x='54' y='314' fill='#7ee787' font-family='Consolas,monospace' font-size='20'>run, better</text>
+<text x='40' y='380' fill='#9aa0a6' font-family='Segoe UI,Arial' font-size='13'>surface 3 - 2.40 m x 0.30 m - 4 words</text>
+<rect x='40' y='390' width='912' height='46' fill='#2d333b' stroke='#444c56' stroke-width='2' rx='3'/>
+<text x='54' y='414' fill='#79c0ff' font-family='Consolas,monospace' font-size='20'>run, outrun my gun</text>
+<text x='40' y='500' fill='#9aa0a6' font-family='Segoe UI,Arial' font-size='15'>17 of 17 words placed. The rest waits for the next surface.</text>
+</svg>

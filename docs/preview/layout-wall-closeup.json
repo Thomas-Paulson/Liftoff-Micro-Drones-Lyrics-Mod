@@ -1,0 +1,24 @@
+{
+  "name": "wall-closeup",
+  "title": "A wall close up: the Medium preset at 3.3 m",
+  "subtitle": "one lyric line of words 0.40 m high on a brick wall",
+  "footer": "Offline preview: layout, surface choice, angle and colour from the plugin code. Letters are a system font.",
+  "caption": "Drawn from the plugin's own numbers, not a game screenshot. Preset Medium, words 0.40 m high.",
+  "view": { "width": 1920, "height": 1080, "hfovDeg": 90 },
+  "camera": { "pos": [0, 1.75, 0], "forward": [0, 0, 1] },
+  "surfaces": [
+    { "material": "brick2", "tile": 2.4, "shade": 0.62, "fog": 0, "points": [[-2400, 4740], [848, 680], [848, 344], [-2400, -5340]], "uv": [[-2.417, -0.875], [2.417, -0.875], [2.417, 0.875], [-2.417, 0.875]] },
+    { "material": "brick", "tile": 2.4, "shade": 0.829, "fog": 0, "points": [[600, 1065], [3600, 1065], [3600, -195], [600, -195]], "uv": [[-2.083, -0.875], [2.083, -0.875], [2.083, 0.875], [-2.083, 0.875]] }
+  ],
+  "words": [
+    { "text": "say", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[518.344, 678.519], [809.435, 678.519], [809.435, 558.068], [518.344, 558.068]] },
+    { "text": "it", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[859.624, 678.519], [981.748, 678.519], [981.748, 558.068], [859.624, 558.068]] },
+    { "text": "ain't", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[1031.936, 678.519], [1401.656, 678.519], [1401.656, 558.068], [1031.936, 558.068]] },
+    { "text": "so,", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[609.519, 817.039], [855.441, 817.039], [855.441, 696.587], [609.519, 696.587]] },
+    { "text": "i", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[905.629, 817.039], [957.491, 817.039], [957.491, 696.587], [905.629, 696.587]] },
+    { "text": "will", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[1007.679, 817.039], [1310.481, 817.039], [1310.481, 696.587], [1007.679, 696.587]] },
+    { "text": "not", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[689.82, 955.558], [970.874, 955.558], [970.874, 835.107], [689.82, 835.107]] },
+    { "text": "go", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[1021.062, 955.558], [1230.18, 955.558], [1230.18, 835.107], [1021.062, 835.107]] }
+  ],
+  "notes": ["A letter here is 0.40 m high: a fiftieth of the distance, held between 0.40 m and 1.80 m.", "Text angle, letter height, line colour and outline: the plugin's own code.", "One word is 120 px high on a 1080 line screen."]
+}

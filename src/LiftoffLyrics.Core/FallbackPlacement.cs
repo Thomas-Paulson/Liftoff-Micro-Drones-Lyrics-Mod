@@ -1,0 +1,437 @@
+using System;
+using System.Collections.Generic;
+
+namespace LiftoffLyrics.Core
+{
+    /// <summary>
+    /// The last-resort place for a due word when no surface is usable. The word goes in
+    /// open air a short way ahead of the player, on a camera-facing panel scaled to take the
+    /// same screen space as a surface word at that distance. It always reads upright. The
+    /// result is marked so the log and fault report say it was a fallback.
+    /// </summary>
+    public static class FallbackPlacement
+    {
+        /// <summary>Distance ahead of the eye for the air fallback panel, in metres.</summary>
+        public const double NearDistance = 8.0;
+
+        /// <summary>Largest share of the view width a fallback word may use.</summary>
+        public const double MaxViewWidthShare = 0.66;
+
+        private const int SlotCount = 96;
+        private const int SlotColumns = 12;
+        private const int SlotRows = 8;
+
+        public static SurfaceHitData NearPlayer(ScanView cam, string word, IWordMeasure measure,
+            double baseWordHeight, double lineSpacing, int slot, string reason)
+        {
+            return NearPlayerAt(cam, word, measure, baseWordHeight, lineSpacing, slot, reason,
+                MaxViewWidthShare, NearDistance);
+        }
+
+        private static SurfaceHitData NearPlayerAt(ScanView cam, string word, IWordMeasure measure,
+            double baseWordHeight, double lineSpacing, int slot, string reason, double widthShare,
+            double distanceMetres)
+        {
+            var text = string.IsNullOrEmpty(word) ? "?" : word;
+            var spacing = lineSpacing > 0.0 ? lineSpacing : 1.15;
+            var baseHeight = baseWordHeight > 0.001 ? baseWordHeight : LetterHeight.Reference;
+            var distance = distanceMetres > 0.1 ? distanceMetres : NearDistance;
+            var viewWidth = 2.0 * distance * Math.Max(0.1, cam.TanHalfHorizontal);
+            var viewHeight = 2.0 * distance * Math.Max(0.1, cam.TanHalfVertical);
+            var maxWidth = Math.Max(0.15, viewWidth * widthShare);
+
+            var cap = LetterHeight.At(distance, baseHeight);
+            if (measure != null)
+            {
+                var scale = cap / baseHeight;
+                // 1.82.0: a phrase on the air panel keeps its word gap inside the line gap.
+                if (PhrasePlacement.IsPhrase(text))
+                {
+                    var gap = Math.Max(0.0, measure.SpaceWidth * scale) +
+                              LetterRow.Tracking(cap) * 2.0;
+                    if (gap > PhrasePlacement.MaxWordGapMetres && gap > 1e-9)
+                    {
+                        cap *= PhrasePlacement.MaxWordGapMetres / gap;
+                        scale = cap / baseHeight;
+                    }
+                }
+
+                var width = measure.Measure(text) * scale;
+                if (width > maxWidth && width > 0.001)
+                {
+                    cap *= maxWidth / width;
+                }
+            }
+
+            cap = Math.Max(0.03, cap);
+            var wordWidth = measure == null
+                ? Math.Max(0.2, text.Length * cap * 0.5)
+                : measure.Measure(text) * (cap / baseHeight);
+            wordWidth = Math.Max(0.02, Math.Min(wordWidth, maxWidth));
+            var rowHeight = Math.Max(0.02, cap * spacing);
+            var height = Math.Max(rowHeight, cap * 1.25);
+
+            // A dense grid over the whole view keeps successive air words apart. Cells are
+            // spread across x and y, not crowded in one small patch at the bottom centre.
+            var cell = ((slot % SlotCount) + SlotCount) % SlotCount;
+            var column = cell % SlotColumns;
+            var row = (cell / SlotColumns) % SlotRows;
+            var screenX = 0.5 + (column - (SlotColumns - 1) * 0.5) * 0.07;
+            // Keep the air slots above the floor line: the lowest row is below eye level only.
+            var screenY = 0.36 + row * 0.05;
+            var dx = (screenX - 0.5) * viewWidth;
+            var dy = (screenY - 0.5) * viewHeight;
+            var surfacePoint = cam.Position + cam.Forward * distance + cam.Right * dx + cam.Up * dy;
+
+            // The panel faces the camera. Right and Up are the camera's own axes, so the
+            // letters are always upright to the player and never sideways or upside down.
+            var normal = cam.Forward * -1.0;
+            var point = surfacePoint + normal * PiecePlacement.LiftMetres;
+            var hit = new SurfaceHitData
+            {
+                Name = "fallback near player",
+                Kind = "fallback",
+                SurfaceType = SurfaceType.Wall,
+                Point = point,
+                SurfacePoint = surfacePoint,
+                Normal = normal,
+                Right = cam.Right,
+                Up = cam.Up,
+                Away = cam.Forward,
+                ColliderId = -900 - ((slot % SlotCount) + SlotCount) % SlotCount,
+                Distance = distance,
+                Along = distance,
+                Facing = 1.0,
+                Width = wordWidth,
+                Height = height,
+                FreeWidth = wordWidth,
+                FreeHeight = height,
+                CapHeight = cap,
+                RowHeight = rowHeight,
+                Rows = 1,
+                Score = 0.0,
+                Clear = 1.0,
+                ViewX = 0.5,
+                ViewY = 0.5,
+                WordValid = true,
+                WordScore = 0.0,
+                WordClear = 1.0,
+                WordSquareness = 1.0,
+                WordEyeLevel = 1.0,
+                WordOverlap = 0.0,
+                Fallback = true,
+                FallbackReason = string.IsNullOrEmpty(reason) ? "no good spot" : reason
+            };
+            hit.PickReason = "fallback near player: " + hit.FallbackReason + " at (" +
+                             surfacePoint.X.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
+                             ", " + surfacePoint.Y.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
+                             ", " + surfacePoint.Z.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
+                             "); " + (measure == null ? "no measure" : "cap " +
+                             cap.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture));
+            return hit;
+        }
+
+        public static SurfaceHitData NearPlayer(ScanView cam, string word, IWordMeasure measure,
+            double baseWordHeight, double lineSpacing, int slot)
+        {
+            return NearPlayer(cam, word, measure, baseWordHeight, lineSpacing, slot, "no good spot");
+        }
+
+        /// <summary>
+        /// Choose an air fallback slot that does not overlap the words already on screen or
+        /// in the world. If no slot is clear it returns an invalid hit, so the caller can
+        /// make room instead of drawing two pieces of text over each other.
+        /// </summary>
+        public static SurfaceHitData NearPlayer(ScanView cam, string word, IWordMeasure measure,
+            double baseWordHeight, double lineSpacing, int slot, string reason,
+            IList<ScreenBox> avoid, IList<PlacedWordShape> avoidWords = null,
+            IRayWorld world = null, ScreenBox previous = default(ScreenBox))
+        {
+            // Always search the slots, even when nothing is up yet: slot 0 sits near the left
+            // edge, so a long word at full width would be cut off there. The search checks
+            // that the whole box fits in the view before it accepts a slot.
+            // Try the full-size fallback first, then narrower panels that fit in the gaps
+            // between words already up. Slots span the whole view. When the world is known,
+            // a nearer air distance is tried too so a wall close ahead cannot hide the word.
+            // When a previous piece is given, slots to its right are tried first, but any
+            // clear slot still works when the right side is full.
+            var shares = new[] { MaxViewWidthShare, 0.42, 0.26, 0.18 };
+            var distances = world != null
+                ? new[] { NearDistance, 5.0, 3.0, 2.2, 1.2, 0.8 }
+                : new[] { NearDistance };
+            var hasPrevious = !previous.IsEmpty;
+            // 1.81.0: with no previous word, the free air slot nearest the centre of the
+            // view is tried first, then outward. With a previous word, right-of-previous
+            // stays the first preference.
+            int[] order = hasPrevious ? BuildRightOrder(previous) : BuildCentreOrder();
+            var start = ((slot % SlotCount) + SlotCount) % SlotCount;
+            var prevX = hasPrevious ? (previous.X0 + previous.X1) * 0.5 : 0.0;
+            var phases = hasPrevious ? 2 : 1;
+            for (var phase = 0; phase < phases; phase++)
+            {
+                var rightOnly = hasPrevious && phase == 0;
+                for (var d = 0; d < distances.Length; d++)
+                {
+                    for (var pass = 0; pass < shares.Length; pass++)
+                    {
+                        var lastWidth = -1.0;
+                        for (var i = 0; i < SlotCount; i++)
+                        {
+                            var cellIndex = order[(start + i) % SlotCount];
+                            if (hasPrevious)
+                            {
+                                var isRight = CellScreenX(cellIndex) > prevX + 0.015;
+                                if (rightOnly && !isRight)
+                                {
+                                    continue;
+                                }
+
+                                if (!rightOnly && isRight)
+                                {
+                                    continue;
+                                }
+                            }
+
+                            var candidate = NearPlayerAt(cam, word, measure, baseWordHeight,
+                                lineSpacing, cellIndex, reason, shares[pass], distances[d]);
+                            if (pass > 0 && lastWidth >= 0.0 &&
+                                Math.Abs(candidate.Width - lastWidth) < 0.001)
+                            {
+                                continue;
+                            }
+
+                            // 1.98.0: an air panel also keeps the phrase centre inside the
+                            // 1.5 m band around eye level.
+                            if (Math.Abs(candidate.Point.Y - cam.Position.Y) >
+                                PhrasePagePlacement.ReadableBandMetres + 1e-6)
+                            {
+                                continue;
+                            }
+
+                            var box = HitBox(cam, candidate);
+                            if (box.IsEmpty || !ScreenBox.Fits(box, 0.02))
+                            {
+                                continue;
+                            }
+
+                            if (avoid != null && BoxOverlaps(box, avoid))
+                            {
+                                continue;
+                            }
+
+                            if (avoidWords != null && avoidWords.Count > 0 &&
+                                !SurfaceGuard.ClearOfWords(ShapeOf(candidate), avoidWords))
+                            {
+                                continue;
+                            }
+
+                            if (world != null && !AirClear(world, cam, candidate, word, measure, baseWordHeight))
+                            {
+                                continue;
+                            }
+
+                            return candidate;
+                        }
+
+                        var probeCell = order[start];
+                        lastWidth = NearPlayerAt(cam, word, measure, baseWordHeight, lineSpacing,
+                            probeCell, reason, shares[pass], distances[d]).Width;
+                    }
+                }
+            }
+
+            return new SurfaceHitData
+            {
+                Name = "fallback near player",
+                Fallback = true,
+                FallbackReason = string.IsNullOrEmpty(reason) ? "no clear air spot" : reason,
+                PickReason = "fallback near player: no clear air spot"
+            };
+        }
+
+        /// <summary>Slots ordered nearest the centre of the view first, then outward.</summary>
+        private static int[] BuildCentreOrder()
+        {
+            var order = new int[SlotCount];
+            for (var i = 0; i < SlotCount; i++)
+            {
+                order[i] = i;
+            }
+
+            for (var i = 1; i < SlotCount; i++)
+            {
+                var item = order[i];
+                var key = CentrePreference(item);
+                var j = i - 1;
+                while (j >= 0 && CentrePreference(order[j]) > key)
+                {
+                    order[j + 1] = order[j];
+                    j--;
+                }
+
+                order[j + 1] = item;
+            }
+
+            return order;
+        }
+
+        private static double CentrePreference(int cell)
+        {
+            var dx = CellScreenX(cell) - 0.5;
+            var dy = (CellScreenY(cell) - 0.5) * 1.6;
+            return dx * dx + dy * dy;
+        }
+
+        /// <summary>Slots ordered right of the previous piece first, then the rest.</summary>
+        private static int[] BuildRightOrder(ScreenBox previous)
+        {
+            var order = new int[SlotCount];
+            for (var i = 0; i < SlotCount; i++)
+            {
+                order[i] = i;
+            }
+
+            var prevX = (previous.X0 + previous.X1) * 0.5;
+            var prevY = (previous.Y0 + previous.Y1) * 0.5;
+            for (var i = 1; i < SlotCount; i++)
+            {
+                var item = order[i];
+                var key = RightPreference(item, previous, prevX, prevY);
+                var j = i - 1;
+                while (j >= 0 && RightPreference(order[j], previous, prevX, prevY) < key)
+                {
+                    order[j + 1] = order[j];
+                    j--;
+                }
+
+                order[j + 1] = item;
+            }
+
+            return order;
+        }
+
+        private static double RightPreference(int cell, ScreenBox previous, double prevX, double prevY)
+        {
+            var x = CellScreenX(cell);
+            var y = CellScreenY(cell);
+            var row = Math.Abs(y - prevY);
+            if (x > prevX + 0.015)
+            {
+                var gap = Math.Max(0.0, x - previous.X1);
+                var near = Math.Max(0.0, 1.0 - gap * 4.0);
+                var sameRow = row <= Math.Max(0.10, previous.Height);
+                return 2.0 + (sameRow ? 0.8 : 0.2) + near * 0.3;
+            }
+
+            return 1.0 - row * 0.5 - Math.Abs(x - prevX) * 0.5;
+        }
+
+        private static double CellScreenX(int cell)
+        {
+            var column = cell % SlotColumns;
+            return 0.5 + (column - (SlotColumns - 1) * 0.5) * 0.07;
+        }
+
+        private static double CellScreenY(int cell)
+        {
+            var row = (cell / SlotColumns) % SlotRows;
+            return 0.36 + row * 0.05;
+        }
+
+        private static bool AirClear(IRayWorld world, ScanView cam, SurfaceHitData hit, string word,
+            IWordMeasure measure, double baseHeight)
+        {
+            var r = hit.Right * (hit.Width * 0.5);
+            var u = hit.Up * (hit.Height * 0.5);
+            for (var i = 0; i < 5; i++)
+            {
+                var target = i == 0 ? hit.Point : hit.Point + r * (i == 1 || i == 4 ? -1.0 : 1.0) +
+                    u * (i <= 2 ? -1.0 : 1.0);
+                var to = target - cam.Position;
+                var length = to.Length;
+                if (length <= 0.25)
+                {
+                    continue;
+                }
+
+                RayHit blocker;
+                if (world.Cast(cam.Position, to * (1.0 / length), length - 0.15, out blocker))
+                {
+                    return false;
+                }
+            }
+
+            if (measure == null || string.IsNullOrEmpty(word))
+            {
+                return true;
+            }
+
+            var scaled = new ScaledWordMeasure(measure, hit.CapHeight / Math.Max(0.001, baseHeight));
+            var slots = new List<LetterSlot>(16);
+            double endX;
+            if (!LetterRow.Place(word, 0.0, hit.Width, scaled, hit.CapHeight, slots, out endX) ||
+                slots.Count == 0)
+            {
+                return true;
+            }
+
+            return WordPlacement.LetterClearance(world, cam.Position, hit.SurfacePoint, hit.Normal,
+                hit.Right, hit.Up, hit.Width, hit.Height, hit.CapHeight, slots) >= 0.9999;
+        }
+
+        private static ScreenBox HitBox(ScanView cam, SurfaceHitData hit)
+        {
+            var r = hit.Right * (hit.Width * 0.5);
+            var u = hit.Up * (hit.Height * 0.5);
+            var minX = double.MaxValue;
+            var minY = double.MaxValue;
+            var maxX = double.MinValue;
+            var maxY = double.MinValue;
+            for (var i = 0; i < 4; i++)
+            {
+                var sx = (i == 0 || i == 3) ? -1.0 : 1.0;
+                var sy = i < 2 ? -1.0 : 1.0;
+                var point = hit.Point + r * sx + u * sy;
+                double x, y, z;
+                if (!cam.Project(point, out x, out y, out z) || z <= 0.01)
+                {
+                    return new ScreenBox();
+                }
+
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+            }
+
+            return ScreenBox.FromCorners(minX, minY, maxX, maxY);
+        }
+
+        private static PlacedWordShape ShapeOf(SurfaceHitData hit)
+        {
+            return new PlacedWordShape
+            {
+                ColliderId = hit.ColliderId,
+                Centre = hit.Point,
+                Right = hit.Right,
+                Up = hit.Up,
+                Normal = hit.Normal,
+                Width = hit.Width,
+                Height = hit.Height
+            };
+        }
+
+        private static bool BoxOverlaps(ScreenBox box, IList<ScreenBox> avoid)
+        {
+            for (var i = 0; i < avoid.Count; i++)
+            {
+                if (ScreenBox.Overlaps(box, avoid[i], 0.02))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+}

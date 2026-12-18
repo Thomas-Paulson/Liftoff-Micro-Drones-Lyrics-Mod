@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Load-and-resolve proof for the built LiftoffLyrics.dll.
+
+    This is a developer check, not part of the mod. It loads the finished plugin DLL next to
+    real reference assemblies (UnityEngine.Modules, BepInEx 5.4.23.3, Harmony, TextMeshPro)
+    and resolves every type, method and field the plugin's IL asks for. A stub can hide a
+    member that only the real DLL lacks; this check finds that without the game.
+
+      Run from the repo root: dotnet run (project src/LiftoffLyrics.LoadCheck, config Release).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>LiftoffLyrics.LoadCheck</AssemblyName>
+    <RootNamespace>LiftoffLyrics.LoadCheck</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,1598 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using BepInEx.Logging;
+using LiftoffLyrics.Core;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace LiftoffLyrics
+{
+    /// <summary>
+    /// The shaders the neon style uses, found in the game itself. A plugin cannot compile a
+    /// shader at run time and this mod may not add a package, so it uses what the game ships:
+    /// tools/check-neon-shaders.py reads the game's own files and confirms the names below.
+    /// </summary>
+    internal sealed class NeonShaders
+    {
+        private static readonly string[] CoreNames =
+        {
+            "Sprites/Default",
+            "Particles/Standard Unlit",
+            "Unlit/Transparent",
+            "Legacy Shaders/Particles/Alpha Blended"
+        };
+
+        private static readonly string[] HaloNames =
+        {
+            "Legacy Shaders/Particles/Additive",
+            "Mobile/Particles/Additive",
+            "Particles/Additive",
+            "Sprites/Default"
+        };
+
+        private static readonly string[] PlateNames =
+        {
+            "Standard",
+            "Legacy Shaders/Diffuse",
+            "Sprites/Default"
+        };
+
+        // Alpha blended first: the halo texture stores its falloff in alpha, and an additive
+        // shader would throw that alpha away. These names are in Unity 2022's built-in set.
+        private static readonly string[] HaloTextureNames =
+        {
+            "Sprites/Default",
+            "Legacy Shaders/Particles/Alpha Blended",
+            "Unlit/Transparent",
+            "Legacy Shaders/Particles/Additive",
+            "Mobile/Particles/Additive"
+        };
+
+        public Shader Core;
+        public Shader Halo;
+        public Shader Plate;
+        public Shader HaloTexture;
+
+        /// <summary>The reflective glass shader (Standard), so the tube picks up sky and scene light.</summary>
+        public Shader Glass;
+
+        public bool Ready
+        {
+            get { return Core != null && Halo != null && Plate != null; }
+        }
+
+        /// <summary>The font path needs only the glass shader; the halo is vertex coloured.</summary>
+        public bool CoreReady
+        {
+            get { return Core != null; }
+        }
+
+        public string Describe()
+        {
+            return "glass " + Name(Core) + ", halo " + Name(Halo) + ", texture " +
+                   Name(HaloTexture) + ", plate " + Name(Plate);
+        }
+
+        private static string Name(Shader shader)
+        {
+            return shader != null ? shader.name : "none";
+        }
+
+        public static NeonShaders Find()
+        {
+            var shaders = new NeonShaders();
+            shaders.Core = FirstOf(CoreNames);
+            shaders.Halo = FirstOf(HaloNames);
+            shaders.Plate = FirstOf(PlateNames);
+            shaders.HaloTexture = FirstOf(HaloTextureNames);
+            shaders.Glass = FirstOf(new string[] { "Standard", "Legacy Shaders/Transparent/Specular", "Sprites/Default" });
+            return shaders;
+        }
+
+        private static Shader FirstOf(string[] names)
+        {
+            for (var i = 0; i < names.Length; i++)
+            {
+                var shader = Shader.Find(names[i]);
+                if (shader != null)
+                {
+                    return shader;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>The material side of a neon sign: the glass, its halo, and the plate.</summary>
+    internal static class NeonMaterials
+    {
+        public static Material Glow(Shader shader, string name)
+        {
+            var material = new Material(shader) { name = name };
+            material.hideFlags = HideFlags.HideAndDontSave;
+            material.renderQueue = 3000;
+            UseWhiteTexture(material);
+            return material;
+        }
+
+        /// <summary>
+        /// Outer glass tube material: reflective Standard glass picks up the scene light and
+        /// the sky, with its own fresnel edge at grazing angles, plus the sign tint.
+        /// </summary>
+        public static Material Glass(Shader shader, string name)
+        {
+            var material = new Material(shader) { name = name };
+            material.hideFlags = HideFlags.HideAndDontSave;
+            UseWhiteTexture(material);
+            if (material.HasProperty("_Metallic"))
+            {
+                material.SetFloat("_Metallic", 0.85f);
+            }
+
+            if (material.HasProperty("_Glossiness"))
+            {
+                material.SetFloat("_Glossiness", 0.82f);
+            }
+
+            if (material.HasProperty("_Mode"))
+            {
+                material.SetFloat("_Mode", 3f);
+            }
+
+            if (material.HasProperty("_SrcBlend"))
+            {
+                material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            }
+
+            if (material.HasProperty("_DstBlend"))
+            {
+                material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            }
+
+            if (material.HasProperty("_ZWrite"))
+            {
+                material.SetFloat("_ZWrite", 0f);
+            }
+
+            material.EnableKeyword("_ALPHABLEND_ON");
+            material.renderQueue = 2998;
+            return material;
+        }
+
+        /// <summary>A texture halo: one quad per letter, alpha from the generated texture.</summary>
+        public static Material TextureHalo(Shader shader, string name, Texture texture)
+        {
+            var material = new Material(shader) { name = name };
+            material.hideFlags = HideFlags.HideAndDontSave;
+            // Before the glass and its soft shadow. The texture is alpha blended and the
+            // built-in sprite shaders do not write depth, so drawing it first is what keeps
+            // the letter and its bright layer crisp instead of washing them with halo.
+            material.renderQueue = 2997;
+            UseWhiteTexture(material);
+            if (material.HasProperty("_MainTex"))
+            {
+                material.SetTexture("_MainTex", texture);
+            }
+
+            ApplyColour(material, Color.white);
+            return material;
+        }
+
+        /// <summary>A dark copy of the glass for the soft shadow and the depth layer.</summary>
+        public static Material Dark(Shader shader, string name, float alpha)
+        {
+            var material = new Material(shader) { name = name };
+            material.hideFlags = HideFlags.HideAndDontSave;
+            material.renderQueue = 2998;
+            UseWhiteTexture(material);
+            ApplyColour(material, new Color(0.018f, 0.022f, 0.030f, alpha));
+            return material;
+        }
+
+        public static Material Plate(Shader shader, string name)
+        {
+            var material = new Material(shader) { name = name };
+            material.hideFlags = HideFlags.HideAndDontSave;
+            material.renderQueue = 2000;
+            ApplyColour(material, new Color(0.07f, 0.075f, 0.085f, 1f));
+            if (material.HasProperty("_Glossiness"))
+            {
+                material.SetFloat("_Glossiness", 0.22f);
+            }
+
+            if (material.HasProperty("_Metallic"))
+            {
+                material.SetFloat("_Metallic", 0.35f);
+            }
+
+            UseWhiteTexture(material);
+            return material;
+        }
+
+        /// <summary>
+        /// Set a colour on whatever colour slot the shader has. Values above one are allowed:
+        /// the game ships the Unity post-processing stack and Amplify Bloom, so glass brighter
+        /// than white is picked up by the bloom pass instead of looking like a flat sticker.
+        /// </summary>
+        public static void ApplyColour(Material material, Color colour)
+        {
+            if (material.HasProperty("_TintColor"))
+            {
+                material.SetColor("_TintColor", colour);
+            }
+
+            if (material.HasProperty("_Color"))
+            {
+                material.SetColor("_Color", colour);
+            }
+
+            if (material.HasProperty("_BaseColor"))
+            {
+                material.SetColor("_BaseColor", colour);
+            }
+
+            if (material.HasProperty("_EmissionColor"))
+            {
+                material.SetColor("_EmissionColor", colour);
+                material.EnableKeyword("_EMISSION");
+            }
+        }
+
+        private static void UseWhiteTexture(Material material)
+        {
+            if (material.HasProperty("_MainTex"))
+            {
+                material.SetTexture("_MainTex", Texture2D.whiteTexture);
+            }
+
+            if (material.HasProperty("_BaseMap"))
+            {
+                material.SetTexture("_BaseMap", Texture2D.whiteTexture);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The one small halo texture shared by every sign. Its alpha is generated from the exact
+    /// Lyrical curve at load; no shader compile and no image file are needed.
+    /// </summary>
+    internal static class HaloTextures
+    {
+        private static Texture2D _texture;
+        private static int _size;
+
+        public static Texture2D Get(int size)
+        {
+            if (_texture != null && _size == size)
+            {
+                return _texture;
+            }
+
+            Release();
+            var alpha = HaloTexturePlan.Alpha(size);
+            var colors = new Color[alpha.Length];
+            for (var i = 0; i < alpha.Length; i++)
+            {
+                colors[i] = new Color(1f, 1f, 1f, alpha[i]);
+            }
+
+            // RGBA32 is the format SetPixels always accepts. Eight bits of alpha with a
+            // bilinear filter has no visible steps at 128 or 256 texels.
+            _texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "LiftoffLyrics.Halo." + size,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                anisoLevel = 0,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            _texture.SetPixels(colors);
+            _texture.Apply(false, true);
+            _size = size;
+            return _texture;
+        }
+
+        public static void Release()
+        {
+            if (_texture != null)
+            {
+                UnityEngine.Object.Destroy(_texture);
+                _texture = null;
+                _size = 0;
+            }
+        }
+    }
+
+    /// <summary>The three meshes of one sign, as Unity meshes, plus its size in metres.</summary>
+    internal sealed class NeonSignMesh
+    {
+        public Mesh Core;
+        public Mesh Glass;
+        public Mesh Halo;
+        public Mesh Hardware;
+        public Mesh TextureHalo;
+        public Mesh Shadow;
+        public Mesh Depth;
+        public Mesh[] Glow = new Mesh[0];
+        public double[] GlowAlpha = new double[0];
+        public double Width;
+        public double Height;
+        public double MinY;
+        public double MaxY;
+        public int Triangles;
+
+        /// <summary>Word index of each glass vertex, for the word-by-word highlight.</summary>
+        public int[] CoreWords = new int[0];
+
+        /// <summary>Word index of each halo vertex.</summary>
+        public int[] HaloWords = new int[0];
+
+        /// <summary>True when this is a LED board: dots on a panel, no glass tubes and no halo.</summary>
+        public bool Led;
+
+        /// <summary>True when this mesh is not in the cache and the caller must dispose it.</summary>
+        public bool Owned;
+
+        /// <summary>Lit dots of a LED board, 0 for a neon sign.</summary>
+        public int Lit;
+    }
+
+    /// <summary>
+    /// Builds and keeps the sign meshes. A sign is one mesh for the glass, one for the halo and
+    /// one for the hardware, whatever the line says: the letters are combined at build time,
+    /// and the glyph tubes are cached across every sign and every preset.
+    /// </summary>
+    internal sealed class NeonMeshCache
+    {
+        private const int MaxEntries = 48;
+
+        private readonly NeonGlyphMeshCache _glyphs = new NeonGlyphMeshCache();
+        private readonly Dictionary<string, NeonSignMesh> _meshes = new Dictionary<string, NeonSignMesh>(64);
+        private readonly Dictionary<string, NeonSignMesh> _boards = new Dictionary<string, NeonSignMesh>(32);
+
+        public int SignsBuilt;
+        public int SignsReused;
+        public int BoardsBuilt;
+        public int BoardsReused;
+        public int DotsTotal;
+
+        /// <summary>True when the next new sign would throw the old meshes away.</summary>
+        public bool IsFull
+        {
+            get { return _meshes.Count + _boards.Count >= MaxEntries; }
+        }
+
+        public int Count
+        {
+            get { return _meshes.Count + _boards.Count; }
+        }
+
+        public int GlyphMeshes
+        {
+            get { return _glyphs.Built; }
+        }
+
+        public int GlyphReuse
+        {
+            get { return _glyphs.Reused; }
+        }
+
+        /// <summary>The glyph cache, so an overlay sign reuses the same glass.</summary>
+        public NeonGlyphMeshCache Glyphs
+        {
+            get { return _glyphs; }
+        }
+
+        public void Clear()
+        {
+            ReleaseAll();
+        }
+
+        /// <summary>The cache key: the text plus everything that changes the geometry.</summary>
+        private static string Key(string text, double capHeight, double tubeRatio, bool hang, int glowLayers,
+            bool textureHalo)
+        {
+            var size = Math.Round(capHeight * 100.0) / 100.0;
+            var ratio = Math.Round(tubeRatio * 1000.0) / 1000.0;
+            return (hang ? "G|" : "W|") + size.ToString("0.00") + "|" + ratio.ToString("0.000") +
+                   "|g" + GlowStack.Count(glowLayers) + (textureHalo ? "|t1" : "|t0") + "|" + text;
+        }
+
+        /// <summary>True when this sign is built already.</summary>
+        public bool Has(string text, double capHeight, double tubeRatio, bool hang, bool led,
+            int glowLayers = 1, bool textureHalo = false)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return false;
+            }
+
+            return led
+                ? _boards.ContainsKey(LedKey(text, capHeight, hang))
+                : _meshes.ContainsKey(Key(text, capHeight, tubeRatio, hang, glowLayers, textureHalo));
+        }
+
+        /// <summary>The cache key of a LED board: the text, its size, and whether it hangs.</summary>
+        public static string LedKey(string text, double capHeight, bool hang)
+        {
+            var size = Math.Round(capHeight * 100.0) / 100.0;
+            return (hang ? "LB|" : "LW|") + size.ToString("0.00") + "|" + text;
+        }
+
+        /// <summary>Build or reuse one LED board: the lit dots and the panel they sit in.</summary>
+        public NeonSignMesh GetLed(string text, NeonGlyphSet set, double capHeight, double lineSpacing, bool hang)
+        {
+            if (set == null || string.IsNullOrEmpty(text))
+            {
+                return null;
+            }
+
+            var key = LedKey(text, capHeight, hang);
+            NeonSignMesh mesh;
+            if (_boards.TryGetValue(key, out mesh))
+            {
+                BoardsReused++;
+                return mesh;
+            }
+
+            if (_boards.Count >= MaxEntries)
+            {
+                ReleaseAll();
+            }
+
+            var plan = LedBoards.Plan(set, text, capHeight, lineSpacing);
+            var built = LedBoards.Build(plan, LedMounting.For(capHeight, hang), hang);
+            if (built.IsEmpty)
+            {
+                return null;
+            }
+
+            mesh = new NeonSignMesh
+            {
+                Core = ToMesh(built.Dots, "LiftoffLyrics.Led.Dots"),
+                Halo = null,
+                Hardware = ToMesh(built.Board, "LiftoffLyrics.Led.Board"),
+                Width = built.Width,
+                Height = built.Height,
+                Triangles = built.Dots.TriangleCount + built.Board.TriangleCount,
+                Led = true,
+                Lit = built.Lit,
+                CoreWords = plan.DotWord.ToArray()
+            };
+
+            _boards[key] = mesh;
+            BoardsBuilt++;
+            DotsTotal += built.Lit;
+            return mesh;
+        }
+
+        /// <summary>
+        /// Build every letter at both tube sizes. Pure geometry, no Unity objects, so the warm-up
+        /// can run on a worker thread and the game frame never pays for it.
+        /// </summary>
+        public int WarmGlyphs(NeonGlyphSet set, double capHeight, double tubeRatio)
+        {
+            if (set == null)
+            {
+                return 0;
+            }
+
+            var mounting = NeonMounting.For(capHeight, tubeRatio, false);
+            var height = Math.Max(0.02, capHeight);
+            var radiusUnits = mounting.TubeRadius / height;
+            var haloUnits = mounting.TubeRadius * mounting.HaloScale / height;
+            var depthUnits = mounting.Standoff / height;
+            var haloSegments = Math.Max(4, mounting.Segments - 2);
+            var before = _glyphs.Built;
+
+            var codes = set.Codes;
+            for (var i = 0; i < codes.Count; i++)
+            {
+                NeonGlyph glyph;
+                if (!set.TryGet(codes[i], out glyph))
+                {
+                    continue;
+                }
+
+                _glyphs.Get(glyph, radiusUnits, depthUnits, mounting.Segments);
+                _glyphs.Get(glyph, haloUnits, depthUnits, haloSegments);
+            }
+
+            return _glyphs.Built - before;
+        }
+
+        public NeonSignMesh Get(string text, NeonGlyphSet set, double capHeight, double lineSpacing, double tubeRatio,
+            bool hang, int glowLayers = 1, double haloStrength = 1.0, bool textureHalo = false)
+        {
+            if (set == null || string.IsNullOrEmpty(text))
+            {
+                return null;
+            }
+
+            var key = Key(text, capHeight, tubeRatio, hang, glowLayers, textureHalo);
+
+            NeonSignMesh mesh;
+            if (_meshes.TryGetValue(key, out mesh))
+            {
+                SignsReused++;
+                return mesh;
+            }
+
+            if (_meshes.Count >= MaxEntries)
+            {
+                ReleaseAll();
+            }
+
+            var mounting = NeonMounting.For(capHeight, tubeRatio, hang);
+            var plan = NeonTypesetter.Plan(text, set, capHeight, lineSpacing, mounting.TubeRadius);
+            var built = NeonSignGeometry.Build(plan, set, _glyphs, mounting, int.MaxValue, int.MaxValue,
+                glowLayers, haloStrength, textureHalo, true);
+
+            mesh = new NeonSignMesh
+            {
+                Core = ToMesh(built.Tubes, "LiftoffLyrics.Neon.Glass"),
+                Halo = ToMesh(built.Halo, "LiftoffLyrics.Neon.Halo"),
+                Hardware = ToMesh(built.Hardware, "LiftoffLyrics.Neon.Hardware"),
+                TextureHalo = ToMesh(built.TextureHalo, "LiftoffLyrics.Neon.HaloTexture"),
+                Shadow = ToMesh(built.Shadow, "LiftoffLyrics.Neon.Shadow"),
+                Depth = ToMesh(built.Depth, "LiftoffLyrics.Neon.Depth"),
+                Glow = ToGlow(built.Glow),
+                GlowAlpha = built.GlowAlpha,
+                Width = built.Width,
+                Height = built.Height,
+                Triangles = built.TriangleCount,
+                CoreWords = built.TubesWord,
+                HaloWords = built.HaloWord
+            };
+
+            _meshes[key] = mesh;
+            SignsBuilt++;
+            return mesh;
+        }
+
+        public static Mesh[] ToGlow(NeonMeshData[] layers)
+        {
+            if (layers == null || layers.Length == 0)
+            {
+                return new Mesh[0];
+            }
+
+            var meshes = new Mesh[layers.Length];
+            for (var i = 0; i < layers.Length; i++)
+            {
+                meshes[i] = ToMesh(layers[i], "LiftoffLyrics.Neon.Glow" + i);
+            }
+
+            return meshes;
+        }
+
+        public static Mesh ToMesh(NeonMeshData data, string name)
+        {
+            // A sign with no backing plate has no hardware mesh: that is not an error.
+            if (data == null)
+            {
+                return null;
+            }
+
+            var mesh = new Mesh { name = name };
+            if (data.VertexCount > 65000)
+            {
+                mesh.indexFormat = IndexFormat.UInt32;
+            }
+
+            var vertices = new Vector3[data.VertexCount];
+            var normals = new Vector3[data.VertexCount];
+            for (var i = 0; i < vertices.Length; i++)
+            {
+                vertices[i] = new Vector3(data.Vertices[i * 3], data.Vertices[i * 3 + 1], data.Vertices[i * 3 + 2]);
+                normals[i] = new Vector3(data.Normals[i * 3], data.Normals[i * 3 + 1], data.Normals[i * 3 + 2]);
+            }
+
+            var uvs = new Vector2[data.VertexCount];
+            for (var i = 0; i < uvs.Length; i++)
+            {
+                uvs[i] = new Vector2(data.Uvs[i * 2], data.Uvs[i * 2 + 1]);
+            }
+
+            mesh.vertices = vertices;
+            mesh.normals = normals;
+            mesh.uv = uvs;
+            mesh.triangles = data.Triangles;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        public void ReleaseAll()
+        {
+            foreach (var entry in _meshes.Values)
+            {
+                Destroy(entry);
+            }
+
+            _meshes.Clear();
+            foreach (var entry in _boards.Values)
+            {
+                Destroy(entry);
+            }
+
+            _boards.Clear();
+        }
+
+        public static void DisposeMesh(NeonSignMesh mesh)
+        {
+            Destroy(mesh);
+        }
+
+        private static void Destroy(NeonSignMesh mesh)
+        {
+            if (mesh == null)
+            {
+                return;
+            }
+
+            if (mesh.Core != null)
+            {
+                UnityEngine.Object.Destroy(mesh.Core);
+            }
+
+            if (mesh.Glass != null)
+            {
+                UnityEngine.Object.Destroy(mesh.Glass);
+            }
+
+            if (mesh.Halo != null)
+            {
+                UnityEngine.Object.Destroy(mesh.Halo);
+            }
+
+            if (mesh.Glow != null)
+            {
+                for (var i = 0; i < mesh.Glow.Length; i++)
+                {
+                    if (mesh.Glow[i] != null)
+                    {
+                        UnityEngine.Object.Destroy(mesh.Glow[i]);
+                    }
+                }
+            }
+
+            if (mesh.Hardware != null)
+            {
+                UnityEngine.Object.Destroy(mesh.Hardware);
+            }
+
+            if (mesh.TextureHalo != null)
+            {
+                UnityEngine.Object.Destroy(mesh.TextureHalo);
+            }
+
+            if (mesh.Shadow != null)
+            {
+                UnityEngine.Object.Destroy(mesh.Shadow);
+            }
+
+            if (mesh.Depth != null)
+            {
+                UnityEngine.Object.Destroy(mesh.Depth);
+            }
+        }
+    }
+
+
+    /// <summary>
+    /// Everything the neon style needs, in one place: the stroke table, the mesh cache, the
+    /// shaders the game ships, and the light of the room.
+    /// </summary>
+    internal sealed class NeonWorkshop
+    {
+        private readonly Settings _settings;
+        private readonly ManualLogSource _log;
+        private readonly NeonShaders _shaders;
+        private readonly NeonGlyphSet _set;
+        private readonly NeonMeshCache _meshes = new NeonMeshCache();
+        private readonly NeonLightProbe _light = new NeonLightProbe();
+        private readonly List<NeonSign> _signs = new List<NeonSign>(16);
+        private readonly HashSet<char> _reported = new HashSet<char>();
+        private readonly NeonMeasure _measure;
+        private Texture2D _haloTexture;
+        private bool _textureHalo;
+        private int _haloTextureSize;
+        private string _haloProblem;
+        private TrueTypeFont _font;
+        private string _fontPath;
+        private string _fontProblem;
+        private readonly Dictionary<string, NeonSignMesh> _fontMeshes =
+            new Dictionary<string, NeonSignMesh>(64);
+        private readonly HashSet<WorldStyle> _fontNeeded = new HashSet<WorldStyle>();
+        private int _fontBuilt;
+        private int _fontReused;
+        private bool _fontBuildWarned;
+        private const int MaxFontEntries = 48;
+
+        public NeonWorkshop(Settings settings, string pluginFolder, ManualLogSource log)
+        {
+            _settings = settings;
+            _log = log;
+            _shaders = NeonShaders.Find();
+
+            // The outline font is the one source of every sign style. Try a few common names.
+            string[] fontNames = new string[] { "ArchivoBlack-Regular.ttf", "ChannelFont.ttf", "Font.ttf" };
+            for (int i = 0; i < fontNames.Length; i++)
+            {
+                var candidate = Path.Combine(pluginFolder, fontNames[i]);
+                if (File.Exists(candidate))
+                {
+                    _fontPath = candidate;
+                    break;
+                }
+            }
+
+            if (!string.IsNullOrEmpty(_fontPath))
+            {
+                try
+                {
+                    _font = TrueTypeFont.Load(_fontPath);
+                }
+                catch (Exception exception)
+                {
+                    _font = null;
+                    _fontProblem = "font could not be read at " + _fontPath + ": " + exception.Message;
+                }
+            }
+
+            if (_font == null)
+            {
+                if (string.IsNullOrEmpty(_fontProblem))
+                {
+                    _fontProblem = string.IsNullOrEmpty(_fontPath)
+                        ? "no outline font in " + pluginFolder
+                        : "font could not be read at " + _fontPath + "; bad or empty font file";
+                }
+
+                _log.Warn("Signs: " + _fontProblem +
+                          ". Neon uses the old stroke table; Channel, Block and LED show nothing.");
+            }
+            else
+            {
+                _log.Info("Signs: font " + Path.GetFileName(_fontPath) + ", cap " +
+                          _font.CapHeightUnits.ToString("0") + " units, " + _font.NumGlyphs + " glyphs.");
+            }
+
+            var file = _settings.NeonGlyphFile.Value;
+            if (string.IsNullOrEmpty(file))
+            {
+                file = "NeonGlyphs.txt";
+            }
+
+            var path = Path.IsPathRooted(file) ? file : Path.Combine(pluginFolder, file);
+            _set = NeonGlyphSet.Load(path);
+            if (_set == null)
+            {
+                if (_font == null)
+                {
+                    _log.Error("Signs: no stroke table at " + path + " and no outline font; no sign can be built.");
+                    return;
+                }
+
+                _log.Warn("Signs: no stroke table at " + path + "; the font styles still work.");
+            }
+            else if (_set.Problems.Count > 0)
+            {
+                _log.Warn("Neon: " + _set.Problems.Count + " line(s) of the stroke table were skipped, first: " +
+                          _set.Problems[0]);
+            }
+
+            if (_font != null ? !_shaders.CoreReady : !_shaders.Ready)
+            {
+                _fontProblem = "no usable unlit shader";
+                _log.Warn("Signs: the game has no usable unlit shader (" + _shaders.Describe() +
+                          "); no sign can be drawn.");
+                return;
+            }
+
+            _measure = _set != null ? new NeonMeasure(_set, 1.0) : null;
+
+            // The font mesh carries its own halo as vertex colours, so the old texture halo is
+            // only built for the stroke-table fallback.
+            if (_font == null)
+            {
+                _textureHalo = _shaders.HaloTexture != null;
+                _haloTextureSize = HaloTexturePlan.SizeFor(_settings.QualityNow.Kind);
+                if (_textureHalo)
+                {
+                    try
+                    {
+                        _haloTexture = HaloTextures.Get(_haloTextureSize);
+                    }
+                    catch (Exception exception)
+                    {
+                        _textureHalo = false;
+                        _haloTexture = null;
+                        _haloProblem = "texture failed: " + exception.Message;
+                    }
+                }
+                else
+                {
+                    _haloProblem = "no texture shader";
+                }
+            }
+            else
+            {
+                _haloProblem = "vertex halo, one material per word";
+            }
+
+            _log.Info("Signs: " + _shaders.Describe() + ".");
+        }
+
+        /// <summary>True when the continuous texture halo is in use.</summary>
+        public bool UseTextureHalo
+        {
+            get { return _textureHalo && _haloTexture != null; }
+        }
+
+        public int HaloTextureSize
+        {
+            get { return _haloTextureSize; }
+        }
+
+        /// <summary>Bytes of the shared halo texture this workshop holds, or zero if none.</summary>
+        public long TextureBytes
+        {
+            get { return _haloTexture != null ? CostStats.TextureBytes(_haloTexture) : 0; }
+        }
+
+        /// <summary>How many halo textures this workshop holds: one or none.</summary>
+        public int TextureCount
+        {
+            get { return _haloTexture != null ? 1 : 0; }
+        }
+
+        /// <summary>One report and panel line: the texture size and the shader name, or the fallback.</summary>
+        public string HaloLine
+        {
+            get
+            {
+                if (_font != null)
+                {
+                    return "vertex halo, one material per word";
+                }
+
+                if (UseTextureHalo)
+                {
+                    return "texture " + _haloTextureSize + ", shader " + _shaders.HaloTexture.name;
+                }
+
+                return "copies " + _settings.QualityNow.GlowLayers + ", " +
+                       (string.IsNullOrEmpty(_haloProblem) ? "no texture shader" : _haloProblem);
+            }
+        }
+
+        /// <summary>True when the shaders and at least one glyph source are ready.</summary>
+        public bool Ready
+        {
+            get
+            {
+                if (_shaders == null)
+                {
+                    return false;
+                }
+
+                return _font != null ? _shaders.CoreReady : _shaders.Ready && _set != null;
+            }
+        }
+
+        public bool HasFont
+        {
+            get { return _font != null; }
+        }
+
+        public string FontPath
+        {
+            get { return _fontPath ?? string.Empty; }
+        }
+
+        public string FontProblem
+        {
+            get { return _fontProblem ?? string.Empty; }
+        }
+
+        public bool ChannelReady
+        {
+            get { return _font != null; }
+        }
+
+        public string ChannelProblem
+        {
+            get { return _font == null ? "outline font missing or unreadable" : string.Empty; }
+        }
+
+        /// <summary>The shaders in use, so the air plate builds with the same ones as a sign.</summary>
+        public NeonShaders Shaders
+        {
+            get { return _shaders; }
+        }
+
+        /// <summary>The shaders the sign style asked for, by name, for the first-run report.</summary>
+        public string ShaderLine
+        {
+            get { return _shaders != null ? _shaders.Describe() : "none found"; }
+        }
+
+        private void EnsureHaloTexture()
+        {
+            if (_font != null || !_textureHalo || _haloTexture != null)
+            {
+                return;
+            }
+
+            try
+            {
+                _haloTexture = HaloTextures.Get(_haloTextureSize);
+            }
+            catch (Exception exception)
+            {
+                _textureHalo = false;
+                _haloTexture = null;
+                _haloProblem = "texture failed: " + exception.Message;
+            }
+        }
+
+        public string Describe()
+        {
+            if (!Ready)
+            {
+                return "Signs are not ready: " + (string.IsNullOrEmpty(_fontProblem) ? "no font" : _fontProblem);
+            }
+
+            if (_font != null)
+            {
+                return "Signs: font " + Path.GetFileName(_fontPath) + ", " +
+                       FontWordBuilder.CachedGlyphs + " glyph(s) cached, " + _fontMeshes.Count +
+                       " word(s) cached, " + _fontBuilt + " built, " + _fontReused + " reused";
+            }
+
+            return "Signs: " + _set.Count + " shapes, " + _meshes.GlyphMeshes + " glyph mesh(es) built, " +
+                   _meshes.GlyphReuse + " reused, " + _meshes.SignsBuilt + " sign(s) built, " +
+                   _meshes.SignsReused + " reused, " + _meshes.BoardsBuilt + " LED board(s) built, " +
+                   _meshes.BoardsReused + " reused, " + _meshes.DotsTotal + " lit dots";
+        }
+
+        public double TubeRatio
+        {
+            get { return Mathf.Clamp(_settings.NeonTubeRatio.Value, 0.010f, 0.080f); }
+        }
+
+        /// <summary>Word width in metres as tubes see it, so the fitter leaves room for real glass.</summary>
+        public IWordMeasure MeasureFor(double capHeight)
+        {
+            if (!Ready)
+            {
+                return null;
+            }
+
+            if (_font != null)
+            {
+                return new FontWordMeasure(_font, capHeight);
+            }
+
+            return _set != null ? new NeonMeasure(_set, capHeight) : null;
+        }
+
+        private sealed class PrefetchItem
+        {
+            public string Text;
+            public double CapHeight;
+            public bool Hang;
+            public WorldStyle Style;
+        }
+
+        private readonly Queue<PrefetchItem> _prefetch = new Queue<PrefetchItem>(8);
+        private int _warm;
+        private double _warmMs;
+        private bool _warmLogged;
+
+        /// <summary>Signs built ahead of time, off the frame that shows them.</summary>
+        public int Prefetched { get; private set; }
+
+        public int PrefetchQueued
+        {
+            get { return _prefetch.Count; }
+        }
+
+        /// <summary>
+        /// Build every glyph tube on a worker thread during the first seconds of a session, so
+        /// the 2,321 us cold build never lands on a frame of a song.
+        /// </summary>
+        public void StartWarm()
+        {
+            if (!Ready || System.Threading.Interlocked.CompareExchange(ref _warm, 1, 0) != 0)
+            {
+                return;
+            }
+
+            var font = _font;
+            var set = _set;
+            var capHeight = (double)_settings.WordHeight.Value;
+            var ratio = TubeRatio;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    if (font != null)
+                    {
+                        FontWordBuilder.Warm(font, WorldStyle.Neon);
+                        FontWordBuilder.Warm(font, WorldStyle.Channel);
+                        FontWordBuilder.Warm(font, WorldStyle.Block);
+                        FontWordBuilder.Warm(font, WorldStyle.Led);
+                    }
+                    else if (set != null)
+                    {
+                        _meshes.WarmGlyphs(set, capHeight, ratio);
+                    }
+                }
+                catch (Exception)
+                {
+                    // A warm-up that fails costs nothing: the glyphs are built on demand.
+                }
+
+                _warmMs = watch.Elapsed.TotalMilliseconds;
+                System.Threading.Interlocked.Exchange(ref _warm, 2);
+            });
+        }
+
+        /// <summary>The layer mask a reflection may land on: everything but the ignored raycast layer.</summary>
+        public int ReflectionMask
+        {
+            get { return ~(1 << 2); }
+        }
+
+        /// <summary>Queue a sign for the line ahead. Bursts are capped, so a song cannot flood it.</summary>
+        public void Prefetch(string text, double capHeight, bool hang, WorldStyle style)
+        {
+            if (!Ready || string.IsNullOrEmpty(text) || _prefetch.Count >= 8)
+            {
+                return;
+            }
+
+            if (_font != null)
+            {
+                if (_fontMeshes.ContainsKey(FontKey(text, capHeight, hang, style, 0, int.MaxValue,
+                        WordLodLevel.Close)))
+                {
+                    return;
+                }
+            }
+            else if (_meshes.Has(text, capHeight, TubeRatio, hang, style == WorldStyle.Led,
+                         _settings.QualityNow.GlowLayers, UseTextureHalo))
+            {
+                return;
+            }
+
+            _prefetch.Enqueue(new PrefetchItem
+            {
+                Text = text,
+                CapHeight = capHeight,
+                Hang = hang,
+                Style = style
+            });
+        }
+
+        /// <summary>Shared stage meter for prefetched mesh builds.</summary>
+        public StageCostProfiler StageCosts;
+
+        /// <summary>
+        /// Keep the warm-up log line, but build no sign on the main thread. Building queued
+        /// word meshes here ran every frame and caused a large stutter; the word is now built
+        /// once when it is actually placed.
+        /// </summary>
+        public void TickPrefetch(double now, WordMeshBuildBudget budget = null)
+        {
+            if (_warm == 2 && !_warmLogged)
+            {
+                _warmLogged = true;
+                var warmed = _font != null ? FontWordBuilder.CachedGlyphs : _meshes.GlyphMeshes;
+                _log.Info("Signs: " + warmed + " glyph(s) warmed on a worker thread in " +
+                          _warmMs.ToString("0.0") + " ms, so no frame paid for them.");
+            }
+
+            if (_prefetch.Count > 0)
+            {
+                _prefetch.Clear();
+            }
+        }
+
+                /// <summary>Mirror a font mesh from its +Z-toward-viewer layout into the sign's local frame.</summary>
+        private static Mesh FixOrientation(Mesh mesh, float zOffset)
+        {
+            if (mesh == null)
+            {
+                return null;
+            }
+
+            var vertices = mesh.vertices;
+            if (vertices != null && vertices.Length > 0)
+            {
+                for (var i = 0; i < vertices.Length; i++)
+                {
+                    var v = vertices[i];
+                    v.z = zOffset - v.z;
+                    vertices[i] = v;
+                }
+
+                mesh.vertices = vertices;
+            }
+
+            var normals = mesh.normals;
+            if (normals != null && normals.Length > 0)
+            {
+                for (var i = 0; i < normals.Length; i++)
+                {
+                    var n = normals[i];
+                    n.z = -n.z;
+                    normals[i] = n;
+                }
+
+                mesh.normals = normals;
+            }
+
+            // Mirroring flips handedness, so reverse each triangle to keep the front faces visible.
+            var triangles = mesh.triangles;
+            if (triangles != null && triangles.Length >= 3)
+            {
+                for (var i = 0; i + 2 < triangles.Length; i += 3)
+                {
+                    var swap = triangles[i + 1];
+                    triangles[i + 1] = triangles[i + 2];
+                    triangles[i + 2] = swap;
+                }
+
+                mesh.triangles = triangles;
+            }
+
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        public static Mesh ToMesh(SimpleMesh data, string name)
+        {
+            if (data == null || data.Positions.Count == 0)
+            {
+                return null;
+            }
+
+            var mesh = new Mesh { name = name };
+            if (data.Positions.Count > 65000)
+            {
+                mesh.indexFormat = IndexFormat.UInt32;
+            }
+
+            var vertices = new Vector3[data.Positions.Count];
+            var normals = new Vector3[data.Positions.Count];
+            var uvs = new Vector2[data.Positions.Count];
+            var colours = new Color[data.Positions.Count];
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                vertices[i] = new Vector3((float)data.Positions[i].X, (float)data.Positions[i].Y,
+                    (float)data.Positions[i].Z);
+                normals[i] = i < data.Normals.Count
+                    ? new Vector3((float)data.Normals[i].X, (float)data.Normals[i].Y, (float)data.Normals[i].Z)
+                    : Vector3.zero;
+                uvs[i] = i < data.UVs.Count
+                    ? new Vector2((float)data.UVs[i].X, (float)data.UVs[i].Y)
+                    : Vector2.zero;
+                colours[i] = i < data.Colours.Count
+                    ? new Color(data.Colours[i].R, data.Colours[i].G, data.Colours[i].B, data.Colours[i].A)
+                    : Color.white;
+            }
+
+            mesh.vertices = vertices;
+            mesh.normals = normals;
+            mesh.uv = uvs;
+            mesh.colors = colours;
+            mesh.triangles = data.Triangles.ToArray();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        /// <summary>
+        /// A word mesh owned by one wall piece. It is not cached, so the piece can dispose it
+        /// when the word fades out. The glyph meshes inside it are still cached per character.
+        /// </summary>
+        public NeonSignMesh MeshOwned(string text, double capHeight, bool hang, WorldStyle style)
+        {
+            return MeshOwned(text, capHeight, hang, style, WordLodLevel.Close);
+        }
+
+        public NeonSignMesh MeshOwned(string text, double capHeight, bool hang, WorldStyle style,
+            WordLodLevel level)
+        {
+            if (_font != null)
+            {
+                return FontMesh(text, capHeight, hang, style, 0, int.MaxValue, false, level);
+            }
+
+            return Mesh(text, capHeight, hang, style);
+        }
+
+        /// <summary>Dispose a word mesh only when this workshop owns it.</summary>
+        public void ReleaseWordMesh(NeonSignMesh mesh)
+        {
+            if (mesh != null && mesh.Owned)
+            {
+                NeonMeshCache.DisposeMesh(mesh);
+            }
+        }
+
+        public NeonSignMesh Mesh(string text, double capHeight, bool hang, WorldStyle style)
+        {
+            if (!Ready || style == WorldStyle.Off || string.IsNullOrEmpty(text))
+            {
+                return null;
+            }
+
+            if (_font != null)
+            {
+                return FontMesh(text, capHeight, hang, style, 0, int.MaxValue, true, WordLodLevel.Close);
+            }
+
+            if (style == WorldStyle.Neon && _set != null)
+            {
+                // The cache throws every mesh away when it is full, so no sign may keep an old one.
+                if (_meshes.IsFull)
+                {
+                    HideAllSigns();
+                }
+
+                var missing = _set.MissingCharacters(text);
+                for (var i = 0; i < missing.Length; i++)
+                {
+                    if (_reported.Add(missing[i]))
+                    {
+                        _log.Info("Neon: no tube shape for '" + missing[i] + "', so it is left as a gap.");
+                    }
+                }
+
+                return _meshes.Get(text, _set, capHeight, _settings.LineSpacing.Value, TubeRatio, hang,
+                    _settings.QualityNow.GlowLayers, (float)_settings.QualityNow.HaloStrength, UseTextureHalo);
+            }
+
+            if (style == WorldStyle.Led && _set != null)
+            {
+                if (_meshes.IsFull)
+                {
+                    HideAllSigns();
+                }
+
+                var missingLed = _set.MissingCharacters(text);
+                for (var i = 0; i < missingLed.Length; i++)
+                {
+                    if (_reported.Add(missingLed[i]))
+                    {
+                        _log.Info("Signs: no shape for '" + missingLed[i] + "', so it is left as a gap.");
+                    }
+                }
+
+                return _meshes.GetLed(text, _set, capHeight, _settings.LineSpacing.Value, hang);
+            }
+
+            if (_fontNeeded.Add(style))
+            {
+                _log.Warn("Signs: " + style + " needs the outline font; " + _fontProblem);
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The bright layer of one phrase: the same glass, halo or dots, built for the words
+        /// that are sung. It has no panel and no frame, because the base already has those.
+        /// A DIY mesh is freed by <see cref="NeonMeshCache.DisposeMesh"/> when the text changes.
+        /// The plan is always the full phrase; <paramref name="words"/> only leaves out the
+        /// glyphs of words not sung yet, so the bright words keep the base's own layout.
+        /// </summary>
+        public NeonSignMesh Bright(string text, int words, double capHeight, bool hang, WorldStyle style)
+        {
+            if (_font != null)
+            {
+                return FontMesh(text, capHeight, hang, style, 0, PhrasePlan.VisibleCharsForWords(text, words),
+                    false, WordLodLevel.Close);
+            }
+
+            return BrightAt(text, words, int.MaxValue, capHeight, hang, style);
+        }
+
+        /// <summary>The bright layer up to a character count, for per-letter highlight.</summary>
+        public NeonSignMesh BrightChars(string text, int chars, double capHeight, bool hang, WorldStyle style)
+        {
+            return BrightChars(text, chars, capHeight, hang, style, WordLodLevel.Close);
+        }
+
+        public NeonSignMesh BrightChars(string text, int chars, double capHeight, bool hang, WorldStyle style,
+            WordLodLevel level)
+        {
+            if (_font != null)
+            {
+                return FontMesh(text, capHeight, hang, style, 0, chars, false, level);
+            }
+
+            return BrightAt(text, int.MaxValue, chars, capHeight, hang, style);
+        }
+
+        /// <summary>
+        /// 1.60.0: the bright layer for one word inside the full phrase. Only characters in
+        /// [startChar, startChar + count) are drawn; the rest keep their layout positions.
+        /// </summary>
+        public NeonSignMesh BrightRange(string text, int startChar, int count, double capHeight, bool hang,
+            WorldStyle style, WordLodLevel level)
+        {
+            if (_font != null)
+            {
+                var end = startChar + Math.Max(0, count);
+                return FontMesh(text, capHeight, hang, style, Math.Max(0, startChar), end, false, level);
+            }
+
+            return startChar <= 0
+                ? BrightAt(text, int.MaxValue, Math.Max(0, count), capHeight, hang, style)
+                : null;
+        }
+
+        /// <summary>
+        /// Build one word from the outline font. The base word is cached; the bright layer is
+        /// not, because the caller frees it when the next word is sung.
+        /// </summary>
+        private NeonSignMesh FontMesh(string text, double capHeight, bool hang, WorldStyle style,
+            int visibleStart, int visibleChars, bool cache, WordLodLevel level)
+        {
+            if (_font == null || string.IsNullOrEmpty(text) || style == WorldStyle.Off || capHeight <= 0.0)
+            {
+                return null;
+            }
+
+            var key = FontKey(text, capHeight, hang, style, visibleStart, visibleChars, level);
+            if (cache)
+            {
+                NeonSignMesh hit;
+                if (_fontMeshes.TryGetValue(key, out hit))
+                {
+                    _fontReused++;
+                    return hit;
+                }
+
+                if (_fontMeshes.Count >= MaxFontEntries)
+                {
+                    // Live wall and gate signs own their meshes; this cache only serves
+                    // word-width lookups and prefetch, so it is safe to clear without hiding
+                    // any live sign.
+                    ReleaseFontMeshes();
+                }
+            }
+
+            var look = _settings.LookNow;
+            WordBuildResult built;
+            try
+            {
+                built = visibleStart == 0
+                    ? FontWordBuilder.BuildVisible(_font, text, visibleChars, style, capHeight,
+                        _settings.LineSpacing.Value, level, look)
+                    : FontWordBuilder.BuildRange(_font, text, visibleStart, visibleChars, style, capHeight,
+                        _settings.LineSpacing.Value, level, look);
+            }
+            catch (Exception exception)
+            {
+                // A broken font or a bad letter never throws into the frame and never shows
+                // a broken word: log one clear line per process and show nothing for it.
+                if (!_fontBuildWarned)
+                {
+                    _fontBuildWarned = true;
+                    _log.Warn("Signs: the font could not build a word: " + exception.Message +
+                              "; no broken word is shown and other signs keep running.");
+                }
+
+                return null;
+            }
+
+            if (built.Mesh.Positions.Count == 0)
+            {
+                return null;
+            }
+
+            var name = "LiftoffLyrics." + style + (visibleChars == int.MaxValue ? ".Word" : ".Lit");
+            // The font builder lays letters out with +Z toward the viewer. A world sign has
+            // local +Z into the wall, so every font mesh is mirrored in Z here. The neon sign
+            // also shifts so its standoffs touch the wall plane the sign root is lifted off.
+            var zOffset = style == WorldStyle.Neon
+                ? (float)WallFit.Standoff(WorldStyle.Neon, capHeight)
+                : 0f;
+            Mesh coreUnity;
+            Mesh glassUnity = null;
+            if (style == WorldStyle.Neon && built.GasMesh.Positions.Count > 0 &&
+                built.GlassMesh.Positions.Count > 0)
+            {
+                coreUnity = FixOrientation(ToMesh(built.GasMesh, name + ".Gas"), zOffset);
+                glassUnity = FixOrientation(ToMesh(built.GlassMesh, name + ".Glass"), zOffset);
+            }
+            else
+            {
+                coreUnity = FixOrientation(ToMesh(built.Mesh, name), zOffset);
+            }
+
+            if (coreUnity == null)
+            {
+                return null;
+            }
+
+            var plateUnity = built.PlateMesh.Positions.Count > 0
+                ? FixOrientation(ToMesh(built.PlateMesh, name + ".Plate"), zOffset)
+                : null;
+            var shadowSource = built.LetterShadowMesh != null && built.LetterShadowMesh.Positions.Count > 0
+                ? built.LetterShadowMesh
+                : built.ShadowMesh;
+            var shadowUnity = shadowSource != null && shadowSource.Positions.Count > 0
+                ? FixOrientation(ToMesh(shadowSource, name + ".Shadow"), zOffset)
+                : null;
+            var glowSource = built.LetterGlowMesh != null && built.LetterGlowMesh.Positions.Count > 0
+                ? built.LetterGlowMesh
+                : built.GlowMesh;
+            var glowUnity = glowSource != null && glowSource.Positions.Count > 0
+                ? FixOrientation(ToMesh(glowSource, name + ".Glow"), zOffset)
+                : null;
+            var sign = new NeonSignMesh
+            {
+                Core = coreUnity,
+                Glass = glassUnity,
+                Halo = glowUnity,
+                Hardware = plateUnity,
+                Shadow = shadowUnity,
+                Width = built.Width,
+                Height = built.Height,
+                MinY = built.MinY,
+                MaxY = built.MaxY,
+                Triangles = built.Triangles + (plateUnity != null ? plateUnity.triangles.Length / 3 : 0) +
+                            (shadowUnity != null ? shadowUnity.triangles.Length / 3 : 0),
+                Led = style == WorldStyle.Led,
+                Owned = !cache
+            };
+            _fontBuilt++;
+            if (cache)
+            {
+                _fontMeshes[key] = sign;
+            }
+
+            return sign;
+        }
+
+        private string FontKey(string text, double capHeight, bool hang, WorldStyle style, int visibleStart,
+            int visibleChars, WordLodLevel level)
+        {
+            var size = Math.Round(capHeight * 100.0) / 100.0;
+            var spacing = Math.Round(_settings.LineSpacing.Value * 100.0) / 100.0;
+            return (hang ? "H|" : "W|") + size.ToString("0.00") + "|" + spacing.ToString("0.00") +
+                   "|" + (int)style + "|" + visibleStart + "-" + visibleChars + "|" + (int)level + "|" +
+                   (style == WorldStyle.Neon ? _settings.LookNow.Key : "old") + "|" + text;
+        }
+
+        private void ReleaseFontMeshes()
+        {
+            foreach (var entry in _fontMeshes.Values)
+            {
+                NeonMeshCache.DisposeMesh(entry);
+            }
+
+            _fontMeshes.Clear();
+        }
+
+        private NeonSignMesh BrightAt(string text, int words, int chars, double capHeight, bool hang,
+            WorldStyle style)
+        {
+            if (!Ready || _set == null || string.IsNullOrEmpty(text) || chars <= 0 || style == WorldStyle.Off)
+            {
+                return null;
+            }
+
+            if (style == WorldStyle.Led)
+            {
+                var plan = LedBoards.Plan(_set, text, capHeight, _settings.LineSpacing.Value, true);
+                var built = LedBoards.Build(plan, LedMounting.For(capHeight, hang), hang, words, chars);
+                if (built.IsEmpty)
+                {
+                    return null;
+                }
+
+                return new NeonSignMesh
+                {
+                    Core = NeonMeshCache.ToMesh(built.Dots, "LiftoffLyrics.Led.Lit"),
+                    Halo = null,
+                    Hardware = null,
+                    Width = built.Width,
+                    Height = built.Height,
+                    Triangles = built.Dots.TriangleCount,
+                    Led = true,
+                    Lit = built.Lit,
+                    CoreWords = plan.DotWord.ToArray()
+                };
+            }
+
+            var mounting = NeonMounting.For(capHeight, TubeRatio, hang);
+            var sign = NeonTypesetter.Plan(text, _set, capHeight, _settings.LineSpacing.Value, mounting.TubeRadius);
+            var geometry = NeonSignGeometry.Build(sign, _set, _meshes.Glyphs, mounting, words, chars,
+                _settings.QualityNow.GlowLayers, (float)_settings.QualityNow.HaloStrength, UseTextureHalo, false);
+            if (geometry.IsEmpty)
+            {
+                return null;
+            }
+
+            return new NeonSignMesh
+            {
+                Core = NeonMeshCache.ToMesh(geometry.Tubes, "LiftoffLyrics.Neon.LitGlass"),
+                Halo = NeonMeshCache.ToMesh(geometry.Halo, "LiftoffLyrics.Neon.LitHalo"),
+                TextureHalo = NeonMeshCache.ToMesh(geometry.TextureHalo, "LiftoffLyrics.Neon.LitHaloTexture"),
+                Glow = NeonMeshCache.ToGlow(geometry.Glow),
+                GlowAlpha = geometry.GlowAlpha,
+                Hardware = null,
+                Width = geometry.Width,
+                Height = geometry.Height,
+                Triangles = geometry.TriangleCount,
+                CoreWords = geometry.TubesWord,
+                HaloWords = geometry.HaloWord
+            };
+        }
+
+        public void Tick(double now, bool force)
+        {
+            // The room probe also feeds the font mesh's soft glow. It runs a few times a
+            // second, not every frame.
+            _light.Refresh(now, force);
+        }
+
+        public NeonLight LightAt(Vector3 point, Vector3 normal)
+        {
+            return _light.At(point, normal);
+        }
+
+        private void HideAllSigns()
+        {
+            for (var i = 0; i < _signs.Count; i++)
+            {
+                _signs[i].Hide();
+            }
+        }
+
+        public NeonSign Create(Transform parent, string name, bool layer = false)
+        {
+            EnsureHaloTexture();
+            var sign = new NeonSign(parent, name, _shaders, _settings.SceneLightTint.Value,
+                _settings.QualityNow.GlowLayers, (float)_settings.QualityNow.HaloStrength, layer,
+                UseTextureHalo, _haloTexture, _font != null, _settings.LookNow);
+            _signs.Add(sign);
+            return sign;
+        }
+
+        /// <summary>Destroy every sign, mesh, material and halo object for a new scene.</summary>
+        public void ResetForSceneChange()
+        {
+            for (var i = 0; i < _signs.Count; i++)
+            {
+                _signs[i].Dispose();
+            }
+
+            _signs.Clear();
+            _meshes.ReleaseAll();
+            _meshes.Glyphs.Clear();
+            ReleaseFontMeshes();
+            _reported.Clear();
+            _prefetch.Clear();
+            HaloTextures.Release();
+            _haloTexture = null;
+            FontWordBuilder.ClearCache();
+        }
+
+        public void Dispose()
+        {
+            ResetForSceneChange();
+            _font = null;
+        }
+    }
+}

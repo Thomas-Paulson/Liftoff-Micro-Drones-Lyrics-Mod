@@ -1,0 +1,3 @@
+# Liftoff Lyrics - your timing shift per song, in seconds.
+# Positive = words later. One line: song key <tab> seconds. Safe to delete.
+artist|song	-0.35

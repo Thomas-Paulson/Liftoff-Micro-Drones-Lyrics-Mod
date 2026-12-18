@@ -1,0 +1,13 @@
+Sync proof. Lines: 12.00 s and 16.00 s.
+offset   playhead   active line            words
+0.0 s    13.00      all the other kids with the pumped up kicksline 0
+0.0 s    13.00      all the other kids with the pumped up kicksline 0
+0.0 s    13.00      all the other kids with the pumped up kicksline 0
++0.2 s   13.20      all the other kids with the pumped up kicksline 0
++0.2 s   13.20      all the other kids with the pumped up kicksline 0
++0.2 s   13.20      all the other kids with the pumped up kicksline 0
+−0.2 s   12.80      all the other kids with the pumped up kicksline 0
+−0.2 s   12.80      all the other kids with the pumped up kicksline 0
+−0.2 s   12.80      all the other kids with the pumped up kicksline 0
+
+Offset label while nudging: −0.2 s

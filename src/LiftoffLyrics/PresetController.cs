@@ -1,0 +1,105 @@
+using BepInEx.Logging;
+using LiftoffLyrics.Core;
+
+namespace LiftoffLyrics
+{
+    /// <summary>
+    /// Small, Medium, Large, cycled with one key. A preset writes the numbers into the same
+    /// config entries the rest of the mod reads, then the text handles and the gates are
+    /// rebuilt at the new size. Hand edits in the config file still work: set the start
+    /// preset to Off and nothing is written on load.
+    /// </summary>
+    internal sealed class PresetController
+    {
+        private readonly Settings _settings;
+        private readonly TextRig _rig;
+        private readonly SurfacePainter _painter;
+        private readonly MidairView _midair;
+        private readonly ManualLogSource _log;
+
+        public PresetController(Settings settings, TextRig rig, SurfacePainter painter, MidairView midair,
+            ManualLogSource log)
+        {
+            _settings = settings;
+            _rig = rig;
+            _painter = painter;
+            _midair = midair;
+            _log = log;
+            Current = Presets.Default;
+        }
+
+        public PresetValues Current { get; private set; }
+
+        /// <summary>Short label for the hint and the flat test panel.</summary>
+        public string Label
+        {
+            get { return Current.Name + " " + Current.WordHeight.ToString("0.00") + " m"; }
+        }
+
+        /// <summary>Apply the preset named in the config, or nothing if it says Off.</summary>
+        public void ApplyAtStart()
+        {
+            PresetKind kind;
+            if (!Presets.TryParse(_settings.StartPreset.Value, out kind))
+            {
+                _log.Info("Preset: Off. The numbers in the config are used as they are.");
+                return;
+            }
+
+            Apply(kind, false);
+            _log.Info("Preset: " + Current.Describe() + ". Press " + _settings.KeyPreset.Value +
+                         " for the next size.");
+        }
+
+        public void Next()
+        {
+            Apply(Presets.Next(Current.Kind), true);
+        }
+
+        public void Apply(PresetKind kind, bool announce)
+        {
+            var preset = Presets.Get(kind);
+
+            _settings.WordHeight.Value = (float)preset.WordHeight;
+            _settings.MinDistance.Value = (float)preset.MinDistance;
+            _settings.MaxDistance.Value = (float)preset.MaxDistance;
+            _settings.MaxBlockWidth.Value = (float)preset.MaxBlockWidth;
+
+            // The number of pieces is the quality preset's job now, not the size preset's, so
+            // Low, Normal and High keep the cost they promise when the size changes.
+            _settings.LineAhead.Value = (float)preset.LineAhead;
+            _settings.LineGap.Value = (float)preset.LineGap;
+
+            _settings.MidairWordHeight.Value = (float)preset.GateWordHeight;
+            _settings.MidairColumnWidth.Value = (float)preset.GateColumnWidth;
+            _settings.MidairGapWidth.Value = (float)preset.GateGapWidth;
+            _settings.MidairRows.Value = preset.GateRows;
+            _settings.MidairFirstDistance.Value = (float)preset.GateFirstDistance;
+            _settings.MidairSpacing.Value = (float)preset.GateSpacing;
+
+            if (_rig != null)
+            {
+                // The font metrics stay the same; only the metres per text unit change.
+                _rig.RebuildScale();
+            }
+
+            if (_painter != null)
+            {
+                // Old blocks keep the old scale, so they go.
+                _painter.Clear();
+            }
+
+            if (_midair != null)
+            {
+                _midair.Rebuild();
+            }
+
+            Current = preset;
+
+            if (announce)
+            {
+                _log.Info("Preset: " + preset.Describe());
+            }
+        }
+    }
+}

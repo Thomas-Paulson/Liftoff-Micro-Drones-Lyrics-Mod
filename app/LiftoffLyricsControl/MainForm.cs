@@ -1,0 +1,1077 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Windows.Forms;
+using LiftoffLyrics.Core;
+
+namespace LiftoffLyrics.Desktop
+{
+    /// <summary>
+    /// The desktop control window. Plain groups and labels; the mod and this app share
+    /// ControlProtocol, so a missing or half-written file changes nothing.
+    /// </summary>
+    internal sealed class MainForm : Form
+    {
+        private const double PollMilliseconds = 250.0;
+        private readonly bool _pluginFound;
+        private readonly string _pathMessage;
+        private readonly string _pluginFolder;
+        private readonly string _controlFolder;
+        private readonly string _commandsFolder;
+        private readonly string _statusPath;
+        private readonly string _reportPath;
+        private readonly Timer _timer = new Timer();
+        private readonly List<Control> _inputs = new List<Control>(32);
+        private readonly CultureInfo _inv = CultureInfo.InvariantCulture;
+
+        private bool _connected;
+        private bool _updating;
+        private long _commandCounter;
+        private ControlStatus _lastStatus;
+
+        private Label _lblGame;
+        private Label _lblVersion;
+        private Label _lblSong;
+        private Label _lblSource;
+        private Label _lblTime;
+        private Label _lblWatcher;
+        private Label _lblLyric;
+        private Label _lblTiming;
+        private Label _lblMessage;
+        private Label _lblOffset;
+        private Label _lblOffsetStatus;
+        private Label _lblOffsetHint;
+        private Label _lblColour;
+        private Label _lblPreset;
+        private Label _lblFooter;
+        private string _statusErrorText = string.Empty;
+        private string _noticeShownSignature = string.Empty;
+
+        private NumericUpDown _numTube;
+        private NumericUpDown _numGlow;
+        private NumericUpDown _numWordHeight;
+        private NumericUpDown _numVisible;
+        private NumericUpDown _numDistance;
+        private NumericUpDown _numFade;
+        private ComboBox _cmbLookQuality;
+        private CheckBox _chkPlate;
+        private CheckBox _chkShadow;
+        private CheckBox _chkHud;
+        private CheckBox _chkOcclusion;
+        private CheckBox _chkDebugPanel;
+        private CheckBox _chkPlacement;
+        private CheckBox _chkGhost;
+        private Label _lblReport;
+        private TextBox _txtReport;
+
+        public MainForm() : this(ControlAppPaths.FindPluginFolder(
+            AppDomain.CurrentDomain.BaseDirectory, null))
+        {
+        }
+
+        public MainForm(PluginFolderLocation location)
+        {
+            _pluginFound = location != null && location.Found &&
+                           !string.IsNullOrWhiteSpace(location.PluginFolder);
+            _pathMessage = location != null && !string.IsNullOrWhiteSpace(location.Message)
+                ? ControlAppText.OneLine(location.Message)
+                : "Plugin folder not found. Put LiftoffLyricsControl.exe in BepInEx\\plugins\\LiftoffLyrics.";
+
+            var fallback = AppDomain.CurrentDomain.BaseDirectory;
+            string pluginFolder;
+            try
+            {
+                pluginFolder = _pluginFound ? location.PluginFolder : fallback;
+                _pluginFolder = pluginFolder;
+                _controlFolder = ControlAppPaths.ControlFolder(pluginFolder);
+                _commandsFolder = ControlAppPaths.CommandsFolder(pluginFolder);
+                _statusPath = ControlAppPaths.StatusPath(pluginFolder);
+                _reportPath = ControlAppPaths.ReportPath(pluginFolder);
+            }
+            catch (Exception exception)
+            {
+                _pluginFolder = fallback;
+                _controlFolder = Path.Combine(fallback, ControlProtocol.FolderName);
+                _commandsFolder = Path.Combine(_controlFolder, ControlProtocol.CommandsFolderName);
+                _statusPath = Path.Combine(_controlFolder, ControlProtocol.StatusFileName);
+                _reportPath = Path.Combine(fallback, "logs", DiagnosticsReportFile.FileName);
+                _pluginFound = false;
+                _pathMessage = ControlAppText.OneLine("Plugin folder not found: " + exception.Message);
+            }
+
+            Text = "Liftoff Lyrics Control";
+            try
+            {
+                Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+            }
+            catch
+            {
+                Font = SystemFonts.MessageBoxFont;
+            }
+
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            AutoScroll = true;
+            ClientSize = new Size(780, 716);
+            MinimumSize = new Size(804, 768);
+            StartPosition = FormStartPosition.CenterScreen;
+            BackColor = SystemColors.Control;
+
+            BuildLayout();
+
+            _timer.Interval = (int)PollMilliseconds;
+            _timer.Tick += (sender, args) => PollStatus();
+            Shown += (sender, args) =>
+            {
+                try
+                {
+                    FitToWorkingArea();
+                    if (!_pluginFound)
+                    {
+                        ShowPluginFolderMissing();
+                    }
+                    else
+                    {
+                        PollStatus();
+                    }
+
+                    _timer.Start();
+                }
+                catch (Exception exception)
+                {
+                    ShowErrorLine("Startup error: " + ControlAppText.OneLine(exception.Message));
+                }
+            };
+            FormClosed += (sender, args) => _timer.Stop();
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            FitToWorkingArea();
+        }
+
+        /// <summary>Keep the window inside the screen even at 125%, 150% or 200% DPI.</summary>
+        private void FitToWorkingArea()
+        {
+            try
+            {
+                var area = Screen.FromControl(this).WorkingArea;
+                if (area.Width <= 0 || area.Height <= 0)
+                {
+                    return;
+                }
+
+                if (MinimumSize.Width > area.Width || MinimumSize.Height > area.Height)
+                {
+                    MinimumSize = Size.Empty;
+                }
+
+                if (Width > area.Width || Height > area.Height)
+                {
+                    AutoScroll = true;
+                    Width = Math.Min(Width, area.Width);
+                    Height = Math.Min(Height, area.Height);
+                }
+
+                if (Left < area.Left)
+                {
+                    Left = area.Left;
+                }
+
+                if (Top < area.Top)
+                {
+                    Top = area.Top;
+                }
+
+                if (Right > area.Right)
+                {
+                    Left = Math.Max(area.Left, area.Right - Width);
+                }
+
+                if (Bottom > area.Bottom)
+                {
+                    Top = Math.Max(area.Top, area.Bottom - Height);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private void BuildLayout()
+        {
+            var status = new GroupBox
+            {
+                Text = "Status",
+                Location = new Point(12, 10),
+                Size = new Size(756, 194)
+            };
+            Controls.Add(status);
+
+            _lblGame = MakeLabel(status, "Game not running", 16, 24, 230, 20, true);
+            _lblGame.ForeColor = Color.Firebrick;
+            _lblVersion = MakeLabel(status, "Version: -", 270, 24, 460, 20, false);
+            _lblSong = MakeLabel(status, "Song: -", 16, 52, 720, 20, false);
+            _lblSource = MakeLabel(status, "Source: -", 16, 78, 720, 20, false);
+            _lblTime = MakeLabel(status, "Playback time: -", 16, 104, 335, 20, false);
+            _lblWatcher = MakeLabel(status, "Watcher: stopped   Listening: off", 360, 104, 380, 20, false);
+            _lblLyric = MakeLabel(status, "Lyric line: -", 16, 132, 430, 20, false);
+            _lblTiming = MakeLabel(status, "Timing: -", 454, 132, 282, 20, true);
+            _lblMessage = MakeLabel(status, "Status: -", 16, 158, 720, 20, false);
+            foreach (var label in new[] { _lblSong, _lblSource, _lblLyric, _lblTiming, _lblMessage })
+            {
+                label.AutoEllipsis = true;
+            }
+
+            var tabs = new TabControl
+            {
+                Location = new Point(12, 212),
+                Size = new Size(756, 468)
+            };
+            Controls.Add(tabs);
+
+            BuildSongTab(tabs);
+            BuildLookTab(tabs);
+            BuildWordsTab(tabs);
+            BuildDebugTab(tabs);
+
+            _lblFooter = MakeLabel(this, string.Empty, 12, 688, 756, 20, false);
+            _lblFooter.ForeColor = Color.Firebrick;
+            _lblFooter.AutoEllipsis = true;
+        }
+
+        private void BuildSongTab(TabControl tabs)
+        {
+            var page = new TabPage("Song");
+            tabs.TabPages.Add(page);
+
+            var song = new GroupBox
+            {
+                Text = "Song",
+                Location = new Point(10, 10),
+                Size = new Size(728, 152)
+            };
+            page.Controls.Add(song);
+
+            AddButton(song, "Previous", 16, 30, 110, 32, () => SendAction(ControlProtocol.PreviousSong));
+            AddButton(song, "Next", 132, 30, 110, 32, () => SendAction(ControlProtocol.NextSong));
+            AddButton(song, "Play / Pause", 248, 30, 120, 32, () => SendAction(ControlProtocol.PlayPause));
+            AddButton(song, "Next playlist", 374, 30, 130, 32, () => SendAction(ControlProtocol.NextPlaylist));
+            AddButton(song, "Start listening", 16, 78, 142, 32, () => SendAction(ControlProtocol.StartListening));
+            AddButton(song, "Stop listening", 164, 78, 142, 32, () => SendAction(ControlProtocol.StopListening));
+
+            var timing = new GroupBox
+            {
+                Text = "Offset (this song)",
+                Location = new Point(10, 172),
+                Size = new Size(728, 152)
+            };
+            page.Controls.Add(timing);
+
+            _lblOffset = MakeLabel(timing, "Offset: 0.0 s", 16, 26, 456, 22, true);
+            AddButton(timing, "Align first line to now", 480, 22, 230, 30,
+                () => SendAction(ControlProtocol.AlignHere));
+            AddButton(timing, "1.0 s earlier", 16, 58, 108, 32, () => SendNudge(-1.0));
+            AddButton(timing, "0.1 s earlier", 128, 58, 108, 32, () => SendNudge(-0.1));
+            AddButton(timing, "0.1 s later", 240, 58, 108, 32, () => SendNudge(0.1));
+            AddButton(timing, "1.0 s later", 352, 58, 108, 32, () => SendNudge(1.0));
+            AddButton(timing, "Save offset for this recording", 464, 58, 190, 32,
+                () => SendAction(ControlProtocol.SaveOffset));
+            AddButton(timing, "Reset to 0.0 s", 16, 102, 150, 32,
+                () => SendAction(ControlProtocol.ResetOffset));
+            _lblOffsetStatus = MakeLabel(timing, "Positive = words later. No song yet.", 178, 108, 534, 20, false);
+            _lblOffsetStatus.AutoEllipsis = true;
+            _lblOffsetHint = MakeLabel(timing, string.Empty, 16, 130, 696, 18, false);
+            _lblOffsetHint.AutoEllipsis = true;
+            _lblOffsetHint.ForeColor = SystemColors.GrayText;
+
+            var colour = new GroupBox
+            {
+                Text = "Line colour",
+                Location = new Point(10, 334),
+                Size = new Size(728, 76)
+            };
+            page.Controls.Add(colour);
+            _lblColour = MakeLabel(colour, "Current colour: -", 16, 30, 480, 20, false);
+            AddButton(colour, "Next line colour", 520, 24, 180, 30,
+                () => SendAction(ControlProtocol.NextColour));
+        }
+
+        private void BuildLookTab(TabControl tabs)
+        {
+            var page = new TabPage("Look");
+            tabs.TabPages.Add(page);
+
+            var look = new GroupBox
+            {
+                Text = "LED look",
+                Location = new Point(10, 10),
+                Size = new Size(728, 210)
+            };
+            page.Controls.Add(look);
+
+            MakeLabel(look, "Style: LED (only style)", 16, 24, 300, 20, false);
+            MakeLabel(look, "Look quality (default Normal):", 16, 58, 240, 20, false);
+            _cmbLookQuality = new ComboBox
+            {
+                Location = new Point(270, 54),
+                Size = new Size(140, 24),
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+            _cmbLookQuality.Items.AddRange(ControlSettings.LookQualities);
+            _cmbLookQuality.SelectedItem = ControlSettings.LookQualityDefault;
+            _cmbLookQuality.SelectedIndexChanged += (sender, args) =>
+            {
+                if (_updating || !_connected || _cmbLookQuality.SelectedItem == null)
+                {
+                    return;
+                }
+
+                SendSet(ControlSettings.LookQualityKey, _cmbLookQuality.SelectedItem.ToString());
+            };
+            Register(look, _cmbLookQuality);
+
+            _chkPlate = MakeCheck(look, "Backing plate (default on)", 16, 90, 230, 24,
+                ControlSettings.PlateKey);
+            _chkPlate.Checked = true;
+            _chkShadow = MakeCheck(look, "Shadow and spill (default on)", 260, 90, 260, 24,
+                ControlSettings.ShadowKey);
+            _chkShadow.Checked = true;
+
+            MakeLabel(look, "Tube thickness (default 0.032):", 16, 126, 250, 20, false);
+            _numTube = MakeNumber(look, 270, 122, 96, 3,
+                (decimal)ControlSettings.TubeThicknessMin, (decimal)ControlSettings.TubeThicknessMax,
+                0.001M, (decimal)ControlSettings.TubeThicknessDefault, ControlSettings.TubeThicknessKey);
+
+            MakeLabel(look, "Glow strength (default 1.00):", 16, 162, 250, 20, false);
+            _numGlow = MakeNumber(look, 270, 158, 96, 2,
+                (decimal)ControlSettings.GlowStrengthMin, (decimal)ControlSettings.GlowStrengthMax,
+                0.05M, (decimal)ControlSettings.GlowStrengthDefault, ControlSettings.GlowStrengthKey);
+
+            var size = new GroupBox
+            {
+                Text = "Word size",
+                Location = new Point(10, 232),
+                Size = new Size(728, 112)
+            };
+            page.Controls.Add(size);
+            MakeLabel(size, "Preset (default Medium):", 16, 26, 260, 20, false);
+            AddButton(size, "Small", 16, 60, 116, 32, () => SendPreset("Small"));
+            AddButton(size, "Medium", 140, 60, 116, 32, () => SendPreset("Medium"));
+            AddButton(size, "Large", 264, 60, 116, 32, () => SendPreset("Large"));
+            _lblPreset = MakeLabel(size, "Current word size: Medium 0.35 m", 400, 66, 312, 20, false);
+            _lblPreset.AutoEllipsis = true;
+        }
+
+        private void BuildWordsTab(TabControl tabs)
+        {
+            var page = new TabPage("Words & HUD");
+            tabs.TabPages.Add(page);
+
+            var words = new GroupBox
+            {
+                Text = "Words on the level",
+                Location = new Point(10, 10),
+                Size = new Size(728, 192)
+            };
+            page.Controls.Add(words);
+
+            MakeLabel(words, "Word height in metres (default 0.35):", 16, 28, 360, 20, false);
+            _numWordHeight = MakeNumber(words, 390, 24, 110, 2,
+                (decimal)ControlSettings.WordHeightMin, (decimal)ControlSettings.WordHeightMax,
+                0.01M, (decimal)ControlSettings.WordHeightDefault, ControlSettings.WordHeightKey);
+
+            MakeLabel(words, "Max visible words (default 12):", 16, 64, 360, 20, false);
+            _numVisible = MakeNumber(words, 390, 60, 110, 0,
+                ControlSettings.MaxVisibleWordsMin, ControlSettings.MaxVisibleWordsMax,
+                1M, ControlSettings.MaxVisibleWordsDefault, ControlSettings.MaxVisibleWordsKey);
+
+            MakeLabel(words, "Max search distance in metres (default 200):", 16, 100, 360, 20, false);
+            _numDistance = MakeNumber(words, 390, 96, 110, 0,
+                (decimal)ControlSettings.MaxDistanceMin, (decimal)ControlSettings.MaxDistanceMax,
+                10M, (decimal)ControlSettings.MaxDistanceDefault, ControlSettings.MaxDistanceKey);
+
+            MakeLabel(words, "Fade out in seconds (default 1.20):", 16, 136, 360, 20, false);
+            _numFade = MakeNumber(words, 390, 132, 110, 2,
+                (decimal)ControlSettings.FadeOutMin, (decimal)ControlSettings.FadeOutMax,
+                0.05M, (decimal)ControlSettings.FadeOutDefault, ControlSettings.FadeOutKey);
+
+            var hud = new GroupBox
+            {
+                Text = "HUD",
+                Location = new Point(10, 214),
+                Size = new Size(728, 120)
+            };
+            page.Controls.Add(hud);
+
+            _chkHud = MakeCheck(hud, "HUD docking (default on)", 16, 28, 360, 24,
+                ControlSettings.HudDockingKey);
+            _chkHud.Checked = true;
+            _chkOcclusion = MakeCheck(hud, "Occlusion docking over 35% hidden (default on)", 16, 62,
+                500, 24, ControlSettings.OcclusionDockingKey);
+            _chkOcclusion.Checked = true;
+        }
+
+        private void BuildDebugTab(TabControl tabs)
+        {
+            var page = new TabPage("Debug");
+            tabs.TabPages.Add(page);
+
+            var debug = new GroupBox
+            {
+                Text = "Debug switches",
+                Location = new Point(10, 10),
+                Size = new Size(728, 190)
+            };
+            page.Controls.Add(debug);
+
+            _chkDebugPanel = MakeCheck(debug, "Diagnostic panel (default off)", 16, 28, 360, 24,
+                ControlSettings.DebugPanelKey);
+            _chkPlacement = MakeCheck(debug, "Placement overlay (default off)", 16, 64, 360, 24,
+                ControlSettings.PlacementOverlayKey);
+            _chkGhost = MakeCheck(debug, "Ghost line (default off)", 16, 100, 360, 24,
+                ControlSettings.GhostLineKey);
+            AddButton(debug, "Placement self-test", 16, 138, 190, 32,
+                () => SendAction(ControlProtocol.SelfTest));
+
+            var report = new GroupBox
+            {
+                Text = "Report",
+                Location = new Point(10, 210),
+                Size = new Size(728, 250)
+            };
+            page.Controls.Add(report);
+            _lblReport = MakeLabel(report, "logs\\report.txt: not loaded", 16, 28, 680, 22, false);
+            AddLocalButton(report, "Show report", 16, 56, 120, 32, ShowReport);
+            AddLocalButton(report, "Open report", 146, 56, 120, 32, OpenReport);
+            _txtReport = new TextBox
+            {
+                Location = new Point(16, 98),
+                Size = new Size(696, 136),
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical,
+                WordWrap = false,
+                Font = new Font(FontFamily.GenericMonospace, 8.5F, FontStyle.Regular, GraphicsUnit.Point)
+            };
+            report.Controls.Add(_txtReport);
+        }
+
+        private void ShowReport()
+        {
+            string error;
+            var text = DiagnosticsReportFile.Read(_reportPath, out error);
+            if (text == null)
+            {
+                _lblReport.Text = "logs\\report.txt: " +
+                                 (string.IsNullOrEmpty(error) ? "not found" : ControlAppText.OneLine(error));
+                _txtReport.Text = string.Empty;
+                return;
+            }
+
+            _lblReport.Text = "logs\\report.txt: " + text.Length.ToString(_inv) + " characters";
+            _txtReport.Text = text.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
+            _txtReport.SelectionStart = 0;
+            _txtReport.SelectionLength = 0;
+        }
+
+        private void OpenReport()
+        {
+            if (!File.Exists(_reportPath))
+            {
+                _lblReport.Text = "logs\\report.txt: not found. Run F10 in the game, then press Numpad Enter to write it.";
+                return;
+            }
+
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = _reportPath,
+                    UseShellExecute = true
+                });
+                _lblReport.Text = "logs\\report.txt: opened";
+            }
+            catch (Exception exception)
+            {
+                _lblReport.Text = "logs\\report.txt: " + ControlAppText.OneLine(exception.Message);
+            }
+        }
+
+        private Label MakeLabel(Control parent, string text, int x, int y, int width, int height,
+            bool bold)
+        {
+            var label = new Label
+            {
+                Text = text,
+                Location = new Point(x, y),
+                Size = new Size(width, height),
+                UseMnemonic = false,
+                Font = bold ? new Font(Font, FontStyle.Bold) : Font
+            };
+            parent.Controls.Add(label);
+            return label;
+        }
+
+        private void AddButton(Control parent, string text, int x, int y, int width, int height,
+            Action click)
+        {
+            var button = new Button
+            {
+                Text = text,
+                Location = new Point(x, y),
+                Size = new Size(width, height),
+                UseVisualStyleBackColor = true
+            };
+            button.Click += (sender, args) =>
+            {
+                if (_connected)
+                {
+                    click();
+                }
+            };
+            Register(parent, button);
+        }
+
+        private void AddLocalButton(Control parent, string text, int x, int y, int width, int height,
+            Action click)
+        {
+            var button = new Button
+            {
+                Text = text,
+                Location = new Point(x, y),
+                Size = new Size(width, height),
+                UseVisualStyleBackColor = true
+            };
+            button.Click += (sender, args) =>
+            {
+                try
+                {
+                    click();
+                }
+                catch (Exception exception)
+                {
+                    ShowErrorLine("Report error: " + ControlAppText.OneLine(exception.Message));
+                }
+            };
+            parent.Controls.Add(button);
+        }
+
+        private NumericUpDown MakeNumber(Control parent, int x, int y, int width, int decimals,
+            decimal min, decimal max, decimal increment, decimal value, string key)
+        {
+            var number = new NumericUpDown
+            {
+                Location = new Point(x, y),
+                Size = new Size(width, 24),
+                DecimalPlaces = decimals,
+                Minimum = min,
+                Maximum = max,
+                Increment = increment,
+                Value = value
+            };
+            number.ValueChanged += (sender, args) =>
+            {
+                if (_updating || !_connected)
+                {
+                    return;
+                }
+
+                SendSet(key, number.Value.ToString(_inv));
+            };
+            Register(parent, number);
+            return number;
+        }
+
+        private CheckBox MakeCheck(Control parent, string text, int x, int y, int width, int height,
+            string key)
+        {
+            var box = new CheckBox
+            {
+                Text = text,
+                Location = new Point(x, y),
+                Size = new Size(width, height),
+                UseVisualStyleBackColor = true
+            };
+            box.CheckedChanged += (sender, args) =>
+            {
+                if (_updating || !_connected)
+                {
+                    return;
+                }
+
+                SendSet(key, box.Checked ? "on" : "off");
+            };
+            Register(parent, box);
+            return box;
+        }
+
+        private void Register(Control parent, Control input)
+        {
+            parent.Controls.Add(input);
+            _inputs.Add(input);
+        }
+
+        private void PollStatus()
+        {
+            try
+            {
+                if (!_pluginFound)
+                {
+                    ShowPluginFolderMissing();
+                    return;
+                }
+
+                var now = UnixNow();
+                var result = ControlStatusReader.Read(_statusPath, now);
+                if (result == null)
+                {
+                    KeepCurrentOrStale(now);
+                    return;
+                }
+
+                switch (result.State)
+                {
+                    case ControlStatusReadState.Ok:
+                        ClearStatusError();
+                        ApplyStatusSafely(result.Status);
+                        return;
+                    case ControlStatusReadState.Missing:
+                        if (_connected && _lastStatus != null &&
+                            now - _lastStatus.UpdatedUnix <= ControlProtocol.StatusStaleSeconds)
+                        {
+                            return;
+                        }
+
+                        var missingGameRunning = IsGameProcessRunning();
+                        ShowNotConnected(missingGameRunning);
+
+                        return;
+                    case ControlStatusReadState.Stale:
+                        ShowNotConnected(IsGameProcessRunning());
+                        ShowStatusError("Status file is old; waiting for the mod.");
+                        return;
+                    case ControlStatusReadState.Busy:
+                        KeepCurrentOrStale(now);
+                        return;
+                    case ControlStatusReadState.Invalid:
+                        KeepCurrentOrStale(now);
+                        ShowStatusError("Status file is corrupt: " + ControlAppText.OneLine(result.Message));
+                        return;
+                    case ControlStatusReadState.Unreadable:
+                        KeepCurrentOrStale(now);
+                        ShowStatusError("Status read failed: " + ControlAppText.OneLine(result.Message));
+                        return;
+                    default:
+                        KeepCurrentOrStale(now);
+                        return;
+                }
+            }
+            catch (Exception exception)
+            {
+                ShowStatusError("Status error: " + ControlAppText.OneLine(exception.Message));
+            }
+        }
+
+        private void ApplyStatusSafely(ControlStatus status)
+        {
+            if (status == null)
+            {
+                return;
+            }
+
+            try
+            {
+                ApplyStatus(status);
+            }
+            catch (Exception exception)
+            {
+                ShowErrorLine("Status apply failed: " + ControlAppText.OneLine(exception.Message));
+            }
+        }
+
+        private void KeepCurrentOrStale(double now)
+        {
+            if (_connected && _lastStatus != null &&
+                now - _lastStatus.UpdatedUnix <= ControlProtocol.StatusStaleSeconds)
+            {
+                return;
+            }
+
+            ShowNotConnected(IsGameProcessRunning());
+        }
+
+        private static bool IsGameProcessRunning()
+        {
+            try
+            {
+                var processes = Process.GetProcessesByName("Liftoff Micro Drones");
+                try
+                {
+                    return processes != null && processes.Length > 0;
+                }
+                finally
+                {
+                    if (processes != null)
+                    {
+                        for (var i = 0; i < processes.Length; i++)
+                        {
+                            processes[i].Dispose();
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static double UnixNow()
+        {
+            return (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+        }
+
+        private void ShowDisconnected()
+        {
+            ShowNotConnected(false);
+        }
+
+        private void ShowNotConnected(bool gameRunning)
+        {
+            _connected = false;
+            _lastStatus = null;
+            if (gameRunning)
+            {
+                _lblGame.Text = "Game running - waiting for status";
+                _lblGame.ForeColor = Color.DarkGoldenrod;
+                _lblMessage.Text = "Status: waiting for the mod status file";
+            }
+            else
+            {
+                _lblGame.Text = "Game not running";
+                _lblGame.ForeColor = Color.Firebrick;
+                _lblMessage.Text = "Status: -";
+            }
+
+            _lblVersion.Text = "Version: -";
+            _lblSong.Text = "Song: -";
+            _lblSource.Text = "Source: -";
+            _lblTime.Text = "Playback time: -";
+            _lblWatcher.Text = "Watcher: stopped   Listening: off";
+            _lblLyric.Text = "Lyric line: -";
+            _lblTiming.Text = "Timing: -";
+            _lblColour.Text = "Current colour: -";
+            _lblOffset.Text = "Offset: 0.0 s";
+            _lblOffsetStatus.Text = "Positive = words later. No song yet.";
+            _lblOffsetHint.Text = string.Empty;
+            _lblPreset.Text = "Current word size: Medium 0.35 m";
+            SetInputsEnabled(false);
+        }
+
+        private void ShowPluginFolderMissing()
+        {
+            _connected = false;
+            _lastStatus = null;
+            _lblGame.Text = "Plugin folder not found";
+            _lblGame.ForeColor = Color.Firebrick;
+            _lblVersion.Text = "Version: -";
+            _lblSong.Text = "Song: -";
+            _lblSource.Text = "Source: -";
+            _lblTime.Text = "Playback time: -";
+            _lblWatcher.Text = "Watcher: stopped   Listening: off";
+            _lblLyric.Text = "Lyric line: -";
+            _lblTiming.Text = "Timing: -";
+            _lblMessage.Text = "Status: -";
+            _lblColour.Text = "Current colour: -";
+            _lblOffset.Text = "Offset: 0.0 s";
+            _lblOffsetStatus.Text = "Positive = words later. No song yet.";
+            _lblOffsetHint.Text = string.Empty;
+            _lblPreset.Text = "Current word size: Medium 0.35 m";
+            SetInputsEnabled(false);
+            ShowErrorLine(_pathMessage);
+        }
+
+        /// <summary>Show a short one-line error in the footer instead of crashing.</summary>
+        public void ShowErrorLine(string message)
+        {
+            try
+            {
+                if (_lblFooter != null && !IsDisposed)
+                {
+                    _lblFooter.Text = ControlAppText.OneLine(message);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        /// <summary>Show a status-file error and remember its text so a later good status clears it.</summary>
+        private void ShowStatusError(string message)
+        {
+            ShowErrorLine(message);
+            _statusErrorText = ControlAppText.OneLine(message);
+        }
+
+        /// <summary>Clear the footer only when it still holds the last status-file error.</summary>
+        private void ClearStatusError()
+        {
+            if (_statusErrorText.Length == 0)
+            {
+                return;
+            }
+
+            try
+            {
+                if (_lblFooter != null && !IsDisposed && _lblFooter.Text == _statusErrorText)
+                {
+                    _lblFooter.Text = string.Empty;
+                }
+            }
+            catch
+            {
+            }
+
+            _statusErrorText = string.Empty;
+        }
+
+        private void ApplyStatus(ControlStatus status)
+        {
+            var wasConnected = _connected;
+            _connected = true;
+            _lastStatus = status;
+            _lblGame.Text = "Game running";
+            _lblGame.ForeColor = Color.ForestGreen;
+            _lblVersion.Text = "Version: " + ValueOrDash(status.Version);
+            _lblSong.Text = "Song: " + ValueOrDash(status.Song);
+            _lblSource.Text = "Source: " + ValueOrDash(status.Source) +
+                              (string.IsNullOrEmpty(status.SourceDetail)
+                                  ? string.Empty
+                                  : " (" + status.SourceDetail + ")");
+            _lblTime.Text = "Playback time: " + TimeText(status);
+            _lblWatcher.Text = "Watcher: " + (status.WatcherRunning ? "running" : "stopped") +
+                               "   Listening: " + (status.Listening ? "on" : "off");
+            _lblLyric.Text = "Lyric line: " + ValueOrDash(status.LyricLine);
+            _lblTiming.Text = "Timing: " + ValueOrDash(status.TimingMode);
+            var messageLine = "Status: " + ValueOrDash(status.StatusMessage);
+            if (!string.IsNullOrEmpty(status.LastError))
+            {
+                messageLine += "   Last error: " + status.LastError;
+            }
+
+            _lblMessage.Text = messageLine;
+            _lblOffset.Text = "Offset: " + ValueOrDash(status.OffsetLabel);
+            _lblOffsetStatus.Text = "Positive = words later. " + ValueOrDash(status.OffsetStatus);
+            _lblOffsetHint.Text = status.OffsetHint ?? string.Empty;
+            if (!string.IsNullOrEmpty(status.OffsetNotice))
+            {
+                var noticeSignature = LegacyNoticeGate.Signature(_pluginFolder);
+                var noticeStatePath = LegacyNoticeGate.StatePath(_controlFolder);
+                var noticeSaved = LegacyNoticeGate.ReadSaved(noticeStatePath);
+                if (LegacyNoticeGate.ShouldShowOnce(status.OffsetNotice, noticeSignature,
+                        noticeSaved, _noticeShownSignature))
+                {
+                    _noticeShownSignature = noticeSignature;
+                    LegacyNoticeGate.Save(noticeStatePath, noticeSignature);
+                    try
+                    {
+                        MessageBox.Show(this, status.OffsetNotice, "Liftoff Lyrics",
+                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+            _lblColour.Text = "Current colour: " + ValueOrDash(status.Colour);
+            _lblPreset.Text = "Current word size: " + ValueOrDash(status.Preset);
+
+            if (!wasConnected)
+            {
+                SetInputsEnabled(true);
+            }
+
+            _updating = true;
+            try
+            {
+                SetChoice(_cmbLookQuality, status.LookQuality);
+                SetNumber(_numTube, status.TubeThickness);
+                SetNumber(_numGlow, status.GlowStrength);
+                SetNumber(_numWordHeight, status.WordHeight);
+                SetNumber(_numVisible, status.MaxVisibleWords);
+                SetNumber(_numDistance, status.MaxDistance);
+                SetNumber(_numFade, status.FadeOut);
+                _chkPlate.Checked = status.Plate;
+                _chkShadow.Checked = status.Shadow;
+                _chkHud.Checked = status.HudDocking;
+                _chkOcclusion.Checked = status.OcclusionDocking;
+                _chkDebugPanel.Checked = status.DebugPanel;
+                _chkPlacement.Checked = status.PlacementOverlay;
+                _chkGhost.Checked = status.GhostLine;
+            }
+            finally
+            {
+                _updating = false;
+            }
+        }
+
+        private static string ValueOrDash(string value)
+        {
+            return string.IsNullOrEmpty(value) ? "-" : value;
+        }
+
+        private static string TimeText(ControlStatus status)
+        {
+            if (!status.HasPosition || status.Position < 0.0)
+            {
+                return "not available";
+            }
+
+            var position = FormatTime(status.Position);
+            if (status.Duration > 0.0)
+            {
+                return position + " / " + FormatTime(status.Duration);
+            }
+
+            return position;
+        }
+
+        private static string FormatTime(double seconds)
+        {
+            if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0.0)
+            {
+                return "0:00";
+            }
+
+            if (seconds > 359999.0)
+            {
+                seconds = 359999.0;
+            }
+
+            var total = (int)Math.Floor(seconds);
+            return (total / 60).ToString(CultureInfo.InvariantCulture) + ":" +
+                   (total % 60).ToString("00", CultureInfo.InvariantCulture);
+        }
+
+        private void SetChoice(ComboBox box, string value)
+        {
+            if (box.Focused)
+            {
+                return;
+            }
+
+            string canonical;
+            if (!ControlSettings.TryParseLookQuality(value, out canonical))
+            {
+                canonical = ControlSettings.LookQualityDefault;
+            }
+
+            var index = box.Items.IndexOf(canonical);
+            if (index >= 0 && box.SelectedIndex != index)
+            {
+                box.SelectedIndex = index;
+            }
+        }
+
+        private static void SetNumber(NumericUpDown number, double value)
+        {
+            if (number == null || number.Focused || double.IsNaN(value) || double.IsInfinity(value))
+            {
+                return;
+            }
+
+            try
+            {
+                var low = (double)number.Minimum;
+                var high = (double)number.Maximum;
+                if (value < low)
+                {
+                    value = low;
+                }
+
+                if (value > high)
+                {
+                    value = high;
+                }
+
+                var next = (decimal)value;
+                if (next != number.Value)
+                {
+                    number.Value = next;
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private void SetInputsEnabled(bool enabled)
+        {
+            for (var i = 0; i < _inputs.Count; i++)
+            {
+                _inputs[i].Enabled = enabled;
+            }
+        }
+
+        private void SendAction(string action)
+        {
+            Send(new ControlCommand { Action = action });
+        }
+
+        private void SendNudge(double seconds)
+        {
+            Send(new ControlCommand
+            {
+                Action = ControlProtocol.Nudge,
+                Value = seconds.ToString("0.0", _inv)
+            });
+        }
+
+        private void SendPreset(string name)
+        {
+            Send(new ControlCommand { Action = ControlProtocol.Preset, Value = name });
+        }
+
+        private void SendSet(string key, string value)
+        {
+            Send(new ControlCommand { Action = ControlProtocol.Set, Key = key, Value = value });
+        }
+
+        private void Send(ControlCommand command)
+        {
+            if (!_connected)
+            {
+                return;
+            }
+
+            try
+            {
+                Directory.CreateDirectory(_commandsFolder);
+                _commandCounter++;
+                var stamp = DateTime.UtcNow.Ticks.ToString("D19", _inv);
+                var counter = _commandCounter.ToString("D6", _inv);
+                var baseName = "cmd-" + stamp + "-" + counter;
+                var temp = Path.Combine(_commandsFolder, baseName + ".tmp");
+                var final = Path.Combine(_commandsFolder, baseName + ControlProtocol.CommandExtension);
+                File.WriteAllText(temp, ControlProtocol.FormatCommand(command), new UTF8Encoding(false));
+                if (File.Exists(final))
+                {
+                    File.Delete(final);
+                }
+
+                File.Move(temp, final);
+                _lblFooter.Text = string.Empty;
+            }
+            catch (Exception exception)
+            {
+                ShowErrorLine("Command failed: " + exception.Message);
+            }
+        }
+    }
+}

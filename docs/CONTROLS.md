@@ -1,0 +1,506 @@
+# Liftoff Lyrics - controls and install
+
+This page lists every key, the control app buttons and the install steps.
+The current release is 1.132.0.
+
+## Install steps
+
+Do these steps in order.
+
+1. Install BepInEx 5.4 in the game folder.
+2. Unzip `LiftoffLyrics-1.132.0.zip` into a new folder.
+3. Double-click `INSTALL.bat` in the unzipped folder.
+   It copies the six plugin files to
+   `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
+   It keeps your `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs`, `control`
+   files and BepInEx config.
+   It first copies the old plugin folder to
+   `BepInEx\LiftoffLyrics-backup-<date>\plugin`.
+4. Run `Verify.bat` from the unzipped package folder.
+   Every line must show PASS. The six plugin files must be there and the versions
+   must match.
+5. Check that these six files are in
+   `<game folder>\BepInEx\plugins\LiftoffLyrics\`:
+   `LiftoffLyrics.dll`, `LiftoffLyricsControl.exe`,
+   `ArchivoBlack-Regular.ttf`, `NeonGlyphs.txt`, `MediaWatcher.ps1` and
+   `SourceCheck.exe`.
+6. Run `LiftoffLyricsControl.exe --selftest` from Command Prompt in that folder.
+   It must print `22 checks, 0 failed.` and exit with code 0.
+   This works with the game closed.
+7. Start the game. The words show with no key press.
+   To use the desktop control app, double-click `LiftoffLyricsControl.exe`.
+
+If `Verify.bat` fails, send the `FAIL` line, the end lines and `verify.txt`.
+
+## Round 20 bug hunt 7 fixes (1.132.0)
+
+- **Edge titles:** Edge windows with more than one tab (`and 1 more page`, `and 16 more pages`) and Edge windows with a renamed profile now count as music tabs and parse to the right artist and song. Plain non-music tabs are still rejected.
+- **Chrome Incognito:** real `Google Chrome (Incognito)` music tabs now count as playing under the normal Chrome rules.
+- **Numbered names:** only a short 1-2 digit tab counter followed by a space is removed. Real names such as `(1999) Song` and `(500) Days` keep their prefix. Play, pause and tab-counter rules still work.
+- **Checks:** `Round20Check` adds 3 offline checks; full suite prints `4312 checks, 0 failed.` `LiftoffLyrics-1.132.0.zip` replaces `LiftoffLyrics-1.131.0.zip` and has 29 entries.
+
+## Round 19 bug hunt 6 fixes (1.131.0)
+
+- **Notice repeat:** a stale `control\old-timing-notice.txt` plus a read-only `control` folder no longer reopens the old-timing notice on every poll. It shows once per app run.
+- **Edge titles:** real Edge titles with the zero-width space in the browser name and `InPrivate` before the browser count as music tabs for normal, profile and private windows. Playing titles start words; paused ones do not.
+- **HUD trim slide:** the first surviving docked word slides to its new slot after a trim instead of snapping, including at `Words per cue` 1.
+- **Tab counter:** a leading `(n)` tab counter is removed from the artist and song name before lookup and display.
+- **Checks:** `Round19Check` adds 4 offline checks; full suite prints `4309 checks, 0 failed.` `LiftoffLyrics-1.131.0.zip` replaces `LiftoffLyrics-1.130.0.zip` and has 29 entries.
+
+## Round 18 bug hunt 5 fixes (1.130.0)
+
+- **Gate row order:** split gate cues read in lyric order for 1, 2 and 3 rows per column, with the left column filled before the right.
+- **HUD trim and layout:** the earliest live docked cue fades out smoothly in place; the remaining docked words are re-laid out in lyric order with no gap or overlap.
+- **Browser profiles and title glyphs:** Chrome profile, Firefox private and Edge InPrivate music tabs count as playing, paused ones do not; play, pause and stop symbols inside song names no longer misreport play state.
+- **Docs and cleanup:** `INSTALL.txt` and the INSTALL note list `Songs.txt`; README notice memory text matches 1.129.0 behaviour; dead test-only helpers are removed or marked legacy.
+- **Checks:** `Round18Check` adds 9 offline checks; full suite prints `4305 checks, 0 failed.` `LiftoffLyrics-1.130.0.zip` replaces `LiftoffLyrics-1.129.0.zip` and has 29 entries.
+
+## Round 17 release-candidate consolidation (1.129.0)
+
+- **Changelog and test sheet:** versions 1.118.0 to 1.129.0 each have one short plain-language note. `docs/TESTING.md` starts with one ordered Release check list for Windows.
+- **Notice memory:** the old-timing notice memory is `control\old-timing-notice.txt`. If that folder is not writable, the notice shows once per app run and the app still works without an error.
+- **Installer and uninstaller:** user files stay on upgrade and uninstall: `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs`, `control` (with the notice memory) and BepInEx config. The end messages name `Songs.txt`.
+- **Checks:** `Round17Check` adds 3 offline checks; full suite prints `4295 checks, 0 failed.` `LiftoffLyrics-1.130.0.zip` replaces `LiftoffLyrics-1.128.0.zip` and has 29 entries.
+
+## Round 16 bug hunt 4 fixes (1.128.0)
+
+- **Window titles:** regular YouTube needs its play mark, other music sites count as playing unless they have a pause or stop mark, a playing foreground player beats a playing background browser, and a site word in a news or article title is not a music tab.
+- **HUD and replacement:** the HUD keeps at most three live docked words in lyric order, a 4-6 word cue is not docked as one piece, and a cue at the end of the previous line can be replaced when old enough and free.
+- **Fade and gates:** low frame rates fade smoothly with a 1/3 per-frame cap and no freeze; fade-out uses its own span; wide 4-6 word cues split across gate rows without stalling.
+- **Docs and notice:** shipped docs match the current fade and play rules; the old-timing notice stays away until the timing files change.
+- **Checks:** `Round16Check` adds 11 offline checks; full suite prints `4292 checks, 0 failed.` `LiftoffLyrics-1.128.0.zip` replaces `LiftoffLyrics-1.127.0.zip` and has 29 entries.
+
+## Round 15 wording pass (1.127.0)
+
+- **Player wording:** plugin and app messages are shorter and use one term each: `offset`, `HUD`, `saved timing` and `song picker`. The old-timing notice, lookup errors, key hints, settings menu rows and report hints are clearer.
+- **No duplicate app error:** a stale, corrupt or unreadable status file shows its error once, in the footer. A missing plugin folder shows its instruction once, in the footer. F2 and the app show the offset without repeating the default next to it.
+- **Labels:** the app timing group is `Offset (this song)`, the app HUD group is `HUD`, the settings row is `Word size`, the F2 colour button is `Line colour`, and the report hint says `Run F10 in the game, then press Numpad Enter to write it`.
+- **Checks:** `Round15Check` adds 1 offline check; full suite prints `4280 checks, 0 failed.` `LiftoffLyrics-1.127.0.zip` replaces `LiftoffLyrics-1.126.0.zip` and has 29 entries.
+
+## Round 14 upgrade path pass (1.126.0)
+- **Upgrade and uninstall:** upgrade keeps `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs`, `control` and BepInEx config. Old shader files, root leftovers and stale docs are backed up and removed. Uninstall removes those old leftovers too and keeps the user files. `Songs.txt` is protected like `LyricOffsets.txt`.
+- **Crash safety:** a complete, empty or cut `.tmp` file beside a marked offsets or songs file does not change the real file and does not show the legacy notice. A failed save leaves the marked file intact. Empty or cut files do not show the notice wrongly.
+- **App notice:** one short message on the first valid status when an unmarked file has entries. It says to press `F3` at the first sung line, or `Numpad 9` to clear the old value and set it again.
+- **Checks:** `Round14Check` adds 4 offline checks; full suite prints `4279 checks, 0 failed.` `LiftoffLyrics-1.126.0.zip` replaces `LiftoffLyrics-1.125.0.zip` and has 29 entries.
+
+## Round 13 bug-hunt fixes (1.125.0)
+
+- **Old saved offsets and tap shifts:** `LyricOffsets.txt` and `Songs.txt` now write a `format 2` marker on save. Old files from 1.122.0 and earlier and files from 1.123.0/1.124.0 have the same unmarked layout, so values are left unchanged and never flipped. When an unmarked file with entries loads, the companion app shows a one-time notice: an old value from 1.122.0 or earlier now moves words later, opposite of before; press `F3` at the first sung line, or press `Numpad 9` to clear the old value and set it again. Values from 1.123.0 or newer are correct.
+- **Play state (1.128.0):** Chrome, Edge, Firefox, YouTube Music, Spotify and desktop player titles count as playing unless they have a pause or stop mark. Regular YouTube counts as playing only with its play mark. A playing foreground player beats a playing background browser, and a site word in a news or article title is not a music tab.
+- **Cues and fade:** Words per cue 4 to 6 gives 4-, 5- and 6-word cues. Characters per cue always applies, with at least one word per cue. Fade in reaches full over the configured `Fade in (s)` time at 30, 60 and 90 fps.
+- **HUD, replacement and docs:** the HUD dock limit counts words, not phrases (at most three words from one line). Cross-line replacement uses line-relative word places and the old phrase's own word times. The align formula in this file is corrected.
+- **Checks:** new `Round13Check` adds 10 offline checks; full suite prints `4275 checks, 0 failed.` `LiftoffLyrics-1.125.0.zip` replaces `LiftoffLyrics-1.124.0.zip` and has 29 entries.
+
+## Round 12 end-to-end check (1.124.0)
+
+- **Offset wording:** positive offsets, `[offset:+500]`, Numpad 8 and `later` move words later. Numpad 7 and `earlier` move words earlier. F3 align saves a positive offset for an extra intro. Plugin, app, config text and shipped docs agree.
+- **Saved offsets from 1.122.0 and earlier:** old versions had the offset sign backwards. Existing `LyricOffsets.txt` lines are left unchanged, because old files and 1.123.0 or newer files share the same format. A positive old saved value now moves words later, opposite of before. Press `F3` at the first sung line, or press `Numpad 9` to clear the old value and set it again, to fix an affected recording. Values saved by 1.123.0 or newer are already correct.
+- **3-word cues and layout:** a 10-word line, a one-word line and a line after a long gap show cues 3 + 3 + 3 + 1, 1, and 3 + 2. Wall rows and HUD wrap keep every word in order inside the margins with no overlap. A late gap word docks at its own time and all words stay in lyric order.
+- **Clean package:** fresh-folder unzip has all 29 manifest entries; installer coverage and uninstaller backup manifest are checked. Shipped docs do not tell the user to open files that are not in the zip.
+- **Checks:** new `Round12Check` adds 5 offline checks; full suite prints `4265 checks, 0 failed.` `LiftoffLyrics-1.124.0.zip` replaces `LiftoffLyrics-1.123.0.zip` and has 29 entries.
+
+## Round 11 rules audit (1.123.0)
+
+- **Cue groups:** the configured cue size is used again, default 3 words. A normal 7-word line shows as 3 + 3 + 1; a single word only shows when the line has one word left.
+- **Offset sign:** positive offsets, `[offset:+500]`, Numpad 8 and `later` all move words later; negative offsets and `earlier` move them earlier. Align saves a positive offset for an extra intro.
+- **Paused startup:** a loaded but paused local song or a paused/idle browser or player window starts no song and no lookup. Music-site titles count as playing unless they have a pause or stop mark; regular YouTube needs its play mark. A bad service reply (server error, HTML error page or empty body) is not cached as a 24 h miss.
+- **Fade in:** wall and HUD words use the `Fade in (s)` setting, default 0.25 s, with smooth frame steps.
+- **Replacement and HUD:** an old live word from the line before can be replaced when it is more than 3 words ago, and the replacement spot must be clear of other live words. A showing word behind or outside the view docks to the HUD. The 35% occlusion rule stays per word; HUD gap fill keeps earlier docked words and slides later ones only to keep lyric order.
+- **Clean package:** the dead On-screen line menu item is removed, docs no longer promise an on-screen line, `SETTINGS.md` links only shipped docs, and no developer design note ships. `Install.ps1` counts `.vtt` lyric files as existing lyrics.
+- **Checks:** new `Round11Check` adds 11 offline checks; full suite prints `4260 checks, 0 failed.` `LiftoffLyrics-1.123.0.zip` replaces `LiftoffLyrics-1.122.0.zip` and has 29 entries.
+
+## Round 10 rules conformance (1.122.0)
+
+- Local music stops at the end of a song. Nothing starts by itself; the next song waits for `Numpad -`, the song picker or the control app.
+- The HUD occlusion rule docks a word only when more than 35% of it is hidden. An exact 35% share never docks. Two hidden words in one line dock in lyric order with no gap.
+- New `Round10Check` adds 9 offline checks (far wall, already-full wall, replacement pose and facing, borderline occlusion fractions, two hidden words in one line, floor upright/facing/height, first-start no playback, song-end no playback). Full suite prints `4248 checks, 0 failed.` `LiftoffLyrics-1.122.0.zip` replaces `LiftoffLyrics-1.121.0.zip` and has 30 entries.
+- The approved look, word placement, HUD layout and replacement rule are unchanged.
+
+## Round 9 bug hunt 2 (1.121.0)
+
+- A manual lyric file chosen with `Numpad 6` belongs only to the song it was chosen for. A new song runs its own local or online lookup.
+- New app commands run after a backward Windows clock step; commands left from an earlier session are still ignored.
+- The fuzzy and loose lookup tiers reject `Hello` vs `Hello Goodbye`; radio-edit, live and typo matches still work.
+- `Verify.bat` passes a missing `lyrics` folder and only notes a failed Desktop copy of `verify.txt`; the file stays in the game folder.
+- Quitting during a lookup no longer waits up to 5.5 s for the network worker.
+- Docs, config text and the settings menu agree that `Numpad 2` removes old HUD text; the old `On-screen lyrics at start` setting has no effect.
+- `Round9Check` adds 7 offline checks; full suite prints `4239 checks, 0 failed.` `LiftoffLyrics-1.121.0.zip` replaces `LiftoffLyrics-1.120.0.zip` and has 30 entries.
+
+## Round 8 player files (1.120.0)
+
+- `MediaWatcher.ps1` writes `nowplaying.txt` through a flushed temp file and swaps it in with `File.Replace`, so a reader never sees a half line. Tabs and control characters become spaces, emoji stay whole, and very long fields are capped; browser window titles up to 2048 characters are read.
+- `Install.ps1` and `Uninstall.ps1` create folders with .NET and replace files with `File.Replace` plus a copy fallback, so paths with spaces, `[`/`]`, OneDrive and non-English user names work. A folder you cannot write shows a short message with the next step. Running install twice is safe.
+- `Verify.bat` fails a `sourcecheck.txt` with no `Result:` line, keeps the window open on failure, and `SourceCheck.exe` writes its report through a flushed temp file.
+- F2 and the app say `Saved for this recording`; the app shows `Status: waiting for the mod status file` without a duplicate footer error.
+- `Round8Check` adds 10 offline checks; full suite prints `4232 checks, 0 failed.` `LiftoffLyrics-1.120.0.zip` replaces `LiftoffLyrics-1.119.0.zip` and has 30 entries.
+
+## Round 7 hardening (1.119.0)
+
+- Saves to `LyricOffsets.txt`, `Songs.txt`, the lyric cache and the control status write a flushed temp file and swap it in with `File.Replace`; a game quit or power cut mid-save leaves the old or new file complete. A failed save keeps the old file and says `could not save the offset`.
+- Round 6 edge cases: the 400-entry cap note says `one old entry was removed`; saving an offset from the app or F2 window keeps it when the audio length arrives late; a command written just before game start in the same second still runs; a busy lookup queue keeps the song unasked, retries until queued and shows `lookup busy; try again`.
+- Upgrades back up and remove old shader bundles, old shader folders and stale docs from earlier versions.
+- The F2 window fits tiny and high-DPI screens and shortens long or emoji song and status text; the app keeps its short labels, ellipsis and reconnect when the game closes and reopens.
+- With no network, lookup returns quickly, writes no miss note and shows `lyrics lookup could not reach lrclib.net`; a missing lookup service shows `online lookup is not available`. The game runs normally.
+- `Round7Check` adds 11 offline checks; full suite prints `4222 checks, 0 failed.` `LiftoffLyrics-1.119.0.zip` replaces `LiftoffLyrics-1.118.0.zip` and has 30 entries.
+
+## Bug hunt fixes (1.118.0)
+
+This release fixes the 15 findings in the read-only 1.116.0 review. Earlier keys, offsets,
+the hint, align and look are unchanged. `LiftoffLyrics-1.118.0.zip` replaces `LiftoffLyrics-1.117.0.zip`
+and `RELEASE-FILES.txt` still lists 30 entries.
+
+- **Numbers and offsets:** the media watcher writes dotted numbers on every Windows display
+  language. A saved per-recording offset now applies when the player reports the length
+  after the song starts. A nudge stops at +/-600.0 s and shows `offset must be between -600.0 and 600.0 s`.
+- **Online lookup:** a request dropped by a full fetch queue is not marked asked and is
+  retried after 2 s. A fresh lookup during a full queue shows `lyric lookup is busy; try again shortly`. Online title matching refuses `Hello` for `Hello Goodbye`; label
+  extras such as `Official Video` and `From the Movie X` still match.
+- **Files and words:** `[offset:NaN]` / overflow LRC values and non-finite now-playing values
+  are ignored. A partly bad `LyricOffsets.txt` or `Songs.txt` keeps its good lines on disk.
+  A late audio length re-checks an automatic lyric choice, but not a manual one. A
+  wrong-length manual file clears the old words.
+- **App and logs:** a backward clock step resumes the control poll. Old app command files
+  from an earlier session are ignored. Logs and status numbers stay dotted under a
+  comma-decimal Windows language. `INSTALL.bat` ends by mentioning `Verify.bat`.
+
+## Publish readiness and small fixes (1.117.0)
+
+This release is the publish-readiness pass plus small fixes. Per-recording offsets and the
+quiet length hint from 1.116.0 are unchanged: `Length differs; align if line one is off.`
+
+The release zip has 30 entries and only player files (`RELEASE-FILES.txt` lists them). The
+player guides start with `README.md` Quick start. The app and F2 buttons read
+`Save offset for this recording`, the aligned status reads `saved for this recording`, and
+a failed offset save during a nudge or reset shows `could not save the offset`.
+
+`UNINSTALL.bat` reports a FAIL and exits 1 if PowerShell fails. With no backup folder it
+explains how to remove a manual copy by hand. `INSTALL.bat` ends with the player next
+step: start the game, play a song, and open the desktop control app.
+
+## Recording offsets and length hint (1.116.0)
+
+Offsets are saved per audio recording, and the companion app gives one quiet hint when
+the audio and lyric file lengths differ. No approved look, grouping, placement or
+word timing rules changed.
+
+- **Per-recording offsets:** `LyricOffsets.txt` lines use the cleaned artist and title plus the audio length rounded to a 5 s bucket, for example `artist|title|240`. The album version and a long-intro video of the same song keep separate offsets. Old song-only lines are still read as a fallback, so existing offsets keep working.
+- **Align and undo:** `F3` / `Align first line to now` works as before, one press or click at the first sung line. `Numpad 9` / `Reset to 0.0 s` clears the live offset and the saved offset for this recording plus the old song-only fallback; other recordings of the song keep theirs. Setting a recording back to 0.0 s also removes the old fallback.
+- **Length hint:** when the audio length and the timed lyric file length differ by more than 3 s, the companion app shows one quiet line under the timing status: `Length differs; align if line one is off.` It is hidden while an offset is active or saved for this recording. There is no in-game popup.
+- **Docs:** see `docs/EXTRA-BEGINNING-SYNC.md` for how align works, when it is needed and how to undo it.
+
+## Feel and robustness pass (1.115.0)
+
+- **Nudge labels:** the companion app and F2 window buttons now read `1.0 s earlier`, `0.1 s earlier`, `0.1 s later` and `1.0 s later`; the seconds stay and the plain word says which way the words move.
+- **F2 timing:** the F2 timing section shows one short `Timing:` line: `word timing`, `line timing` or `-` when no lyric line is active. It matches the app.
+- **F3 and the menu:** `F3` stays the align key (the only live F3 binding). The settings menu has no align entry because the key, the F2 button and the app button are enough.
+- **HUD movement:** a landed HUD word moved by a late gap word slides to its new slot instead of snapping. A gap word that has not appeared yet does not dock early.
+- **Song changes:** Next, Previous, Next playlist and the next-song key clear old words while the new local file loads. A missed or failed lookup is retried when that song is played again in the same session.
+
+## Extra-beginning sync (1.114.0)
+
+Songs whose audio has an extra beginning (a long instrumental intro, a spoken intro, a
+video intro before the music) can be lined up with one press. The mod does not guess or
+detect an intro: you tell it the exact moment yourself.
+
+**How to use:** while the first sung lyric line is starting, press `F3` once (default;
+change it under `9 - Keys`, `Align first line to now`), or click `Align first line to now`
+in the companion app or the F2 control window. The mod sets `offset = current playback position -
+first line start`, saves it for that recording in `LyricOffsets.txt`, and line one
+starts right then. On the next play the saved offset is restored automatically.
+
+**When it is needed:** only when the played audio starts earlier than the lyric file
+expects (music video skit, long intro, extra silence). It works with word timing and
+line timing, with a media player position or the mod's own clock.
+
+**No guessing:** the action refuses with a plain message when there is no song, no timed
+lyric, no playback time, the song is paused, or the needed offset is over 600 s. Plain
+untimed `.txt` lyrics are refused. Pressing it again at the right moment recalibrates it.
+
+### How to undo
+
+Press `Numpad 9`, or click `Reset to 0.0 s` in the companion app or the F2 window. That
+clears both the live and saved offset for the current song. You can also remove the
+song's line from `LyricOffsets.txt` while the game is closed. Full details are in
+[docs/EXTRA-BEGINNING-SYNC.md](EXTRA-BEGINNING-SYNC.md).
+
+## Word replacement and fresh-install bug pass (1.113.0)
+
+- An old wall word more than 3 words ago is replaced by the next phrase only when its own box is a good fit for that phrase and beats the best free spot. Docked/HUD words, fading words and the word being sung now are never replaced. The old word fades out as the new word fades in at the same place and size; other words stay still.
+- UTF-16 `.lrc` files load; timeout/offline lookups retry on the next play instead of caching a 24-hour miss; bad SRT/VTT times are rejected; broken Unicode song names no longer throw; bad `CurveFlatness` values fall back to the default.
+- Offline checks: `4118 checks, 0 failed.` The installer prints `PASS Source files`, `PASS Install files`, `PASS Verify` and `PASS Done`.
+
+## Duplicate HUD words and occlusion docking (1.112.0)
+
+- A placed chorus phrase no longer leaves the old front page for normal placement in the same frame, so it cannot place a second copy of the same words or skip the next words. Whole-word placement reserves the words of its own page.
+- A word that is clear at first is checked for occlusion again on its own 0.15 s timer, so checks are spread over frames. More than 35% hidden docks it to the HUD. Once docked it stays docked and never flickers back to the wall.
+- Offline checks: `4079 checks, 0 failed.` The installer prints `PASS Source files`, `PASS Install files`, `PASS Verify` and `PASS Done`.
+
+## Full words on the HUD and live highlight (1.111.0)
+
+- A multi-word phrase that docks while it is still being written now finishes its full base text before it docks. The HUD gap shows every word, so `Never a frown with golden brown` keeps `with` on the HUD.
+- A late gap word placed between two HUD words takes its lyric place; later HUD words move right to keep reading order.
+- A docked HUD piece keeps its bright current-word layer in step with the song clock after it docks.
+- Offline checks: `4075 checks, 0 failed.` The installer prints `PASS Source files`, `PASS Install files`, `PASS Verify` and `PASS Done`.
+
+## Companion app timing label (1.110.0)
+
+- The status area shows a bold `Timing:` label beside `Lyric line:`. `Timing: word timing` means the current line has exact per-word start times. `Timing: line timing` means the line uses line timing with the old character-share word timing. `Timing: -` means no lyric line is active or the status came from an older mod.
+- The mod sends the optional `timing_mode` status key with every status update. Protocol 1 and all older keys are unchanged; an old app ignores the new key, and an old status file reads with no timing label.
+- Offline checks: `4071 checks, 0 failed.` The installer prints `PASS Source files`, `PASS Install files`, `PASS Verify` and `PASS Done`.
+
+## HUD flight, left column and exact word timing (1.109.0)
+
+- **HUD flight:** a behind-camera or very close word starts its slide at the matching left or right screen edge at HUD size, and docked words skip the near-plane comfort guard and overlap guard while they fly, so the word stays visible and flies in.
+- **Column:** HUD words wrap at the centre line (`CentreLeftRightX = 0.50`), so they stay in the centre-left column; a very long single word can use the full safe row width.
+- **Earlier words:** docking a hidden word also docks every earlier live word of its line, in lyric order; later words stay on the wall.
+- **Word timing:** enhanced LRC `<mm:ss.xx>` word tags give exact per-word times. A synced hit gets one lrcmux `/get?format=json` request to add word timing; lines without exact word times, and plain lyrics, keep the old character-share timing.
+- **Odd titles:** `Artist - Song` inside a channel-name title is also searched as its own artist/title pair. Miss files now carry `[ll-lookup:4]`; older misses are asked once more.
+- Offline checks: `4069 checks, 0 failed.` The installer prints `PASS Source files`, `PASS Install files`, `PASS Verify` and `PASS Done`.
+
+## Installer package fix (1.108.1)
+
+- `LiftoffLyrics-1.108.1.zip` adds `READY_TO_TEST.md` at the zip root. `INSTALL.bat` and `Install.ps1` need this file and stop before changing files if it is missing. The 1.108.0 zip was missing it.
+- No plugin behavior changed from 1.108.0. The zip has 43 entries: the 42 files from 1.108.0 plus `READY_TO_TEST.md`, with `INSTALL_1.108.1.md` in place of `INSTALL_1.108.0.md`.
+- Offline checks: `4051 checks, 0 failed.` The installer prints `PASS Source files`, `PASS Install files`, `PASS Verify` and `PASS Done`.
+
+## Smooth HUD dock and more lyric sources (1.108.0)
+
+The HUD dock now slides smoothly to centre-left again, and lyric lookup searches harder across free sources.
+
+- **HUD dock:** the live docked word keeps its current brightness and slides and scales from its wall spot to the HUD slot over 0.30 s. It does not jump to the slot, fade in from zero, or leave a second fading wall copy.
+- **HUD place:** the first docked word sits at the centre-left point `(0.26, 0.5)`, not the top-left corner. Later words flow right and down, and earlier words keep their place.
+- **Search harder:** after the documented LRCLIB title and artist searches, the lookup tries LRCLIB keyword `q=` searches for swapped or differently spelled artist/title records, then lrcmux.dev (Deezer, KuGou and YouTube Music) and then lyrics.ovh plain lyrics. A broken reply from one source moves to the next source; a timeout or offline error stops the search. Only cleaned title forms and artist are sent, with no account, machine name or listening history.
+- **Plain lyrics:** cached plain lyrics from lyrics.ovh or LRCLIB now show line by line at the plain-text line time.
+- **Saved misses:** a miss from 1.107.0 or older is asked again once. A new miss lasts 24 hours.
+- **Offline checks:** `LyricFindCheck` has 26 checks and writes `testout/lyric-find.txt`; `HudLineCheck` and `LookAroundCheck` cover the centre-left point and smooth slide. The suite prints `4051 checks, 0 failed.`
+
+## Better lyric search (1.107.0)
+
+The online lookup now tries short fallback searches for odd song titles and missing artist names.
+
+- **Search forms:** the full cleaned title with the artist, the title without a trailing bracket note such as `(Breaking Bad)`, the title without a trailing `- ...` part, and the same title forms with no artist. Up to six documented LRCLIB searches are tried in order; the first match wins. A timeout, offline error or broken reply stops at once. No `q=` free-text search, duration, account or machine name is sent.
+- **Example:** `Badfinger - Baby Blue (Breaking Bad)` now finds `Baby Blue` by Badfinger.
+- **Saved misses:** a miss from 1.106.0 or older is asked again once. A new miss lasts 24 hours.
+- **Music videos:** a video with a long intro or silence at the start still needs a per-song offset. Use `Numpad 7`/`Numpad 8` or the control app, then save the offset in `LyricOffsets.txt`.
+- **Offline checks:** `LyricFindCheck` has 18 checks and writes `testout/lyric-find.txt`. The suite prints `4044 checks, 0 failed.`
+
+## Focused bug pass (1.106.0)
+
+A focused low-risk pass over the 1.105.0 plugin code found and fixed six concrete defects. No new features.
+
+- **Fixes:** `(Verse 2)` and `(Chorus 2)` are markers, not lyric words; an unclosed `<`, `{` or `[` no longer hides real words after it; a bad or missing local lyric file logs one warning, not two; a failed offset save shows an error instead of saying saved; a stopped player at the end of a song stays ended instead of starting the same song again; and a paused local song yields only to an external player that is playing.
+- **Offline checks:** new `BugPassCheck` has 7 checks. Six fail on 1.105.0 and pass after the fixes; the replay guard passes before and after.
+- **Checks:** the offline suite prints `4026 checks, 0 failed.` The control app self-check prints `22 checks, 0 failed.` Plugin build: 0 warnings, 0 errors; app build: 0 warnings, 0 errors; SourceCheck builds with the existing MSB3245 reference warning.
+- **Release:** `LiftoffLyrics-1.106.0.zip` has the same 42 entries as 1.105.0, with the updated docs and `INSTALL_1.106.0.md` in place of `INSTALL_1.105.0.md`; the DLL, app and SourceCheck in the zip are byte equal to the builds.
+- **Windows checks:** run `Verify.bat`, `LiftoffLyricsControl.exe --selftest` and the offline suite. First in game: a timed `(Verse 2)` marker must not show; `♪ <3 you` must show `3 you`; a bad lyric file must log one warning; a failed offset save must show an error; a stopped song must stay ended; and a paused local song must not be cleared by a stopped external player.
+
+## Windows test sheet (1.105.0)
+
+No plugin code changes in this release. `docs\TESTING.md` is updated for 1.105.0 (plugin code matches 1.104.0). It keeps the existing 13 sections and adds section 14 for non-word lines: markers such as `♪`, `[Instrumental]` and `(x2)` must not show, and a marker must not cut the previous line short. The sheet states the expected offline result `4019 checks, 0 failed.` Run it once against `LiftoffLyrics-1.105.0.zip`.
+
+- **Docs sweep:** README, CHANGELOG, this page, `docs/TROUBLESHOOTING.md` and `INSTALL_1.105.0.md` were checked for version strings, offline check count, zip name, the six plugin files and the control app self-check count. Current labels and counts match 1.105.0.
+- **Checks:** the offline suite prints `4019 checks, 0 failed.` The control app self-check prints `22 checks, 0 failed.` Plugin build: 0 warnings, 0 errors; app build: 0 warnings, 0 errors; SourceCheck builds with the existing MSB3245 reference warning.
+
+## Non-word lines (1.104.0)
+
+Lyric lines that are not words are now skipped at load time. They never become 3D words, phrases, HUD slots or lyric pages.
+
+- **Audit:** lines with only `♪`, `♫`, `...`, dashes, lone punctuation or `(x2)` were kept as lyric lines. In LRC, a marker line between sung lines cut the previous line's cue short. Timed empty/tag-only lines and `[Instrumental]` or `[Chorus]` alone were already dropped.
+- **Rule:** `LyricLineFilter` needs at least one letter or digit. Bracketed labels and parenthesised labels or repeat counts such as `(Instrumental)`, `(x2)`, `(2x)` and `(×4)` are not words. `(oh yeah)` still shows. The LRC, SRT, VTT and plain text parsers drop non-word lines before timing, and `Finish` applies the same rule.
+- **Gap:** a dropped time stays in the gap. The previous line ends at the next real line, not at the marker, and the next line keeps its start time. In plain text, a marker does not take a time slot.
+- **Mixed lines:** `[Chorus] sing it now` keeps `sing it now`; `sing the chorus` stays; `♪ Hello ♪` still shows `Hello`.
+- **Offline checks:** new `NonWordLinesCheck` writes `testout/non-word-lines.txt` with 24 cases PASS. It covers every marker, mixed real words, gap folding, SRT, VTT, plain text and a guard that no marker reaches words, HUD or phrases.
+- **Checks:** the offline suite prints `4019 checks, 0 failed.` The control app self-check prints `22 checks, 0 failed.` Plugin build: 0 warnings, 0 errors; app build: 0 warnings, 0 errors; SourceCheck builds with the existing MSB3245 reference warning.
+
+## Windows test sheet (1.103.0)
+
+No plugin code changes in this release. `docs\TESTING.md` is one short ordered Windows test
+sheet for everything that changed since 1.101.0, from song match and multi-source priority
+through placement, HUD wrap, clock drift, fault recovery, the F10 report, `--selftest` and
+`Verify.bat`. Every item gives the setup, what to look for and the pass condition, names the
+matching `testout\...` report, and says whether it still needs a real look in the game.
+Run it once against `LiftoffLyrics-1.103.0.zip`.
+
+## Fault isolation (1.102.0)
+- Each independent subsystem runs in its own `FaultIsolation` guarded call. A throw logs one warning with the subsystem name, the same subsystem and error are suppressed for 10 s, the other parts keep running and the failed part retries on the next frame or poll. It is never turned off.
+- `LyricRuntime` guards every frame step, `OnGUI`, the camera hook and `Update`. `MediaSource` guards the direct media reader, the `nowplaying.txt` watcher and the window-title fallback in their own calls. Offset reads/writes and reload are guarded, and `NudgeFile.ReloadIfChanged()` picks up a fixed file while the game runs.
+- A bad/empty lyric file is skipped and retried every 2 s; a missing `lyrics` folder is handled and picked up when created; a fixed file recovers without a game restart. An empty `LyricOffsets.txt` gives 0.0 s defaults and a fixed file reloads and applies.
+- Offline `FaultIsolationCheck` injects a fault into each subsystem in turn, proves neighbours continue and recovery next cycle, checks the warning name and rate limit, checks the bad lyric, missing folder, empty offset and watcher recovery, and writes `testout/fault-isolation.txt`. The suite prints `3993 checks, 0 failed.`
+
+## Complete F10 diagnostics report (1.101.0)
+
+- Press F10 to run the placement self-test and write `logs\report.txt`. Press Numpad Enter to copy it again from the open self-test screen, or use `Show report` / `Open report` in the control app `Debug` tab.
+- The report has short plain lines for: plugin version, time, Platform, VR, Music source, Music state (playing, paused or stopped), Song, Lyric file, Lyric match (chosen file and match reason), Per-song offset (applied and saved), Line (number and index), Cue time, Live phrases, Word counts (wall, air and HUD), Last error, Recent errors and warnings, Last log lines, and the rule lines with their summary.
+- The report shows only the chosen lyric file name, not its full path. It has no secrets, no full file lists and no whole lyric files. It keeps at most the last 20 log lines.
+- Offline `DiagnosticsReportCheck` builds a report from sample state, checks every field, and writes `testout/diagnostics-report.txt`. The suite prints `3931 checks, 0 failed.`
+- On Windows: press F10 while a song plays, then open `logs\report.txt`. Check the fields. Pause and stop the music and press F10 again to check the state changes. Nudge the offset, press Save, and press F10 to check the per-song offset line.
+
+## Several music sources at once (1.100.0)
+
+- Priority order: **actively playing > paused > stopped**. The source that holds the audio wins. When two sources have the same state, a real song title beats an advert or site placeholder, then the source already showing the current song wins, then the last source used. The winner stays until its state changes, so two different playing songs do not flap.
+- The direct Windows media session reader, `MediaWatcher.ps1`, the session picker and `MediaPick` all use this order. `nowplaying.txt` now has `state=playing`, `state=paused` or `state=stopped`; old files with `playing=0` read as paused.
+- A paused or stopped background tab, or an ad-only title, must not clear the words of the playing source.
+- Offline `SourcesMultiCheck` writes `testout/sources-multi.txt`: 7 cases PASS covering the priority order, A pauses and B starts, A stops while B plays, B starts the same song A had, two different playing songs with one stable winner, background paused/ad-only titles, and state round-trip. The suite prints `3917 checks, 0 failed.`
+
+## Lyric file formats (1.99.0)
+
+- Enhanced LRC word tags such as `<00:12.34>` are removed and the plain words are shown. Inline formatting, inline time tags and HTML entities are also cleaned before words reach the 3D signs or the HUD.
+- Several time tags on one line repeat that line at each time. The LRC `[offset:+500]` tag moves words 0.5 s later; a negative offset moves them earlier. Metadata tags `[ti:]`, `[ar:]`, `[al:]`, `[length:]` are read; unknown tags such as `[by:]`, `[re:]` and `[ve:]` are ignored.
+- Timed lines with no text are dropped. Text lines with no time are ignored in LRC, SRT and VTT.
+- SRT and VTT formatting tags such as `<i>`, `<b>`, `<font ...>` and `{\an8}` are removed. VTT header, settings, NOTE and STYLE blocks do not become words. Plain `.txt` formatting tags are also cleaned.
+- Offline `LyricFormatCheck` writes `testout/lyric-format.txt`: 12 cases PASS, including a raw-code guard over 11 parsed tracks checking words, phrases and HUD quads. The suite prints `3909 checks, 0 failed.`
+
+## Placement focus check (1.98.0)
+
+- Every local phrase spot stays within 15 m and 60 degrees of the view direction, uses the nearest valid spot to the view centre on a fresh scan, keeps the phrase centre within 1.5 m of eye level, puts three words on one surface in left-to-right order at one size, and never overlaps a live or fading phrase. An air panel is used only when no wall spot is valid.
+- The 10-minute simulated flight (600 s, 90 fps, 30 phrases) writes the table to `testout/placement-report.txt`: words, surface type (wall or air panel), distance at cue, angle from view centre, height from eye level, overlap and any violation. Result: 30 phrases (15 wall, 15 air panel), 0 overlap, 0 violations, PASS.
+- Fix: fresh wall spots outside the 1.5 m eye band are rejected in `WordPlacement.Evaluate` (`outside eye band`); air fallback skips slots outside the same band in `FallbackPlacement.NearPlayer`. Floor look-down spots and far rescue keep their own rules.
+- Offline `PlacementFocusCheck` checks the report and fixed rules: wall spots 2.0 m above or 1.8 m below the eye are rejected, an in-band wall spot stays valid, and an air panel stays inside the band when looking up or down 12 degrees. The suite prints `3896 checks, 0 failed.`
+
+## Song match
+
+- The mod matches the playing song to a lyric file in this order: exact artist and title, exact title, then the title contained in the track title. Case, spacing, punctuation, apostrophes, dashes and accents are ignored. Bracketed suffixes such as `(Official Video) [HD]` are removed.
+- An artist-only file is never a match. A longer different title is never matched wrongly: `Hello` does not match `Hello Goodbye`, and `Hello Goodbye` does not match `Hello`.
+- If two files match equally well, the mod prefers `.lrc`, then `.srt`, then `.vtt`, then `.txt`, then the first file name in fixed case-insensitive order. The log says which file was chosen and why, including the tie count and runner-up. The F10 diagnostics report keeps the log lines.
+- The offline `SongMatchCheck` covers exact, extra suffix, case and punctuation, apostrophes, dashes, substring danger, equal ties, non-ASCII titles and the match log. Report in `testout/song-match.txt`.
+
+## End of song and stopping music
+
+- The last line holds for its whole cue span, then fades out normally. No HUD word, ghost, spot, pending line or queue entry stays behind.
+- If the track ends before the last line finishes, the song clock finishes the hold and fades out. Pause during the last line still freezes the words.
+- A closed player or empty title holds briefly (1.5 s), then fades and clears. A short advert or title blip still keeps the current song.
+- A paused restart from 0:00, a seamless loop and a repeat after the song ended all start clean at 0:00 with no old words or queue.
+- The offline `SongEndCheck` covers last line hold and fade, stop during last line, lyrics shorter than track (instrumental outro), and immediate repeat of the same song. All active counts return to zero. Report in `testout/song-end.txt`.
+
+## Steady frame cost
+
+- Per-frame hot paths reuse their buffers, lists and cached layout results. Phrase text is built only when the words change, and history lists are capped.
+- The offline `HourSoakCheck` runs 30 songs (990 phrases, 59.8 min, 322950 frames at 90 fps) and writes `testout/hour-soak.txt`: managed allocation delta after warmup, allocation split, final list sizes, worst frame time and counts back to zero. Report result: PASS; allocation delta 58.17 MiB; all active counts 0.
+
+## HUD line wrap and look-around dock
+
+- The first docked word sits at the centre-left HUD point `(0.26, 0.5)`. Later docked words and gap-fill words flow left to right and row by row inside a safe view margin. A word that does not fit starts the next row at the same left edge. Rows go down with a gap and do not overlap.
+- Only a single word wider than one row shrinks; it takes its own row. Normal words keep the same HUD cap size.
+- A docked word keeps its current brightness and slides and scales smoothly from its wall spot to the HUD slot over 0.30 s. There is no separate fading wall copy and no pop-in from zero.
+- A docked word stays latched in the same HUD slot and pose until the phrase is done. Looking back at the wall does not move it back or make it flicker. It stays upright, faces the camera and sits at the same 2.0 m distance.
+- The offline `HudLineCheck` covers the centre-left point, typical lines, 40 words, a 28-letter word, a narrow view and stable placement. Report in `testout/hud-line.txt`.
+- The offline `LookAroundCheck` covers a simulated player turning away and back: a smooth slide with no ghost or pop-in, one latched dock, fixed HUD slot and pose, no early retire, no duplicate words and counts back to zero. Report in `testout/look-around.txt`.
+
+## Lyric clock under pause, seek and restart
+
+- Pause freezes the current line and its fades. Resume continues from the same player position and line.
+- A real seek back inside a line cuts at once when it is more than 0.75 s behind the clock. Coarse reports that step back less than that only glide, so the words do not jump.
+- A paused seek over 0.25 s moves the words at once, even inside the same line.
+- A seek back before the first line clears the line and queue until the first cue.
+- A seek forward past lines clears old words and picks the due line at once. Skipped lines more than 1.5 s late are dropped, not replayed.
+- Restart from 0:00 clears every placed phrase and queues the first line once, with no duplicate.
+- A track change clears old words and loads the new song's own saved offset and `[offset:]` header once.
+- The saved per-song offset and the LRC `[offset:]` header stay applied once after pause, resume, seek, restart and track change. `StartNow` does not change the saved offset.
+
+## Bad or missing files
+
+- A missing, empty, corrupt, wrong-encoding or read-only file never crashes the
+  mod or the control app. The mod uses a good default, says it is a default in
+  one plain line in the error area or log, and keeps working.
+- A corrupt or empty file is copied to `<name>.bad-<time>` before a fresh file
+  is written. A read-only file is left in place and the mod says why.
+- Files covered: `BepInEx\config\com.freebuff.liftofflyrics.cfg`, `LyricOffsets.txt`,
+  `Songs.txt`, `control\status.txt`, `control\commands\*.cmd`, `lyrics`,
+  `Music`, and the logs and reports.
+- The control app shows a clear status for a missing, empty, corrupt, read-only
+  or old `status.txt`. An old or invalid `.cmd` file is ignored, backed up,
+  logged once and removed after 10 s.
+
+## Keys in the game
+
+These are the default keys. You can change them in
+`BepInEx\config\com.freebuff.liftofflyrics.cfg` in section `9 - Keys`.
+
+| Key | What it does |
+| --- | --- |
+| `F1` | Tap sync. The first press turns it on. Press it on the beat of a line to move the words. Ctrl with F1 forgets the tap shift for this song. |
+| `F2` | Open or close the in-game control window. Esc also closes it. |
+| `F3` | Align the first sung line to now and save the offset for this recording. Press once when the first line starts after an extra intro. Numpad 9 undoes it. |
+| `F6` | Keep the LED word style. LED is the only style. Shift with F6 moves to the next line colour. |
+| `F7` | Write the report files now. Numpad Enter does the same when the self-test screen is closed. |
+| `F8` | Open the song picker. |
+| `F9` | Show or hide the placement debug overlay. It starts off. |
+| `F10` | Open the placement self-test screen. Press F10 or Esc to close it. Press Numpad Enter or Enter to save `logs\selftest-<time>.txt`. |
+| `Numpad 0` | Open or close the settings menu. |
+| `Numpad 1` | Turn words on the level on or off. |
+| `Numpad 2` | Remove old on-screen HUD text. The words stay on the level; there is no on-screen overlay. |
+| `Numpad 3` | Turn gate words on or off. |
+| `Numpad 4` | Keep the LED word style. LED is the only style. Shift with Numpad 4 moves to the next line colour. |
+| `Numpad 5` | Show or hide the corner panel with the current state and errors. |
+| `Numpad 6` | Go to the next lyric set or file. Hold it for 0.7 s, or press it twice within 0.8 s, to look up fresh lyrics online for this song. |
+| `Numpad 7` | Move the words 100 ms earlier. |
+| `Numpad 8` | Move the words 100 ms later. |
+| `Numpad 9` | Forget the timing for this recording: clears the live and saved offset and the old song-only fallback. Other recordings of the song keep theirs. |
+| `Numpad +` | This song starts now: move the whole song so line one starts now. |
+| `Numpad -` | Play or pause the local song. With no song file, start the words at 0:00. |
+| `Numpad /` | Go to the next size: Small, Medium, Large. |
+| `Numpad *` | Change the flat test view: walls, gates, off. For the monitor only; it switches off in VR. |
+| `Numpad .` | Run the 12 second demo proof and write `liftofflyrics-proof.txt`. |
+| `Numpad =` | Turn all words off, then on again, while the cost meter keeps counting. |
+| `Numpad Enter` | Write the report files now. On the self-test screen, save the self-test file and update `logs\report.txt`. |
+| `Enter` | In a list or screen, choose the selected item. On the self-test screen, save the self-test file. |
+| `Esc` | Close the open screen, menu or window. |
+| `Backspace` | Delete one letter in the song picker or Song Finder. |
+| `Tab` | In the song picker, sort by title, artist or length. |
+| `Up` | Move up the list in the song picker, or the result list in Song Finder. |
+| `Down` | Move down the list in the song picker, or the result list in Song Finder. |
+| `Page Up` | Move up one page in the song picker. |
+| `Page Down` | Move down one page in the song picker. |
+| `Shift` | With Numpad 4 or F6, move to the next line colour. |
+| `Ctrl` | With F1, forget the tap shift for this song. |
+
+Screen notes:
+
+- Settings menu: Numpad 7 and Numpad 8 move. Numpad + changes the value.
+  Numpad 9, Numpad 0 or Esc closes and saves.
+- Song picker: type to search. Up, Down, Numpad 7 or Numpad 8 scroll.
+  Page Up and Page Down move a page. Enter plays. Tab sorts.
+  Backspace deletes a letter. Esc closes.
+- Song Finder: Numpad 7 and Numpad 8 move. Enter searches or downloads.
+  Backspace or Esc goes back. Numpad 0 closes the menu.
+- Self-test screen: Numpad Enter or Enter saves. Esc closes.
+
+## Control app
+
+Double-click `BepInEx\plugins\LiftoffLyrics\LiftoffLyricsControl.exe` to open
+the desktop control app. It works with the game closed. The status area shows
+the game state, version, song, source, playback time, watcher, listening state,
+lyric line and last message.
+
+`Song` tab:
+
+- `Previous`, `Next`: go to the previous or next song.
+- `Play / Pause`: play or pause the song.
+- `Next playlist`: go to the next playlist.
+- `Start listening`, `Stop listening`: start or stop listening to the media session.
+- `1.0 s earlier`, `0.1 s earlier`, `0.1 s later`, `1.0 s later`: move the words earlier or later for this song.
+  The offset is negative for earlier and positive for later.
+- `Align first line to now`: while the first sung line is starting, press once to save the offset that makes line one start now. Use this for a song with an extra intro. The status line shows `Aligned first line to now; saved for this recording.` when the game sends it.
+- `Save offset for this recording`: save the offset for this audio length.
+- `Reset to 0.0 s`: reset the offset to zero for this recording (undo align too). Clears the saved offset for this recording and the old song-only fallback; other recordings of the song keep theirs.
+- `Next line colour`: use the next line colour.
+
+`Look` tab:
+
+- `Look quality` list: Low, Normal or High.
+- `Backing plate`, `Shadow and spill`: turn the glass backing plate or wall shadow on or off.
+- `Tube thickness`, `Glow strength`: change the LED look numbers.
+- `Small`, `Medium`, `Large`: set the word size preset.
+
+`Words & HUD` tab:
+
+- Number boxes: `Word height`, `Max visible words`, `Max search distance` and `Fade out`.
+- `HUD docking`: move words to the screen edge when they leave the view.
+- `Occlusion docking over 35% hidden`: move words to the screen edge when more than 35% is hidden.
+
+`Debug` tab:
+
+- `Diagnostic panel`, `Placement overlay`, `Ghost line`: turn these debug views on or off.
+- `Placement self-test`: run the F10 self-test from the app.
+- `Show report`: show `logs\report.txt` in the app.
+- `Open report`: open `logs\report.txt` in the default text app.

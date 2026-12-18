@@ -1,0 +1,28 @@
+{
+  "metadata": {
+    "identifier": "notes-only",
+    "title": "Notes Only",
+    "creator": "Maya Lane",
+    "mediatype": "texts"
+  },
+  "files": [
+    {
+      "name": "__ia_thumb.jpg",
+      "source": "original",
+      "format": "Item Tile",
+      "size": "1234"
+    },
+    {
+      "name": "notes.txt",
+      "source": "original",
+      "format": "Text",
+      "size": "88"
+    },
+    {
+      "name": "cover.png",
+      "source": "original",
+      "format": "PNG",
+      "size": "4096"
+    }
+  ]
+}

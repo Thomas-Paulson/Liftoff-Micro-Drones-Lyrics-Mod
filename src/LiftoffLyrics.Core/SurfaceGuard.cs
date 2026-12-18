@@ -1,0 +1,239 @@
+using System;
+using System.Collections.Generic;
+
+namespace LiftoffLyrics.Core
+{
+    /// <summary>One placed word's world rectangle, used for word-to-word gaps.</summary>
+    public sealed class PlacedWordShape
+    {
+        public int ColliderId;
+        public Vec3 Centre;
+        public Vec3 Right;
+        public Vec3 Up;
+        public Vec3 Normal;
+        public double Width;
+        public double Height;
+        /// <summary>1.83.0: words in this piece; a 3-word phrase counts as 3 on its surface.</summary>
+        public int WordCount = 1;
+    }
+
+    /// <summary>
+    /// The cluttered-surface and close-face limits. A word keeps 0.25 m clear around it,
+    /// keeps 0.5 m from every other word, and is never placed closer than 1.5 m inside a
+    /// 40 degree cone around the view axis.
+    /// </summary>
+    public static class SurfaceGuard
+    {
+        public const double AroundWordGapMetres = 0.25;
+        public const double BetweenWordsGapMetres = 0.50;
+        public const double FaceDistanceMetres = 1.5;
+        public const double FaceAngleDegrees = 40.0;
+
+        private static readonly double CosFaceAngle = Math.Cos(FaceAngleDegrees * Math.PI / 180.0);
+
+        /// <summary>True when a surface point is closer than 1.5 m and inside 40 degrees of the view axis.</summary>
+        public static bool InFace(Vec3 eye, Vec3 forward, Vec3 point)
+        {
+            var to = point - eye;
+            var distance = to.Length;
+            if (distance >= FaceDistanceMetres - 1e-9)
+            {
+                return false;
+            }
+
+            if (distance <= 1e-9)
+            {
+                return true;
+            }
+
+            var f = Vec3.Normalize(forward);
+            if (f.SqrLength < 0.5)
+            {
+                return true;
+            }
+
+            var dot = Vec3.Dot(to * (1.0 / distance), f);
+            if (dot > 1.0) dot = 1.0;
+            if (dot < -1.0) dot = -1.0;
+            return dot >= CosFaceAngle - 1e-9;
+        }
+
+        /// <summary>True when the point is allowed: not too close inside the face cone.</summary>
+        public static bool FaceAllowed(Vec3 eye, Vec3 forward, Vec3 point)
+        {
+            return !InFace(eye, forward, point);
+        }
+
+        /// <summary>
+        /// Reading order: the next word of a line is never left of or above the start of
+        /// the previous row. The start of the previous row is <paramref name="previousRowStartX"/>.
+        /// </summary>
+        public static bool ReadingOrderAllowed(double previousRowStartX, int previousRow,
+            double nextStartX, int nextRow)
+        {
+            if (nextRow < previousRow)
+            {
+                return false;
+            }
+
+            return nextStartX >= previousRowStartX - 1e-6;
+        }
+
+        /// <summary>Shortest distance between two word rectangles in metres; 0 when they overlap.</summary>
+        public static double WordGap(PlacedWordShape a, PlacedWordShape b)
+        {
+            if (a == null || b == null)
+            {
+                return double.MaxValue;
+            }
+
+            var ar = Vec3.Normalize(a.Right);
+            var au = Vec3.Normalize(a.Up);
+            var br = Vec3.Normalize(b.Right);
+            var bu = Vec3.Normalize(b.Up);
+            var ac = Corners(a.Centre, ar, au, a.Width, a.Height);
+            var bc = Corners(b.Centre, br, bu, b.Width, b.Height);
+
+            var best = double.MaxValue;
+            for (var i = 0; i < 4; i++)
+            {
+                var d = PointToRectangle(bc[i], a.Centre, ar, au, a.Width, a.Height);
+                if (d < best) best = d;
+                d = PointToRectangle(ac[i], b.Centre, br, bu, b.Width, b.Height);
+                if (d < best) best = d;
+            }
+
+            for (var i = 0; i < 4; i++)
+            {
+                var a0 = ac[i];
+                var a1 = ac[(i + 1) % 4];
+                for (var j = 0; j < 4; j++)
+                {
+                    var b0 = bc[j];
+                    var b1 = bc[(j + 1) % 4];
+                    var d = SegmentGap(a0, a1, b0, b1);
+                    if (d < best) best = d;
+                }
+            }
+
+            return best < 0.0 ? 0.0 : best;
+        }
+
+        /// <summary>True when the two words are separate and keep the required gap (default 0.5 m).</summary>
+        public static bool WordsClear(PlacedWordShape a, PlacedWordShape b, double gap = BetweenWordsGapMetres)
+        {
+            return WordGap(a, b) >= Math.Max(0.0, gap) - 1e-6;
+        }
+
+        /// <summary>True when the word is at least <paramref name="gap"/> from every earlier word.</summary>
+        public static bool ClearOfWords(PlacedWordShape candidate, IList<PlacedWordShape> placed,
+            double gap = BetweenWordsGapMetres)
+        {
+            if (placed == null)
+            {
+                return true;
+            }
+
+            for (var i = 0; i < placed.Count; i++)
+            {
+                if (!WordsClear(candidate, placed[i], gap))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Gap from a word rectangle to a point in metres; 0 when the point is on the rectangle.</summary>
+        public static double PointToRectangle(Vec3 point, Vec3 centre, Vec3 right, Vec3 up,
+            double width, double height)
+        {
+            var r = right;
+            var u = up;
+            var local = point - centre;
+            var x = Vec3.Dot(local, r);
+            var y = Vec3.Dot(local, u);
+            var normal = Vec3.Normalize(Vec3.Cross(r, u));
+            var z = Vec3.Dot(local, normal);
+            var hx = Math.Max(0.0, width * 0.5);
+            var hy = Math.Max(0.0, height * 0.5);
+            var cx = x < -hx ? -hx : (x > hx ? hx : x);
+            var cy = y < -hy ? -hy : (y > hy ? hy : y);
+            var dx = x - cx;
+            var dy = y - cy;
+            return Math.Sqrt(dx * dx + dy * dy + z * z);
+        }
+
+        private static Vec3[] Corners(Vec3 centre, Vec3 right, Vec3 up, double width, double height)
+        {
+            var hx = Math.Max(0.0, width * 0.5);
+            var hy = Math.Max(0.0, height * 0.5);
+            return new[]
+            {
+                centre - right * hx - up * hy,
+                centre + right * hx - up * hy,
+                centre + right * hx + up * hy,
+                centre - right * hx + up * hy
+            };
+        }
+
+        private static double SegmentGap(Vec3 a0, Vec3 a1, Vec3 b0, Vec3 b1)
+        {
+            var u = a1 - a0;
+            var v = b1 - b0;
+            var w = a0 - b0;
+            var a = Vec3.Dot(u, u);
+            var b = Vec3.Dot(u, v);
+            var c = Vec3.Dot(v, v);
+            var d = Vec3.Dot(u, w);
+            var e = Vec3.Dot(v, w);
+            var denom = a * c - b * b;
+            double sc, tc;
+            if (a <= 1e-12 && c <= 1e-12)
+            {
+                return (a0 - b0).Length;
+            }
+
+            if (a <= 1e-12)
+            {
+                sc = 0.0;
+                tc = Clamp01(e / Math.Max(1e-12, c));
+            }
+            else if (c <= 1e-12)
+            {
+                tc = 0.0;
+                sc = Clamp01(-d / a);
+            }
+            else if (denom > 1e-12)
+            {
+                sc = Clamp01((b * e - c * d) / denom);
+                tc = (b * sc + e) / c;
+                if (tc < 0.0)
+                {
+                    tc = 0.0;
+                    sc = Clamp01(-d / a);
+                }
+                else if (tc > 1.0)
+                {
+                    tc = 1.0;
+                    sc = Clamp01((b - d) / a);
+                }
+            }
+            else
+            {
+                sc = 0.0;
+                tc = Clamp01(e / Math.Max(1e-12, c));
+            }
+
+            var p = a0 + u * sc;
+            var q = b0 + v * tc;
+            return (p - q).Length;
+        }
+
+        private static double Clamp01(double value)
+        {
+            return value < 0.0 ? 0.0 : (value > 1.0 ? 1.0 : value);
+        }
+    }
+}

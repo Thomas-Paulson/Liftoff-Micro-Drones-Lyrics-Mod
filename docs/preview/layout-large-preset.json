@@ -1,0 +1,25 @@
+{
+  "name": "large-preset",
+  "title": "The Large preset: a wall 13 m away",
+  "subtitle": "letters 0.86 m high at 10.0 m, search 0.8 to 14.0 m, up to 14 surfaces at once",
+  "footer": "Offline preview: layout, surface choice, angle and colour from the plugin code. Letters are a system font.",
+  "caption": "Drawn from the plugin's own numbers, not a game screenshot. Preset Large, words 0.86 m high.",
+  "view": { "width": 1920, "height": 1080, "hfovDeg": 90 },
+  "camera": { "pos": [0, 2.2, 0], "forward": [0, 0.035, 0.999] },
+  "surfaces": [
+    { "material": "brick", "tile": 2.4, "shade": 0.829, "fog": 0.057, "points": [[-6.296, 737.151], [1926.296, 737.151], [1900.872, 8.657], [19.128, 8.657]], "uv": [[-5.417, -2.083], [5.417, -2.083], [5.417, 2.083], [-5.417, 2.083]] },
+    { "material": "billboard", "tile": 6, "shade": 0.829, "fog": 0.011, "points": [[260.271, 810.5], [906.175, 810.5], [906.84, 467.14], [268.925, 467.14]], "uv": [[-0.5, -0.267], [0.5, -0.267], [0.5, 0.267], [-0.5, 0.267]] }
+  ],
+  "words": [
+    { "text": "turn", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[314.184, 749.254], [589.257, 749.254], [590.5, 656.371], [316.35, 656.371]] },
+    { "text": "it", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[627.819, 749.254], [721.652, 749.254], [722.451, 656.371], [628.933, 656.371]] },
+    { "text": "up", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[320.708, 856.845], [484.587, 856.845], [486.187, 763.24], [322.86, 763.24]] },
+    { "text": "we", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[523.298, 856.845], [711.694, 856.845], [712.529, 763.24], [524.768, 763.24]] },
+    { "text": "own", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[725.628, 594.123], [971.489, 594.123], [971.454, 511.539], [726.331, 511.539]] },
+    { "text": "the", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[1005.955, 594.123], [1194.372, 594.123], [1193.669, 511.539], [1005.817, 511.539]] },
+    { "text": "night", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[807.821, 689.71], [1112.179, 689.71], [1111.721, 606.553], [808.279, 606.553]] },
+    { "text": "and", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[749.447, 785.963], [966.941, 785.963], [966.92, 702.227], [750.083, 702.227]] },
+    { "text": "we", "kind": "word", "colour": "#f48137", "outline": 0.18, "alpha": 1, "quad": [[1001.648, 785.963], [1170.553, 785.963], [1169.917, 702.227], [1001.522, 702.227]] }
+  ],
+  "notes": ["Letter height from the distance, as the reference mod does it: 0.40 m to 1.80 m.", "Distance window and surface count: Large preset, read from Presets.cs.", "Far surfaces now carry bigger letters, so a fast pass reads words ahead of the drone.", "Far words stay about the same height on screen as near ones."]
+}

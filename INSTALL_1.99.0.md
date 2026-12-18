@@ -1,0 +1,761 @@
+# Liftoff Lyrics 1.99.0 - install and quick try
+
+Lyrics are 3D signs fixed in the world around the player, in time with the song.
+
+## Install (Windows)
+
+1. Install BepInEx 5.4 in the game folder.
+2. Unzip `LiftoffLyrics-1.99.0.zip` into a new folder.
+3. Close the game.
+4. Run `INSTALL.bat`, or copy the `BepInEx` folder from the zip into the game folder.
+   The plugin files go in `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
+5. Keep your existing `Music`, `lyrics`, `LyricOffsets.txt`, `logs` and `control`
+   folders. The installer makes a backup named `LiftoffLyrics-backup-<date>` first.
+6. Check these six files are together in `<game folder>\BepInEx\plugins\LiftoffLyrics\`:
+   `LiftoffLyrics.dll`, `LiftoffLyricsControl.exe`, `ArchivoBlack-Regular.ttf`,
+   `NeonGlyphs.txt`, `MediaWatcher.ps1` and `SourceCheck.exe`.
+7. Start the game. Words show with no key press.
+
+## Quick try
+
+- Play a song with lyrics. Look near the middle of the screen.
+- F2 opens the settings window; F10 writes the diagnostics report later if needed.
+- The control app `LiftoffLyricsControl.exe` can start or stop the helper, show
+  status (it shows `Game not running` when the game is closed), and run its
+  self-test when the game is not running.
+- Music sources: YouTube (Chrome), YouTube Music, Spotify and Local file.
+
+## Lyric file formats and clean words (1.99.0)
+
+Real downloaded LRC, SRT and VTT edge cases now show clean plain words. No raw tag, timestamp or formatting code reaches the 3D words or the HUD.
+
+- **Audit:** checked enhanced LRC word tags like `<00:12.34>` inside a line, several time tags on one line (`[00:10.00][01:20.00]Chorus`), the LRC `[offset:+500]` tag, metadata tags like `[ar:][ti:][al:][by:][length:]`, timed lines with no text, text lines with no time, and SRT/VTT formatting tags like `<i>`, `<b>`, `<font ...>` and `{\an8}`. Found that raw `{\an8}` and inline `[00:02.00]` tags reached LRC words, timed empty LRC lines were added before `Finish`, and plain `.txt` formatting tags reached words and HUD.
+- **Fix:** `LrcParser` skips a timed line when its cleaned text is empty. `SrtParser.StripTags` decodes HTML entities first and then removes `<...>`, `{...}` and `[...]` tags, so no raw tag, timestamp or formatting code can reach the 3D words or the HUD. LRC inline cleanup and plain `.txt` lines use the same sanitizer.
+- **Supported:** enhanced LRC shows plain words; several time tags repeat the line at each time; `[offset:+500]` moves words 0.5 s later and `[offset:-250]` moves them earlier; known metadata is read and unknown metadata is ignored. Timed lines with no text are dropped; text lines with no time are ignored in LRC, SRT and VTT. SRT/VTT formatting is removed, and VTT header, settings, NOTE and STYLE blocks do not become words.
+- **Offline checks:** new `LyricFormatCheck` writes `testout/lyric-format.txt`: 12 cases PASS, including enhanced LRC tags, several time tags, offset sign, metadata and unknown tags, timed empty lines, untimed text, LRC inline formatting, SRT formatting, SRT empty/untimed blocks, VTT header/settings/formatting, plain text formatting, and a raw-code guard over 11 parsed tracks checking line text, words, phrases and HUD quads.
+- **Checks:** the offline suite prints `3909 checks, 0 failed.` The control app self-check prints `22 checks, 0 failed.` Plugin build: 0 warnings, 0 errors; app build: 0 warnings, 0 errors. SourceCheck builds with the existing MSB3245 reference warning.
+
+## Test lyric file formats on Windows
+
+1. Install the zip with `INSTALL.bat` (or copy `BepInEx` to the game folder) and run `Verify.bat`. Every line must show PASS.
+2. Run `LiftoffLyricsControl.exe --selftest` in Command Prompt. It must print `22 checks, 0 failed.`
+3. Run the offline suite on Windows (`dotnet src\LiftoffLyrics.Tests\bin\Release\net8.0\LiftoffLyrics.Tests.dll` from the repo) and open `testout\lyric-format.txt`. Every case must show PASS, `Cases failed: 0`, and `Result: PASS`.
+4. Play an LRC file with enhanced word tags such as `<00:12.34>`. The words must show plain text with no `<...>` or timestamps.
+5. Play an LRC file with several time tags on one line (`[00:10.00][01:20.00]Chorus`) and an `[offset:+500]` tag. The line must repeat at each time, and the positive offset must move the words 0.5 s later.
+6. Play an SRT or VTT file with `<i>`, `<b>`, `<font ...>` and `{\an8}`. The words must show plain text with no raw tags or formatting codes. A timed line with no text must not leave an empty phrase or HUD slot.
+7. Press F10 and send the diagnostics report and log if any raw tag, timestamp or formatting code appears.
+
+## Placement focus check and eye band (1.98.0)
+
+Every local phrase spot stays within 15 m and 60 degrees of the view direction, uses the nearest valid spot to the view centre on a fresh scan, keeps the phrase centre within 1.5 m of eye level, puts three words on one surface in left-to-right order at one size, and never overlaps a live or fading phrase. An air panel is used only when no wall spot is valid.
+
+- **Audit:** a new 10-minute simulated flight (600 s at 90 fps, 30 three-word phrases, live 3.4 s + fade 1.2 s, live and fading phrases block new spots) measured where every phrase landed. The first table in `testout/placement-report.txt` flagged 20 of 30 phrases, all for height: fresh wall spots were only scored for eye level, so phrases landed from +1.53 m to +2.13 m above or -1.65 m below the eye. Overlap was 0 and every phrase stayed within 15 m and 60 deg.
+- **Fix:** `WordPlacement.Evaluate` rejects a local wall spot whose phrase centre is more than 1.5 m above or below the eye (`outside eye band`). `FallbackPlacement.NearPlayer` skips air slots outside the same 1.5 m band, so an air panel also stays near eye level while looking up or down. Floor look-down spots and the far rescue path keep their own rules. No rule was loosened.
+- **Result:** final `testout/placement-report.txt` has 30 phrases (15 wall, 15 air panel), 0 overlap, 0 violations, Result PASS. Height is -1.35 m to +1.42 m; distance 7.36 m to 14.37 m; angle 0.0 to 33.2 deg.
+- **Offline checks:** new `PlacementFocusCheck` checks the simulated flight and report plus the fixed rules: wall spots 2.0 m above and 1.8 m below the eye are rejected, a wall spot inside 1.5 m stays valid, and an air panel stays within 1.5 m of eye level looking up and down 12 degrees. `PhraseSpacingCheck` checks far wall spots outside the band are rejected and the busy focus wall still wins over a clean farther wall inside the band.
+- **Checks:** the offline suite prints `3896 checks, 0 failed.` The control app self-check prints `22 checks, 0 failed.` Plugin build: 0 warnings, 0 errors; app build: 0 warnings, 0 errors. SourceCheck builds with the existing MSB3245 reference warning.
+
+## Test placement focus on Windows
+
+1. Install the zip with `INSTALL.bat` (or copy `BepInEx` to the game folder) and run `Verify.bat`. Every line must show PASS.
+2. Run `LiftoffLyricsControl.exe --selftest` in Command Prompt. It must print `22 checks, 0 failed.`
+3. Run the offline suite on Windows (`dotnet src\LiftoffLyrics.Tests\bin\Release\net8.0\LiftoffLyrics.Tests.dll` from the repo) and open `testout\placement-report.txt`. Check 30 phrases (wall 15, air panel 15), `Overlap with a live or fading phrase: 0`, `Phrases with violations: 0`, and `Result: PASS`. Report any `height` violation or `outside eye band` row.
+4. Play a full song in the game and watch every phrase: it must land within 15 m and 60 degrees of where you look, near the eye-level band (not high above or low below you), on one surface in left-to-right order at the same size, and it must not overlap an old phrase that is still visible or fading.
+5. Turn to an open side with no wall spot. The words must use an air panel only when no wall spot is valid, and the air panel must still stay near eye level.
+6. Press F10 and send the diagnostics report and log if any phrase is high, low, overlapping, split across surfaces or too far away.
+
+## Song match and messy browser titles (1.97.0)
+
+The mod now picks the right lyric file for browser and YouTube titles and never picks a random file.
+
+- **Audit:** `LyricLibrary.Match` took the first highest-scored file from folder scan order, so two equal files depended on scan order and no log line said why a file won. `NameMatch.Score` gave an artist-only file 35 points (`25 + 10 + 5`), above the threshold of 20, so a file for a different song by the same artist could be picked. `file.Contains(title)` let a short title match a longer different song title. Apostrophes became word breaks (`Don't` -> `don t`).
+- **Fix:** `NameMatch.Evaluate` uses a fixed order: exact artist and title, exact title, then title contained in track title. Case, spacing, punctuation, apostrophes, dashes and accents are ignored. Bracketed suffixes such as `(Official Video) [HD]` are removed. Artist-only files never match. A contained title matches only when the extra track words are labels or the artist name, so `Hello` and `Hello Goodbye` never match each other.
+- **Tie rule:** a higher rank wins, then `.lrc` > `.srt` > `.vtt` > `.txt`, then deterministic file name order (case-insensitive, then full path). `LyricLibrary.FindSong` reports the chosen file, match kind, score, tie count and runner-up. `LyricRuntime` logs `Lyrics: song match for '...' -> <file>: <reason>` with `SafeLogInfo`, so the line is in the BepInEx log and the F10 diagnostics report.
+- **New `SongMatchCheck`:** `testout/song-match.txt` covers exact names, extra suffix, case/punctuation/apostrophe/dash differences, a longer different title in both directions, artist-only refusal, two equally matching files in both creation orders, exact artist+title over title-only, `.lrc` over `.srt`, non-ASCII accented and Japanese titles, normalization, scoring and runtime log wiring. All cases PASS.
+- **Checks:** the offline suite prints `3883 checks, 0 failed.` The control app self-check prints `22 checks, 0 failed.` Plugin build: 0 warnings, 0 errors; app build: 0 warnings, 0 errors. SourceCheck builds with the existing MSB3245 reference warning.
+
+## Test song matching on Windows
+
+1. Play a YouTube or browser song with a messy title, for example `Artist - Title (Official Video) [HD]`. The words must load from the right lyric file in your `lyrics` folder.
+2. Play a song whose title is part of a longer title (for example `Hello` when your folder has `Hello Goodbye`, and the other way around). The mod must not pick the wrong file.
+3. Put two lyric files with the same song title in `lyrics` (for example `Journey - Dont Stop Believin.lrc` and `Journey - Don't Stop Believin.lrc`). Restart the song. The same file must win each time, and the log must show `Lyrics: song match for ...` with the file name, reason and tie detail.
+4. Press F10 to write the diagnostics report. Check that the report log includes the `Lyrics: song match` line and names the chosen file and why.
+5. Check non-ASCII titles, for example `Beyoncé - Déjà Vu`, still find their lyric file.
+
+## End of song and stopping music (1.96.0)
+
+The last line and the end of the track now clear cleanly.
+
+- **Audit:** the last line used the default 3.4 s line end, but its cue span can
+  reach 3.68 s, so the last phrase could fade early. A track that stops while the
+  last line is still being read raised `Pause` and froze the words forever. A
+  closed player or empty title also held the old words forever. A paused player
+  restarted at 0:00 on the same song returned `Resume` with the old line index
+  and queue. `FadeOut` left the old line, waiting line and pending gate entries
+  behind after the words were gone.
+- **Fix:** the last line holds through its whole cue span (`LineLife.ForLine`
+  uses `CueEnd` when it is later than `End`). The conductor tracks a track that
+  reached its end or its last line time (`TrackReachedEnd`), keeps the song clock
+  finishing the last line hold (`Finishing`), then raises `Ended` and clears the
+  song, line, queue and offset (`EndSong`). The runtime fades old words on the
+  game clock, clears the ghost line and hides Canvas words on `Ended`. A closed
+  player or empty title holds briefly (`HeldEndSeconds = 1.5 s`) then ends the
+  song; a short advert or blip still holds. A real pause during the last line
+  still freezes the words. Resuming the same song from 0:00, a seamless repeat
+  while playing, and the same song after `Ended` all start clean at 0:00 with no
+  old words or queue. `SurfacePainter.FadeOut` clears the current line, placed
+  line, seen line, pending line gate, name and page anchor.
+- **New `SongEndCheck`:** `testout/song-end.txt` records all four offline checks.
+  - Last line hold and fade: 18 / 18 phrases placed; last line start 26.000 s,
+    cue end 29.680 s, fade start 29.680 s, hide 30.880 s, last phrase cue
+    28.621 s placed 28.622 s; 3 live last-line phrases before the fade, 3 fading
+    at mid fade; cleared at 30.889 s; live 0, fading 0, taken 0, patches 0,
+    HUD boxes 0, HUD items 0, docked 0, timers 0; cached pool 4 of 16.
+  - Stop during the last line: stopped at 29.630 s, held 180 frames (2.0 s)
+    without change with 3 live phrases, 3 HUD items and 3 timers; fade mid 3;
+    cleared at 30.833 s; all active counts zero; cached pool 4 of 16.
+  - Lyrics shorter than track (instrumental outro): 12 / 12 phrases; last line
+    start 10.000 s, cue end and fade start 13.403 s, hide 14.603 s; cleared at
+    14.611 s and stayed zero through 30.0 s; all active counts zero; cached
+    pool 5 of 16.
+  - Immediate repeat of the same song: 15 / 15 phrases on each play; first
+    play cleared at 21.611 s; second play from 0:00 starts with all counts zero,
+    places every phrase on cue and clears at 21.611 s; cached pool 5 of 16.
+  - Conductor: pause during the last line holds at 11.00 s with 3 queued words;
+    stop just before the last line hold ends raises `Ended` after the hold with
+    song, title, key, line and queue all empty; paused restart and seamless loop
+    are `Seek` events on line 1 with a new queue; after `Ended` the same song is
+    `SongChanged` on line 1; a closed player holds briefly then raises `Ended`
+    with queue 0.
+- **Hour soak after the last-line change:** 30 songs, 990 phrases, 3588.3 s
+  (59.8 min), 322950 frames at 90 fps. Report in `testout/hour-soak.txt`:
+  allocation delta after warmup 58.17 MiB (`61000800` bytes), retained heap
+  delta `416` bytes, active list sizes at end all zero, cached pool 5 of 16,
+  30 / 30 songs clean. Result: PASS.
+- **Checks:** the offline suite prints `3866 checks, 0 failed.` The control app
+  self-check prints `22 checks, 0 failed.` Plugin build: 0 warnings, 0 errors;
+  app build: 0 warnings, 0 errors. SourceCheck builds with the existing MSB3245
+  reference warning.
+
+## Steady frame cost and hour soak (1.95.0)
+
+Frame cost and memory stay steady over hours of play.
+
+- **Audit:** word windows, HUD line layout, fade updates and placement search were
+  checked for per-frame allocations, string building, whole-phrase scans and
+  lists without a cap. Frame updates allocated `39840` bytes over the simulated
+  hour, but placement search allocated about 1 MB per phrase. `FontWordBuilder`
+  built a string cache key for every letter measured. `SurfaceSearch` and
+  `WordPlacement` made new candidates, shapes, pick-reason strings and temporary
+  lists for each scan. `HudLineLayout` made a new plan and row list every update.
+  `SurfacePainter` rebuilt the front phrase and ran grade checks too often.
+- **Fix:** typed `AdvanceKey` and a bounded 2048-entry advance cache;
+  reusable `WordQuery` measures, slots, curve lists and shape; reusable letter
+  score and candidate pools; reusable spots, valid list and scratch query with
+  static offset grids; shared pick-reason builder with fixed-point appends;
+  reusable `HudLinePlan` rows and quads; cached front phrase, scaled measures,
+  hit delegates, HUD plans and single-character text; static sort comparators;
+  reusable chorus list; gated grade updates; cached phrase text and word-queue
+  version; capped history lists (`LineGate.MaxPending = 256`,
+  `LyricConductor.MaxRememberedSongs = 256`, cached patch pool limit 16);
+  and no `ScaledWordMeasure` allocation in fallback placement.
+- **New `HourSoakCheck`:** a simulated 1-hour session of 30 songs (11 lines x
+  3 phrases each, 3588 s, 322920 frames at 90 fps) using the real placement,
+  fade, retire, HUD docking and gap-fill code. Report in
+  `testout/hour-soak.txt`: managed allocation delta after warmup 58.17 MiB
+  (`61000800` bytes), first and last 10-song blocks equal (`20333600` bytes
+  each), allocation split frame `39840`, placement `58360560`, setup/other
+  `2600400`, retained heap delta `416` bytes, active list sizes at end all zero,
+  cached patch pool 5 of 16, peak lists bounded, 30 / 30 songs clean, and worst
+  frame time recorded. Result: PASS.
+- **Checks:** the offline suite prints `3847 checks, 0 failed.` The control app
+  self-check prints `22 checks, 0 failed.` Plugin build: 0 warnings, 0 errors;
+  app build: 0 warnings, 0 errors. SourceCheck builds with the existing MSB3245
+  reference warning.
+
+## Look-around dock fade and latch (1.94.0)
+
+Hidden words now fade where they are, and docked words stay still when the
+player looks around.
+
+- **Audit:** `DockNow` moved and shrank the same wall patch into the HUD. The old
+wall word vanished from its spot instead of fading there, and the docked word
+did not fade in at the HUD. The docked branch and `HudOcclusionLatch` kept a
+docked word from going back to the wall, but `ReorderDocked` overwrote
+`HudSlot` on every update.
+- **Fade in place:** `CreateDockGhost` leaves a copy of the wall word at its old
+position, rotation and scale. It fades out there over the normal fade time
+(`FadeSeconds`, default 1.2 s) on the game clock. It retires only after its
+shown alpha reaches zero. The ghost is outside the HUD board, the cue ledger
+and the word window, so it cannot make a duplicate word or block a cue.
+- **HUD fade in:** the live patch moves straight to its fixed HUD slot with
+`DockProgress = 1`, starts at alpha 0 and fades in at the HUD. It stays docked
+until the phrase is done, then fades with its own line timing.
+- **Latch:** the docked branch runs before every view and occlusion test. A
+docked word stays latched until the phrase is done. Looking back at the wall or
+clearing the occlusion never sends it back to the wall or makes it flicker. More
+than 35% hidden uses the one-time `HudOcclusionLatch` and the same dock path.
+- **Fixed HUD pose:** `HudSlot`, `HudRow`, `HudViewportX`, `HudViewportY` and
+`HudCapShare` are set once. `HudPose` keeps the word at the same 2.0 m HUD
+distance, same size, upright and facing the camera while the player looks
+around. `ReorderDocked` no longer changes a placed slot.
+- **New checks:** `LookAroundCheck` simulates a 90 fps player turning away
+mid-phrase, looking back, turning away again and looking back while the phrase
+is docked. It checks fade in place, one latched dock, fixed HUD slot and pose,
+no early retire, no duplicate words and counts return to zero. Result: docked
+once at 0.50 s; wall ghost retired at 1.70 s after its 1.2 s fade; HUD word
+faded in and retired at 5.20 s; after counts surface 0, ghost 0, HUD 0. Report
+in `testout/look-around.txt`.
+- **Checks:** the offline suite prints `3831 checks, 0 failed.` The control app
+self-check prints `22 checks, 0 failed.` Plugin build: 0 warnings, 0 errors;
+app build: 0 warnings, 0 errors. SourceCheck builds with the existing MSB3245
+reference warning.
+
+## HUD line wrap and safe view margin (1.93.0)
+
+The HUD line stays inside the view and never overflows. Docked words and
+gap-fill words wrap inside a safe margin.
+
+- **Audit:** both the docked line and the gap-fill line used `HudPose`. Each
+docked phrase was one sign at 2.0 m, near the left of the view, with no row
+wrapping. A phrase wider than 42% of the view shrank as a whole block, so a
+long phrase became small instead of moving to a new row. The stack was
+re-centred from the current count every frame, so all docked words shifted
+when another word docked or retired. The left edge was clamped, but the right,
+top and bottom edges had no explicit safe margin check.
+- **Wrapping:** `HudLineLayout` wraps words left to right with `EdgeMarginX =
+0.04`, `EdgeMarginY = 0.06`, a word gap of 0.35 cap and a row gap of 0.30 cap.
+A word that does not fit starts the next row at the left. Rows run top to bottom
+with a gap, and no two rows overlap.
+- **Shrink rule:** only a single word wider than a whole row shrinks, and it
+takes its own row. Normal words keep the full 3% cap height. A 40-word line
+wraps without shrinking in 16:9 and uses more rows in a narrow 0.60 view. A
+28-letter word shrinks to fit one row and stays readable.
+- **Fixed docked words:** `PaintPatch` stores `HudPlaced`, `HudViewportX`,
+`HudViewportY` and `HudCapShare`. `AssignHudPlacement` appends the new word to
+the wrapped layout and earlier docked words stay where they are. Gap-fill words
+use the same path. All HUD words stay upright, face the camera at the same
+2.0 m distance, and sit inside the safe margin.
+- **New checks:** `HudLineCheck` covers a typical 9-word line, 40 words in
+16:9, 40 words in a narrow view, one 28-letter word, mixed normal and long
+words, stable earlier words when more dock, bounds with margin, row order, no
+overlap and painter wiring. The short report is in `testout/hud-line.txt`.
+- **Checks:** the offline suite prints `3813 checks, 0 failed.` The control app
+self-check prints `22 checks, 0 failed.` Plugin build: 0 warnings, 0 errors;
+app build: 0 warnings, 0 errors. SourceCheck builds with the existing MSB3245
+reference warning.
+
+## Long-song clock drift and sleep resume (1.92.0)
+
+The fallback clock is used for a browser title with no player position, or when
+the media session is stale. It now takes real frame seconds and never jumps by
+a sleep length.
+
+- **Real frame seconds:** the runtime takes `Time.unscaledDeltaTime` when it is
+  longer than `Time.deltaTime`, so a sleep or focus gap is seen even when Unity
+  clamps its own frame delta. A normal 90 fps frame is used as it is.
+- **Hitch clamp:** one frame moves song time by at most 0.1 s. A 0.5 s stall is
+  paid out in 0.1 s steps over the next few frames, with at most 1.0 s owed. A
+  big stall does not jump the lyrics far ahead and does not replay lines.
+- **Sleep or focus gap:** a frame gap of 2.0 s or more is thrown away. The clock
+  stays where it was, or resyncs to the player position on the next fresh media
+  report. It does not add 30 s or 5 min of sleep length, and it does not dump a
+  burst of old lines.
+- **Fades across a gap:** a word retires only after its shown fade alpha has
+  reached zero. On the return frame the gap is a hitch, so the fade holds; after
+  that it moves at most 0.05 alpha per frame instead of finishing at once.
+- **10 minute simulation at 90 fps:** steady frames keep 0.0000 s drift and the
+  clock ends at 600.00 s. With a 0.5 s stall every 30 s (19 hitches), the largest
+  single step is 0.1000 s, the largest lag is 0.4111 s, each hitch catches up
+  smoothly in 3 to 10 frames, and the clock ends on true time. Lines never
+  replay or skip.
+- **Sleep simulations:** 30 s and 5 minute gaps leave the fallback clock at the
+  old place, with no old line replay and no burst. A player that moved resyncs
+  once to the player position; a player at the same place resumes where it was.
+- **Long song check:** 8 minutes (480.8 s), 100 lines, 300 phrases at 90 fps.
+  All 300 phrases are placed once and within one frame of the cue (worst delay
+  0.0099 s). Live/fading, patches, taken, cached, HUD boxes and timers stay
+  bounded and return to zero. First quarter mean frame time 0.0132 ms, last
+  quarter mean 0.0157 ms: no timing slowdown. The short summary is in
+  `testout/long-song.txt`.
+- **New checks:** `LongClockCheck` covers steady drift, hitches, 30 s and 5 min
+  sleep gaps, player resync, fallback resume, fades and source wiring.
+  `LongSongCheck` covers the 8 minute, 300 phrase song and its report.
+- **Checks:** the offline suite prints `3789 checks, 0 failed.` The control app
+  self-check prints `22 checks, 0 failed.` Plugin build: 0 warnings, 0 errors;
+  app build: 0 warnings, 0 errors. SourceCheck builds with the existing MSB3245
+  reference warning.
+
+## Lyric clock under pause, seek and restart (1.92.0)
+
+The song clock follows the Windows media session position, the local song file
+position, or its own fallback clock. Pause, seek, restart and track change all
+act on the same clock and word queue.
+
+- **Pause and resume:** pause stops the clock at the player position. The
+  current line, its words and its fades stay exactly as they are; a half-written
+  word finishes first. Resume starts again from the player position and keeps
+  the same line.
+- **Seek back inside a line:** a real jump back more than 0.75 s cuts at once
+  to the new place, clears the old words and rebuilds the line queue. A coarse
+  player report that steps back by less (about 0.6 s in the log) only glides
+  the clock, so the words do not jump.
+- **Seek back before the first line:** the old line clears, no line is current,
+  and nothing is queued until the first cue.
+- **Seek forward past several lines:** the old words and queue clear, and the
+  due line is selected at once. The 1.5 s catch-up rule drops skipped lines
+  that are more than 1.5 s late instead of replaying them.
+- **Restart from the beginning:** every placed phrase, HUD word, ghost line and
+  Canvas word clears. Line 0 is queued once, and the first line is not
+  duplicated.
+- **Track change:** the new track clears the old words and queue, loads its own
+  saved offset and `[offset:]` header once, and starts at its own position.
+- **Offsets applied once:** the saved per-song offset and the LRC `[offset:]`
+  header stay applied once after pause, resume, seek, restart and track change.
+  StartNow no longer writes its temporary shift into `LyricOffsets.txt`.
+- **Stale player data:** a stale media session no longer sets a new song at an
+  extrapolated old position. The song starts at 0:00 on the fallback clock.
+- **New `ClockEdgeCheck` (59 checks):** pause and resume; seek back inside a
+  line while playing and while paused; seek back before the first line; seek
+  forward past several lines; the 1.5 s catch-up drop; restart with no
+  duplicate first line; track change with no old words; offset and `[offset:]`
+  header applied once; stale-session fallback clock; StartNow saved offset;
+  and source wiring.
+- **Checks:** the offline suite prints `3789 checks, 0 failed.` The control app
+  self-check prints `22 checks, 0 failed.` Plugin build: 0 warnings, 0 errors;
+  app build: 0 warnings, 0 errors. SourceCheck builds with the existing MSB3245
+  reference warning.
+
+## Bad or missing files (1.92.0)
+
+Every file the mod reads or writes is safe when it is missing, empty, corrupt,
+has the wrong encoding, has a huge number or is read-only.
+
+- **Safe default:** a missing, empty or bad file gives a good default. The mod
+  says it is a default in one plain line in the error area or log. It does not
+  throw or crash the plugin.
+- **Backup first:** a corrupt or empty file is not silently overwritten. The mod
+  copies it to `<name>.bad-<time>` and starts fresh, like the config backup.
+  A read-only file is left in place and the mod says why.
+- **Files covered:** `LiftoffLyrics.cfg` / BepInEx config, `LyricOffsets.txt`,
+  `Songs.txt`, `control\status.txt`, `control\commands\*.cmd`, the `lyrics`
+  folder and cache, the `Music` folder and playlists, and the logs and reports.
+- **Bad values:** an offset above 10.0 s is rejected and backed up. Bad status
+  numbers fall back to safe values. Broken characters and unknown presets in a
+  command are rejected. A partly bad offsets or songs file keeps its good
+  lines.
+- **Text encoding:** UTF-8 is normal and a UTF-8 BOM is accepted. Lyric files,
+  playlists and `Music` files with Latin-1 accents are read with a plain note.
+  UTF-16 and other wrong encodings are reported as corrupt, backed up and
+  replaced with a good default.
+- **Control app:** a missing, empty, corrupt, read-only or old `status.txt`
+  shows a clear status in the app. It does not crash. An old or invalid `.cmd`
+  file is ignored, backed up, logged once and removed after 10 s.
+- **Checks:** `ResilienceCheck` adds 58 offline checks for missing, empty,
+  garbage bytes, wrong encoding, huge offset, read-only, corrupt `status.txt`,
+  old `.cmd` file and the safe write and backup helpers.
+
+## Full-song soak (1.88.0)
+
+A whole song runs headless and checks for growth and leaks.
+
+- **Audit of a whole song:** 60 phrases of 3 words over 20 lines and 210.1 s
+  (3.5 min) at 90 fps. The player walks, turns and stands still. The run uses
+  the real surface search, phrase layout, line timing, word window, HUD docking
+  and HUD gap fill code.
+- **Leak fix:** after the last phrase retired, `SurfacePainter` could keep the
+  last `_taken` spots, `_boxes`, `_wordShapes`, `_hudItems`, `_hudChain`,
+  `_dockTargets` and `_lastPlacedPatch`. `Retire` now clears them when the last
+  patch retires, and `UpdateDock` clears the HUD lists when there is no current
+  line.
+- **New `SongSoakCheck` (18 checks):** 60 phrases placed, 0 skipped, 0
+  duplicates, 0 cue misses (worst placement delay 0.010 s), 0 appear misses
+  (worst appear delay 0.021 s). Max live at once 5 (peak live 3, peak fading
+  3), max taken spots 4, max painter patches 5, max cached objects 5 (cap 16),
+  max HUD boxes 3, max timers 5. After the song: live 0, fading 0, taken 0,
+  patches 0, HUD boxes 0, docked 0, timers 0; cached objects 5 (bounded pool).
+- **Report:** `testout/soak.txt` prints phrases placed, max live at once, and
+  counts before and after the song.
+- **Checks:** the offline suite prints `3789 checks, 0 failed.` The control app
+  self-check prints `22 checks, 0 failed.` Plugin build: 0 warnings, 0 errors;
+  app build: 0 warnings, 0 errors. SourceCheck builds with the existing MSB3245
+  reference warning.
+
+## Lyric file tolerances (1.87.0)
+
+Odd lyric files never break placement or the text fit.
+
+- **Audit of the .lrc parser and phrase builder:** a UTF-8 BOM at the start of a
+  `.txt` file made `LooksLikeLrc` fail, so a BOM LRC file with a `.txt` name was
+  read as plain text and its timestamps became text. A BOM plain text file also
+  kept the BOM on its first line. The `.lrc` parser already handled BOM, CRLF
+  and mixed line endings, curly punctuation, accents, long words, 12-word lines
+  and 1000-line files.
+- **Fix:** `LrcParser.LooksLikeLrc` and `PlainText.Parse` now strip a leading
+  BOM, so a BOM `.txt` file with LRC timestamps is sniffed as LRC and a BOM
+  plain text file starts with clean text. No timestamped line with text is
+  dropped.
+- **New `LyricToleranceCheck` (36 checks):** BOM `.lrc`, BOM `.txt` sniffing and
+  BOM plain text; CRLF, LF and CR mixed line endings; curly apostrophe, curly
+  quotes and dash; accented letters; a 40-character word on its own; a 12-word
+  line; and a 1000-line file. It also checks per-letter fit, line wrap left to
+  right, the 40-character word and a 3-long-word phrase on the air panel, view
+  fit and HUD width fit.
+- **Fit result:** the 40-character word fits by per-letter fit and gets a valid
+  air panel at 10.839 m of 10.839 m; the 3-long-word phrase fits the whole
+  phrase on the air panel at 10.839 m of 10.839 m; both fit the HUD width
+  limit; the 12-word line wraps left to right in 5 rows with no word past the
+  row edge.
+- **Checks:** the offline suite prints `3789 checks, 0 failed.` The control app
+  self-check prints `22 checks, 0 failed.` Plugin build: 0 warnings, 0 errors;
+  app build: 0 warnings, 0 errors. SourceCheck builds with the existing MSB3245
+  reference warning.
+
+## Retire safety (1.86.0)
+
+No live word is removed early. The air fallback no longer clears the oldest
+live word when the whole screen is full.
+
+- **Audit of 1.85.0:** when the whole screen was full, `TryPlaceFallbackWord`
+  called `RetireOldestForFallback` and removed the oldest live non-fading word
+  at once to make room for the air panel. That broke the rule that no word may
+  be removed before its own time and fade end. Other paths could also remove a
+  live word early: docked old-line words were retired at the next line start,
+  `DockNow` retired other docked words, `TrimDocked` retired the earliest
+  docked word while live, and `RetireSoon` could shorten a word's fade.
+- **New 1.86.0 rule:** no live word is removed before its own time and fade end.
+  The air fallback no longer retires a live word. If every in-view spot is busy, the
+  new phrase waits in the queue for the next free spot, or goes to the HUD
+  through the 35% occlusion rule, or uses the oldest word's spot only after that
+  word has fully faded and retired. `LineLife.CanRetire` is true only at or after
+  `HideAt`. `RetirePatchWhenDue`, `TrimDocked` and `RetireSoon` keep the word's
+  own `HideAt`; docked words fade out on their own timing.
+- **Kept rules:** phrases are 3 or 1 words on one surface row or one air panel.
+  Local placement from 1.81.0 keeps the 15 m / 60 deg limit. Phrase page movement (1.85.0)
+  keeps rows in the readable band 1.5 m around eye level,
+  ignores the anchor out of range or out of view, and starts a new column on
+  the same wall when the next row would fall below it. A close spot on the
+  same surface is still tried before the centre-first air panel. The lyric page
+  keeps the same left edge, cap size and row gap.
+  Words never move once placed. Words face the player and stay upright. Local
+  placement from 1.81.0 keeps the 15 m / 60 deg limit and picks the free spot
+  nearest the centre of the view when starting fresh. The 35% HUD rule and the
+  1.83.0 same-surface, cleaner-wall, fading phrase and freed spot reuse rules
+  stay the same. Phrase placement from 1.82.0 still puts one whole phrase on
+  one surface row or one air panel. Phrase spacing from 1.83.0 still keeps
+  the 0.5 m line gap clear of every live and fading phrase. Phrase page from
+  1.84.0 still keeps the same left edge, cap size and row gap while the lyric
+  page follows on. Phrase page movement from 1.85.0 still ignores the anchor
+  out of range or out of view, keeps rows in the readable band, and starts a
+  new column on the same wall when the next row would fall below it.
+
+## Checks and build
+
+- Offline suite: `3866 checks, 0 failed.` New 1.96.0 checks:
+  - `SongEndCheck`: last line hold and fade, stop during the last line, lyrics shorter than track (instrumental outro), and immediate repeat of the same song. Every case asserts all active counts return to zero and stays
+    zero; the report is written to `testout/song-end.txt`. Conductor checks
+    cover pause holding, a track ending before the last line hold ends, a
+    closed player, paused restart, seamless loop and the same song after
+    `Ended`.
+- Earlier 1.95.0 checks (`3847 checks, 0 failed.` at that release):
+  - `HourSoakCheck`: simulated 1-hour session of 30 songs, 990 phrases, 322920
+    frames at 90 fps. Checks allocation delta after warmup stays under the cap,
+    first and last 10-song blocks match, retained heap is small, worst frame
+    time and per-song timing limits, all active counts return to zero, cached
+    patch pool stays bounded, and the report is written to
+    `testout/hour-soak.txt`. Result: PASS with 58.17 MiB allocation delta.
+- Earlier 1.94.0 checks (`3831 checks, 0 failed.` at that release):
+  - `LookAroundCheck`: simulated 90 fps player turns away mid-phrase and looks
+    back. Checks wall fade in place, one latched dock, fixed HUD slot and pose,
+    no early retire, no duplicate words and counts back to zero at the end.
+    Report in `testout/look-around.txt`.
+- Earlier 1.93.0 checks (3813 checks at that release):
+  - `HudLineCheck`: typical 9-word line, 40 words in 16:9, 40 words in a
+    narrow 0.60 view, one 28-letter word, mixed normal and long words, stable
+    earlier words when more dock, every quad inside the safe margin, rows top to
+    bottom and left to right, no row or word overlap, and painter wiring.
+    Report in `testout/hud-line.txt`.
+- Earlier 1.92.0 checks (3789 checks at that release):
+  - `LongClockCheck`: 10 min at 90 fps steady and with 19 hitches of 0.5 s;
+    30 s and 5 min fallback sleep gaps; player-position resync and resume;
+    a slow-poll gap; fades across a gap; and source wiring.
+  - `LongSongCheck`: 8 minutes (480.8 s), 100 lines, 300 phrases at 90 fps.
+    300 placed, 0 skipped, 0 duplicates, 0 cue misses (worst delay 0.0099 s),
+    no count growth, no timing slowdown, and `testout/long-song.txt`.
+  - `ClockEdgeCheck` (59 checks): pause and resume; seek back within a line;
+    seek back before the first line; seek forward past several lines; restart
+    from the beginning; track change; per-song offset and `[offset:]` applied
+    once; stale session fallback clock; StartNow saved offset; and the 1.5 s
+    catch-up drop with no old line replay; source wiring.
+- Earlier 1.89.0 checks:
+  - `ResilienceCheck` (58 checks): safe read of a missing, empty, corrupt or
+    wrong-encoding file; Latin-1 fallback and UTF-8 BOM; `.bad-<time>` backup
+    and atomic write; read-only refusal; config, offsets, songs, status,
+    commands, lyrics, cache, Music, playlist and logs; one plain line; wiring
+    for the plugin, runtime, bridge and control app.
+- Earlier 1.88.0 checks:
+  - `SongSoakCheck`: 60 phrases of 3 words over 3.5 min at 90 fps with the
+    player walking, turning and standing still. It checks 60 placed, 0 skipped,
+    0 duplicates, 0 cue misses, 0 appear misses, bounded live/fading/taken/
+    patches/cached/HUD/timers, and zero live, taken, patches, HUD boxes and
+    timers after the last phrase fades. Report in `testout/soak.txt`.
+  - `SurfacePainter` source check: `Retire` clears the last-phrase state when
+    the last patch retires, and `UpdateDock` clears the HUD lists when there is
+    no current line.
+- Earlier 1.86.0 checks:
+  - `RetireSafetyCheck`: `LineLife.CanRetire` is false before `HideAt` and true
+    at `HideAt`; a full word window does not fade a live word in its own time;
+    the old word is removed only after its fade ends (15.70 s); the air fallback
+    has no `RetireOldestForFallback` and no `Retire(` call; the painter uses
+    `RetirePatchWhenDue` and `LineLife.CanRetire` on docked and window paths.
+  - `SimulatedPlayerCheck`: 10 phrases of 3 words while the simulated player
+    walks forward, turns, and stands still. Report in
+    `testout/simulated-player.txt`: Distinct wall surfaces: 3; Distinct spots:
+    10; 1 air panel; distance at placement 6.90 m to 10.00 m; 1 phrase on the
+    air panel; 3 rows below, 3 new columns, 4 fresh centres. Every spot is
+    within 15 m and 60 deg, every phrase is on one surface, and rows follow the
+    page rule.
+- Control app self-check: `22 checks, 0 failed.`
+- Plugin build: 0 warnings, 0 errors. App build: 0 warnings, 0 errors.
+- SourceCheck builds with the existing MSB3245 reference warning.
+
+## Test end of song and stopping music on Windows
+
+1. Play a song with lyrics near the end. Watch the last line. It must stay up
+   long enough to read, then fade out over about 1.2 s. No word, HUD box, ghost
+   or old spot may stay on screen after the fade.
+2. Play a song with an instrumental outro after the last lyric line. The last
+   line must fade and clear at its normal time. Nothing may stay up or come back
+   during the outro.
+3. Play the same song again at once (repeat one or click play at 0:00). The new
+   play must start at 0:00 with only the new words. No old word, HUD box or
+   queue from the last play may show.
+4. While the last line is on screen, pause the player. The words must hold
+   still. Press play again. The words must carry on on the same line. If the
+   track ends before the last line finishes, let it end: the last line must
+   still finish its hold and fade, then clear.
+5. While words are on screen, close the player or stop the music. The words
+   must fade out and clear within a short time. They must not stay frozen on
+   the walls. Ads or a short title blip must still keep the current words.
+6. Check `BepInEx\LogOutput.log` for errors and run F10 diagnostics. Unzip
+   `LiftoffLyrics-1.96.0.zip` into a new folder first, then copy it over your
+   game folder.
+
+## Test steady frame cost on Windows
+
+1. Play three or four full songs in a row. Watch for steady fade smoothness and
+   word placement. Frame time must not get slower over the session.
+2. Turn away and back while phrases play, and let words dock to the HUD. The HUD
+   line must wrap and stay in the same place while more words dock.
+3. Let a long song run, then start another song. No word, HUD box or old spot
+   may stay on screen after the last phrase fades.
+4. Press F10 and check the diagnostics report, then run
+   `LiftoffLyricsControl.exe --selftest` with the game closed. It must print
+   `22 checks, 0 failed.` and exit with code 0.
+5. Check `BepInEx\LogOutput.log` for errors. Send the log if a frame hitch or
+   memory growth shows up. Unzip `LiftoffLyrics-1.96.0.zip` into a new folder
+   first, then copy it over your game folder.
+
+## Test the look-around dock on Windows
+
+1. Play a song with clear words on a wall. While a phrase is still in its own
+time, turn away until the phrase leaves the view. The old wall words must fade
+out where they are, over the normal fade time. They must not vanish at once or
+slide across the view.
+2. At the same time, a docked copy must fade in at the HUD. It must start dim
+and become bright, not pop on at full brightness.
+3. Turn back to the wall while the phrase is still docked. The phrase must stay
+on the HUD. It must not go back to the wall or flicker between the wall and the
+HUD.
+4. Turn away and back several times while the phrase is docked. The docked
+word must stay in the same HUD slot with the same size. It must stay upright,
+face the camera and keep the same 2.0 m HUD distance. It must not jump or be
+placed again.
+5. Let a phrase be blocked by more than 35% while you look at it. It must dock
+once and stay docked. Clearing the block or looking around must not send it
+back to the wall.
+6. Let the phrase reach its end. The HUD word must fade and leave at the normal
+time. No old wall word, docked word or ghost may stay behind. Start another
+song and check that nothing from the old song remains.
+7. Check F10 diagnostics and the control app self-test. Unzip
+   `LiftoffLyrics-1.96.0.zip` into a new folder first, then copy it over your
+game folder.
+
+## Test the HUD line on Windows
+
+1. Play a song with a long line of words. Let some words dock to the HUD by
+turning away or letting the screen fill. Every HUD word must stay fully inside
+the view with a clear margin on all four sides. No word may touch or pass the
+screen edge.
+2. Use a narrow field of view or a narrow window. The HUD line must wrap to more
+rows, left to right. Rows must run top to bottom with a gap and must not
+overlap.
+3. Put one very long word in a lyric file and let it dock. Only that word may
+shrink; it must stay on one row and stay readable. Normal words beside it must
+keep the normal size.
+4. Let one word dock, then let more words dock. Earlier docked words must stay
+where they are and must not shift up, down or sideways.
+5. Watch a gap-fill word appear between two docked words. It must use the same
+safe margin and wrap layout, with no overlap and no shift of the words already
+placed.
+6. Check F10 diagnostics and the control app self-test. Unzip
+   `LiftoffLyrics-1.96.0.zip` into a new folder first, then copy it over your
+game folder.
+
+## Test long-song clock and sleep resume on Windows
+
+1. Play a browser song through YouTube (Chrome) with no local file, so the
+   fallback clock runs. Watch for 8 minutes or use a long song. Phrases must
+   stay on time and never replay or skip.
+2. On a long song, let the game lose focus for 30 s, then come back. The words
+   must not jump ahead by 30 s and no burst of old lines may show. A fade in
+   progress must finish smoothly, not vanish at once.
+3. Pause the song, put Windows to sleep for at least 5 minutes, wake the PC and
+   resume the game. If the player stayed at the same place, the current line
+   must resume where it was. If the player kept playing, the words must resync
+   to the new player position once, with no old line replay.
+4. Run a long song with 300 phrases or a dense lyric file. Check that phrase
+   counts, live words, HUD boxes and timers stay flat over the whole song and
+   return to zero at the end. The short offline summary is in
+   `testout/long-song.txt`.
+5. Check F10 diagnostics and the control app self-test. Unzip
+   `LiftoffLyrics-1.96.0.zip` into a new folder first, then copy it over your
+   game folder.
+
+## Test the lyric clock on Windows
+
+1. Play a song, then pause it. The current line and its fade must stay exactly
+   where they are. Resume must continue from the same place and line.
+2. Play inside a line with several words already up, then click back a small
+   amount (still inside the same line, more than about 1 s). The old words must
+   clear and the line must start cleanly at the seeked place.
+3. Pause and seek back inside the same line. The line must move at once to the
+   seeked place, not wait for resume.
+4. Play a song with an instrumental intro, then click back before the first
+   line. No line must show and nothing may wait in the queue; the first line
+   must come on at its cue.
+5. Play near the start, then click forward past several lines. The old words
+   must clear and the line due at the new place must show at once. No old line
+   may replay late after a jump of more than 1.5 s.
+6. Play partway into a song, then press restart or seek to 0:00. Every old
+   phrase must clear and the first line must show once, not twice.
+7. Let the player move to a different song. The old words must clear and the new
+   song must start at its position with its own lyrics.
+8. Set a per-song offset with the control app or Numpad 7/8, and use an `.lrc`
+   file with `[offset:+500]`. Pause, resume, seek, restart and change track.
+   The offset and header must each apply once, not add again. Check
+   `LyricOffsets.txt` keeps the value after StartNow.
+9. Check F10 diagnostics and the control app self-test. Unzip
+   `LiftoffLyrics-1.96.0.zip` into a new folder first, then copy it over your
+   game folder.
+
+## Test on Windows
+
+1. Play a song with clear gaps between phrases. Watch phrase 2 appear while
+   phrase 1 is still in view. Phrase 2 must sit one row below phrase 1 on the
+   same wall, with the same left edge and cap size when the wall has room.
+2. Fill the screen with live phrases, then let a new phrase arrive. No live
+   phrase may vanish early. The new phrase must wait for a free spot, use the
+   HUD through the 35% occlusion rule, or use a spot only after its old word
+   has fully faded.
+3. Watch a word near the end of its line. It must stay for its own time and
+   fade out over its full fade. It must not disappear early when the screen is
+   full or when the next line starts.
+4. Walk away from phrase 1 until it is more than 15 m away or more than 60 deg
+   off the view direction. Let the next phrase appear. It must start fresh near
+   the new view centre, not pull back to the old wall.
+5. Turn away from phrase 1 until it leaves the screen. Let the next phrase
+   appear. It must start fresh near the new view centre.
+6. Watch several phrases in a row on one wall. Rows must stay in the readable
+   band around eye level. When the next row would fall below the band, a new
+   column must start on the same wall at its top row near the view centre, not
+   stack down at your feet.
+7. Look at a narrow wall or the bottom of a wall. If no new-column wall spot
+   fits, the next phrase must appear on the centre-first air panel.
+8. Check that words still face you, stay upright, keep groups of 3 or 1, stay
+   within 15 m and near the view centre, do not overlap live or fading words,
+   and do not overlap the HUD more than 35%.
+9. Check F10 diagnostics and the control app self-test. Unzip
+   `LiftoffLyrics-1.96.0.zip` into a new folder first, then copy it over your
+   game folder.
+
+## Test bad and missing files on Windows
+
+1. Close the game. Rename `LyricOffsets.txt` to `LyricOffsets.bak`. Start the
+   game and play a song. Offsets must be 0.0 s. The error area or log must say
+   the default is used once. No crash.
+2. Close the game. Put garbage bytes in `LyricOffsets.txt`. Start the game.
+   Check that a `LyricOffsets.txt.bad-<time>` file is there, a fresh
+   `LyricOffsets.txt` is written, and offsets are 0.0 s. No crash.
+3. Put `3:99` or `999999` as an offset and start the game. The bad offset must
+   be rejected, backed up and replaced by 0.0 s, with one plain line.
+4. Make `control\status.txt` empty or put garbage in it. Start the game and
+   open `LiftoffLyricsControl.exe`. The app must show a clear status, never a
+   crash. The mod must back up the old status to `status.txt.bad-<time>` and
+   write a fresh one.
+5. Put an old command file with `action=fly_away` in `control\commands\`, wait
+   10 s, then open the control app. The command must be ignored, backed up to
+   `.bad-<time>`, logged once and removed. The app must show a clear status.
+6. Right-click `logs\report.txt` or `LiftoffLyrics.cfg`, choose Properties and
+   tick Read-only. Start the game and press F10. The file must not be
+   overwritten. The mod must say it is read-only once and keep working.
+7. Put a UTF-16 `.lrc` file in `lyrics\`. Play that song. The file must be
+   skipped with one plain line. Other songs must still work.
+8. Set the `Music` folder to a path that is a file, or make a `.m3u` playlist
+   empty or garbage. The mod must show one plain line and keep working.
+9. After each test, check `BepInEx\LogOutput.log` for one plain line per bad
+   file and no exception stack. Send that log and any `.bad-<time>` file names.
+
+## Test the full-song soak on Windows
+
+1. Play a song that lasts 3 to 4 minutes. Walk, turn and stand still while it
+   plays. Every phrase must appear at its cue time, not late and not twice.
+2. Watch the end of a phrase. It must fade out over its normal fade and must
+   not vanish early. A phrase must not be skipped when the screen is busy.
+3. Turn away from the current phrase. It must dock to the HUD and keep lyric
+   order with no gap. The HUD must show at most three docked words.
+4. After the last phrase has fully faded, no word, HUD box or old spot may stay
+   on screen. Start another song and check that the old song leaves nothing
+   behind.
+5. Check F10 diagnostics and the control app self-test. Unzip
+   `LiftoffLyrics-1.96.0.zip` into a new folder first, then copy it over your
+   game folder.
+
+## Test odd lyric files on Windows
+
+1. Put a `.lrc` file with a UTF-8 BOM in the `lyrics` folder. Play it. The
+   words must show at the right times, not as raw `[00:01.00]` text.
+2. Rename a copy of that BOM `.lrc` file to `.txt`. Play it. It must still be
+   read as timed LRC, not as plain text.
+3. Use a file with CRLF, LF and CR mixed line endings. Every timestamped line
+   must show in order.
+4. Use a file with curly apostrophes, curly quotes, dashes and accented letters.
+   The words must show with their letters, not as gaps or boxes.
+5. Use a line with one 40-character word on its own. It must fit the view or
+   the air panel, never run off the screen or the HUD.
+6. Use a line with 12 words. All 12 words must show in order, wrapped left to
+   right on rows, with no word cut off.
+7. Use a 1000-line file. It must load and play without a freeze or a dropped
+   timestamped line.
+
+## Keys and files
+
+See `docs/CONTROLS.md` for every key and the control app buttons. Full-song
+soak from 1.88.0 is active: the painter clears its last-phrase state when the
+last phrase retires, and the offline soak checks 60 phrases for growth and
+leaks. Lyric file
+tolerances from 1.87.0 are active: BOM, CRLF and mixed endings, curly
+punctuation, accents, long words, 12-word lines and 1000-line files parse and
+fit without overflow. Retire safety from 1.86.0 is active: no live word is
+removed early, and the air fallback waits instead of clearing a live word. Phrase page movement from 1.85.0 is
+active: the anchor is ignored out of range or out of view, rows stay in the
+readable band, and a new column starts on the same wall when the next row would
+fall below it. Phrase page from 1.84.0 is still active: same left edge, cap
+size and row gap while the page follows on. Phrase spacing from 1.83.0 is still
+active: keep 0.5 m from a fading phrase and use the same surface first with a
+cleaner wall at about the same distance. Phrase placement from 1.82.0 is still
+active: each cue is one whole phrase on one surface row or one air panel. Local
+placement from 1.81.0 is still active: the scan is limited to 15 m and 60
+degrees and picks the free spot nearest the centre of the view when starting
+fresh. Old install files stay in the source tree for history; this file matches
+the 1.95.0 zip.

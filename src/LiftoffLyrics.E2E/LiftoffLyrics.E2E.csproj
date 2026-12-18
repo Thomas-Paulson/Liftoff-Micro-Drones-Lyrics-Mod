@@ -1,0 +1,82 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    End-to-end proof run: the real plugin code, no Unity and no game.
+
+    It loads the built LiftoffLyrics.dll and runs the plugin's own MediaSource,
+    LyricConductor, LyricFormat and lyric cache over fixtures/session.json, a recorded
+    media session. The media reader's Windows route (WinRT) cannot work off Windows, so
+    the reader takes its own MediaWatcher.ps1 text-file fallback, which is real plugin code.
+
+    References: the game's own assemblies when the game is installed, otherwise the
+    offline reference set in tools/refs/lib. Nothing here calls Unity code.
+
+    Build the plugin first, then run this project in Release (see the E2E row in PROOF.md).
+    Exit code 0 only when every check passes.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>LiftoffLyrics.E2E</AssemblyName>
+    <RootNamespace>LiftoffLyrics.E2E</RootNamespace>
+
+    <GameDir Condition="'$(GameDir)' == ''">T:\SteamLibrary\steamapps\common\Liftoff Micro Drones</GameDir>
+    <ManagedDir>$(GameDir)\Liftoff Micro Drones_Data\Managed</ManagedDir>
+    <BepInExCoreDir>$(GameDir)\BepInEx\core</BepInExCoreDir>
+
+    <RefsDir Condition="Exists('$(ManagedDir)\UnityEngine.CoreModule.dll')">$(ManagedDir)</RefsDir>
+    <RefsDir Condition="'$(RefsDir)' == ''">$(MSBuildThisFileDirectory)..\..\tools\refs\lib</RefsDir>
+    <BepDll Condition="Exists('$(BepInExCoreDir)\BepInEx.dll')">$(BepInExCoreDir)\BepInEx.dll</BepDll>
+    <BepDll Condition="'$(BepDll)' == ''">$(RefsDir)\BepInEx.dll</BepDll>
+    <HarmonyDll Condition="Exists('$(BepInExCoreDir)\0Harmony.dll')">$(BepInExCoreDir)\0Harmony.dll</HarmonyDll>
+    <HarmonyDll Condition="'$(HarmonyDll)' == ''">$(RefsDir)\0Harmony.dll</HarmonyDll>
+    <PluginDll>..\LiftoffLyrics\bin\Release\netstandard2.1\LiftoffLyrics.dll</PluginDll>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The plugin itself (its types are what we run) and BepInEx for Settings/ConfigFile/log. -->
+    <Reference Include="LiftoffLyrics">
+      <HintPath>$(PluginDll)</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="BepInEx">
+      <HintPath>$(BepDll)</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <!-- Compile-only: the plugin's signatures mention Unity types. Nothing here calls Unity. -->
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(RefsDir)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="UnityEngine.SharedInternalsModule">
+      <HintPath>$(RefsDir)\UnityEngine.SharedInternalsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.TextMeshPro" Condition="Exists('$(RefsDir)\Unity.TextMeshPro.dll')">
+      <HintPath>$(RefsDir)\Unity.TextMeshPro.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI" Condition="Exists('$(RefsDir)\UnityEngine.UI.dll')">
+      <HintPath>$(RefsDir)\UnityEngine.UI.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- The rest of the Unity reference set must sit next to the exe so the plugin loads. -->
+  <ItemGroup>
+    <None Include="$(RefsDir)\UnityEngine*.dll">
+      <Link>%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="$(HarmonyDll)" Condition="Exists('$(HarmonyDll)')">
+      <Link>0Harmony.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
+
+  <Target Name="NeedPlugin" BeforeTargets="BeforeBuild" Condition="!Exists('$(PluginDll)')">
+    <Error Text="LiftoffLyrics.dll is not built. Run: dotnet build src/LiftoffLyrics/LiftoffLyrics.csproj -c Release" />
+  </Target>
+</Project>

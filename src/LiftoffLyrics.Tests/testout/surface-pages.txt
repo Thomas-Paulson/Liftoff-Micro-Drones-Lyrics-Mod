@@ -1,0 +1,11 @@
+Offline proof: one lyric line, four surfaces, in reading order.
+Measured with 0.1 m per character, 0.05 m per space. Not the game font.
+
+surface 1 (1.60 m x 0.30 m): 9 words
+    all the other kids with
+    the pumped up kicks
+surface 2 (1.00 m x 0.20 m): 4 words
+    you'd better
+    run, better
+surface 3 (2.40 m x 0.30 m): 4 words
+    run, outrun my gun

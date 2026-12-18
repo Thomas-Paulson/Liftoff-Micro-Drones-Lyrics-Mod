@@ -1,0 +1,734 @@
+using LiftoffLyrics.Core;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace LiftoffLyrics
+{
+    /// <summary>
+    /// One neon sign in the world: glass tubes, a wider halo around them, and the hardware
+    /// that holds the sign up. The root is fixed to the wall or the gate, never to a camera.
+    /// </summary>
+    internal sealed class NeonSign
+    {
+        private readonly GameObject _root;
+        private readonly GameObject _haloObject;
+        private readonly MeshFilter _coreFilter;
+        private readonly MeshFilter _glassFilter;
+        private readonly MeshRenderer _glassRenderer;
+        private readonly Material _glassMaterial;
+        private readonly MeshFilter _haloFilter;
+        private readonly MeshFilter _hardwareFilter;
+        private readonly MeshRenderer _coreRenderer;
+        private readonly MeshRenderer _haloRenderer;
+        private readonly MeshRenderer _hardwareRenderer;
+        private readonly Material _coreMaterial;
+        private readonly Material _haloMaterial;
+        private readonly Material _plateMaterial;
+        private readonly NeonShaders _shaders;
+        private readonly float _tint;
+
+        private readonly int _glowLayers;
+        private readonly float _haloStrength;
+        private readonly MeshFilter[] _extraGlowFilters;
+        private readonly MeshRenderer[] _extraGlowRenderers;
+        private readonly Material[] _extraGlowMaterials;
+        private readonly bool _textureHalo;
+        private readonly MeshFilter _textureFilter = null;
+        private readonly MeshRenderer _textureRenderer = null;
+        private readonly Material _textureMaterial = null;
+        private readonly MeshFilter _shadowFilter = null;
+        private readonly MeshRenderer _shadowRenderer = null;
+        private readonly Material _shadowMaterial = null;
+        private readonly MeshFilter _depthFilter = null;
+        private readonly MeshRenderer _depthRenderer = null;
+        private readonly Material _depthMaterial = null;
+        private float _dim;
+
+        private NeonReflection _reflection;
+        private NeonSignMesh _shownMesh;
+        private Color _colour = Color.white;
+        private float _alpha = 1f;
+        private NeonLight _light = NeonLight.Neutral;
+        private double _nextLight;
+        private double _nextReflection;
+        private float _reflectionNight = -1f;
+        private bool _shown;
+        private bool _led;
+        private bool _hasHardware;
+        private readonly bool _layer;
+        private readonly bool _fontMode;
+        private readonly bool _plateEnabled;
+        private readonly bool _shadowEnabled;
+        private readonly float _glowStrength;
+        private float _distanceGrow = 1f;
+        private bool _disposed;
+
+        public NeonSign(Transform parent, string name, NeonShaders shaders, float sceneLightTint,
+            int glowLayers, float haloStrength, bool layer = false, bool textureHalo = false,
+            Texture2D haloTexture = null, bool fontMode = false, NeonLookSettings look = default(NeonLookSettings))
+        {
+            if (look.TubeThickness <= 0.0 && !look.Plate && !look.Shadow && look.GlowStrength <= 0.0)
+            {
+                look = NeonLookSettings.Default;
+            }
+
+            _shaders = shaders;
+            _layer = layer;
+            _fontMode = fontMode;
+            _plateEnabled = look.Plate;
+            _shadowEnabled = look.Shadow;
+            _glowStrength = (float)look.CleanGlow;
+            _tint = Mathf.Clamp01(sceneLightTint);
+            _glowLayers = glowLayers < 1 ? 1 : glowLayers;
+            _haloStrength = Mathf.Clamp(haloStrength, 0.2f, 2f);
+            _textureHalo = textureHalo && haloTexture != null && shaders != null &&
+                           shaders.HaloTexture != null;
+
+            _root = new GameObject(name);
+            _root.transform.SetParent(parent, false);
+
+            _coreMaterial = NeonMaterials.Glow(shaders.Core, name + ".glass");
+            if (layer)
+            {
+                // The bright words are a separate object 12 mm in front of the base. A
+                // higher queue makes them draw after it, even if a shader sorts by distance.
+                _coreMaterial.renderQueue = 3001;
+            }
+
+            _coreFilter = AddPart("gas", out _coreRenderer);
+            _coreRenderer.sharedMaterial = _coreMaterial;
+            _coreRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            _coreRenderer.receiveShadows = false;
+
+            // Outer glass tube: reflective Standard glass picks up scene light and sky with a
+            // fresnel edge. The bright gas part sits inside it.
+            var glassShader = shaders != null ? (shaders.Glass != null ? shaders.Glass : shaders.Core) : null;
+            _glassMaterial = NeonMaterials.Glass(glassShader, name + ".tube");
+            _glassFilter = AddPart("glassouter", out _glassRenderer);
+            _glassRenderer.sharedMaterial = _glassMaterial;
+            _glassRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            _glassRenderer.receiveShadows = false;
+
+            _haloMaterial = NeonMaterials.Glow(shaders.Halo, name + ".halo");
+            _plateMaterial = NeonMaterials.Plate(shaders.Plate, name + ".plate");
+            if (layer)
+            {
+                _haloMaterial.renderQueue = 3002;
+            }
+
+            var halo = AddPart("halo", out _haloRenderer);
+            _haloRenderer.sharedMaterial = _haloMaterial;
+            _haloRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            _haloRenderer.receiveShadows = false;
+            _haloObject = halo.gameObject;
+
+            var hardware = AddPart("hardware", out _hardwareRenderer);
+            _hardwareRenderer.sharedMaterial = _plateMaterial;
+            _hardwareRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            _hardwareRenderer.receiveShadows = true;
+            _ = hardware;
+
+            _haloFilter = _haloObject.GetComponent<MeshFilter>();
+            _hardwareFilter = _hardwareRenderer.GetComponent<MeshFilter>();
+
+            if (_textureHalo)
+            {
+                _textureMaterial = NeonMaterials.TextureHalo(shaders.HaloTexture, name + ".halo.texture", haloTexture);
+                // The dim base's texture draws before the glass. The bright layer's texture
+                // draws at the base glass queue, so distance sorting puts it over the dim glass
+                // and before the bright glass. No texture is ever drawn over a glass layer.
+                _textureMaterial.renderQueue = layer ? 3000 : 2997;
+                _textureFilter = AddPart("haloTexture", out _textureRenderer);
+                _textureRenderer.sharedMaterial = _textureMaterial;
+                _textureRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                _textureRenderer.receiveShadows = false;
+                _extraGlowFilters = new MeshFilter[0];
+                _extraGlowRenderers = new MeshRenderer[0];
+                _extraGlowMaterials = new Material[0];
+            }
+            else
+            {
+                // Every quality level carries its own copies of the letters' halo. All the copies
+                // are children of this root, so the piece moves and turns as one object.
+                _extraGlowFilters = new MeshFilter[Mathf.Max(0, _glowLayers - 1)];
+                _extraGlowRenderers = new MeshRenderer[_extraGlowFilters.Length];
+                _extraGlowMaterials = new Material[_extraGlowFilters.Length];
+                for (var i = 0; i < _extraGlowFilters.Length; i++)
+                {
+                    _extraGlowMaterials[i] = NeonMaterials.Glow(shaders.Halo, name + ".glow" + (i + 2));
+                    if (layer)
+                    {
+                        _extraGlowMaterials[i].renderQueue = 3002;
+                    }
+
+                    _extraGlowFilters[i] = AddPart("glow" + (i + 2), out _extraGlowRenderers[i]);
+                    _extraGlowRenderers[i].sharedMaterial = _extraGlowMaterials[i];
+                    _extraGlowRenderers[i].shadowCastingMode = ShadowCastingMode.Off;
+                    _extraGlowRenderers[i].receiveShadows = false;
+                }
+            }
+
+            if (!layer)
+            {
+                _shadowMaterial = NeonMaterials.Dark(shaders.Core, name + ".shadow", 0.34f);
+                _shadowFilter = AddPart("shadow", out _shadowRenderer);
+                _shadowRenderer.sharedMaterial = _shadowMaterial;
+                _shadowRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                _shadowRenderer.receiveShadows = false;
+
+                _depthMaterial = NeonMaterials.Dark(shaders.Core, name + ".depth", 0.48f);
+                _depthMaterial.renderQueue = 2999;
+                _depthFilter = AddPart("depth", out _depthRenderer);
+                _depthRenderer.sharedMaterial = _depthMaterial;
+                _depthRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                _depthRenderer.receiveShadows = false;
+            }
+
+            SetVisible(false);
+        }
+
+        public bool IsAlive
+        {
+            get { return _root != null; }
+        }
+
+        public GameObject RootObject
+        {
+            get { return _root; }
+        }
+
+        public bool IsShown
+        {
+            get { return _shown; }
+        }
+
+        /// <summary>Enabled renderers that submit a draw call this frame, for the profiler.</summary>
+        public int DrawCalls
+        {
+            get
+            {
+                if (!_shown)
+                {
+                    return 0;
+                }
+
+                var count = 0;
+                if (_coreRenderer != null && _coreRenderer.enabled)
+                {
+                    count++;
+                }
+
+                if (_glassRenderer != null && _glassRenderer.enabled)
+                {
+                    count++;
+                }
+
+                if (_haloRenderer != null && _haloRenderer.enabled)
+                {
+                    count++;
+                }
+
+                if (_hardwareRenderer != null && _hardwareRenderer.enabled)
+                {
+                    count++;
+                }
+
+                for (var i = 0; i < _extraGlowRenderers.Length; i++)
+                {
+                    if (_extraGlowRenderers[i] != null && _extraGlowRenderers[i].enabled)
+                    {
+                        count++;
+                    }
+                }
+
+                if (_textureRenderer != null && _textureRenderer.enabled)
+                {
+                    count++;
+                }
+
+                if (_shadowRenderer != null && _shadowRenderer.enabled)
+                {
+                    count++;
+                }
+
+                if (_depthRenderer != null && _depthRenderer.enabled)
+                {
+                    count++;
+                }
+
+                return count;
+            }
+        }
+
+        private MeshFilter AddPart(string name, out MeshRenderer renderer)
+        {
+            return AddPart(_root.transform, name, out renderer);
+        }
+
+        private static MeshFilter AddPart(Transform parent, string name, out MeshRenderer renderer)
+        {
+            var part = new GameObject(name);
+            part.transform.SetParent(parent, false);
+            var filter = part.AddComponent<MeshFilter>();
+            renderer = part.AddComponent<MeshRenderer>();
+            return filter;
+        }
+
+        /// <summary>Show this sign with the given glass mesh, colour and place.</summary>
+        public void Show(NeonSignMesh mesh, Color colour, Vector3 position, Quaternion rotation,
+            NeonWorkshop workshop, Vector3 normal, bool refreshReflection = true,
+            WorldStyle style = WorldStyle.Neon, bool wallSign = false)
+        {
+            if (mesh == null || mesh.Core == null)
+            {
+                SetVisible(false);
+                return;
+            }
+
+            ApplyShadowMode(style, wallSign);
+            if (!_shown)
+            {
+                _nextLight = 0.0;
+                _nextReflection = 0.0;
+                _reflectionNight = -1f;
+            }
+
+            _led = mesh.Led;
+            _shownMesh = mesh;
+            _coreFilter.sharedMesh = mesh.Core;
+            _glassFilter.sharedMesh = mesh.Glass;
+            _haloFilter.sharedMesh = mesh.Led ? null : mesh.Halo;
+            for (var i = 0; i < _extraGlowFilters.Length; i++)
+            {
+                _extraGlowFilters[i].sharedMesh = mesh.Led || mesh.Glow == null || i >= mesh.Glow.Length
+                    ? null
+                    : mesh.Glow[i];
+            }
+
+            if (_textureFilter != null)
+            {
+                _textureFilter.sharedMesh = mesh.Led ? null : mesh.TextureHalo;
+            }
+
+            if (_shadowFilter != null)
+            {
+                _shadowFilter.sharedMesh = mesh.Led ? null : mesh.Shadow;
+            }
+
+            if (_depthFilter != null)
+            {
+                _depthFilter.sharedMesh = mesh.Led ? null : mesh.Depth;
+            }
+
+            _hardwareFilter.sharedMesh = mesh.Hardware;
+
+            // The backing plate and standoffs are the hardware mesh for a neon sign; a LED
+            // board uses the same part for its panel and brackets. The bright layer never
+            // gets a second plate or frame.
+            _hasHardware = !_layer && mesh.Hardware != null;
+
+            _root.transform.position = position;
+            _root.transform.rotation = rotation;
+
+            _colour = colour;
+            _shown = true;
+            SetVisible(true);
+            RefreshLight(workshop, position, normal, Time.time, true);
+            if (!_layer && refreshReflection)
+            {
+                RefreshReflection(workshop, mesh, position, rotation, normal, Time.time, true);
+            }
+        }
+
+        /// <summary>
+        /// Dim the whole sign for the unsung state. The bright words are a separate sign on
+        /// top, so no shader has to read a vertex colour for this to work.
+        /// </summary>
+        /// <summary>Move this sign to a new world pose without rebuilding its mesh.</summary>
+        public void SetPose(Vector3 position, Quaternion rotation)
+        {
+            if (_root == null)
+            {
+                return;
+            }
+
+            _root.transform.position = position;
+            _root.transform.rotation = rotation;
+        }
+
+        public void SetDim(float dim)
+        {
+            _dim = (float)WordHighlight.ClampDim(dim);
+            ApplyColours();
+        }
+
+        /// <summary>The glow grows a little when the viewer comes closer to the sign.</summary>
+        public void SetViewDistance(float metres)
+        {
+            var grow = (float)NeonGlowPlan.GrowScale(metres, _glowStrength);
+            if (Mathf.Abs(grow - _distanceGrow) < 0.005f)
+            {
+                return;
+            }
+
+            _distanceGrow = grow;
+            if (_shown && _haloObject != null)
+            {
+                var values = SignLighting.For(Mathf.Clamp01(_light.Night));
+                _haloObject.transform.localScale = Vector3.one * ((float)values.HaloScale * _distanceGrow);
+            }
+        }
+
+        public string CoreMaterialName
+        {
+            get { return _coreMaterial != null ? _coreMaterial.name : "none"; }
+        }
+
+        public string CoreShaderName
+        {
+            get
+            {
+                return _coreMaterial != null && _coreMaterial.shader != null
+                    ? _coreMaterial.shader.name
+                    : "none";
+            }
+        }
+
+        /// <summary>
+        /// Wall signs cast and receive shadows. Mid-air words do neither. The Off style keeps
+        /// every shadow off.
+        /// </summary>
+        private void ApplyShadowMode(WorldStyle style, bool wallSign)
+        {
+            var cast = SignShadow.Casts(style, wallSign) && _shadowEnabled;
+            var receive = SignShadow.Receives(style, wallSign) && _shadowEnabled;
+            ApplyShadow(_glassRenderer, cast, receive);
+            ApplyShadow(_coreRenderer, cast, receive);
+            ApplyShadow(_haloRenderer, cast, receive);
+            ApplyShadow(_hardwareRenderer, cast, receive);
+            ApplyShadow(_textureRenderer, cast, receive);
+            ApplyShadow(_shadowRenderer, cast, receive);
+            ApplyShadow(_depthRenderer, cast, receive);
+            for (var i = 0; i < _extraGlowRenderers.Length; i++)
+            {
+                ApplyShadow(_extraGlowRenderers[i], cast, receive);
+            }
+        }
+
+        private static void ApplyShadow(Renderer renderer, bool cast, bool receive)
+        {
+            if (renderer == null)
+            {
+                return;
+            }
+
+            renderer.shadowCastingMode = cast ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            renderer.receiveShadows = receive;
+        }
+
+        /// <summary>
+        /// The glow on the floor and the wall beside the sign. It is built when the sign lands
+        /// and again only when the room's light has changed a lot, so the cost never lands on
+        /// a frame that is showing words.
+        /// </summary>
+        private void RefreshReflection(NeonWorkshop workshop, NeonSignMesh mesh, Vector3 position,
+            Quaternion rotation, Vector3 normal, double now, bool force)
+        {
+            if (_fontMode)
+            {
+                return;
+            }
+
+            if (!_shown || workshop == null || mesh == null || mesh.Led || mesh.Core == null)
+            {
+                if (_reflection != null)
+                {
+                    _reflection.Hide();
+                }
+
+                return;
+            }
+
+            var night = Mathf.Clamp01(_light.Night);
+            if (!force)
+            {
+                if (now < _nextReflection || Mathf.Abs(night - _reflectionNight) < 0.25f)
+                {
+                    return;
+                }
+            }
+
+            _nextReflection = now + 2.0;
+            _reflectionNight = night;
+
+            if (_reflection == null)
+            {
+                _reflection = new NeonReflection(_root.transform, "reflection", _shaders);
+            }
+
+            var values = SignLighting.For(night);
+            var strength = 0.32f + 0.40f * (float)values.HaloAlpha;
+            if (!_reflection.Build(mesh.Core, position, rotation, normal, _colour, strength,
+                    workshop.ReflectionMask))
+            {
+                return;
+            }
+
+            _reflection.SetAlpha(_alpha);
+        }
+
+        /// <summary>Read the room's light now and then, not every frame.</summary>
+        public void RefreshLight(NeonWorkshop workshop, Vector3 position, Vector3 normal, double now, bool force)
+        {
+            if (!_shown || workshop == null)
+            {
+                return;
+            }
+
+            if (!force && now < _nextLight)
+            {
+                return;
+            }
+
+            _nextLight = now + 0.25;
+            _light = workshop.LightAt(position, normal);
+            ApplyColours();
+        }
+
+        /// <summary>Called from the slow light tick, so the reflection follows a change of light.</summary>
+        public void RefreshReflection(NeonWorkshop workshop, NeonSignMesh mesh, Vector3 position,
+            Quaternion rotation, Vector3 normal, double now)
+        {
+            RefreshReflection(workshop, mesh, position, rotation, normal, now, false);
+        }
+
+        public void SetAlpha(float alpha)
+        {
+            var value = Mathf.Clamp01(alpha);
+            if (Mathf.Abs(value - _alpha) < 0.004f)
+            {
+                return;
+            }
+
+            _alpha = value;
+            ApplyColours();
+            if (_reflection != null)
+            {
+                _reflection.SetAlpha(value);
+            }
+        }
+
+        /// <summary>
+        /// The glass and the halo. Brighter glass when the room is dark, a wider halo in the
+        /// same dark room, a cooler glass in shade and a warmer one under a warm lamp. Values
+        /// above one are given on purpose: the game's bloom then makes the tube glow.
+        /// </summary>
+        private void ApplyColours()
+        {
+            if (!_shown)
+            {
+                return;
+            }
+
+            var alpha = Mathf.Clamp01(_alpha);
+            var night = Mathf.Clamp01(_light.Night);
+            var luminance = Mathf.Clamp(_light.Luminance, 0.05f, 2f);
+            var values = SignLighting.For(night);
+
+            // A bright room lifts the tube above the room so it reads as a lit sign; the halo
+            // stays tight there. A dark room lets the glass sit lower while the halo opens up.
+            var lightHue = Hue(_light.Colour);
+            var core = _colour * (0.85f + 0.35f * Mathf.Clamp01(luminance));
+            core = Color.Lerp(core, core * lightHue * 1.35f, 0.5f * _tint);
+            core *= (float)(_led ? values.DotGain : values.GlassGain);
+            core.a = alpha;
+            NeonMaterials.ApplyColour(_coreMaterial, core);
+
+            var halo = core * 0.6f;
+            halo.a = alpha * (float)values.HaloAlpha;
+            NeonMaterials.ApplyColour(_haloMaterial, halo);
+
+            // The dim base of the word highlight, and the bright layer that arrives with the
+            // song. The base is one shade lower; the overlay keeps the full colour.
+            var dim = (float)WordHighlight.ClampDim(_dim);
+            var baseFactor = (float)(_led ? WordHighlight.LedBase(dim) : WordHighlight.NeonBaseCore(dim));
+            var baseCore = core * baseFactor;
+            var baseHalo = halo;
+            baseHalo.a *= WordHighlight.NeonBaseHalo(dim) * _haloStrength;
+            NeonMaterials.ApplyColour(_coreMaterial, baseCore);
+            baseHalo.a *= _glowStrength * _distanceGrow;
+            NeonMaterials.ApplyColour(_haloMaterial, baseHalo);
+
+            // Outer glass: cool sky reflection tint mixed with the room's light.
+            var sky = new Color(0.32f, 0.42f, 0.58f, 1f);
+            var glassTint = Color.Lerp(sky, _light.Colour, 0.45f * _tint);
+            glassTint.a = alpha * 0.58f;
+            NeonMaterials.ApplyColour(_glassMaterial, glassTint);
+
+            // Thin dark backing plate, lit slightly by the room.
+            var shade = new Color(0.045f, 0.052f, 0.065f);
+            var warm = new Color(0.075f, 0.062f, 0.050f);
+            var glass = Color.Lerp(shade, warm, Mathf.Clamp01(_light.Warmth * 0.5f + 0.5f));
+            glass *= Mathf.Clamp(0.55f + luminance * 0.45f, 0.45f, 1.25f);
+            glass.a = alpha;
+            NeonMaterials.ApplyColour(_plateMaterial, glass);
+
+            _haloObject.transform.localScale = Vector3.one * ((float)values.HaloScale * _distanceGrow);
+
+            if (_textureMaterial != null)
+            {
+                var texture = baseHalo;
+                texture.a *= 0.92f;
+                NeonMaterials.ApplyColour(_textureMaterial, texture);
+            }
+
+            if (_shadowMaterial != null)
+            {
+                var shadow = new Color(0.018f, 0.022f, 0.030f, alpha * 0.34f * (_shadowEnabled ? 1f : 0f));
+                NeonMaterials.ApplyColour(_shadowMaterial, shadow);
+            }
+
+            if (_depthMaterial != null)
+            {
+                var depthTint = new Color(0.018f, 0.022f, 0.030f, alpha * 0.48f);
+                NeonMaterials.ApplyColour(_depthMaterial, depthTint);
+            }
+
+            // Each copied layer is fainter by the reference curve. The mesh was already grown
+            // about each letter's own middle when it was built.
+            for (var i = 0; i < _extraGlowRenderers.Length; i++)
+            {
+                var tint = baseHalo;
+                var glowAlpha = _shownMesh != null && _shownMesh.GlowAlpha != null &&
+                                i + 1 < _shownMesh.GlowAlpha.Length
+                    ? _shownMesh.GlowAlpha[i + 1]
+                    : 0.0;
+                tint.a = baseHalo.a * (float)glowAlpha;
+                NeonMaterials.ApplyColour(_extraGlowMaterials[i], tint);
+            }
+
+            UpdateVisibility(alpha > 0.01f);
+        }
+
+        /// <summary>
+        /// The one place that decides which parts are drawn. The dim base and the bright
+        /// overlay both call it, so their rules cannot drift apart.
+        /// </summary>
+        private void UpdateVisibility(bool visible)
+        {
+            _coreRenderer.enabled = visible;
+            _glassRenderer.enabled = visible && _glassFilter.sharedMesh != null;
+            _haloRenderer.enabled = visible && !_led && _glowStrength > 0f && _haloFilter.sharedMesh != null;
+            _hardwareRenderer.enabled = visible && _hasHardware && _plateEnabled;
+            for (var i = 0; i < _extraGlowRenderers.Length; i++)
+            {
+                _extraGlowRenderers[i].enabled = visible && !_led && _extraGlowFilters[i].sharedMesh != null;
+            }
+
+            if (_textureRenderer != null)
+            {
+                _textureRenderer.enabled = visible && !_led && _textureFilter.sharedMesh != null;
+            }
+
+            if (_shadowRenderer != null)
+            {
+                _shadowRenderer.enabled = visible && !_led && _shadowEnabled &&
+                    _shadowFilter.sharedMesh != null;
+            }
+
+            if (_depthRenderer != null)
+            {
+                _depthRenderer.enabled = visible && !_led && _depthFilter.sharedMesh != null;
+            }
+        }
+
+        private static Color Hue(Color colour)
+        {
+            var luminance = Mathf.Max(0.001f, colour.grayscale);
+            return new Color(colour.r / luminance, colour.g / luminance, colour.b / luminance);
+        }
+
+        public void Hide()
+        {
+            _shown = false;
+            SetVisible(false);
+            if (_reflection != null)
+            {
+                _reflection.Hide();
+            }
+        }
+
+        private void SetVisible(bool visible)
+        {
+            UpdateVisibility(visible);
+        }
+
+        public bool IsLed
+        {
+            get { return _led; }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            if (_reflection != null)
+            {
+                _reflection.Dispose();
+                _reflection = null;
+            }
+
+            if (_coreMaterial != null)
+            {
+                Object.Destroy(_coreMaterial);
+            }
+
+            if (_haloMaterial != null)
+            {
+                Object.Destroy(_haloMaterial);
+            }
+
+            if (_plateMaterial != null)
+            {
+                Object.Destroy(_plateMaterial);
+            }
+
+            for (var i = 0; i < _extraGlowMaterials.Length; i++)
+            {
+                if (_extraGlowMaterials[i] != null)
+                {
+                    Object.Destroy(_extraGlowMaterials[i]);
+                }
+            }
+
+            if (_textureMaterial != null)
+            {
+                Object.Destroy(_textureMaterial);
+            }
+
+            if (_shadowMaterial != null)
+            {
+                Object.Destroy(_shadowMaterial);
+            }
+
+            if (_depthMaterial != null)
+            {
+                Object.Destroy(_depthMaterial);
+            }
+
+            if (_glassMaterial != null)
+            {
+                Object.Destroy(_glassMaterial);
+            }
+
+            if (_root != null)
+            {
+                Object.Destroy(_root);
+            }
+        }
+    }
+}

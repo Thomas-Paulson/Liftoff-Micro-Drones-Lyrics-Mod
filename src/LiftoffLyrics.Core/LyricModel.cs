@@ -1,0 +1,380 @@
+using System;
+using System.Collections.Generic;
+
+namespace LiftoffLyrics.Core
+{
+    /// <summary>One word of a lyric line, tagged with the line it belongs to.</summary>
+    public struct WordToken
+    {
+        public readonly string Text;
+        public readonly int Line;
+
+        /// <summary>Place of the word within its own line, for cue timing.</summary>
+        public readonly int WordInLine;
+
+        public WordToken(string text, int line)
+        {
+            Text = text;
+            Line = line;
+            WordInLine = 0;
+        }
+
+        public WordToken(string text, int line, int wordInLine)
+        {
+            Text = text;
+            Line = line;
+            WordInLine = wordInLine;
+        }
+
+        public override string ToString()
+        {
+            return Text ?? string.Empty;
+        }
+    }
+
+    public static class WordSplitter
+    {
+        private static readonly char[] Spaces = { ' ', '\t', '\u00A0' };
+        public static readonly string[] Empty = new string[0];
+
+        /// <summary>Split a lyric line into words. Punctuation stays on the word.</summary>
+        public static string[] Split(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return Empty;
+            }
+
+            return text.Split(Spaces, StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        /// <summary>Join a range of words with single spaces.</summary>
+        public static string Join(IList<string> words, int start, int count)
+        {
+            if (words == null || count <= 0)
+            {
+                return string.Empty;
+            }
+
+            var sb = new System.Text.StringBuilder();
+            for (var i = 0; i < count; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(' ');
+                }
+
+                sb.Append(words[start + i]);
+            }
+
+            return sb.ToString();
+        }
+    }
+
+    /// <summary>A lyric line with a start time, and an end time when the file gives one.</summary>
+    public sealed class TimedLine
+    {
+        public int Index;
+        public double Start;
+        public double End;
+
+        /// <summary>
+        /// Song time the line's words have finished being sung, from Lyrical's measured pace.
+        /// It is shorter than <see cref="End"/> when the next line is far away.
+        /// </summary>
+        public double CueEnd;
+
+        /// <summary>Length of the cue span: the words are spread over this, not the gap.</summary>
+        public double CueSpan;
+
+        public string Text = string.Empty;
+        public string[] Words = WordSplitter.Empty;
+
+        /// <summary>
+        /// 1.109.0: exact song time for each word from enhanced LRC tags or a word-synced source.
+        /// Null or shorter than Words means the old character-share timing is used. A value
+        /// below zero marks a word with no exact time.
+        /// </summary>
+        public double[] WordTimes;
+
+        public double Duration
+        {
+            get { return Math.Max(0.0, End - Start); }
+        }
+
+        public override string ToString()
+        {
+            return Start.ToString("0.00") + " - " + End.ToString("0.00") + "  " + Text;
+        }
+    }
+
+    /// <summary>A parsed song: header info plus timed lines.</summary>
+    public sealed class LyricTrack
+    {
+        public string Title = string.Empty;
+        public string Artist = string.Empty;
+        public string Album = string.Empty;
+        public string SourcePath = string.Empty;
+
+        /// <summary>The name of the service or folder a cached set came from, for the panel.</summary>
+        public string SourceName = string.Empty;
+
+        /// <summary>The record id a cached set came from, for the log.</summary>
+        public string SourceId = string.Empty;
+
+        /// <summary>Length of the recording this lyric belongs to, from a [length:] tag. 0 = unknown.</summary>
+        public double LengthSeconds;
+
+        public bool HasTimings;
+
+        /// <summary>Used when a file has no timings or a line has no end.</summary>
+        public double FallbackLineSeconds = 3.4;
+
+        public readonly List<TimedLine> Lines = new List<TimedLine>();
+
+        public int Count
+        {
+            get { return Lines.Count; }
+        }
+
+        public double Duration
+        {
+            get
+            {
+                if (Lines.Count == 0)
+                {
+                    return 0.0;
+                }
+
+                return Lines[Lines.Count - 1].End;
+            }
+        }
+
+        public const string WordTimingLabel = "word timing";
+        public const string LineTimingLabel = "line timing";
+
+        /// <summary>True when at least one line has exact per-word start times.</summary>
+        public bool HasWordTimings
+        {
+            get
+            {
+                for (var i = 0; i < Lines.Count; i++)
+                {
+                    if (Lines[i].WordTimes != null && Lines[i].WordTimes.Length > 0)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 1.110.0: the timing the current line uses, for the companion app. A line with
+        /// exact word start times shows "word timing"; every other lyric line uses
+        /// "line timing". Before the first line, the song summary says if any line has
+        /// word timing. An empty track returns an empty string.
+        /// </summary>
+        public string TimingModeFor(int lineIndex)
+        {
+            if (Lines.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            if (lineIndex >= 0 && lineIndex < Lines.Count)
+            {
+                var line = Lines[lineIndex];
+                return line.WordTimes != null && line.WordTimes.Length > 0
+                    ? WordTimingLabel
+                    : LineTimingLabel;
+            }
+
+            return HasWordTimings ? WordTimingLabel : LineTimingLabel;
+        }
+
+        /// <summary>Sort, drop empty lines, fill words and end times. Safe to call twice.</summary>
+        public LyricTrack Finish()
+        {
+            Lines.Sort(delegate(TimedLine a, TimedLine b) { return a.Start.CompareTo(b.Start); });
+
+            var kept = new List<TimedLine>(Lines.Count);
+            for (var i = 0; i < Lines.Count; i++)
+            {
+                var line = Lines[i];
+                line.Text = (line.Text ?? string.Empty).Trim();
+                if (!LyricLineFilter.HasRealWords(line.Text))
+                {
+                    continue;
+                }
+
+                line.Words = WordSplitter.Split(line.Text);
+                line.WordTimes = AlignWordTimes(line.WordTimes, line.Words.Length);
+                kept.Add(line);
+            }
+
+            for (var i = 0; i < kept.Count; i++)
+            {
+                var line = kept[i];
+                line.Index = i;
+                if (line.End <= line.Start)
+                {
+                    var next = i + 1 < kept.Count ? kept[i + 1].Start : line.Start + FallbackLineSeconds;
+                    // Lyrical gives a line with no gap at least 0.3 s of its own
+                    // (`span = max(0.3, ...)`), so two cues that share a time still
+                    // both have a small window.
+                    line.End = Math.Max(next, line.Start + 0.3);
+                }
+
+                // 1.109.0: a word-synced line keeps its own last word inside its life,
+                // even when the file gives no line end or the next line is far away.
+                var lastWord = LastExactWordTime(line);
+                if (lastWord > 0.0 && line.End < lastWord + 0.3)
+                {
+                    line.End = lastWord + 0.3;
+                }
+            }
+
+            CueTiming.FillSpans(kept);
+            Lines.Clear();
+            Lines.AddRange(kept);
+            return this;
+        }
+
+        private static double[] AlignWordTimes(double[] raw, int words)
+        {
+            if (raw == null || raw.Length == 0 || words <= 0)
+            {
+                return null;
+            }
+
+            var times = new double[words];
+            var any = false;
+            var last = 0.0;
+            for (var i = 0; i < words; i++)
+            {
+                var time = i < raw.Length ? raw[i] : -1.0;
+                if (time >= 0.0 && !double.IsNaN(time) && !double.IsInfinity(time))
+                {
+                    if (any && time < last)
+                    {
+                        time = last;
+                    }
+
+                    times[i] = time;
+                    last = time;
+                    any = true;
+                }
+                else
+                {
+                    times[i] = -1.0;
+                }
+            }
+
+            return any ? times : null;
+        }
+
+        private static double LastExactWordTime(TimedLine line)
+        {
+            if (line == null || line.WordTimes == null)
+            {
+                return -1.0;
+            }
+
+            var last = -1.0;
+            for (var i = 0; i < line.WordTimes.Length; i++)
+            {
+                var time = line.WordTimes[i];
+                if (time > last)
+                {
+                    last = time;
+                }
+            }
+
+            return last;
+        }
+
+        /// <summary>Index of the last line that has started at <paramref name="time"/>, or -1.</summary>
+        public int IndexAt(double time)
+        {
+            if (Lines.Count == 0 || time < Lines[0].Start)
+            {
+                return -1;
+            }
+
+            var low = 0;
+            var high = Lines.Count - 1;
+            var result = -1;
+            while (low <= high)
+            {
+                var mid = (low + high) / 2;
+                if (Lines[mid].Start <= time)
+                {
+                    result = mid;
+                    low = mid + 1;
+                }
+                else
+                {
+                    high = mid - 1;
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Index of the first line of the latest start group. Lines that share a timestamp
+        /// are one group: the reference puts every cue whose time has passed into `pending`,
+        /// so the earlier duplicate must not be skipped when the later one becomes current.
+        /// With no duplicate, this is the same as <see cref="IndexAt"/>.
+        /// </summary>
+        public int IndexAtStartOfGroup(double time)
+        {
+            var index = IndexAt(time);
+            if (index < 0)
+            {
+                return -1;
+            }
+
+            var start = Lines[index].Start;
+            while (index > 0 && Lines[index - 1].Start == start)
+            {
+                index--;
+            }
+
+            return index;
+        }
+
+        /// <summary>True when the line at <paramref name="index"/> has already ended (instrumental gap).</summary>
+        public bool IsGap(int index, double time)
+        {
+            return index >= 0 && index < Lines.Count && time > Lines[index].End;
+        }
+
+        /// <summary>
+        /// Words of <paramref name="lineCount"/> lines starting at <paramref name="fromLine"/>,
+        /// in song order, each tagged with its line index.
+        /// </summary>
+        public List<WordToken> BuildWindow(int fromLine, int lineCount)
+        {
+            var tokens = new List<WordToken>(64);
+            if (fromLine < 0)
+            {
+                fromLine = 0;
+            }
+
+            var last = Math.Min(Lines.Count, fromLine + Math.Max(1, lineCount));
+            for (var i = fromLine; i < last; i++)
+            {
+                var words = Lines[i].Words;
+                for (var w = 0; w < words.Length; w++)
+                {
+                    tokens.Add(new WordToken(words[w], i, w));
+                }
+            }
+
+            return tokens;
+        }
+    }
+}

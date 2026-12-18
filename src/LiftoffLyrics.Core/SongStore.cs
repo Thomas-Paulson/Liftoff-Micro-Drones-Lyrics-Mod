@@ -1,0 +1,511 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace LiftoffLyrics.Core
+{
+    /// <summary>What is remembered for one song: its tap shift, and the look he chose.</summary>
+    public struct SongEntry
+    {
+        public double TapShift;
+        public int Taps;
+
+        /// <summary>"Block", "Neon", "LED", "Off", or empty for no saved style.</summary>
+        public string Style;
+
+        /// <summary>The line colour as hex, or empty for the normal palette.</summary>
+        public string Colour;
+
+        public bool HasTap
+        {
+            get { return Taps > 0; }
+        }
+
+        public bool HasLook
+        {
+            get { return !string.IsNullOrEmpty(Style) || !string.IsNullOrEmpty(Colour); }
+        }
+
+        public bool IsEmpty
+        {
+            get { return !HasTap && !HasLook; }
+        }
+    }
+
+    /// <summary>Where a song's own tap shift and look are kept. A store that forgets at exit is used when saving is off.</summary>
+    public interface ISongStore
+    {
+        SongEntry Get(string artist, string title);
+
+        void SetTap(string artist, string title, double seconds, int taps);
+
+        void ClearTap(string artist, string title);
+
+        void SetLook(string artist, string title, string style, string colour);
+    }
+
+    public sealed class EmptySongStore : ISongStore
+    {
+        public SongEntry Get(string artist, string title)
+        {
+            return new SongEntry();
+        }
+
+        public void SetTap(string artist, string title, double seconds, int taps)
+        {
+        }
+
+        public void ClearTap(string artist, string title)
+        {
+        }
+
+        public void SetLook(string artist, string title, string style, string colour)
+        {
+        }
+    }
+
+    /// <summary>
+    /// One small text file next to the plugin: what he chose for each song. The key is the
+    /// cleaned artist and title, the same key the timing file uses, so a YouTube title and the
+    /// same song from Spotify are the same song here.
+    /// One line per song, fields separated by tabs:
+    ///   artist|title    tap=0.12    taps=3    style=Neon    colour=ff8a3d
+    /// </summary>
+    public sealed class SongStore : ISongStore
+    {
+        public const string FileName = "Songs.txt";
+        // 1.125.0 format marker for saved tap shifts. Old files have no marker and
+        // cannot be told apart from 1.123.0/1.124.0 files, so values are kept unchanged.
+        public const string FormatMarker = "# format 2: Positive tap = words later.";
+        private const int MaxLines = 400;
+
+        public const double MaxTapSeconds = 10.0;
+        private readonly Dictionary<string, SongEntry> _values =
+            new Dictionary<string, SongEntry>(StringComparer.Ordinal);
+
+        private readonly string _path;
+        private readonly Action<string> _log;
+        private bool _saveWarned;
+        private bool _capNoted;
+
+        public SongStore(string path)
+            : this(path, null)
+        {
+        }
+
+        public SongStore(string path, Action<string> log)
+        {
+            _path = path;
+            _log = log;
+            Load();
+        }
+
+        public string LastMessage { get; private set; }
+
+        public bool UsedDefault { get; private set; }
+
+        /// <summary>1.125.0: true when an unmarked file held at least one saved tap shift.</summary>
+        public bool LegacyFormatNotice { get; private set; }
+
+        public string PathName
+        {
+            get { return _path; }
+        }
+
+        public int Count
+        {
+            get { return _values.Count; }
+        }
+
+        /// <summary>Read the file, if there is one. A broken line is skipped, not fatal.</summary>
+        public int Load()
+        {
+            _values.Clear();
+            _capNoted = false;
+            LastMessage = string.Empty;
+            UsedDefault = false;
+            LegacyFormatNotice = false;
+            try
+            {
+                if (string.IsNullOrEmpty(_path))
+                {
+                    Note("Songs: Songs.txt path is empty; the normal look is used.");
+                    UsedDefault = true;
+                    return 0;
+                }
+
+                var read = FileResilience.ReadText(_path);
+                if (read.State == SafeFileState.Missing)
+                {
+                    Note("Songs: Songs.txt not found; the normal look is used.");
+                    UsedDefault = true;
+                    return 0;
+                }
+
+                if (read.State == SafeFileState.Empty)
+                {
+                    Quarantine("Songs: Songs.txt is empty; the normal look is used.");
+                    return 0;
+                }
+
+                if (read.State != SafeFileState.Ok)
+                {
+                    Quarantine("Songs: Songs.txt is corrupt (" + read.Message +
+                               "); the normal look is used.");
+                    return 0;
+                }
+
+                var lines = read.Text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+                var badLines = 0;
+                var validLines = 0;
+                var hasMarker = false;
+                var hasTap = false;
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    var line = lines[i].Trim();
+                    if (line.Length == 0 || line[0] == '#')
+                    {
+                        if (line == FormatMarker)
+                        {
+                            hasMarker = true;
+                        }
+
+                        continue;
+                    }
+
+                    var parts = line.Split('\t');
+                    if (parts.Length < 2)
+                    {
+                        badLines++;
+                        continue;
+                    }
+
+                    var key = parts[0].Trim();
+                    if (key.Length == 0)
+                    {
+                        badLines++;
+                        continue;
+                    }
+
+                    var entry = new SongEntry();
+                    for (var p = 1; p < parts.Length; p++)
+                    {
+                        var field = parts[p].Trim();
+                        var equals = field.IndexOf('=');
+                        if (equals <= 0)
+                        {
+                            continue;
+                        }
+
+                        var name = field.Substring(0, equals).Trim().ToLowerInvariant();
+                        var value = field.Substring(equals + 1).Trim();
+                        Apply(ref entry, name, value);
+                    }
+
+                    if (!entry.IsEmpty)
+                    {
+                        _values[key] = entry;
+                        validLines++;
+                        if (entry.HasTap)
+                        {
+                            hasTap = true;
+                        }
+                    }
+                }
+
+                if (badLines > 0)
+                {
+                    var backup = FileResilience.BackupBad(_path);
+                    var kept = string.IsNullOrEmpty(backup)
+                        ? "the old file could not be copied"
+                        : "the old file is kept as " + Path.GetFileName(backup);
+                    if (validLines > 0)
+                    {
+                        // Rewrite the good lines now. Keeping them only in memory lost them on exit.
+                        Save();
+                        Note("Songs: Songs.txt has bad data; good lines are kept. " + kept + ".");
+                    }
+                    else
+                    {
+                        TryRemove();
+                        Note("Songs: Songs.txt has bad data; no good lines were kept. " + kept + ".");
+                        UsedDefault = true;
+                    }
+                }
+                else if (validLines == 0)
+                {
+                    Note("Songs: Songs.txt has no saved songs; the normal look is used.");
+                    UsedDefault = true;
+                }
+
+                LegacyFormatNotice = !hasMarker && hasTap;
+            }
+            catch (Exception exception)
+            {
+                Note("Songs: Songs.txt could not be read (" + exception.Message +
+                     "); the normal look is used.");
+                UsedDefault = true;
+            }
+
+            return _values.Count;
+        }
+
+        private static void Apply(ref SongEntry entry, string name, string value)
+        {
+            if (name == "tap")
+            {
+                double seconds;
+                if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) &&
+                    !double.IsNaN(seconds) && !double.IsInfinity(seconds) &&
+                    Math.Abs(seconds) <= MaxTapSeconds)
+                {
+                    entry.TapShift = seconds;
+                }
+            }
+            else if (name == "taps")
+            {
+                int taps;
+                if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out taps))
+                {
+                    entry.Taps = Math.Max(0, Math.Min(10000, taps));
+                }
+            }
+            else if (name == "style")
+            {
+                entry.Style = CleanField(value, 16);
+            }
+            else if (name == "colour" || name == "color")
+            {
+                entry.Colour = CleanField(value, 16);
+            }
+        }
+
+        public SongEntry Get(string artist, string title)
+        {
+            SongEntry entry;
+            return _values.TryGetValue(TitleClean.Key(artist, title), out entry) ? entry : new SongEntry();
+        }
+
+        public void SetTap(string artist, string title, double seconds, int taps)
+        {
+            var key = TitleClean.Key(artist, title);
+            if (key.Length == 0)
+            {
+                return;
+            }
+
+            if (double.IsNaN(seconds) || double.IsInfinity(seconds))
+            {
+                seconds = 0.0;
+            }
+
+            if (seconds > MaxTapSeconds)
+            {
+                seconds = MaxTapSeconds;
+            }
+            else if (seconds < -MaxTapSeconds)
+            {
+                seconds = -MaxTapSeconds;
+            }
+
+            SongEntry entry;
+            _values.TryGetValue(key, out entry);
+            entry.TapShift = Math.Round(seconds, 2);
+            entry.Taps = Math.Max(0, Math.Min(10000, taps));
+            Store(key, entry);
+        }
+
+        public void ClearTap(string artist, string title)
+        {
+            var key = TitleClean.Key(artist, title);
+            SongEntry entry;
+            if (!_values.TryGetValue(key, out entry))
+            {
+                return;
+            }
+
+            entry.TapShift = 0.0;
+            entry.Taps = 0;
+            Store(key, entry);
+        }
+
+        public void SetLook(string artist, string title, string style, string colour)
+        {
+            var key = TitleClean.Key(artist, title);
+            if (key.Length == 0)
+            {
+                return;
+            }
+
+            SongEntry entry;
+            _values.TryGetValue(key, out entry);
+            entry.Style = style ?? string.Empty;
+            entry.Colour = colour ?? string.Empty;
+            Store(key, entry);
+        }
+
+        private void Store(string key, SongEntry entry)
+        {
+            if (entry.IsEmpty)
+            {
+                if (_values.Remove(key))
+                {
+                    Save();
+                }
+
+                return;
+            }
+
+            if (!_values.ContainsKey(key) && _values.Count >= MaxLines)
+            {
+                var oldest = string.Empty;
+                foreach (var existing in _values.Keys)
+                {
+                    oldest = existing;
+                    break;
+                }
+
+                if (oldest.Length > 0)
+                {
+                    _values.Remove(oldest);
+                    if (!_capNoted)
+                    {
+                        _capNoted = true;
+                        Note("Songs: Songs.txt keeps up to " + MaxLines +
+                             " songs; one old entry was removed.");
+                    }
+                }
+            }
+
+            _values[key] = entry;
+            Save();
+        }
+
+        /// <summary>Write the file. A failure is not fatal: the words still work this session.</summary>
+        public bool Save()
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(_path))
+                {
+                    return false;
+                }
+
+                var folder = Path.GetDirectoryName(_path);
+                if (!string.IsNullOrEmpty(folder))
+                {
+                    Directory.CreateDirectory(folder);
+                }
+
+                var sb = new StringBuilder(256);
+                sb.AppendLine("# Liftoff Lyrics - what you chose for each song.");
+                sb.AppendLine(FormatMarker);
+                sb.AppendLine("# One line per song, tab separated: song key, then tap=<seconds>, taps=<count>,");
+                sb.AppendLine("# style=<Block, Neon or LED>, colour=<hex>. Safe to delete: a song then uses the normal look.");
+                foreach (var pair in _values)
+                {
+                    sb.Append(pair.Key);
+                    if (pair.Value.HasTap)
+                    {
+                        sb.Append('\t').Append("tap=")
+                            .Append(pair.Value.TapShift.ToString("0.00", CultureInfo.InvariantCulture));
+                        sb.Append('\t').Append("taps=").Append(pair.Value.Taps);
+                    }
+
+                    if (!string.IsNullOrEmpty(pair.Value.Style))
+                    {
+                        sb.Append('\t').Append("style=").Append(pair.Value.Style);
+                    }
+
+                    if (!string.IsNullOrEmpty(pair.Value.Colour))
+                    {
+                        sb.Append('\t').Append("colour=").Append(pair.Value.Colour);
+                    }
+
+                    sb.AppendLine();
+                }
+
+                string error;
+                if (FileResilience.WriteAtomic(_path, sb.ToString(), out error))
+                {
+                    _saveWarned = false;
+                    LegacyFormatNotice = false;
+                    return true;
+                }
+
+                if (!_saveWarned)
+                {
+                    _saveWarned = true;
+                    Note("Songs: Songs.txt could not be saved (" + error +
+                         "); the look is kept for this session only.");
+                }
+
+                return false;
+            }
+            catch (Exception exception)
+            {
+                if (!_saveWarned)
+                {
+                    _saveWarned = true;
+                    Note("Songs: Songs.txt could not be saved (" + exception.Message +
+                         "); the look is kept for this session only.");
+                }
+
+                return false;
+            }
+        }
+
+        private static string CleanField(string value, int max)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return string.Empty;
+            }
+
+            var clean = value.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ').Trim();
+            return clean.Length > max ? clean.Substring(0, max) : clean;
+        }
+
+        private void Quarantine(string message)
+        {
+            string backup;
+            string detail;
+            FileResilience.QuarantineBad(_path, out backup, out detail);
+            Note(message + " " + detail + ".");
+            UsedDefault = true;
+        }
+
+        private void TryRemove()
+        {
+            try
+            {
+                if (File.Exists(_path) && !FileResilience.IsReadOnly(_path))
+                {
+                    File.Delete(_path);
+                }
+            }
+            catch (Exception)
+            {
+                // A read-only file stays in place; the in-memory values still work.
+            }
+        }
+
+        private void Note(string message)
+        {
+            LastMessage = message;
+            if (_log != null)
+            {
+                try
+                {
+                    _log(message);
+                }
+                catch (Exception)
+                {
+                    // A logger that fails must not stop the song memory.
+                }
+            }
+        }
+    }
+}

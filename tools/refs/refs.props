@@ -1,0 +1,40 @@
+<Project>
+  <!--
+    OFFLINE TYPE-CHECK REFERENCES (developer machine only, never shipped).
+
+    These are real public assemblies, not the game's own files:
+      * UnityEngine.*Module.dll  - nuget.org package "UnityEngine.Modules" 2021.3.33
+                                   (netstandard2.0 build, assembly version 0.0.0.0,
+                                    same public API that the plugin uses on Unity 2022.3)
+      * BepInEx.dll, 0Harmony*.dll - official BepInEx 5.4.23.3 release
+                                   (github.com/BepInEx/BepInEx/releases v5.4.23.3,
+                                    SHA-256 checked against the release zip)
+      * Unity.TextMeshPro.dll    - REAL TextMeshPro 3.0.6, compiled from Unity's own
+                                   package source (see tmpro-real/README.md)
+
+    Use them only to catch typos and signature errors while the game is not available.
+    The plugin must still be built against the real game DLLs before it is installed.
+  -->
+  <PropertyGroup>
+    <RefsLibDir>$(MSBuildThisFileDirectory)lib</RefsLibDir>
+    <RefsTmProDir>$(MSBuildThisFileDirectory)tmpro-real</RefsTmProDir>
+    <OfflineRefsUsed>true</OfflineRefsUsed>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- All real reference assemblies (Unity modules + BepInEx + Harmony). -->
+    <!-- 0Harmony20.dll and BepInEx.Harmony.dll are legacy shims with the same Harmony
+         type names; the real game build references only 0Harmony.dll, so exclude them. -->
+    <Reference Include="$(RefsLibDir)\*.dll" Exclude="$(RefsLibDir)\0Harmony20.dll;$(RefsLibDir)\BepInEx.Harmony.dll">
+      <Private>false</Private>
+    </Reference>
+    <!-- Real TextMeshPro 3.0.6, built from Unity's package source. -->
+    <Reference Include="$(RefsTmProDir)\Unity.TextMeshPro.dll" Condition="Exists('$(RefsTmProDir)\Unity.TextMeshPro.dll')">
+      <Private>false</Private>
+    </Reference>
+    <!-- Base class of TMP_Text (MaskableGraphic), compile time only. -->
+    <Reference Include="$(RefsTmProDir)\UnityEngine.UI.dll" Condition="Exists('$(RefsTmProDir)\UnityEngine.UI.dll')">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>
