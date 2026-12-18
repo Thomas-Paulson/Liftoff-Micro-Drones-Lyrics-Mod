@@ -35,7 +35,7 @@ When the audio has an extra beginning (a long instrumental intro, spoken intro o
 ### Old saved offsets (1.122.0 and earlier)
 `LyricOffsets.txt` and `Songs.txt` write a `format 2` marker on save. Old files from 1.122.0 and earlier and files from 1.123.0/1.124.0 look the same, so values are left unchanged and never flipped. An old positive value from 1.122.0 and earlier now moves words later, opposite of before. To fix an affected recording, press `Numpad 9` to clear the old value, then press `F3` at the first sung line (or nudge) to set it again. Values from 1.123.0 or newer are already correct.
 
-The control app shows this notice once. The app remembers that it showed this notice in `control\\old-timing-notice.txt`; it stays away on later app starts until `LyricOffsets.txt` or `Songs.txt` changes. If the `control` folder is not writable, the notice shows once per app run. It shows only from a valid status, and only when an unmarked file has entries.
+The control app shows this notice once. The app remembers that it showed this notice in `control\old-timing-notice.txt`; it stays away on later app starts until `LyricOffsets.txt` or `Songs.txt` changes. If the `control` folder is not writable, the notice shows once per app run. It shows only from a valid status, and only when an unmarked file has entries.
 
 ## Music
 - The mod reads the Windows media session, so a YouTube tab, Spotify, VLC or any player
