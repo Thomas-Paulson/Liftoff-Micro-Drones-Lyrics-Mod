@@ -66,7 +66,8 @@ namespace LiftoffLyrics.Tests
             var block = Between(source, "public void StartNow()", "public bool ManualOwn");
             var sourceOk = block.Contains("ForgetTapShift();") &&
                            block.Contains("_clock.ShiftOffset(_clock.Position - _clock.Offset)") &&
-                           block.Contains("_clock.Start(_clock.Offset)") &&
+                           block.Contains("_clock.SetOffset(0.0);") &&
+                           block.Contains("_clock.Start(0.0);") &&
                            !block.Contains("_clock.Nudge(");
             Program.Check(savedOk && tapOk && sourceOk,
                 "M1: StartNow drops any tap shift and shifts by the position minus the applied offset, so line one starts now with a saved offset or tap shift and the saved file is unchanged");

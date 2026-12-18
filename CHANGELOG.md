@@ -1,5 +1,14 @@
 # Liftoff Lyrics changelog
 
+## 1.138.0 - 2026-12-18
+- `This song starts now` in the no-media branch clears the live offset and starts at 0:00, so a negative offset no longer skips line one.
+- With `Remember timing per song` off, Align reports `aligned; timing memory is off, so it is not saved`, the hint says not saved, and the app says `Timing memory is off; aligned for this session only.` Save refuses with `timing memory is off; the offset is not saved`.
+- A failed `LyricOffsets.txt` write stays in memory for the session, but the app and report no longer say `Saved for this recording.` They say not saved or `Not saved (could not save the offset).`
+- A colour change says `saved for this song` only when `Songs.txt` was written; otherwise it says timing memory is off or live only and not saved.
+- A failed tap clear in `Songs.txt` now shows `could not update Songs.txt; the old tap shift may come back` on nudge, reset, StartNow, Align and `Ctrl+F1`.
+- `docs/TROUBLESHOOTING.md` now uses `offset must be between -600.0 and 600.0 s`, says `Numpad 9` clears the old value and `F3` or a nudge sets it again, and explains the `F3` save scope when `Remember timing per song` is off.
+- Full offline suite prints `4342 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.138.0.md` in place of `INSTALL_1.137.0.md`.
+
 ## 1.137.0 - 2026-12-18
 - `This song starts now` starts line one now with a saved offset or tap shift in place. It drops any tap shift and shifts the offset by the playback position minus the saved offset.
 - A nudge while tap sync is active keeps the tap shift, moves the words one step from where they are, and saves the new value.

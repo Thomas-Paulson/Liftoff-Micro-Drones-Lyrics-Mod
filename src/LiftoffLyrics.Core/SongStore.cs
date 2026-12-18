@@ -44,6 +44,9 @@ namespace LiftoffLyrics.Core
         void ClearTap(string artist, string title);
 
         void SetLook(string artist, string title, string style, string colour);
+
+        /// <summary>1.137.0: true when the last tap or look write reached Songs.txt.</summary>
+        bool LastSaveOk { get; }
     }
 
     public sealed class EmptySongStore : ISongStore
@@ -63,6 +66,11 @@ namespace LiftoffLyrics.Core
 
         public void SetLook(string artist, string title, string style, string colour)
         {
+        }
+
+        public bool LastSaveOk
+        {
+            get { return true; }
         }
     }
 
@@ -326,8 +334,10 @@ namespace LiftoffLyrics.Core
             LastSaveOk = false;
             var key = TitleClean.Key(artist, title);
             SongEntry entry;
-            if (!_values.TryGetValue(key, out entry))
+            if (key.Length == 0 || !_values.TryGetValue(key, out entry))
             {
+                // 1.138.0: no tap on disk means nothing needs a write.
+                LastSaveOk = true;
                 return;
             }
 

@@ -166,13 +166,13 @@ namespace LiftoffLyrics.Tests
             var oldParsed = ControlProtocol.TryParseStatus(ControlProtocol.FormatStatus(old), out parsed, out problem) &&
                             parsed.OffsetNotice == string.Empty;
             var docs = Read("README.md") + Read("docs", "CONTROLS.md") + Read("docs", "TROUBLESHOOTING.md") +
-                       Read("INSTALL_1.137.0.md");
+                       Read("INSTALL_1.138.0.md");
             var ok = notice.Contains("_nudges != null && _nudges.LegacyFormatNotice") &&
                      notice.Contains("_songs != null && _songs.LegacyFormatNotice") &&
                      notice.Contains("if (!unmarkedNudges && !unmarkedSongs)") &&
                      notice.Contains("return string.Empty;") &&
                      notice.Contains("\"Saved timing is from an older version. If you saved it with 1.122.0 or earlier, \"") &&
-                     notice.Contains("\"line, or press Numpad 9 to clear the old value and set it again. Values from \"") &&
+                     notice.Contains("\"value, then press F3 at the first sung line (or nudge) to set it again. Values from \"") &&
                      !notice.Contains("save again") && !notice.Contains("format marker") &&
                      runtime.Contains("status.OffsetNotice = WindowOffsetNotice;") &&
                      form.Contains("if (!string.IsNullOrEmpty(status.OffsetNotice))") &&
@@ -180,7 +180,7 @@ namespace LiftoffLyrics.Tests
                      form.Contains("LegacyNoticeGate.Save(noticeStatePath, noticeSignature);") &&
                      form.IndexOf("MessageBox.Show(this, status.OffsetNotice", StringComparison.Ordinal) >= 0 &&
                      roundTrip && oldParsed &&
-                     docs.Contains("clear the old value and set it again") &&
+                     docs.Contains("clear the old value, then press") &&
                      !docs.Contains("Numpad 9` and save again");
             Program.Check(ok,
                 "the one-time app notice uses short clear text, round-trips in the control status, stays empty for marked files and is shown only from a valid status");

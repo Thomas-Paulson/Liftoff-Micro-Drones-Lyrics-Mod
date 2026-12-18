@@ -31,6 +31,9 @@ namespace LiftoffLyrics.Core
         public const string LookupBusy = "lyric lookup is busy; try again shortly";
         public const string AlignNoSong = "no song playing to align";
         public const string AlignNotSaved = "aligned, but could not save the offset";
+        public const string AlignTimingOff = "aligned; timing memory is off, so it is not saved";
+        public const string TimingMemoryOff = "timing memory is off; the offset is not saved";
+        public const string SongsSaveFailed = "could not update Songs.txt; the old tap shift may come back";
         public const string HudTextRemoved = "HUD text removed; words stay in the world";
         public const string NoLedSign = "LED words are off";
         public const string PresetsUnavailable = "presets are not available";

@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.137.0.
+The current release is 1.138.0.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.137.0.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.138.0.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -31,6 +31,15 @@ Do these steps in order.
    To use the desktop control app, double-click `LiftoffLyricsControl.exe`.
 
 If `Verify.bat` fails, send the `FAIL` line, the end lines and `verify.txt`.
+
+## Round 26 bug hunt 13 fixes (1.138.0)
+- **StartNow:** the no-media branch clears the live offset and starts at 0:00, so a negative offset no longer skips line one.
+- **Remember timing off:** Align reports `aligned; timing memory is off, so it is not saved`, the hint says not saved, and the app says `Timing memory is off; aligned for this session only.` Save refuses with `timing memory is off; the offset is not saved`.
+- **Failed offset write:** `NudgeFile` marks keys whose write failed; the app and report say not saved or `Not saved (could not save the offset).`
+- **Look save status:** a colour change says saved only when `Songs.txt` was written; otherwise it says timing memory is off or live only and not saved.
+- **Tap clear failure:** a failed tap clear in `Songs.txt` sets `TapClearFailed` and shows `could not update Songs.txt; the old tap shift may come back`.
+- **Troubleshooting:** the offset limit is `offset must be between -600.0 and 600.0 s`; `Numpad 9` clears the old value and `F3` or a nudge sets it again; the `F3` align saves per audio length when Remember timing is on and applies live only when off.
+- **Checks and release:** `Round26Check` adds 6 offline checks; full suite prints `4342 checks, 0 failed.` `LiftoffLyrics-1.138.0.zip` replaces `LiftoffLyrics-1.137.0.zip` and has 29 entries.
 
 ## Round 25 bug hunt 12 fixes (1.137.0)
 - **StartNow:** `Numpad +` / `This song starts now` drops any tap shift and shifts by the position minus the saved offset, so line one starts now with a saved offset or tap shift.
@@ -118,12 +127,12 @@ If `Verify.bat` fails, send the `FAIL` line, the end lines and `verify.txt`.
 ## Round 14 upgrade path pass (1.126.0)
 - **Upgrade and uninstall:** upgrade keeps `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs`, `control` and BepInEx config. Old shader files, root leftovers and stale docs are backed up and removed. Uninstall removes those old leftovers too and keeps the user files. `Songs.txt` is protected like `LyricOffsets.txt`.
 - **Crash safety:** a complete, empty or cut `.tmp` file beside a marked offsets or songs file does not change the real file and does not show the legacy notice. A failed save leaves the marked file intact. Empty or cut files do not show the notice wrongly.
-- **App notice:** one short message on the first valid status when an unmarked file has entries. It says to press `F3` at the first sung line, or `Numpad 9` to clear the old value and set it again.
+- **App notice:** one short message on the first valid status when an unmarked file has entries. It says to press `Numpad 9` to clear the old value, then press `F3` at the first sung line (or nudge) to set it again.
 - **Checks:** `Round14Check` adds 4 offline checks; full suite prints `4279 checks, 0 failed.` `LiftoffLyrics-1.126.0.zip` replaces `LiftoffLyrics-1.125.0.zip` and has 29 entries.
 
 ## Round 13 bug-hunt fixes (1.125.0)
 
-- **Old saved offsets and tap shifts:** `LyricOffsets.txt` and `Songs.txt` now write a `format 2` marker on save. Old files from 1.122.0 and earlier and files from 1.123.0/1.124.0 have the same unmarked layout, so values are left unchanged and never flipped. When an unmarked file with entries loads, the companion app shows a one-time notice: an old value from 1.122.0 or earlier now moves words later, opposite of before; press `F3` at the first sung line, or press `Numpad 9` to clear the old value and set it again. Values from 1.123.0 or newer are correct.
+- **Old saved offsets and tap shifts:** `LyricOffsets.txt` and `Songs.txt` now write a `format 2` marker on save. Old files from 1.122.0 and earlier and files from 1.123.0/1.124.0 have the same unmarked layout, so values are left unchanged and never flipped. When an unmarked file with entries loads, the companion app shows a one-time notice: an old value from 1.122.0 or earlier now moves words later, opposite of before; press `Numpad 9` to clear the old value, then press `F3` at the first sung line (or nudge) to set it again. Values from 1.123.0 or newer are correct.
 - **Play state (1.128.0):** Chrome, Edge, Firefox, YouTube Music, Spotify and desktop player titles count as playing unless they have a pause or stop mark. Regular YouTube counts as playing only with its play mark. A playing foreground player beats a playing background browser, and a site word in a news or article title is not a music tab.
 - **Cues and fade:** Words per cue 4 to 6 gives 4-, 5- and 6-word cues. Characters per cue always applies, with at least one word per cue. Fade in reaches full over the configured `Fade in (s)` time at 30, 60 and 90 fps.
 - **HUD, replacement and docs:** the HUD dock limit counts words, not phrases (at most three words from one line). Cross-line replacement uses line-relative word places and the old phrase's own word times. The align formula in this file is corrected.
@@ -132,7 +141,7 @@ If `Verify.bat` fails, send the `FAIL` line, the end lines and `verify.txt`.
 ## Round 12 end-to-end check (1.124.0)
 
 - **Offset wording:** positive offsets, `[offset:+500]`, Numpad 8 and `later` move words later. Numpad 7 and `earlier` move words earlier. F3 align saves a positive offset for an extra intro. Plugin, app, config text and shipped docs agree.
-- **Saved offsets from 1.122.0 and earlier:** old versions had the offset sign backwards. Existing `LyricOffsets.txt` lines are left unchanged, because old files and 1.123.0 or newer files share the same format. A positive old saved value now moves words later, opposite of before. Press `F3` at the first sung line, or press `Numpad 9` to clear the old value and set it again, to fix an affected recording. Values saved by 1.123.0 or newer are already correct.
+- **Saved offsets from 1.122.0 and earlier:** old versions had the offset sign backwards. Existing `LyricOffsets.txt` lines are left unchanged, because old files and 1.123.0 or newer files share the same format. A positive old saved value now moves words later, opposite of before. Press `Numpad 9` to clear the old value, then press `F3` at the first sung line (or nudge) to set it again, to fix an affected recording. Values saved by 1.123.0 or newer are already correct.
 - **3-word cues and layout:** a 10-word line, a one-word line and a line after a long gap show cues 3 + 3 + 3 + 1, 1, and 3 + 2. Wall rows and HUD wrap keep every word in order inside the margins with no overlap. A late gap word docks at its own time and all words stay in lyric order.
 - **Clean package:** fresh-folder unzip has all 29 manifest entries; installer coverage and uninstaller backup manifest are checked. Shipped docs do not tell the user to open files that are not in the zip.
 - **Checks:** new `Round12Check` adds 5 offline checks; full suite prints `4265 checks, 0 failed.` `LiftoffLyrics-1.124.0.zip` replaces `LiftoffLyrics-1.123.0.zip` and has 29 entries.

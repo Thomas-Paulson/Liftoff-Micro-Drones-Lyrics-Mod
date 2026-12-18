@@ -621,6 +621,7 @@ namespace LiftoffLyrics.Core
             _clock.Seek(0.0);
             _clock.Stop();
             Taps.Clear();
+            TapClearFailed = false;
             _endedKey = string.Empty;
             _rawArtist = "\0";
             _rawTitle = "\0";
@@ -750,12 +751,16 @@ namespace LiftoffLyrics.Core
             return true;
         }
 
+        /// <summary>1.138.0: true when the last ForgetTapShift call could not clear Songs.txt.</summary>
+        public bool TapClearFailed { get; private set; }
+
         /// <summary>Forget the tap shift for this song: the words go back to the manual offset.</summary>
-        public void ForgetTapShift()
+        public bool ForgetTapShift()
         {
+            TapClearFailed = false;
             if (!Taps.HasShift && !_clock.HasTapShift && Taps.Taps == 0)
             {
-                return;
+                return true;
             }
 
             Taps.Clear();
@@ -763,7 +768,16 @@ namespace LiftoffLyrics.Core
             if (Songs != null && _key.Length > 0)
             {
                 Songs.ClearTap(_artist, _title);
+                if (!Songs.LastSaveOk)
+                {
+                    // 1.138.0: the old tap shift is still in Songs.txt and will come back
+                    // on the next play unless the caller reports it.
+                    TapClearFailed = true;
+                    return false;
+                }
             }
+
+            return true;
         }
 
         /// <summary>"This song starts now": line one is at this moment.</summary>
@@ -784,7 +798,10 @@ namespace LiftoffLyrics.Core
             }
             else
             {
-                _clock.Start(_clock.Offset);
+                // 1.138.0: Position is clamped to 0, so a negative offset would leave
+                // Time ahead of line one. Clear the live offset and start at 0:00.
+                _clock.SetOffset(0.0);
+                _clock.Start(0.0);
             }
 
             _usingMediaPosition = false;
@@ -882,6 +899,7 @@ namespace LiftoffLyrics.Core
             _clock.Seek(0.0);
             _clock.Stop();
             Taps.Clear();
+            TapClearFailed = false;
             return ConductorEvent.Ended;
         }
 
@@ -963,6 +981,7 @@ namespace LiftoffLyrics.Core
             _clock.ResetOffset();
             _clock.ClearTapShift();
             Taps.Clear();
+            TapClearFailed = false;
 
             // A saved tap shift for this song comes back with it, and replaces the offset.
             if (Songs != null && _key.Length > 0)

@@ -5182,9 +5182,15 @@ namespace LiftoffLyrics
                 var savedText = "not saved";
                 if (_nudges != null && !string.IsNullOrEmpty(_conductor.SongKey))
                 {
-                    savedText = "saved " + FormatSecondsOffset(
-                        RecordingOffsets.Get(_nudges, _conductor.Artist, _conductor.Title,
-                            _conductor.AudioLength));
+                    // 1.138.0: say saved only when the write reached the file and the
+                    // stored value matches the live offset.
+                    var stored = RecordingOffsets.Get(_nudges, _conductor.Artist, _conductor.Title,
+                        _conductor.AudioLength);
+                    if (_nudges.IsSaved(_conductor.Artist, _conductor.Title, _conductor.AudioLength) &&
+                        Math.Abs(stored - _conductor.Clock.AppliedShift) < 0.005)
+                    {
+                        savedText = "saved " + FormatSecondsOffset(stored);
+                    }
                 }
 
                 facts.Offset += " (" + savedText + ")";
@@ -5720,10 +5726,16 @@ namespace LiftoffLyrics
                 return;
             }
 
-            _conductor.ForgetTapShift();
+            var cleared = _conductor.ForgetTapShift();
             _alignedKey = string.Empty;
             _hintText = "tap sync: 0.0 s";
             _hintUntil = now + 1.4;
+            if (!cleared)
+            {
+                ShowErrorNow(UserMessages.SongsSaveFailed);
+                return;
+            }
+
             _log.Info("Tap sync: forgotten for this song, so the saved song offset applies again.");
         }
 
@@ -5741,15 +5753,18 @@ namespace LiftoffLyrics
             _colourIndex = (_colourIndex + 1) % palette.Length;
             _songColour = palette[_colourIndex];
             ApplyColour();
-            if (HasSong())
-            {
-                SaveSongLook();
-            }
-
+            // 1.138.0: say saved only when Songs.txt was really written.
+            var saved = HasSong() && SaveSongLook();
             _hintText = "colour " + (_colourIndex + 1) + "/" + palette.Length;
             _hintUntil = now + 1.4;
-            _log.Info("Colour: " + Settings.HexColour(_songColour.Value) +
-                         (HasSong() ? ", saved for this song." : ", for every song."));
+            var tail = !HasSong()
+                ? ", for every song."
+                : (saved
+                    ? ", saved for this song."
+                    : (_songs == null
+                        ? ", timing memory is off; live only."
+                        : ", live only; not saved."));
+            _log.Info("Colour: " + Settings.HexColour(_songColour.Value) + tail);
         }
 
         /// <summary>The look saved for the song that just started, or the normal one.</summary>
@@ -5829,15 +5844,16 @@ namespace LiftoffLyrics
         }
 
         /// <summary>Keep this song's style and colour, the first time he changes them with it playing.</summary>
-        private void SaveSongLook()
+        private bool SaveSongLook()
         {
             if (_songs == null || !HasSong())
             {
-                return;
+                return false;
             }
 
             _songs.SetLook(_conductor.Artist, _conductor.Title, WorldStyles.Name(_style),
                 _songColour.HasValue ? Settings.HexColour(_songColour.Value) : string.Empty);
+            return _songs.LastSaveOk;
         }
 
         private bool HasSong()
@@ -6225,8 +6241,8 @@ namespace LiftoffLyrics
                 }
 
                 return "Saved timing is from an older version. If you saved it with 1.122.0 or earlier, " +
-                       "positive now moves words later, opposite of before. Press F3 at the first sung " +
-                       "line, or press Numpad 9 to clear the old value and set it again. Values from " +
+                       "positive now moves words later, opposite of before. Press Numpad 9 to clear the old " +
+                       "value, then press F3 at the first sung line (or nudge) to set it again. Values from " +
                        "1.123.0 or newer are correct.";
             }
         }
@@ -6242,15 +6258,23 @@ namespace LiftoffLyrics
                         return "No song yet. Default is 0.0 s.";
                     }
 
+                    var timingOff = _settings != null && !_settings.RememberTiming.Value;
                     if (_conductor.Clock.HasTapShift)
                     {
                         if (_alignedKey == RecordingIdentity())
                         {
-                            return "Aligned first line to now; saved for this recording.";
+                            return timingOff
+                                ? "Aligned first line to now; timing memory is off; this session only."
+                                : "Aligned first line to now; saved for this recording.";
                         }
 
                         // 1.137.0: a tap shift is live only when Songs.txt is off or the
                         // write failed; do not claim it was saved.
+                        if (timingOff)
+                        {
+                            return "Tap sync is live only. Not saved.";
+                        }
+
                         return _songs != null && _songs.LastSaveOk
                             ? "Saved for this recording (tap sync)."
                             : "Tap sync is live only. Not saved.";
@@ -6264,13 +6288,27 @@ namespace LiftoffLyrics
                             : "Default 0.0 s; no offset saved.";
                     }
 
+                    if (timingOff)
+                    {
+                        return _alignedKey == RecordingIdentity()
+                            ? "Timing memory is off; aligned for this session only."
+                            : "Timing memory is off; this offset is for this session only.";
+                    }
+
                     if (_nudges != null &&
+                        _nudges.IsSaved(_conductor.Artist, _conductor.Title, _conductor.AudioLength) &&
                         Math.Abs(RecordingOffsets.Get(_nudges, _conductor.Artist, _conductor.Title,
                             _conductor.AudioLength) - shift) < 0.005)
                     {
                         return _alignedKey == RecordingIdentity()
                             ? "Aligned first line to now; saved for this recording."
                             : "Saved for this recording.";
+                    }
+
+                    if (_nudges != null &&
+                        !_nudges.IsSaved(_conductor.Artist, _conductor.Title, _conductor.AudioLength))
+                    {
+                        return "Not saved (could not save the offset).";
                     }
 
                     return "Not saved yet. Press Save.";
@@ -6333,13 +6371,24 @@ namespace LiftoffLyrics
 
                 _alignedKey = RecordingIdentity();
                 ClearWordsForChange();
+                if (_conductor.TapClearFailed)
+                {
+                    ReportAlignFailure(key, UserMessages.SongsSaveFailed);
+                    _hintText = "aligned: first line at now; tap shift may come back";
+                    _hintUntil = now + 2.4;
+                    return false;
+                }
+
+                var timingOff = _settings != null && !_settings.RememberTiming.Value;
                 var saved = _nudges != null && _nudges.LastSaveOk;
                 if (!saved)
                 {
-                    ReportAlignFailure(key, _nudges == null
-                        ? UserMessages.OffsetSaveUnavailable
-                        : UserMessages.AlignNotSaved);
-                    _hintText = "aligned: first line at now";
+                    ReportAlignFailure(key, timingOff
+                        ? UserMessages.AlignTimingOff
+                        : (_nudges == null
+                            ? UserMessages.OffsetSaveUnavailable
+                            : UserMessages.AlignNotSaved));
+                    _hintText = "aligned: first line at now, not saved";
                     _hintUntil = now + 2.4;
                     return false;
                 }
@@ -6391,6 +6440,12 @@ namespace LiftoffLyrics
 
             try
             {
+                if (_settings != null && !_settings.RememberTiming.Value)
+                {
+                    ShowErrorNow(UserMessages.TimingMemoryOff);
+                    return false;
+                }
+
                 if (!EnsureNudges())
                 {
                     ShowErrorNow(UserMessages.OffsetSaveUnavailable);
@@ -7156,6 +7211,12 @@ namespace LiftoffLyrics
                 return;
             }
 
+            if (_conductor.TapClearFailed)
+            {
+                ShowErrorNow(UserMessages.SongsSaveFailed);
+                return;
+            }
+
             if (limited)
             {
                 ShowErrorNow(UserMessages.OffsetLimited);
@@ -7187,6 +7248,12 @@ namespace LiftoffLyrics
                 return;
             }
 
+            if (_conductor.TapClearFailed)
+            {
+                ShowErrorNow(UserMessages.SongsSaveFailed);
+                return;
+            }
+
             _hintText = "0.0 s";
             _hintUntil = now + 1.4;
         }
@@ -7202,6 +7269,12 @@ namespace LiftoffLyrics
             }
 
             ClearWordsForChange();
+            if (_conductor.TapClearFailed)
+            {
+                ShowErrorNow(UserMessages.SongsSaveFailed);
+                return;
+            }
+
             _hintText = _conductor.Clock.OffsetLabel();
             _hintUntil = now + 1.4;
         }

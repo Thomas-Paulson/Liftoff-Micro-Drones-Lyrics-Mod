@@ -96,17 +96,16 @@ line on the `Numpad 5` panel. Then check `LyricOffsets.txt` next to the plugin.
 **Fix:**
 
 1. Press `Numpad 7` to move the words 100 ms earlier. Press `Numpad 8` to move
-   them 100 ms later. Positive is later. Nudging stops at 600.0 s and shows
-   `offset limit is 600.0 s`.
+   them 100 ms later. Positive is later. Nudging stops at +/-600.0 s and shows
+   `offset must be between -600.0 and 600.0 s`.
    If you saved an offset with 1.122.0 or earlier, that version had the sign
    backwards. Existing unmarked lines are left unchanged and never flipped, so an
    old positive value now moves words later, opposite of before. The companion
    app shows a one-time notice when an unmarked file loads; saving writes the
    `format 2` marker. The app remembers that it showed this notice in
    `control\old-timing-notice.txt`. If the `control` folder is not writable, the
-   notice shows once per app run and the app still works without an error. Press
-   `F3` at the first sung line, or press `Numpad 9` to clear the old value and
-   set it again. Values saved by 1.123.0 or newer are already correct.
+   notice shows once per app run and the app still works without an error.
+   Press `Numpad 9` to clear the old value, then press `F3` at the first sung line (or nudge) to set it again. Values saved by 1.123.0 or newer are already correct.
 2. In the control app, use `-1.0 s`, `-0.1 s`, `+0.1 s` or `+1.0 s`, then press
    `Save offset for this recording`.
 3. Press `Numpad 9` to forget the timing for this recording. This also clears a tap
@@ -127,9 +126,11 @@ line on the `Numpad 5` panel. Then check `LyricOffsets.txt` next to the plugin.
 8. For a music video or audio with an extra beginning (long intro, spoken intro or
    video intro), press `F3` once while the first sung lyric line is starting, or
    click `Align first line to now` in the control app or F2 window. The mod saves
-   the exact offset for that song. It does not guess an intro; if there is no
-   timed lyric, the song is paused, or there is no playback time, it says so with
-   a short message. Press `Numpad 9` or `Reset to 0.0 s` to undo it.
+   the exact offset for this audio length when `Remember timing per song` is on.
+   With it off, the offset applies live only and is not saved. It does not guess
+   an intro; if there is no timed lyric, the song is paused, or there is no
+   playback time, it says so with a short message. Press `Numpad 9` or
+   `Reset to 0.0 s` to undo it.
 
 ## 4. No words appear in the world, and they only show on the HUD
 
@@ -156,9 +157,9 @@ Then press `Numpad 1` to turn the level words on or off.
 5. In the control app, open `Words & HUD` and turn `HUD docking` and
    `Occlusion docking over 35% hidden` off. Then words stay on the wall when
    they leave your view or are partly hidden. With docking on, the docked word
-   sits centre-left and slides smoothly from its wall spot to the HUD. If it pops in or sits top-left, check that the installed plugin and control app are 1.137.0.
-   If a HUD line is missing a word from the gap (for example `with` in `Never a frown with golden brown`), check that the installed plugin is 1.137.0.
-   If duplicate HUD words show or a word hidden by an object does not dock, check that the installed plugin is 1.137.0.
+   sits centre-left and slides smoothly from its wall spot to the HUD. If it pops in or sits top-left, check that the installed plugin and control app are 1.138.0.
+   If a HUD line is missing a word from the gap (for example `with` in `Never a frown with golden brown`), check that the installed plugin is 1.138.0.
+   If duplicate HUD words show or a word hidden by an object does not dock, check that the installed plugin is 1.138.0.
    If an extra intro makes the words early, press `F3` once when the first sung line starts (or click `Align first line to now`); `Numpad 9` undoes it if needed. That saves the offset for this audio length, so the album version and a long-intro video of the same song keep separate offsets; old song-only lines still work as a fallback.
    If the app shows `Length differs; align if line one is off.`, the audio and timed lyric lengths differ by more than 3 s and no offset is active; press `F3` once at the first sung line if the words are early. The line is a quiet hint only and does not change timing.
    The control app shows `Timing:` with `word timing` or `line timing` beside the lyric

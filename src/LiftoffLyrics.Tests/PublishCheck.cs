@@ -23,7 +23,7 @@ namespace LiftoffLyrics.Tests
             var quickStart = readme.IndexOf("## Quick start", StringComparison.Ordinal);
             var install = readme.IndexOf("## Install", StringComparison.Ordinal);
             Program.Check(quickStart >= 0 && install > quickStart &&
-                          Has(top, "# Liftoff Lyrics 1.137.0", "## Quick start",
+                          Has(top, "# Liftoff Lyrics 1.138.0", "## Quick start",
                               "INSTALL.bat", "BepInEx 5.4", "F3", "UNINSTALL.bat",
                               "example.lrc", "only when you have no song files and no lyric files yet",
                               "delete `<game folder>\\BepInEx\\plugins\\LiftoffLyrics` yourself",
@@ -44,7 +44,7 @@ namespace LiftoffLyrics.Tests
                 "INSTALL_1.117.0.md", "INSTALL_1.118.0.md", "INSTALL_1.119.0.md", "INSTALL_1.120.0.md",
                 "INSTALL_1.121.0.md", "INSTALL_1.122.0.md", "INSTALL_1.123.0.md", "INSTALL_1.124.0.md", "INSTALL_1.125.0.md",
                 "INSTALL_1.126.0.md", "INSTALL_1.127.0.md", "INSTALL_1.128.0.md", "INSTALL_1.129.0.md",
-                "INSTALL_1.130.0.md", "INSTALL_1.131.0.md", "INSTALL_1.132.0.md", "INSTALL_1.133.0.md", "INSTALL_1.134.0.md", "INSTALL_1.135.0.md", "INSTALL_1.136.0.md"
+                "INSTALL_1.130.0.md", "INSTALL_1.131.0.md", "INSTALL_1.132.0.md", "INSTALL_1.133.0.md", "INSTALL_1.134.0.md", "INSTALL_1.135.0.md", "INSTALL_1.136.0.md", "INSTALL_1.137.0.md"
             };
             var payload = new[]
             {
@@ -62,13 +62,13 @@ namespace LiftoffLyrics.Tests
                               : e == "SourceCheck.exe" || File.Exists(e.Replace('/', Path.DirectorySeparatorChar))) &&
                           payload.All(p => entries.Contains(p)) &&
                           !entries.Any(e => banned.Any(b => e.EndsWith(b, StringComparison.Ordinal))) &&
-                          entries.Contains("INSTALL_1.137.0.md") && entries.Contains("RELEASE-FILES.txt") == false &&
+                          entries.Contains("INSTALL_1.138.0.md") && entries.Contains("RELEASE-FILES.txt") == false &&
                           !entries.Contains("docs/INTRO-SYNC-DESIGN.md") && entries.Contains("QUICKSTART.md") &&
                           entries.Contains("BepInEx/plugins/LiftoffLyrics/lyrics/example.lrc"),
                 "RELEASE-FILES.txt lists 29 existing player-only entries with no dev, test or stale files");
 
             // 2b. The release zip matches the manifest exactly and has no dev note.
-            var zipPath = Path.Combine("dist", "LiftoffLyrics-1.137.0.zip");
+            var zipPath = Path.Combine("dist", "LiftoffLyrics-1.138.0.zip");
             var zipOk = File.Exists(zipPath);
             if (zipOk)
             {
@@ -83,7 +83,7 @@ namespace LiftoffLyrics.Tests
             }
 
             Program.Check(zipOk,
-                "dist/LiftoffLyrics-1.137.0.zip exists, matches RELEASE-FILES.txt and ships no design note");
+                "dist/LiftoffLyrics-1.138.0.zip exists, matches RELEASE-FILES.txt and ships no design note");
 
             // 3. Installer copies only current root docs and ends with the player next step.
             var installer = Read("Install.ps1");
@@ -117,11 +117,13 @@ namespace LiftoffLyrics.Tests
             var usage = Read("USAGE.md");
             var startHere = Read("START-HERE.txt");
             var installTxt = Read("INSTALL.txt");
-            var installDoc = Read("INSTALL_1.137.0.md");
+            var installDoc = Read("INSTALL_1.138.0.md");
             var currentDocs = readme + controls + troubleshooting + extra + quick + settings + usage + startHere + installTxt + installDoc;
             Program.Check(!currentDocs.Contains("BepInEx\\config\\LiftoffLyrics.cfg") &&
                           !currentDocs.Contains("BepInEx/config/LiftoffLyrics.cfg") &&
-                          Has(controls, "The current release is 1.137.0.",
+                          Has(controls, "The current release is 1.138.0.",
+                              "Round 26 bug hunt 13 fixes (1.138.0)", "Round26Check", "4342 checks, 0 failed.",
+                              "LiftoffLyrics-1.138.0.zip",
                               "Round 25 bug hunt 12 fixes (1.137.0)", "Round25Check", "4336 checks, 0 failed.",
                               "LiftoffLyrics-1.137.0.zip",
                               "Round 24 bug hunt 11 fixes (1.136.0)", "Round24Check", "4330 checks, 0 failed.",
@@ -149,7 +151,10 @@ namespace LiftoffLyrics.Tests
                               "Bug hunt fixes (1.118.0)", "LiftoffLyrics-1.118.0.zip",
                               "Publish readiness and small fixes (1.117.0)", "LiftoffLyrics-1.117.0.zip") &&
                           Has(troubleshooting, "com.freebuff.liftofflyrics.cfg", "artist|title|length",
-                              "Save offset for this recording", "forget the timing for this recording") &&
+                              "Save offset for this recording", "forget the timing for this recording",
+                              "offset must be between -600.0 and 600.0 s",
+                              "clear the old value, then press `F3` at the first sung line (or nudge) to set it again",
+                              "this audio length", "Remember timing per song") &&
                           Has(extra, "com.freebuff.liftofflyrics.cfg", "saved for this recording") &&
                           Has(quick, "com.freebuff.liftofflyrics.cfg", "LED only", "for this audio length",
                               "F3", "Numpad 9", "Numpad +") &&
@@ -163,9 +168,9 @@ namespace LiftoffLyrics.Tests
                           !settings.Contains("| `F2` | No default action") &&
                           !settings.Contains("| `F3` | No default action") &&
                           Has(usage, "com.freebuff.liftofflyrics.cfg", "style is LED only") &&
-                          Has(startHere, "1.137.0", "F3", "UNINSTALL.bat") &&
-                          Has(installTxt, "1.137.0", "example.lrc", "UNINSTALL.bat") &&
-                          Has(Read("docs", "source-routes.md"), "SourceCheck 1.137.0") &&
+                          Has(startHere, "1.138.0", "F3", "UNINSTALL.bat") &&
+                          Has(installTxt, "1.138.0", "example.lrc", "UNINSTALL.bat") &&
+                          Has(Read("docs", "source-routes.md"), "SourceCheck 1.138.0") &&
                           Has(Read("docs", "lyrics-lookup.md"), "[ll-lookup:4]"),
                 "current player docs use the real config path, LED-only keys, recording wording and current versions");
 
@@ -206,6 +211,7 @@ namespace LiftoffLyrics.Tests
             // 8. Version and zip text in every current doc.
             var changelog = Read("CHANGELOG.md");
             var testing = Read("docs", "TESTING.md");
+            var changelog138 = changelog.IndexOf("## 1.138.0", StringComparison.Ordinal);
             var changelog137 = changelog.IndexOf("## 1.137.0", StringComparison.Ordinal);
             var changelog136 = changelog.IndexOf("## 1.136.0", StringComparison.Ordinal);
             var changelog135 = changelog.IndexOf("## 1.135.0", StringComparison.Ordinal);
@@ -228,10 +234,10 @@ namespace LiftoffLyrics.Tests
             var changelog118 = changelog.IndexOf("## 1.118.0", StringComparison.Ordinal);
             var changelog117 = changelog.IndexOf("## 1.117.0", StringComparison.Ordinal);
             var changelog116 = changelog.IndexOf("## 1.116.0", StringComparison.Ordinal);
-            Program.Check(changelog137 >= 0 && changelog136 > changelog137 && changelog135 > changelog136 && changelog134 > changelog135 && changelog133 > changelog134 && changelog132 > changelog133 && changelog131 > changelog132 && changelog130 > changelog131 && changelog129 > changelog130 && changelog128 > changelog129 && changelog127 > changelog128 && changelog126 > changelog127 && changelog125 > changelog126 && changelog124 > changelog125 && changelog123 > changelog124 && changelog122 > changelog123 && changelog121 > changelog122 && changelog120 > changelog121 &&
+            Program.Check(changelog138 >= 0 && changelog137 > changelog138 && changelog136 > changelog137 && changelog135 > changelog136 && changelog134 > changelog135 && changelog133 > changelog134 && changelog132 > changelog133 && changelog131 > changelog132 && changelog130 > changelog131 && changelog129 > changelog130 && changelog128 > changelog129 && changelog127 > changelog128 && changelog126 > changelog127 && changelog125 > changelog126 && changelog124 > changelog125 && changelog123 > changelog124 && changelog122 > changelog123 && changelog121 > changelog122 && changelog120 > changelog121 &&
                           changelog119 > changelog120 &&
                           changelog118 > changelog119 && changelog117 > changelog118 && changelog116 > changelog117 &&
-                          Has(changelog, "## 1.137.0 - 2026-12-18", "## 1.136.0 - 2026-12-18", "## 1.135.0 - 2026-12-18", "4336 checks, 0 failed.", "offset must be between -600.0 and 600.0 s", "4330 checks, 0 failed.", "## 1.134.0 - 2026-12-18", "## 1.133.0 - 2026-12-18", "## 1.132.0 - 2026-12-18", "## 1.131.0 - 2026-12-18",
+                          Has(changelog, "## 1.138.0 - 2026-12-18", "4342 checks, 0 failed.", "## 1.137.0 - 2026-12-18", "## 1.136.0 - 2026-12-18", "## 1.135.0 - 2026-12-18", "4336 checks, 0 failed.", "offset must be between -600.0 and 600.0 s", "4330 checks, 0 failed.", "## 1.134.0 - 2026-12-18", "## 1.133.0 - 2026-12-18", "## 1.132.0 - 2026-12-18", "## 1.131.0 - 2026-12-18",
                               "John A. Smith", "Thomas's Work Laptop", "Live at Wembley", "4324 checks, 0 failed.",
                               "Thomas & Work", "Beyoncé • Live", "4320 checks, 0 failed.",
                               "Renamed Edge profiles", "(1) Song", "4315 checks, 0 failed.", "## 1.130.0 - 2026-12-18", "## 1.129.0 - 2026-12-18", "## 1.118.0 - 2026-12-18",
@@ -240,8 +246,10 @@ namespace LiftoffLyrics.Tests
                               "more than 35%", "3, then 3, then 1",
                               "Saved offsets from 1.122.0 and earlier",
                               "29 entries", "Release check") &&
-                          Has(installDoc, "# Liftoff Lyrics 1.137.0 - install and quick try",
-                              "LiftoffLyrics-1.137.0.zip", "Round 25 bug hunt 12 fixes (1.137.0)",
+                          Has(installDoc, "# Liftoff Lyrics 1.138.0 - install and quick try",
+                              "LiftoffLyrics-1.138.0.zip", "Round 26 bug hunt 13 fixes (1.138.0)",
+                              "Round26Check", "4342 checks, 0 failed.",
+                              "Round 25 bug hunt 12 fixes (1.137.0)",
                               "Round25Check", "4336 checks, 0 failed.",
                               "Round 24 bug hunt 11 fixes (1.136.0)",
                               "Round24Check", "4330 checks, 0 failed.",
@@ -279,9 +287,10 @@ namespace LiftoffLyrics.Tests
                               "Bug hunt fixes (1.118.0)", "4211 checks, 0 failed.",
                               "Publish readiness and small fixes (1.117.0)", "30 entries",
                               "4196 checks, 0 failed.", "Windows check", "RELEASE-FILES.txt") &&
-                          Has(testing, "# Liftoff Lyrics 1.137.0 - Windows test sheet",
-                              "Expected offline result for 1.137.0", "4336 checks, 0 failed.",
-                              "## Release check (1.137.0)",
+                          Has(testing, "# Liftoff Lyrics 1.138.0 - Windows test sheet",
+                              "Expected offline result for 1.138.0", "4342 checks, 0 failed.",
+                              "## Release check (1.138.0)",
+                              "## 47. Round 26 bug hunt 13 fixes (1.138.0)", "Round26Check",
                               "## 46. Round 25 bug hunt 12 fixes (1.137.0)", "Round25Check",
                               "## 45. Round 24 bug hunt 11 fixes (1.136.0)", "Round24Check",
                               "## 44. Round 23 bug hunt 10 fixes (1.135.0)", "Round23Check",
@@ -302,7 +311,7 @@ namespace LiftoffLyrics.Tests
                               "## 29. Round 7 hardening (1.119.0)", "Round7Check",
                               "## 28. Bug hunt fixes (1.118.0)", "BugHuntCheck", "4211 checks, 0 failed.",
                               "## 27. Publish readiness and small fixes (1.117.0)", "PublishCheck") &&
-                          Has(quick, "1.137.0") && Has(settings, "Settings and files") &&
+                          Has(quick, "1.138.0") && Has(settings, "Settings and files") &&
                           !Has(quick, "1.66") && !Has(startHere, "1.66") && !Has(installTxt, "1.66") &&
                           !Has(usage, "1.66"),
                 "changelog, install notes, test sheet and player guides carry 1.135.0 and the publish-ready text");
@@ -327,42 +336,49 @@ namespace LiftoffLyrics.Tests
             var plugin = Read("src", "LiftoffLyrics", "Plugin.cs");
             var sourceCheck = Read("tools", "SourceCheck", "Program.cs");
             var sourceToolLookup = Read("tools", "SourceCheck", "LyricLookup.cs");
-            Program.Check(Has(pluginProject, "<Version>1.137.0</Version>") &&
-                          Has(appProject, "<Version>1.137.0</Version>") &&
-                          Has(plugin, "PluginVersion = \"1.137.0\"") &&
-                          Has(Read("src", "LiftoffLyrics.Core", "LyricLookup.cs"), "LiftoffLyrics/1.137.0") &&
-                          Has(Read("src", "LiftoffLyrics.Core", "ControlAppSelfCheck.cs"), "\"1.137.0\"") &&
-                          Has(sourceCheck, "Version = \"1.137.0\"") &&
-                          Has(sourceToolLookup, "LiftoffLyrics/1.137.0") &&
+            Program.Check(Has(pluginProject, "<Version>1.138.0</Version>") &&
+                          Has(appProject, "<Version>1.138.0</Version>") &&
+                          Has(plugin, "PluginVersion = \"1.138.0\"") &&
+                          Has(Read("src", "LiftoffLyrics.Core", "LyricLookup.cs"), "LiftoffLyrics/1.138.0") &&
+                          Has(Read("src", "LiftoffLyrics.Core", "ControlAppSelfCheck.cs"), "\"1.138.0\"") &&
+                          Has(sourceCheck, "Version = \"1.138.0\"") &&
+                          Has(sourceToolLookup, "LiftoffLyrics/1.138.0") &&
                           !pluginProject.Contains("<Version>1.120.0</Version>") &&
                           !appProject.Contains("<Version>1.120.0</Version>") &&
                           !plugin.Contains("PluginVersion = \"1.120.0\""),
-                "plugin, app, self-check and SourceCheck all report version 1.137.0");
+                "plugin, app, self-check and SourceCheck all report version 1.138.0");
 
             // 11. Release docs name the current version and no old version where it belongs.
             var releaseDocs = new[] { readme, startHere, installTxt, quick, settings, controls, troubleshooting, extra, installDoc };
             var stale = new[]
             {
                 "installed plugin is 1.116.0",
+                "installed plugin is 1.137.0",
                 "installed plugin is 1.136.0",
+                "installed plugin and control app are 1.137.0",
                 "installed plugin and control app are 1.136.0",
                 "installed plugin and control app are 1.135.0",
+                "The current release is 1.137.0.",
                 "The current release is 1.136.0.",
+                "# Liftoff Lyrics 1.137.0",
                 "# Liftoff Lyrics 1.136.0",
+                "LiftoffLyrics-1.137.0.zip` into a new folder",
                 "LiftoffLyrics-1.136.0.zip` into a new folder",
-                "docs say 1.136.0"
+                "docs say 1.137.0",
+                "docs say 1.136.0",
+                "or press `Numpad 9` to clear the old value and set it again"
             };
-            var versionDocsOk = Has(readme, "# Liftoff Lyrics 1.137.0", "LiftoffLyrics-1.137.0.zip") &&
-                                Has(startHere, "Liftoff Lyrics 1.137.0", "LiftoffLyrics-1.137.0.zip") &&
-                                Has(installTxt, "Liftoff Lyrics 1.137.0", "LiftoffLyrics-1.137.0.zip", "INSTALL_1.137.0.md") &&
-                                Has(quick, "Liftoff Lyrics 1.137.0", "LiftoffLyrics-1.137.0.zip") &&
-                                Has(controls, "The current release is 1.137.0.", "Unzip `LiftoffLyrics-1.137.0.zip`") &&
-                                Has(troubleshooting, "installed plugin and control app are 1.137.0", "installed plugin is 1.137.0") &&
-                                Has(installDoc, "# Liftoff Lyrics 1.137.0 - install and quick try", "LiftoffLyrics-1.137.0.zip") &&
+            var versionDocsOk = Has(readme, "# Liftoff Lyrics 1.138.0", "LiftoffLyrics-1.138.0.zip") &&
+                                Has(startHere, "Liftoff Lyrics 1.138.0", "LiftoffLyrics-1.138.0.zip") &&
+                                Has(installTxt, "Liftoff Lyrics 1.138.0", "LiftoffLyrics-1.138.0.zip", "INSTALL_1.138.0.md") &&
+                                Has(quick, "Liftoff Lyrics 1.138.0", "LiftoffLyrics-1.138.0.zip") &&
+                                Has(controls, "The current release is 1.138.0.", "Unzip `LiftoffLyrics-1.138.0.zip`") &&
+                                Has(troubleshooting, "installed plugin and control app are 1.138.0", "installed plugin is 1.138.0") &&
+                                Has(installDoc, "# Liftoff Lyrics 1.138.0 - install and quick try", "LiftoffLyrics-1.138.0.zip") &&
                                 Has(settings, "Settings and files") && extra.Length > 0 &&
                                 !releaseDocs.Any(d => stale.Any(s => d.Contains(s)));
             Program.Check(versionDocsOk,
-                "all release docs name 1.137.0 and no old version appears where the current one belongs");
+                "all release docs name 1.138.0 and no old version appears where the current one belongs");
         }
 
         private static bool Has(string text, params string[] parts)

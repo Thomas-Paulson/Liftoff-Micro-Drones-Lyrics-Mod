@@ -130,6 +130,9 @@ namespace LiftoffLyrics.Core
         public const double MaxOffsetSeconds = IntroAlign.MaxOffsetSeconds;
         private const int MaxLines = 400;
         private readonly Dictionary<string, double> _values = new Dictionary<string, double>(StringComparer.Ordinal);
+        // 1.138.0: keys whose last write did not reach the file. Memory keeps the value
+        // for the session, but status and report must not call it saved.
+        private readonly HashSet<string> _unsaved = new HashSet<string>(StringComparer.Ordinal);
         private readonly string _path;
         private readonly Action<string> _log;
         private bool _saveWarned;
@@ -178,6 +181,7 @@ namespace LiftoffLyrics.Core
         public int Load()
         {
             _values.Clear();
+            _unsaved.Clear();
             _capNoted = false;
             LastMessage = string.Empty;
             UsedDefault = false;
@@ -468,31 +472,37 @@ namespace LiftoffLyrics.Core
                 // 1.116.0: going back to 0.0 s also removes the old song-only fallback;
                 // otherwise that older line would come back on the next play.
                 var changed = _values.Remove(key);
+                var fallbackChanged = false;
                 if (!string.IsNullOrEmpty(fallback) && fallback != key && _values.Remove(fallback))
                 {
+                    fallbackChanged = true;
                     changed = true;
                 }
 
-                if (changed)
+                if (changed && !Save())
                 {
-                    Save();
+                    _unsaved.Add(key);
+                    if (fallbackChanged)
+                    {
+                        _unsaved.Add(fallback);
+                    }
                 }
 
                 return;
             }
 
+            var evicted = string.Empty;
             if (!_values.ContainsKey(key) && _values.Count >= MaxLines)
             {
-                var oldest = string.Empty;
                 foreach (var existing in _values.Keys)
                 {
-                    oldest = existing;
+                    evicted = existing;
                     break;
                 }
 
-                if (oldest.Length > 0)
+                if (evicted.Length > 0)
                 {
-                    _values.Remove(oldest);
+                    _values.Remove(evicted);
                     if (!_capNoted)
                     {
                         _capNoted = true;
@@ -503,7 +513,14 @@ namespace LiftoffLyrics.Core
             }
 
             _values[key] = Math.Round(seconds, 2);
-            Save();
+            if (!Save())
+            {
+                _unsaved.Add(key);
+                if (evicted.Length > 0)
+                {
+                    _unsaved.Add(evicted);
+                }
+            }
         }
 
         public void Clear(string artist, string title)
@@ -512,7 +529,10 @@ namespace LiftoffLyrics.Core
             var key = TitleClean.Key(artist, title);
             if (_values.Remove(key))
             {
-                Save();
+                if (!Save())
+                {
+                    _unsaved.Add(key);
+                }
             }
         }
 
@@ -530,13 +550,17 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
-            var changed = _values.Remove(song);
+            var removed = new List<string>();
+            if (_values.Remove(song))
+            {
+                removed.Add(song);
+            }
             if (OffsetKey.HasLength(audioLength))
             {
                 var recording = OffsetKey.Recording(artist, title, audioLength);
                 if (recording.Length > 0 && recording != song && _values.Remove(recording))
                 {
-                    changed = true;
+                    removed.Add(recording);
                 }
             }
             else
@@ -561,16 +585,38 @@ namespace LiftoffLyrics.Core
                     for (var i = 0; i < remove.Count; i++)
                     {
                         _values.Remove(remove[i]);
+                        removed.Add(remove[i]);
                     }
-
-                    changed = true;
                 }
             }
 
-            if (changed)
+            if (removed.Count > 0 && !Save())
             {
-                Save();
+                for (var i = 0; i < removed.Count; i++)
+                {
+                    _unsaved.Add(removed[i]);
+                }
             }
+        }
+
+        /// <summary>1.138.0: true when the stored value for this recording reached the file.</summary>
+        public bool IsSaved(string artist, string title, double audioLength)
+        {
+            var song = OffsetKey.Song(artist, title);
+            if (song.Length == 0)
+            {
+                return true;
+            }
+
+            double seconds;
+            var recording = OffsetKey.Recording(artist, title, audioLength);
+            if (recording.Length > 0 && recording != song &&
+                _values.TryGetValue(recording, out seconds))
+            {
+                return !_unsaved.Contains(recording);
+            }
+
+            return !_unsaved.Contains(song);
         }
 
         public bool HasRecording(string artist, string title, double audioLength)
@@ -610,6 +656,7 @@ namespace LiftoffLyrics.Core
                 {
                     _saveWarned = false;
                     LastSaveOk = true;
+                    _unsaved.Clear();
                     LegacyFormatNotice = false;
                     RememberSignature();
                     return true;
