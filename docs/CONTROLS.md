@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.138.0.
+The current release is 1.139.0.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.138.0.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.139.0.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -31,6 +31,16 @@ Do these steps in order.
    To use the desktop control app, double-click `LiftoffLyricsControl.exe`.
 
 If `Verify.bat` fails, send the `FAIL` line, the end lines and `verify.txt`.
+
+## Round 27 bug hunt 14 fixes (1.139.0)
+- **Failed offset clear:** `NudgeFile` marks a failed clear unsaved even when the value is gone, and `Clear` retries the write so Save and Reset can recover.
+- **Failed tap clear:** `SongStore.ClearTap` tracks pending clears and retries the write; `ForgetTapShift` retries while a clear is pending.
+- **Stale tap status and report:** `WindowOffsetStatus` and the report facts warn that the old tap shift in `Songs.txt` may override the saved offset until the clear succeeds.
+- **Numpad - error:** the no-local-song branch sets the 0:00 hint and log only when `StartNow` returns true; a failed `Songs.txt` tap clear keeps the error.
+- **Restored tap:** `SongStore.Load` sets `LastSaveOk = true`, so a loaded tap shift shows as saved before the next write.
+- **Align timing docs:** troubleshooting section 4, Quick start and this file state the `F3` align save rule with `Remember timing per song` on or off.
+- **No-song colour:** `NextColour` logs `live only; not saved` when no song is playing and does not say `for every song`.
+- **Checks and release:** `Round27Check` adds 7 offline checks; full suite prints `4349 checks, 0 failed.` `LiftoffLyrics-1.139.0.zip` has 29 entries and replaces `LiftoffLyrics-1.138.0.zip`.
 
 ## Round 26 bug hunt 13 fixes (1.138.0)
 - **StartNow:** the no-media branch clears the live offset and starts at 0:00, so a negative offset no longer skips line one.
@@ -252,8 +262,9 @@ detect an intro: you tell it the exact moment yourself.
 **How to use:** while the first sung lyric line is starting, press `F3` once (default;
 change it under `9 - Keys`, `Align first line to now`), or click `Align first line to now`
 in the companion app or the F2 control window. The mod sets `offset = current playback position -
-first line start`, saves it for that recording in `LyricOffsets.txt`, and line one
-starts right then. On the next play the saved offset is restored automatically.
+first line start`, and line one starts right then. With `Remember timing per song` on,
+it saves the offset for this audio length in `LyricOffsets.txt`; with it off, it applies
+live only and is not saved. On the next play the saved offset is restored automatically.
 
 **When it is needed:** only when the played audio starts earlier than the lyric file
 expects (music video skit, long intro, extra silence). It works with word timing and
@@ -467,7 +478,7 @@ These are the default keys. You can change them in
 | --- | --- |
 | `F1` | Tap sync. The first press turns it on. Press it on the beat of a line to move the words. Ctrl with F1 forgets the tap shift for this song. |
 | `F2` | Open or close the in-game control window. Esc also closes it. |
-| `F3` | Align the first sung line to now and save the offset for this recording. Press once when the first line starts after an extra intro. Numpad 9 undoes it. |
+| `F3` | Align the first sung line to now. With `Remember timing per song` on, it saves the offset for this audio length; with it off, it applies live only and is not saved. Press once when the first line starts after an extra intro. Numpad 9 undoes it. |
 | `F6` | Keep the LED word style. LED is the only style. Shift with F6 moves to the next line colour. |
 | `F7` | Write the report files now. Numpad Enter does the same when the self-test screen is closed. |
 | `F8` | Open the song picker. |
@@ -527,7 +538,7 @@ lyric line and last message.
 - `Start listening`, `Stop listening`: start or stop listening to the media session.
 - `1.0 s earlier`, `0.1 s earlier`, `0.1 s later`, `1.0 s later`: move the words earlier or later for this song.
   The offset is negative for earlier and positive for later.
-- `Align first line to now`: while the first sung line is starting, press once to save the offset that makes line one start now. Use this for a song with an extra intro. The status line shows `Aligned first line to now; saved for this recording.` when the game sends it.
+- `Align first line to now`: while the first sung line is starting, press once to align. With `Remember timing per song` on, it saves the offset for this audio length; with it off, it applies live only and is not saved. Use this for a song with an extra intro. The status line shows `Aligned first line to now; saved for this recording.` when the game sends it.
 - `Save offset for this recording`: save the offset for this audio length.
 - `Reset to 0.0 s`: reset the offset to zero for this recording (undo align too). Clears the saved offset for this recording and the old song-only fallback; other recordings of the song keep theirs.
 - `Next line colour`: use the next line colour.

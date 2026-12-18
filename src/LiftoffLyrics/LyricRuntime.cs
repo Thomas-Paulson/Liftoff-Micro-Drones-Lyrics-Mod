@@ -4858,14 +4858,15 @@ namespace LiftoffLyrics
                 {
                     // No song file: this key starts the words at 0:00 for the player he is
                     // listening to. F1 taps sync, Numpad 7 and 8 nudge.
-                    StartNow(now);
-
-                    _hintText = "words start at 0:00";
-                    _hintUntil = now + 1.4;
-                    _log.Info("Keys: " + _settings.KeyPlayPause.Value +
-                                 " starts the words at 0:00. " + _settings.KeyTap.Value +
-                                 " taps sync; " + _settings.KeyEarlier.Value + " and " +
-                                 _settings.KeyLater.Value + " nudge.");
+                    if (StartNow(now))
+                    {
+                        _hintText = "words start at 0:00";
+                        _hintUntil = now + 1.4;
+                        _log.Info("Keys: " + _settings.KeyPlayPause.Value +
+                                     " starts the words at 0:00. " + _settings.KeyTap.Value +
+                                     " taps sync; " + _settings.KeyEarlier.Value + " and " +
+                                     _settings.KeyLater.Value + " nudge.");
+                    }
                 }
             }
 
@@ -5180,7 +5181,12 @@ namespace LiftoffLyrics
             {
                 facts.Offset = FormatSecondsOffset(_conductor.Clock.AppliedShift);
                 var savedText = "not saved";
-                if (_nudges != null && !string.IsNullOrEmpty(_conductor.SongKey))
+                if (TapClearPending())
+                {
+                    // 1.139.0: a stale tap shift in Songs.txt can override the saved offset.
+                    savedText = "old tap shift in Songs.txt may override it";
+                }
+                else if (_nudges != null && !string.IsNullOrEmpty(_conductor.SongKey))
                 {
                     // 1.138.0: say saved only when the write reached the file and the
                     // stored value matches the live offset.
@@ -5754,11 +5760,12 @@ namespace LiftoffLyrics
             _songColour = palette[_colourIndex];
             ApplyColour();
             // 1.138.0: say saved only when Songs.txt was really written.
+            // 1.139.0: with no song the choice is live only and the next song resets it.
             var saved = HasSong() && SaveSongLook();
             _hintText = "colour " + (_colourIndex + 1) + "/" + palette.Length;
             _hintUntil = now + 1.4;
             var tail = !HasSong()
-                ? ", for every song."
+                ? ", live only; not saved."
                 : (saved
                     ? ", saved for this song."
                     : (_songs == null
@@ -5859,6 +5866,15 @@ namespace LiftoffLyrics
         private bool HasSong()
         {
             return _conductor != null && _conductor.SongKey.Length > 0;
+        }
+
+        /// <summary>1.139.0: true while Songs.txt still holds a tap shift that a clear must remove.</summary>
+        private bool TapClearPending()
+        {
+            return _conductor != null &&
+                   !string.IsNullOrEmpty(_conductor.SongKey) &&
+                   (_conductor.TapClearFailed ||
+                    (_songs != null && _songs.HasPendingTapClear(_conductor.Artist, _conductor.Title)));
         }
 
         // ------------------------------------------------- the settings menu
@@ -6281,8 +6297,16 @@ namespace LiftoffLyrics
                     }
 
                     var shift = _conductor.Clock.AppliedShift;
+                    var tapPending = TapClearPending();
                     if (Math.Abs(shift) < 0.005)
                     {
+                        if (tapPending)
+                        {
+                            return _alignedKey == RecordingIdentity()
+                                ? "Aligned first line to now; old tap shift in Songs.txt may still apply."
+                                : "Reset to 0.0 s; the old tap shift in Songs.txt may override it.";
+                        }
+
                         return _alignedKey == RecordingIdentity()
                             ? "Aligned first line to now; no offset needed."
                             : "Default 0.0 s; no offset saved.";
@@ -6300,6 +6324,13 @@ namespace LiftoffLyrics
                         Math.Abs(RecordingOffsets.Get(_nudges, _conductor.Artist, _conductor.Title,
                             _conductor.AudioLength) - shift) < 0.005)
                     {
+                        if (tapPending)
+                        {
+                            return _alignedKey == RecordingIdentity()
+                                ? "Aligned first line to now; saved in LyricOffsets.txt, but the old tap shift in Songs.txt may override it."
+                                : "Saved in LyricOffsets.txt, but the old tap shift in Songs.txt may override it.";
+                        }
+
                         return _alignedKey == RecordingIdentity()
                             ? "Aligned first line to now; saved for this recording."
                             : "Saved for this recording.";
@@ -7258,7 +7289,7 @@ namespace LiftoffLyrics
             _hintUntil = now + 1.4;
         }
 
-        private void StartNow(double now)
+        private bool StartNow(double now)
         {
             _manualTrack = null;
             _manualKey = string.Empty;
@@ -7272,11 +7303,12 @@ namespace LiftoffLyrics
             if (_conductor.TapClearFailed)
             {
                 ShowErrorNow(UserMessages.SongsSaveFailed);
-                return;
+                return false;
             }
 
             _hintText = _conductor.Clock.OffsetLabel();
             _hintUntil = now + 1.4;
+            return true;
         }
 
         /// <summary>

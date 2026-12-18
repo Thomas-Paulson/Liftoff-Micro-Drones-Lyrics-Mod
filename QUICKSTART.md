@@ -1,7 +1,7 @@
-# Liftoff Lyrics 1.138.0 - quick start
+# Liftoff Lyrics 1.139.0 - quick start
 
 1. Install BepInEx 5.4 in the Liftoff Micro Drones game folder.
-2. Unzip the whole `LiftoffLyrics-1.138.0.zip` into one folder and double-click `INSTALL.bat`.
+2. Unzip the whole `LiftoffLyrics-1.139.0.zip` into one folder and double-click `INSTALL.bat`.
    If it cannot find the game, drag the game folder onto `INSTALL.bat`. It keeps your
    `Music`, `lyrics`, `LyricOffsets.txt`, `logs` and `control` files.
 3. Start Liftoff and play a song. The mod follows YouTube (Chrome), YouTube Music, Spotify
@@ -18,8 +18,9 @@ style is LED only.
 
 ## Common keys
 
-- `F3` - align the first sung line to now for a song with a long or video intro. It saves
-  the offset for this audio length. `Numpad 9` or `Reset to 0.0 s` undoes it.
+- `F3` - align the first sung line to now for a song with a long or video intro. With
+  `Remember timing per song` on, it saves the offset for this audio length; with it off,
+  it applies live only and is not saved. `Numpad 9` or `Reset to 0.0 s` undoes it.
 - `Numpad 7` / `Numpad 8` - move the words 0.1 s earlier / later.
 - `Numpad 9` - forget the timing for this recording: clears the live and saved offset and
   the old song-only fallback.

@@ -758,20 +758,22 @@ namespace LiftoffLyrics.Core
         public bool ForgetTapShift()
         {
             TapClearFailed = false;
-            if (!Taps.HasShift && !_clock.HasTapShift && Taps.Taps == 0)
+            var hadTap = Taps.HasShift || _clock.HasTapShift || Taps.Taps != 0;
+            if (hadTap)
             {
-                return true;
+                Taps.Clear();
+                _clock.ClearTapShift();
             }
 
-            Taps.Clear();
-            _clock.ClearTapShift();
-            if (Songs != null && _key.Length > 0)
+            if (Songs != null && _key.Length > 0 &&
+                (hadTap || Songs.HasPendingTapClear(_artist, _title)))
             {
                 Songs.ClearTap(_artist, _title);
                 if (!Songs.LastSaveOk)
                 {
                     // 1.138.0: the old tap shift is still in Songs.txt and will come back
-                    // on the next play unless the caller reports it.
+                    // on the next play unless the caller reports it. 1.139.0: retry the
+                    // clear even when the live tap state is already empty.
                     TapClearFailed = true;
                     return false;
                 }

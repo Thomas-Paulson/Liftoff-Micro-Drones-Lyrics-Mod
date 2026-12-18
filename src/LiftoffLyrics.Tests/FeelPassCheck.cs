@@ -179,7 +179,7 @@ namespace LiftoffLyrics.Tests
             Program.Check(f3Bindings == 1 &&
                           settings.Contains("config.Bind(keys, \"Align first line to now\", KeyCode.F3") &&
                           runtime.Contains("Input.GetKeyDown(_settings.KeyAlign.Value)") &&
-                          controls.Contains("| `F3` | Align the first sung line to now and save the offset for this recording.") &&
+                          controls.Contains("| `F3` | Align the first sung line to now. With `Remember timing per song` on, it saves the offset for this audio length; with it off, it applies live only and is not saved.") &&
                           controls.Contains("Numpad 9 undoes it."),
                 "F3 is bound only to align, with no live binding clash, and the docs match");
 

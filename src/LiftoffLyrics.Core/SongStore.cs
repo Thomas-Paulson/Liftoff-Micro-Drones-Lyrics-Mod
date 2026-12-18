@@ -47,6 +47,9 @@ namespace LiftoffLyrics.Core
 
         /// <summary>1.137.0: true when the last tap or look write reached Songs.txt.</summary>
         bool LastSaveOk { get; }
+
+        /// <summary>1.139.0: true when a tap clear for this song has not reached Songs.txt.</summary>
+        bool HasPendingTapClear(string artist, string title);
     }
 
     public sealed class EmptySongStore : ISongStore
@@ -72,6 +75,11 @@ namespace LiftoffLyrics.Core
         {
             get { return true; }
         }
+
+        public bool HasPendingTapClear(string artist, string title)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -92,6 +100,9 @@ namespace LiftoffLyrics.Core
         public const double MaxTapSeconds = 10.0;
         private readonly Dictionary<string, SongEntry> _values =
             new Dictionary<string, SongEntry>(StringComparer.Ordinal);
+        // 1.139.0: keys whose tap clear did not reach Songs.txt. A retry must write
+        // even when the memory entry is already gone, and status must not claim saved.
+        private readonly HashSet<string> _pendingTapClear = new HashSet<string>(StringComparer.Ordinal);
 
         private readonly string _path;
         private readonly Action<string> _log;
@@ -134,10 +145,12 @@ namespace LiftoffLyrics.Core
         public int Load()
         {
             _values.Clear();
+            _pendingTapClear.Clear();
             _capNoted = false;
             LastMessage = string.Empty;
             UsedDefault = false;
             LegacyFormatNotice = false;
+            LastSaveOk = true;
             try
             {
                 if (string.IsNullOrEmpty(_path))
@@ -333,17 +346,76 @@ namespace LiftoffLyrics.Core
         {
             LastSaveOk = false;
             var key = TitleClean.Key(artist, title);
+            if (key.Length == 0)
+            {
+                LastSaveOk = true;
+                return;
+            }
+
             SongEntry entry;
-            if (key.Length == 0 || !_values.TryGetValue(key, out entry))
+            var hasEntry = _values.TryGetValue(key, out entry);
+            var pending = _pendingTapClear.Contains(key);
+            if (!hasEntry && !pending)
             {
                 // 1.138.0: no tap on disk means nothing needs a write.
                 LastSaveOk = true;
                 return;
             }
 
+            if (!hasEntry)
+            {
+                // 1.139.0: the memory entry is gone from an earlier failed clear, but
+                // the stale tap is still in Songs.txt. Retry the write.
+                if (Save())
+                {
+                    _pendingTapClear.Remove(key);
+                }
+                else
+                {
+                    _pendingTapClear.Add(key);
+                }
+
+                return;
+            }
+
+            if (!entry.HasTap && !pending)
+            {
+                LastSaveOk = true;
+                return;
+            }
+
             entry.TapShift = 0.0;
             entry.Taps = 0;
-            Store(key, entry);
+            if (entry.IsEmpty)
+            {
+                _values.Remove(key);
+                if (Save())
+                {
+                    _pendingTapClear.Remove(key);
+                }
+                else
+                {
+                    _pendingTapClear.Add(key);
+                }
+            }
+            else
+            {
+                _values[key] = entry;
+                if (Save())
+                {
+                    _pendingTapClear.Remove(key);
+                }
+                else
+                {
+                    _pendingTapClear.Add(key);
+                }
+            }
+        }
+
+        public bool HasPendingTapClear(string artist, string title)
+        {
+            var key = TitleClean.Key(artist, title);
+            return key.Length > 0 && _pendingTapClear.Contains(key);
         }
 
         public void SetLook(string artist, string title, string style, string colour)
@@ -453,6 +525,7 @@ namespace LiftoffLyrics.Core
                     _saveWarned = false;
                     LegacyFormatNotice = false;
                     LastSaveOk = true;
+                    _pendingTapClear.Clear();
                     return true;
                 }
 

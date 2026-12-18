@@ -1,5 +1,15 @@
 # Liftoff Lyrics changelog
 
+## 1.139.0 - 2026-12-18
+- A failed offset clear in `LyricOffsets.txt` now shows as unsaved and retries the write on the next Clear or Save.
+- A failed tap clear in `Songs.txt` now retries the write from `Ctrl+F1`, nudge, reset, StartNow and Align, even with no live tap.
+- While a tap clear is pending, the app status and report warn that the old tap shift in `Songs.txt` may override the saved offset instead of saying saved.
+- `Numpad -` with no local song shows the 0:00 hint and log only when `StartNow` did not fail on the `Songs.txt` tap clear.
+- A tap shift loaded from `Songs.txt` starts as saved because `Load` sets `LastSaveOk = true`.
+- Troubleshooting section 4, Quick start and `docs/CONTROLS.md` now state the `F3` align save rule with `Remember timing per song` on or off.
+- A colour change with no song logs `live only; not saved` and no longer says `for every song`.
+- Full offline suite prints `4349 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.139.0.md` in place of `INSTALL_1.138.0.md`.
+
 ## 1.138.0 - 2026-12-18
 - `This song starts now` in the no-media branch clears the live offset and starts at 0:00, so a negative offset no longer skips line one.
 - With `Remember timing per song` off, Align reports `aligned; timing memory is off, so it is not saved`, the hint says not saved, and the app says `Timing memory is off; aligned for this session only.` Save refuses with `timing memory is off; the offset is not saved`.

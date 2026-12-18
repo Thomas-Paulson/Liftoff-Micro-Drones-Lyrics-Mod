@@ -205,8 +205,8 @@ namespace LiftoffLyrics.Tests
                           Between(runtime, "private void ClearWordsForChange()", "private void FadeOldWords")
                               .Contains("_prediction.ClearGhost()"),
                 "seek clears all placed words, queue and ghost once");
-            Program.Check(runtime.Contains("private void StartNow(double now)") &&
-                          Between(runtime, "private void StartNow(double now)", "ClearWordsForChange();")
+            Program.Check(runtime.Contains("private bool StartNow(double now)") &&
+                          Between(runtime, "private bool StartNow(double now)", "ClearWordsForChange();")
                               .Contains("_conductor.StartNow()") &&
                           runtime.Contains("ClearWordsForChange();"),
                 "restart clears all words and resets the conductor clock");

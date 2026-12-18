@@ -479,10 +479,14 @@ namespace LiftoffLyrics.Core
                     changed = true;
                 }
 
-                if (changed && !Save())
+                var dirty = _unsaved.Contains(key) ||
+                            (!string.IsNullOrEmpty(fallback) && fallback != key &&
+                             _unsaved.Contains(fallback));
+                if ((changed || dirty) && !Save())
                 {
                     _unsaved.Add(key);
-                    if (fallbackChanged)
+                    if (fallbackChanged ||
+                        (!string.IsNullOrEmpty(fallback) && fallback != key))
                     {
                         _unsaved.Add(fallback);
                     }
@@ -527,12 +531,17 @@ namespace LiftoffLyrics.Core
         {
             LastSaveOk = true;
             var key = TitleClean.Key(artist, title);
-            if (_values.Remove(key))
+            if (key.Length == 0)
             {
-                if (!Save())
-                {
-                    _unsaved.Add(key);
-                }
+                return;
+            }
+
+            var removed = _values.Remove(key);
+            var dirty = _unsaved.Contains(key);
+            if ((removed || dirty) && !Save())
+            {
+                _unsaved.Add(key);
+                LastSaveOk = false;
             }
         }
 
@@ -550,52 +559,96 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
+            var touched = new HashSet<string>(StringComparer.Ordinal);
             var removed = new List<string>();
-            if (_values.Remove(song))
-            {
-                removed.Add(song);
-            }
             if (OffsetKey.HasLength(audioLength))
             {
                 var recording = OffsetKey.Recording(artist, title, audioLength);
-                if (recording.Length > 0 && recording != song && _values.Remove(recording))
+                if (recording.Length > 0 && recording != song)
                 {
-                    removed.Add(recording);
+                    if (_values.Remove(song))
+                    {
+                        removed.Add(song);
+                    }
+
+                    if (_values.Remove(recording))
+                    {
+                        removed.Add(recording);
+                    }
+
+                    if (_unsaved.Contains(song))
+                    {
+                        touched.Add(song);
+                    }
+
+                    if (_unsaved.Contains(recording))
+                    {
+                        touched.Add(recording);
+                    }
+                }
+                else
+                {
+                    if (_values.Remove(song))
+                    {
+                        removed.Add(song);
+                    }
+
+                    if (_unsaved.Contains(song))
+                    {
+                        touched.Add(song);
+                    }
                 }
             }
             else
             {
+                if (_values.Remove(song))
+                {
+                    removed.Add(song);
+                }
+
+                if (_unsaved.Contains(song))
+                {
+                    touched.Add(song);
+                }
+
                 var prefix = song + "|";
-                List<string> remove = null;
+                var remove = new List<string>();
                 foreach (var key in _values.Keys)
                 {
                     if (key.StartsWith(prefix, StringComparison.Ordinal))
                     {
-                        if (remove == null)
-                        {
-                            remove = new List<string>();
-                        }
-
                         remove.Add(key);
                     }
                 }
 
-                if (remove != null)
+                for (var i = 0; i < remove.Count; i++)
                 {
-                    for (var i = 0; i < remove.Count; i++)
+                    _values.Remove(remove[i]);
+                    removed.Add(remove[i]);
+                }
+
+                foreach (var key in _unsaved)
+                {
+                    if (key.StartsWith(prefix, StringComparison.Ordinal))
                     {
-                        _values.Remove(remove[i]);
-                        removed.Add(remove[i]);
+                        touched.Add(key);
                     }
                 }
             }
 
-            if (removed.Count > 0 && !Save())
+            for (var i = 0; i < removed.Count; i++)
             {
-                for (var i = 0; i < removed.Count; i++)
+                touched.Add(removed[i]);
+            }
+
+            if (touched.Count > 0 && !Save())
+            {
+                foreach (var key in touched)
                 {
-                    _unsaved.Add(removed[i]);
+                    _unsaved.Add(key);
                 }
+
+                LastSaveOk = false;
             }
         }
 
@@ -608,12 +661,18 @@ namespace LiftoffLyrics.Core
                 return true;
             }
 
-            double seconds;
             var recording = OffsetKey.Recording(artist, title, audioLength);
-            if (recording.Length > 0 && recording != song &&
-                _values.TryGetValue(recording, out seconds))
+            if (recording.Length > 0 && recording != song)
             {
-                return !_unsaved.Contains(recording);
+                if (_unsaved.Contains(recording))
+                {
+                    return false;
+                }
+
+                if (_values.ContainsKey(recording))
+                {
+                    return true;
+                }
             }
 
             return !_unsaved.Contains(song);

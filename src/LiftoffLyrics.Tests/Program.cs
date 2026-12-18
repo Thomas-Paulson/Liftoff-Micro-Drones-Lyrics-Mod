@@ -230,6 +230,7 @@ namespace LiftoffLyrics.Tests
             Round24Check.Run();
             Round25Check.Run();
             Round26Check.Run();
+            Round27Check.Run();
             FeelPassCheck.Run();
             NeonSignLookCheck.Run();
             SessionStabilityCheck.Run(AppContext.BaseDirectory);

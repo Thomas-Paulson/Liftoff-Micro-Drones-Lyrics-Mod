@@ -229,8 +229,8 @@ namespace LiftoffLyrics.Tests
 
             var runtime = Norm(Read("src", "LiftoffLyrics", "LyricRuntime.cs"));
             var nudge = Between(runtime, "private void Nudge(double seconds, double now)", "private void ForgetNudge(double now)");
-            var forget = Between(runtime, "private void ForgetNudge(double now)", "private void StartNow(double now)");
-            var start = Between(runtime, "private void StartNow(double now)", "private void ReadNextFileKey(double now)");
+            var forget = Between(runtime, "private void ForgetNudge(double now)", "private bool StartNow(double now)");
+            var start = Between(runtime, "private bool StartNow(double now)", "private void ReadNextFileKey(double now)");
             var align = Between(runtime, "private bool AlignFirstLineCore", "private void ReportAlignFailure");
             var tapForget = Between(runtime, "private void ForgetTapShift(double now)", "private void NextColour(double now)");
             var source = Norm(Read("src", "LiftoffLyrics.Core", "LyricConductor.cs"));
@@ -342,6 +342,11 @@ namespace LiftoffLyrics.Tests
             public bool SaveOk = true;
             public int Clears;
             public bool LastSaveOk { get; private set; }
+
+            public bool HasPendingTapClear(string artist, string title)
+            {
+                return false;
+            }
 
             public SongEntry Get(string artist, string title)
             {
