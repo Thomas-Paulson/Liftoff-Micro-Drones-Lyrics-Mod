@@ -2200,7 +2200,7 @@ namespace LiftoffLyrics
             // 1.112.0: the ledger keys always name the words the page really holds.
             // A stale predefined page must not reserve the new cursor's words instead.
             var keys = PlacedCues.Keys(queue.Window, page.FirstWord, page.WordCount);
-            if (!_placed.TryPlace(keys))
+            if (KeysLive(keys) || !_placed.TryPlace(keys))
             {
                 return false;
             }
@@ -2480,7 +2480,7 @@ namespace LiftoffLyrics
             }
 
             var keys = PlacedCues.Keys(queue.Window, queue.Cursor, 1);
-            if (!_placed.TryPlace(keys))
+            if (KeysLive(keys) || !_placed.TryPlace(keys))
             {
                 duplicates++;
                 return false;
@@ -3193,7 +3193,7 @@ namespace LiftoffLyrics
             }
 
             var keys = PlacedCues.Keys(tokens, page.FirstWord, page.WordCount);
-            if (!_placed.TryPlace(keys))
+            if (KeysLive(keys) || !_placed.TryPlace(keys))
             {
                 return false;
             }
@@ -3720,7 +3720,6 @@ namespace LiftoffLyrics
         /// </summary>
         private void RevealPatches(double songTime)
         {
-            var letterSeconds = Mathf.Max(0.01f, _settings.WriteSeconds.Value);
             for (var i = 0; i < _patches.Count; i++)
             {
                 var patch = _patches[i];
@@ -3729,15 +3728,15 @@ namespace LiftoffLyrics
                     continue;
                 }
 
-                // A single-word piece shows the whole word at once. Rebuilding the full word
-                // mesh for every letter was a large stutter.
+                // 1.142.0: every piece shows its whole base text at once. Rebuilding the word
+                // mesh for every letter was a large stutter. At most one word mesh is built
+                // in one frame, for the base or for the bright word.
                 var singleWord = patch.WordsHeld <= 1;
                 if (!patch.Docked)
                 {
-                    var baseChars = singleWord
-                        ? patch.Phrase.TextAt(patch.Phrase.TotalWords).Length
-                        : patch.Phrase.ShownCharsAt(songTime, letterSeconds);
-                    if (baseChars != patch.ShownChars)
+                    var baseChars = patch.Phrase.TextAt(patch.Phrase.TotalWords).Length;
+                    if (baseChars != patch.ShownChars && _meshBudget.CanBuild &&
+                        _meshBudget.TryBeginBuild())
                     {
                         patch.SetBase(baseChars);
                         patch.SetWriteProgress(1f);
@@ -3752,7 +3751,16 @@ namespace LiftoffLyrics
                 {
                     int brightStart, brightCount;
                     patch.Phrase.CurrentWordCharsAt(songTime, out brightStart, out brightCount);
-                    patch.SetBrightRange(brightStart, brightCount);
+                    if (brightCount <= 0)
+                    {
+                        patch.SetBrightRange(0, 0);
+                    }
+                    else if ((brightStart != patch.BrightStart || brightCount != patch.BrightCount) &&
+                             _meshBudget.CanBuild && _meshBudget.TryBeginBuild())
+                    {
+                        // The next frame takes the build if this frame already used its one.
+                        patch.SetBrightRange(brightStart, brightCount);
+                    }
                 }
                 else if (patch.BrightCount != 0 || patch.BrightStart != 0)
                 {
@@ -4162,7 +4170,7 @@ namespace LiftoffLyrics
             }
 
             var keys = PlacedCues.Keys(queue.Window, page.FirstWord, page.WordCount);
-            if (!_placed.TryPlace(keys))
+            if (KeysLive(keys) || !_placed.TryPlace(keys))
             {
                 return;
             }
@@ -4278,22 +4286,13 @@ namespace LiftoffLyrics
             patch.CurveUp = hit.Up;
             patch.CurveAway = -hit.Normal;
             patch.CurveLift = Vector3.Dot(hit.Point - hit.SurfacePoint, hit.Normal);
-            var letterSeconds = Mathf.Max(0.01f, _settings.WriteSeconds.Value);
             patch.SetWriteProgress(1f);
-            // Single-word pieces build their base once at full length and skip the second
-            // bright layer: the whole word is the current word.
+            // 1.142.0: the whole base is built once at full length and the bright current word
+            // is built on a later frame by RevealPatches, so one placement never pays two
+            // word mesh builds in the same frame.
             var fullChars = phrase.TextAt(phrase.TotalWords).Length;
-            patch.SetBase(phrase.TotalWords <= 1 ? fullChars : phrase.ShownCharsAt(songTime, letterSeconds));
-            if (_settings.BrightCurrentWord.Value && phrase.TotalWords > 1)
-            {
-                int brightStart, brightCount;
-                phrase.CurrentWordCharsAt(songTime, out brightStart, out brightCount);
-                patch.SetBrightRange(brightStart, brightCount);
-            }
-            else
-            {
-                patch.SetBrightRange(0, 0);
-            }
+            patch.SetBase(fullChars);
+            patch.SetBrightRange(0, 0);
             patch.SetAlpha(0f);
             _patches.Add(patch);
             _arrivals.Add(now);
@@ -5540,6 +5539,47 @@ namespace LiftoffLyrics
             return System.Math.Abs(b.y - a.y);
         }
 
+        /// <summary>
+        /// 1.142.0: true when any of these words is still on screen, so it must not be placed
+        /// a second time. The placed ledger alone can forget a word after a nudge or align
+        /// while the old piece is still fading. The piece being replaced is not counted.
+        /// </summary>
+        private bool KeysLive(long[] keys)
+        {
+            if (keys == null || keys.Length == 0)
+            {
+                return false;
+            }
+
+            for (var p = 0; p < _patches.Count; p++)
+            {
+                var patch = _patches[p];
+                if (patch == null || !patch.Active || ReferenceEquals(patch, _replacementSource))
+                {
+                    continue;
+                }
+
+                var held = patch.WordKeys;
+                if (held == null)
+                {
+                    continue;
+                }
+
+                for (var i = 0; i < keys.Length; i++)
+                {
+                    for (var k = 0; k < held.Length; k++)
+                    {
+                        if (held[k] == keys[i])
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>Move a piece to its new level; at most two level builds run in one frame.</summary>
         private void UpdateWordLod(Camera cam)
         {
@@ -5555,7 +5595,16 @@ namespace LiftoffLyrics
 
                 var distance = Vector3.Distance(camPos, patch.Position);
                 patch.SetViewDistance(distance);
-                patch.TryUpdateLod(distance, patch.ScreenShare(cam), _lodBudget);
+                if (!_meshBudget.CanBuild)
+                {
+                    continue;
+                }
+
+                if (patch.TryUpdateLod(distance, patch.ScreenShare(cam), _lodBudget))
+                {
+                    // 1.142.0: a level rebuild uses the one word mesh build slot of this frame.
+                    _meshBudget.TryBeginBuild();
+                }
             }
         }
 

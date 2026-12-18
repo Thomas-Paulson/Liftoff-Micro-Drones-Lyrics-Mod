@@ -259,12 +259,21 @@ namespace LiftoffLyrics.Core
 
                 // One outline quality for every level and every word, so a level change or
                 // a long word never changes the shape of a letter. Neon picks the quality
-                // from a cheap point count, not a second mesh build.
-                int quality = style == WorldStyle.Neon
-                    ? NeonQualityFor(font, text, fromChar, visibleChars, capHeight, lineSpacing, look)
-                    : QualityFor(font, text, fromChar, visibleChars, style, capHeight, lineSpacing, look);
-                WordBuildResult result = BuildOnce(font, text, fromChar, visibleChars, style, capHeight,
-                    lineSpacing, quality, level, look);
+                // from a cheap point count, not a second mesh build. 1.142.0: the other
+                // styles reuse the Close probe as the word when that is the level asked for.
+                int quality;
+                WordBuildResult result;
+                if (style == WorldStyle.Neon)
+                {
+                    quality = NeonQualityFor(font, text, fromChar, visibleChars, capHeight, lineSpacing, look);
+                    result = BuildOnce(font, text, fromChar, visibleChars, style, capHeight,
+                        lineSpacing, quality, level, look);
+                }
+                else
+                {
+                    result = BuildMeasured(font, text, fromChar, visibleChars, style, capHeight,
+                        lineSpacing, level, look, out quality);
+                }
 
                 // A hard cap: even a pathological word can never exceed the budget.
                 if (result.Triangles > MaxTriangles)
@@ -390,8 +399,17 @@ namespace LiftoffLyrics.Core
             }
         }
 
-        /// <summary>Build every printable ASCII glyph for one style on a worker thread.</summary>
+        /// <summary>
+        /// Build every printable ASCII glyph for one style on a worker thread.
+        /// With <paramref name="allQualities"/> the four outline qualities are warmed too,
+        /// so a long word never builds its glyphs on the game frame.
+        /// </summary>
         public static int Warm(TrueTypeFont font, WorldStyle style)
+        {
+            return Warm(font, style, false);
+        }
+
+        public static int Warm(TrueTypeFont font, WorldStyle style, bool allQualities)
         {
             if (font == null || style == WorldStyle.Off)
             {
@@ -404,6 +422,7 @@ namespace LiftoffLyrics.Core
                 before = Glyphs.Count;
             }
 
+            var lastQuality = allQualities ? 3 : 0;
             for (int code = 32; code <= 126; code++)
             {
                 if (code == ' ')
@@ -413,9 +432,12 @@ namespace LiftoffLyrics.Core
 
                 lock (Gate)
                 {
-                    GetGlyph(font, (char)code, style, WordLodLevel.Close, 0, NeonLookSettings.Default);
-                    GetGlyph(font, (char)code, style, WordLodLevel.Mid, 0, NeonLookSettings.Default);
-                    GetGlyph(font, (char)code, style, WordLodLevel.Far, 0, NeonLookSettings.Default);
+                    for (int q = 0; q <= lastQuality; q++)
+                    {
+                        GetGlyph(font, (char)code, style, WordLodLevel.Close, q, NeonLookSettings.Default);
+                        GetGlyph(font, (char)code, style, WordLodLevel.Mid, q, NeonLookSettings.Default);
+                        GetGlyph(font, (char)code, style, WordLodLevel.Far, q, NeonLookSettings.Default);
+                    }
                 }
             }
 
@@ -621,16 +643,21 @@ namespace LiftoffLyrics.Core
             return chosen;
         }
 
-        private static int QualityFor(TrueTypeFont font, string text, int fromChar, int visibleChars, WorldStyle style,
-            double capHeight, double lineSpacing, NeonLookSettings look)
+        /// <summary>
+        /// Pick the outline quality for a non-Neon word. The Close probe of the chosen
+        /// quality is returned as the word itself, so a cold word is built once and not twice.
+        /// </summary>
+        private static WordBuildResult BuildMeasured(TrueTypeFont font, string text, int fromChar,
+            int visibleChars, WorldStyle style, double capHeight, double lineSpacing, WordLodLevel level,
+            NeonLookSettings look, out int quality)
         {
             string key = FontKey(font) + "|" + (int)style + "|" + capHeight.ToString("0.000") + "|" +
                          lineSpacing.ToString("0.000") + "|" + fromChar + "-" + visibleChars + "|" +
                          (style == WorldStyle.Neon ? look.Key : "old") + "|" + text;
-            int quality;
             if (WordQualities.TryGetValue(key, out quality))
             {
-                return quality;
+                return BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing,
+                    quality, level, look);
             }
 
             quality = 3;
@@ -638,22 +665,26 @@ namespace LiftoffLyrics.Core
             {
                 var probe = BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing, q,
                     WordLodLevel.Close, look);
-                if (probe.Triangles <= MaxTriangles)
+                if (probe.Triangles <= MaxTriangles || q == 3)
                 {
                     quality = q;
-                    break;
+                    WordQualities[key] = quality;
+                    QualityOrder.Enqueue(key);
+                    while (QualityOrder.Count > MaxWordEntries)
+                    {
+                        var old = QualityOrder.Dequeue();
+                        WordQualities.Remove(old);
+                    }
+
+                    return level == WordLodLevel.Close
+                        ? probe
+                        : BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing,
+                            quality, level, look);
                 }
             }
 
-            WordQualities[key] = quality;
-            QualityOrder.Enqueue(key);
-            while (QualityOrder.Count > MaxWordEntries)
-            {
-                var old = QualityOrder.Dequeue();
-                WordQualities.Remove(old);
-            }
-
-            return quality;
+            return BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing, quality,
+                level, look);
         }
 
         private static WordBuildResult BuildOnce(TrueTypeFont font, string text, int fromChar, int visibleChars,

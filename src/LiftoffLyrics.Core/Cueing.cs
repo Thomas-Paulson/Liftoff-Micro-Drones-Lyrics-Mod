@@ -79,9 +79,12 @@ namespace LiftoffLyrics.Core
                 var line = words[i].Line;
                 var cueStart = i;
                 var chars = 0;
+                // 1.142.0: a line with exact per-word start times is placed one word per cue,
+                // so every word appears at its own time and word timing wins over cue grouping.
+                var lineWords = HasExactWordTimes(track, line) ? 1 : maxWords;
                 // 1.125.0: the character cap always applies. A cue keeps at least one word,
                 // so a long single word is never dropped or left empty.
-                while (i < last && words[i].Line == line && i - cueStart < maxWords)
+                while (i < last && words[i].Line == line && i - cueStart < lineWords)
                 {
                     var text = words[i].Text ?? string.Empty;
                     var added = text.Length + (i > cueStart ? 1 : 0);
@@ -106,6 +109,18 @@ namespace LiftoffLyrics.Core
         public static double WordTime(IList<WordToken> words, int index, LyricTrack track)
         {
             return TimeFor(words, index, track);
+        }
+
+        /// <summary>True when the line has exact per-word start times from the lyric file or source.</summary>
+        public static bool HasExactWordTimes(LyricTrack track, int line)
+        {
+            if (track == null || line < 0 || line >= track.Count)
+            {
+                return false;
+            }
+
+            var timed = track.Lines[line];
+            return timed != null && timed.WordTimes != null && timed.WordTimes.Length > 0;
         }
 
         /// <summary>Share of the line before this word, applied to the line's cue span.</summary>

@@ -1026,7 +1026,9 @@ namespace LiftoffLyrics
                         FontWordBuilder.Warm(font, WorldStyle.Neon);
                         FontWordBuilder.Warm(font, WorldStyle.Channel);
                         FontWordBuilder.Warm(font, WorldStyle.Block);
-                        FontWordBuilder.Warm(font, WorldStyle.Led);
+                        // 1.142.0: the word style is LED, so warm every outline quality too.
+                        // A cold long word then never builds its glyphs on the game frame.
+                        FontWordBuilder.Warm(font, WorldStyle.Led, true);
                     }
                     else if (set != null)
                     {
@@ -1193,6 +1195,69 @@ namespace LiftoffLyrics
             mesh.uv = uvs;
             mesh.colors = colours;
             mesh.triangles = data.Triangles.ToArray();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        /// <summary>
+        /// 1.142.0: build the font mesh already mirrored into the sign's local frame, in one
+        /// pass. The old path wrote every array to Unity, read it back, changed it and wrote
+        /// it again. Same vertices, normals, colours and winding as FixOrientation.
+        /// </summary>
+        public static Mesh ToOrientedMesh(SimpleMesh data, string name, float zOffset)
+        {
+            if (data == null || data.Positions.Count == 0)
+            {
+                return null;
+            }
+
+            var mesh = new Mesh { name = name };
+            if (data.Positions.Count > 65000)
+            {
+                mesh.indexFormat = IndexFormat.UInt32;
+            }
+
+            var count = data.Positions.Count;
+            var vertices = new Vector3[count];
+            var normals = new Vector3[count];
+            var uvs = new Vector2[count];
+            var colours = new Color[count];
+            for (int i = 0; i < count; i++)
+            {
+                var p = data.Positions[i];
+                vertices[i] = new Vector3((float)p.X, (float)p.Y, zOffset - (float)p.Z);
+                if (i < data.Normals.Count)
+                {
+                    var n = data.Normals[i];
+                    normals[i] = new Vector3((float)n.X, (float)n.Y, -(float)n.Z);
+                }
+                else
+                {
+                    normals[i] = Vector3.zero;
+                }
+
+                uvs[i] = i < data.UVs.Count
+                    ? new Vector2((float)data.UVs[i].X, (float)data.UVs[i].Y)
+                    : Vector2.zero;
+                colours[i] = i < data.Colours.Count
+                    ? new Color(data.Colours[i].R, data.Colours[i].G, data.Colours[i].B, data.Colours[i].A)
+                    : Color.white;
+            }
+
+            var source = data.Triangles;
+            var triangles = new int[source.Count];
+            for (int i = 0; i + 2 < triangles.Length; i += 3)
+            {
+                triangles[i] = source[i];
+                triangles[i + 1] = source[i + 2];
+                triangles[i + 2] = source[i + 1];
+            }
+
+            mesh.vertices = vertices;
+            mesh.normals = normals;
+            mesh.uv = uvs;
+            mesh.colors = colours;
+            mesh.triangles = triangles;
             mesh.RecalculateBounds();
             return mesh;
         }
@@ -1411,12 +1476,12 @@ namespace LiftoffLyrics
             if (style == WorldStyle.Neon && built.GasMesh.Positions.Count > 0 &&
                 built.GlassMesh.Positions.Count > 0)
             {
-                coreUnity = FixOrientation(ToMesh(built.GasMesh, name + ".Gas"), zOffset);
-                glassUnity = FixOrientation(ToMesh(built.GlassMesh, name + ".Glass"), zOffset);
+                coreUnity = ToOrientedMesh(built.GasMesh, name + ".Gas", zOffset);
+                glassUnity = ToOrientedMesh(built.GlassMesh, name + ".Glass", zOffset);
             }
             else
             {
-                coreUnity = FixOrientation(ToMesh(built.Mesh, name), zOffset);
+                coreUnity = ToOrientedMesh(built.Mesh, name, zOffset);
             }
 
             if (coreUnity == null)
@@ -1425,19 +1490,19 @@ namespace LiftoffLyrics
             }
 
             var plateUnity = built.PlateMesh.Positions.Count > 0
-                ? FixOrientation(ToMesh(built.PlateMesh, name + ".Plate"), zOffset)
+                ? ToOrientedMesh(built.PlateMesh, name + ".Plate", zOffset)
                 : null;
             var shadowSource = built.LetterShadowMesh != null && built.LetterShadowMesh.Positions.Count > 0
                 ? built.LetterShadowMesh
                 : built.ShadowMesh;
             var shadowUnity = shadowSource != null && shadowSource.Positions.Count > 0
-                ? FixOrientation(ToMesh(shadowSource, name + ".Shadow"), zOffset)
+                ? ToOrientedMesh(shadowSource, name + ".Shadow", zOffset)
                 : null;
             var glowSource = built.LetterGlowMesh != null && built.LetterGlowMesh.Positions.Count > 0
                 ? built.LetterGlowMesh
                 : built.GlowMesh;
             var glowUnity = glowSource != null && glowSource.Positions.Count > 0
-                ? FixOrientation(ToMesh(glowSource, name + ".Glow"), zOffset)
+                ? ToOrientedMesh(glowSource, name + ".Glow", zOffset)
                 : null;
             var sign = new NeonSignMesh
             {

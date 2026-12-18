@@ -180,6 +180,13 @@ namespace LiftoffLyrics.Core
                 return 0;
             }
 
+            // 1.142.0: a line with exact word timing is placed word by word. Grouping a
+            // repeated phrase into one chorus block would hide those exact word times.
+            if (CueSheet.HasExactWordTimes(track, first.Line))
+            {
+                return 0;
+            }
+
             var run = new List<string>(MaxWords);
             var best = 0;
             var index = cursor;
