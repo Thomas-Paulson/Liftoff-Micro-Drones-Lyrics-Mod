@@ -1671,7 +1671,9 @@ namespace LiftoffLyrics
                             // No normal spot scored well enough, or the wall was out of
                             // reach. The due word still goes up at the guaranteed fallback
                             // near the player so the screen is never left with no line.
-                            if (painted == 0 && !TricksMode && queue.Remaining > 0 &&
+                            // 1.143.2: in Tricks mode this is also the last resort when the far
+                            // air panel and every wall spot failed, so a due word is never stuck.
+                            if (painted == 0 && queue.Remaining > 0 &&
                                 queue.Cursor >= 0 && queue.Cursor < queue.Window.Count &&
                                 _lodBudget.CanReserve(1))
                             {
@@ -2819,7 +2821,9 @@ namespace LiftoffLyrics
                         ref painted, true, phrasePage))
                 {
                     _fallbackCount++;
-                    if (_lineFirstWordPending)
+                    // 1.143.2: a Tricks air word is relative to the camera at its own moment.
+                    // It must not become the locked wall spot of the line.
+                    if (_lineFirstWordPending && !farAir)
                     {
                         _lineSpotLocked = true;
                         _lineSpotInvalid = false;

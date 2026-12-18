@@ -660,8 +660,8 @@ only and still needs a real look in the game. Run it once against `LiftoffLyrics
 LED is the default word style: shallow boxes with a lit front face. `Numpad 4` or `F6`
 steps through Neon, Channel, LED, Block and Metal; hold Shift with it to step the line colour. Words are built from the outline font,
 not from a text mesh, and glyph meshes are cached per character.
-A word is capped at 4000 triangles; a long word is rebuilt at a coarser curve until it
-fits. Counters stay open in every style. A wall word uses Close, Mid or Far detail from
+A word is capped at 12000 triangles. A long word is first rebuilt at a lower detail level
+and a coarser curve, so its last letters are not cut off. Counters stay open in every style. A wall word uses Close, Mid or Far detail from
 the camera distance and its share of the view height. All levels use the same outline,
 size and place. A small word leaves the full Close mesh past 10 m, and the level changes
 only while the word is fading, so it never pops. One glyph mesh is kept per letter and

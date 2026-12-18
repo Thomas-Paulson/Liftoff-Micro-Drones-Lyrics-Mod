@@ -21,7 +21,7 @@ suite run. The raw measurement output is `testout/quality.txt`.
 
 ## 2. Look
 
-**Quality bar:** A 5-letter Normal Neon word at 0.35 m cap height uses at most 2600 tube triangles and the whole sign (tube, plate, shadow and glow) uses at most 4000 triangles, with round glass and gas tubes, rounded joints and one tube size across the word.
+**Quality bar:** A 5-letter Normal Neon word at 0.35 m cap height uses at most 2600 tube triangles and the whole sign (tube, plate, shadow and glow) uses at most 12000 triangles, with round glass and gas tubes, rounded joints and one tube size across the word. A longer word is rebuilt at a lower detail level before any triangle cap applies, so every letter stays on the sign.
 
 **How it is proven:** `QualityCheck` builds `HELLO` at Normal quality and counts each mesh; `NeonSignLookCheck` proves glass and gas parts, rounded joints, one tube size, plate, standoffs, shadow, glow, the Low/Normal/High quality profiles and the old F6 styles; `FontOutlineCheck` proves the 120-letter hard cap and the far/mid/close detail counts; `TEST-SHEET.md` step 2 checks the look in the game.
 
@@ -29,7 +29,7 @@ suite run. The raw measurement output is `testout/quality.txt`.
 
 - Tube triangles per word: **2480** (`HELLO`, Normal, 0.35 m cap).
 - Plate: **60** triangles. Shadow: **56** triangles. Glow: **4** triangles.
-- Whole sign: **2600** triangles (bar: at most 2600 tube, at most 4000 whole sign).
+- Whole sign: **2600** triangles (bar: at most 2600 tube, at most 12000 whole sign).
 
 ## 3. Song picker
 
