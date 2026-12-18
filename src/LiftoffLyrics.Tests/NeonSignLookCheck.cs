@@ -169,9 +169,10 @@ namespace LiftoffLyrics.Tests
             Program.Check(WorldStyles.Next(WorldStyle.Neon) == WorldStyle.Channel &&
                           WorldStyles.Next(WorldStyle.Channel) == WorldStyle.Led &&
                           WorldStyles.Next(WorldStyle.Led) == WorldStyle.Block &&
-                          WorldStyles.Next(WorldStyle.Block) == WorldStyle.Off &&
+                          WorldStyles.Next(WorldStyle.Block) == WorldStyle.Metal &&
+                          WorldStyles.Next(WorldStyle.Metal) == WorldStyle.Off &&
                           WorldStyles.Next(WorldStyle.Off) == WorldStyle.Neon,
-                "F6 style cycle still runs Neon, Channel, LED, Block, Off");
+                "F6 style cycle still runs Neon, Channel, LED, Block, Metal, Off");
             var channelWord = FontWordBuilder.Build(font, "NOTE", WorldStyle.Channel, 100.0);
             var blockWord = FontWordBuilder.Build(font, "NOTE", WorldStyle.Block, 100.0);
             var ledWord = FontWordBuilder.Build(font, "NOTE", WorldStyle.Led, 100.0);

@@ -170,12 +170,12 @@ namespace LiftoffLyrics.Tests
                               "aligned, but could not save the offset") &&
                           !extra.Contains("saves an offset for that recording") &&
                           !extra.Contains("aligned, but could not save the song offset") &&
-                          Has(quick, "com.freebuff.liftofflyrics.cfg", "LED only", "for this audio length",
+                          Has(quick, "com.freebuff.liftofflyrics.cfg", "LED by default", "for this audio length",
                               "F3", "Numpad 9", "Numpad +", "Remember timing per song",
                               "applies live only and is not saved") &&
                           Has(controls, "With `Remember timing per song` on, it saves the offset for this audio length",
                               "with it off, it applies live only and is not saved") &&
-                          Has(settings, "LED is the only style", "Control window", "Align first line to now",
+                          Has(settings, "Word style (Neon, Channel, LED, Block or Metal)", "Control window", "Align first line to now",
                               "Forget the timing for this recording",
                               "With Remember timing per song on, it saves the offset for this audio length; with it off, it applies live only and is not saved.") &&
                           !settings.Contains("save the offset for this recording") &&
@@ -186,7 +186,7 @@ namespace LiftoffLyrics.Tests
                           !controls.Contains("INTRO-SYNC-DESIGN.md") &&
                           !settings.Contains("| `F2` | No default action") &&
                           !settings.Contains("| `F3` | No default action") &&
-                          Has(usage, "com.freebuff.liftofflyrics.cfg", "style is LED only") &&
+                          Has(usage, "com.freebuff.liftofflyrics.cfg", "style is LED by default") &&
                           Has(startHere, "1.141.0", "F3", "UNINSTALL.bat") &&
                           Has(installTxt, "1.141.0", "example.lrc", "INSTALL_1.141.0.md", "UNINSTALL.bat") &&
                           Has(Read("docs", "source-routes.md"), "SourceCheck 1.141.0") &&

@@ -19,6 +19,7 @@ namespace LiftoffLyrics
 
         private NeonSign _sign;
         private NeonSign _brightSign;
+        private BoxCollider _collider;
         private NeonSignMesh _baseMesh;
         private NeonSignMesh _brightMesh;
         private string _fullText = string.Empty;
@@ -197,6 +198,50 @@ namespace LiftoffLyrics
         public GameObject RootObject
         {
             get { return _root; }
+        }
+
+        /// <summary>1.143.0: true once this piece got a collision box in Tricks mode.</summary>
+        public bool HasCollider
+        {
+            get { return _collider != null; }
+        }
+
+        /// <summary>
+        /// 1.143.0: Tricks mode collision. On adds one solid box over the word so the drone
+        /// can hit it and fly tricks around it. The box sits on the raycast-ignore layer, so
+        /// word placement and occlusion checks still see the wall behind it.
+        /// </summary>
+        public void SetCollision(bool on)
+        {
+            if (_root == null)
+            {
+                return;
+            }
+
+            if (!on && _collider == null)
+            {
+                return;
+            }
+
+            if (_collider == null)
+            {
+                _collider = _root.AddComponent<BoxCollider>();
+                _collider.isTrigger = false;
+            }
+
+            _collider.enabled = on;
+            _root.layer = on ? 2 : 0;
+            if (!on)
+            {
+                return;
+            }
+
+            var scale = Mathf.Max(0.0001f, RootScale);
+            var width = Mathf.Max(0.10f, _phraseWidth * scale);
+            var height = Mathf.Max(0.10f, _rowHeight * Mathf.Max(1, _phraseRows) * scale);
+            var depth = Mathf.Clamp(CapHeight * 0.45f, 0.12f, 0.55f) * scale;
+            _collider.center = new Vector3(0f, 0f, -depth * 0.5f);
+            _collider.size = new Vector3(width, height, depth);
         }
 
         public Color Colour
@@ -413,7 +458,10 @@ namespace LiftoffLyrics
             }
 
             var meshStart = StageCosts != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-            var mesh = _workshop.MeshOwned(Text, CapHeight, false, Style, LodLevel);
+            // 1.143.0: flat words share one cached mesh; only a curved word owns a fresh one.
+            var mesh = Curve != null && Curve.HasCurve
+                ? _workshop.MeshOwned(Text, CapHeight, false, Style, LodLevel)
+                : _workshop.MeshShared(Text, CapHeight, false, Style, LodLevel);
             if (StageCosts != null)
             {
                 StageCosts.Add(StageCostProfiler.BuildMesh,
@@ -597,7 +645,9 @@ namespace LiftoffLyrics
             if (_baseChars > 0 && !string.IsNullOrEmpty(Text))
             {
                     var meshStart = StageCosts != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-                    var mesh = _workshop.MeshOwned(Text, CapHeight, false, Style, LodLevel);
+                    var mesh = Curve != null && Curve.HasCurve
+                        ? _workshop.MeshOwned(Text, CapHeight, false, Style, LodLevel)
+                        : _workshop.MeshShared(Text, CapHeight, false, Style, LodLevel);
                     if (StageCosts != null)
                     {
                         StageCosts.Add(StageCostProfiler.BuildMesh,
@@ -1037,6 +1087,14 @@ namespace LiftoffLyrics
             InWindow = false;
             _inView = false;
             Docked = false;
+            if (_collider != null)
+            {
+                _collider.enabled = false;
+                if (_root != null)
+                {
+                    _root.layer = 0;
+                }
+            }
             WasSeen = false;
             HudSlot = 0;
             HudRow = 0;

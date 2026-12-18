@@ -310,9 +310,10 @@ namespace LiftoffLyrics.Tests
             Program.Check(runtime.Contains("private bool CanShow(WorldStyle style)") &&
                           runtime.Contains("if (!CanShow(style))"),
                 "a style that cannot draw falls back to one that can");
-            Program.Check(settings.Contains("Word style (LED only)") &&
-                          settings.Contains("StartStyle.Value = \"LED\""),
-                "LED is the only word style in the config, and old styles are moved to LED");
+            Program.Check(settings.Contains("Word style (Neon, Channel, LED, Block or Metal)") &&
+                          settings.Contains("config.Bind(style, \"Word style (Neon, Channel, LED, Block or Metal)\", \"LED\"") &&
+                          settings.Contains("CleanStyle") == false,
+                "every word style is in the config and LED is the default");
             Program.Check(painter.Contains("LetterRow.Place") && painter.Contains("RegisterLetters"),
                 "each word is placed once and its letters keep their slots");
             Program.Check(csproj.Contains("ArchivoBlack-Regular.ttf") && install.Contains("ArchivoBlack-Regular.ttf"),

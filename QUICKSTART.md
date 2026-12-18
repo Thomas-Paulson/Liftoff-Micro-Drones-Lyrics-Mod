@@ -1,4 +1,4 @@
-# Liftoff Lyrics 1.141.0 - quick start
+﻿# Liftoff Lyrics 1.141.0 - quick start
 
 1. Install BepInEx 5.4 in the Liftoff Micro Drones game folder.
 2. Unzip the whole `LiftoffLyrics-1.141.0.zip` into one folder and double-click `INSTALL.bat`.
@@ -14,7 +14,8 @@
    `Music` and `lyrics` folders are empty.
 
 The words show with no key press. Press `Numpad 1` to turn level words on or off. The
-style is LED only.
+word style is LED by default; press `F6` to step through Neon, Channel, LED, Block and
+Metal. Put your own `.ttf` font in `Fonts` beside the plugin to change the letters.
 
 ## Common keys
 

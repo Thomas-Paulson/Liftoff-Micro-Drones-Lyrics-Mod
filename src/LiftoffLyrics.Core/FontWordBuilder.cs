@@ -435,8 +435,13 @@ namespace LiftoffLyrics.Core
                     for (int q = 0; q <= lastQuality; q++)
                     {
                         GetGlyph(font, (char)code, style, WordLodLevel.Close, q, NeonLookSettings.Default);
-                        GetGlyph(font, (char)code, style, WordLodLevel.Mid, q, NeonLookSettings.Default);
-                        GetGlyph(font, (char)code, style, WordLodLevel.Far, q, NeonLookSettings.Default);
+                        if (q == 0)
+                        {
+                            // 1.143.0: only the default quality warms every level. The other
+                            // outline qualities are built on demand, so the warm-up stays small.
+                            GetGlyph(font, (char)code, style, WordLodLevel.Mid, q, NeonLookSettings.Default);
+                            GetGlyph(font, (char)code, style, WordLodLevel.Far, q, NeonLookSettings.Default);
+                        }
                     }
                 }
             }
@@ -654,37 +659,54 @@ namespace LiftoffLyrics.Core
             string key = FontKey(font) + "|" + (int)style + "|" + capHeight.ToString("0.000") + "|" +
                          lineSpacing.ToString("0.000") + "|" + fromChar + "-" + visibleChars + "|" +
                          (style == WorldStyle.Neon ? look.Key : "old") + "|" + text;
-            if (WordQualities.TryGetValue(key, out quality))
+            if (!WordQualities.TryGetValue(key, out quality))
             {
-                return BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing,
-                    quality, level, look);
-            }
-
-            quality = 3;
-            for (int q = 0; q <= 3; q++)
-            {
-                var probe = BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing, q,
-                    WordLodLevel.Close, look);
-                if (probe.Triangles <= MaxTriangles || q == 3)
+                // 1.143.0: choose the quality from the outline point count instead of
+                // building whole probe words. A cold word is now built once, not up to five
+                // times, so a new word no longer stalls the frame.
+                quality = 3;
+                for (int q = 0; q <= 3; q++)
                 {
-                    quality = q;
-                    WordQualities[key] = quality;
-                    QualityOrder.Enqueue(key);
-                    while (QualityOrder.Count > MaxWordEntries)
+                    if (EstimateTriangles(font, text, fromChar, visibleChars, q) <= MaxTriangles || q == 3)
                     {
-                        var old = QualityOrder.Dequeue();
-                        WordQualities.Remove(old);
+                        quality = q;
+                        break;
                     }
+                }
 
-                    return level == WordLodLevel.Close
-                        ? probe
-                        : BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing,
-                            quality, level, look);
+                WordQualities[key] = quality;
+                QualityOrder.Enqueue(key);
+                while (QualityOrder.Count > MaxWordEntries)
+                {
+                    WordQualities.Remove(QualityOrder.Dequeue());
                 }
             }
 
             return BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing, quality,
                 level, look);
+        }
+
+        /// <summary>Cheap triangle guess for one quality, from the flattened outline points.</summary>
+        private static int EstimateTriangles(TrueTypeFont font, string text, int fromChar, int visibleChars,
+            int quality)
+        {
+            double flatness = quality == 0 ? OutlineFlatness : Flatness(quality);
+            int points = 0;
+            int end = Math.Min(text.Length, Math.Max(fromChar, visibleChars));
+            for (int i = Math.Max(0, fromChar); i < end; i++)
+            {
+                char c = text[i];
+                if (c == ' ' || c == '\n' || c == '\r')
+                {
+                    continue;
+                }
+
+                points += CountPoints(font.GetGlyph(c).FlattenedContours(flatness));
+            }
+
+            // A box letter has a front face, a back face and side walls: about 4 triangles
+            // per outline point, plus two dark shadow copies of the front face.
+            return points * 6;
         }
 
         private static WordBuildResult BuildOnce(TrueTypeFont font, string text, int fromChar, int visibleChars,
@@ -1122,6 +1144,18 @@ namespace LiftoffLyrics.Core
                     else
                     {
                         parts.Core = FontMeshBuilder.BuildLed(flat, 0.03 * capUnits, segments);
+                    }
+                    break;
+                case WorldStyle.Metal:
+                    if (level == WordLodLevel.Far)
+                    {
+                        parts.Core = FontMeshBuilder.BuildFlatReturn(flat, 0.22 * capUnits,
+                            new ColorRGBA(0.82f, 0.85f, 0.90f, 1f),
+                            new ColorRGBA(0.40f, 0.44f, 0.51f, 1f));
+                    }
+                    else
+                    {
+                        parts.Core = FontMeshBuilder.BuildMetal(flat, 0.22 * capUnits, segments);
                     }
                     break;
                 default:

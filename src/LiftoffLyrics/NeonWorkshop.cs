@@ -717,17 +717,10 @@ namespace LiftoffLyrics
             _log = log;
             _shaders = NeonShaders.Find();
 
-            // The outline font is the one source of every sign style. Try a few common names.
-            string[] fontNames = new string[] { "ArchivoBlack-Regular.ttf", "ChannelFont.ttf", "Font.ttf" };
-            for (int i = 0; i < fontNames.Length; i++)
-            {
-                var candidate = Path.Combine(pluginFolder, fontNames[i]);
-                if (File.Exists(candidate))
-                {
-                    _fontPath = candidate;
-                    break;
-                }
-            }
+            // The outline font is the one source of every sign style. 1.143.0: an imported
+            // font file wins. It is the config setting when set, else the first .ttf in the
+            // Fonts folder beside the plugin; without those, the shipped names are tried.
+            _fontPath = FindFontFile(pluginFolder, _settings.FontFile.Value);
 
             if (!string.IsNullOrEmpty(_fontPath))
             {
@@ -1026,9 +1019,10 @@ namespace LiftoffLyrics
                         FontWordBuilder.Warm(font, WorldStyle.Neon);
                         FontWordBuilder.Warm(font, WorldStyle.Channel);
                         FontWordBuilder.Warm(font, WorldStyle.Block);
-                        // 1.142.0: the word style is LED, so warm every outline quality too.
-                        // A cold long word then never builds its glyphs on the game frame.
-                        FontWordBuilder.Warm(font, WorldStyle.Led, true);
+                        FontWordBuilder.Warm(font, WorldStyle.Metal);
+                        // 1.143.0: LED warms only the default outline quality, so the worker
+                        // does not stall the game on startup.
+                        FontWordBuilder.Warm(font, WorldStyle.Led);
                     }
                     else if (set != null)
                     {
@@ -1282,6 +1276,73 @@ namespace LiftoffLyrics
             return Mesh(text, capHeight, hang, style);
         }
 
+        /// <summary>
+        /// 1.143.0: one shared, cached word mesh for flat wall pieces. Repeat words and repeat
+        /// lines reuse the same mesh instead of building a new one on the frame.
+        /// </summary>
+        public NeonSignMesh MeshShared(string text, double capHeight, bool hang, WorldStyle style,
+            WordLodLevel level)
+        {
+            if (_font != null)
+            {
+                return FontMesh(text, capHeight, hang, style, 0, int.MaxValue, true, level);
+            }
+
+            return Mesh(text, capHeight, hang, style);
+        }
+
+        private static string FindFontFile(string pluginFolder, string configured)
+        {
+            if (!string.IsNullOrEmpty(configured))
+            {
+                var name = configured.Trim();
+                string[] tries = Path.IsPathRooted(name)
+                    ? new string[] { name }
+                    : new string[]
+                    {
+                        Path.Combine(pluginFolder, name),
+                        Path.Combine(Path.Combine(pluginFolder, "Fonts"), name)
+                    };
+                for (int i = 0; i < tries.Length; i++)
+                {
+                    if (File.Exists(tries[i]))
+                    {
+                        return tries[i];
+                    }
+                }
+            }
+
+            var fontsFolder = Path.Combine(pluginFolder, "Fonts");
+            try
+            {
+                if (Directory.Exists(fontsFolder))
+                {
+                    var files = Directory.GetFiles(fontsFolder, "*.ttf");
+                    Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+                    if (files.Length > 0)
+                    {
+                        return files[0];
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // A bad Fonts folder falls through to the shipped font names.
+            }
+
+            string[] fontNames = new string[] { "ArchivoBlack-Regular.ttf", "ChannelFont.ttf", "Font.ttf" };
+            for (int i = 0; i < fontNames.Length; i++)
+            {
+                var candidate = Path.Combine(pluginFolder, fontNames[i]);
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+
+            return string.Empty;
+        }
+
         /// <summary>Dispose a word mesh only when this workshop owns it.</summary>
         public void ReleaseWordMesh(NeonSignMesh mesh)
         {
@@ -1428,10 +1489,10 @@ namespace LiftoffLyrics
 
                 if (_fontMeshes.Count >= MaxFontEntries)
                 {
-                    // Live wall and gate signs own their meshes; this cache only serves
-                    // word-width lookups and prefetch, so it is safe to clear without hiding
-                    // any live sign.
-                    ReleaseFontMeshes();
+                    // 1.143.0: live wall pieces now share cached meshes, so never clear the
+                    // cache on overflow. Build this word without caching; the caller owns and
+                    // frees it with ReleaseWordMesh.
+                    cache = false;
                 }
             }
 

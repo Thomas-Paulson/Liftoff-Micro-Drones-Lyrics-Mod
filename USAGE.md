@@ -1,4 +1,4 @@
-# Liftoff Lyrics 1.122.0 - usage
+﻿# Liftoff Lyrics 1.122.0 - usage
 
 This page points to the current guides. The old version history is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -18,8 +18,9 @@ in `BepInEx\plugins\LiftoffLyrics\lyrics` or beside the song. Press `F8` to pick
   settings menu and `Numpad +`, is in [docs/CONTROLS.md](docs/CONTROLS.md).
 - Every setting and default is in [SETTINGS.md](SETTINGS.md). The config file is
   `BepInEx\config\com.freebuff.liftofflyrics.cfg`.
-- The style is LED only. `F6` / `Numpad 4` keeps LED; Shift with either changes the line
-  colour.
+- The word style is LED by default. `F6` / `Numpad 4` steps through Neon, Channel, LED,
+  Block and Metal; Shift with either changes the line colour. Your own `.ttf` font goes in
+  the `Fonts` folder beside the plugin, or set `Outline font file`.
 - Offsets are saved per audio recording as `artist|title|length` in `LyricOffsets.txt`.
   Old song-only lines still work as a fallback. `F3` aligns line one; `Numpad 9` clears
   the live and saved offset for this recording.

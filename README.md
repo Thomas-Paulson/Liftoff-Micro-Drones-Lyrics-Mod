@@ -1,4 +1,4 @@
-# Liftoff Lyrics 1.141.0
+﻿# Liftoff Lyrics 1.141.0
 
 Lyrics as 3D signs, fixed in the world around the player, in time with the song.
 BepInEx 5.4 mod for Liftoff: Micro Drones (Unity 2022.3, SteamVR / Quest 3).
@@ -657,8 +657,8 @@ only and still needs a real look in the game. Run it once against `LiftoffLyrics
 - Lyrics come from a local `.lrc` file, or from the online services (LRCLIB, lrcmux and lyrics.ovh) when no file fits.
 
 ## Style
-LED is the only word style: shallow boxes with a lit front face. `Numpad 4` or `F6` keeps
-LED; hold Shift with it to step the line colour. Words are built from the outline font,
+LED is the default word style: shallow boxes with a lit front face. `Numpad 4` or `F6`
+steps through Neon, Channel, LED, Block and Metal; hold Shift with it to step the line colour. Words are built from the outline font,
 not from a text mesh, and glyph meshes are cached per character.
 A word is capped at 4000 triangles; a long word is rebuilt at a coarser curve until it
 fits. Counters stay open in every style. A wall word uses Close, Mid or Far detail from

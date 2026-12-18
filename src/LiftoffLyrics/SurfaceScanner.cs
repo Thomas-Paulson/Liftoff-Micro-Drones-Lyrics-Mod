@@ -159,6 +159,9 @@ namespace LiftoffLyrics
                     mask &= ~(1 << ui);
                 }
 
+                // 1.143.0: layer 2 holds the Tricks mode text collision boxes; the scan must
+                // see the wall behind a word, not the word box itself.
+                mask &= ~(1 << 2);
                 return mask;
             }
         }

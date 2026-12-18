@@ -233,6 +233,19 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
+        /// 1.143.0: industrial metal letters. Deep solid boxes with a bright brushed steel
+        /// face, a dark back and mid steel side walls, so every letter reads as heavy
+        /// physical metal with real 3D depth.
+        /// </summary>
+        public static SimpleMesh BuildMetal(List<List<PointD>> contours, double depth, int segmentsPerLoop)
+        {
+            return BuildBoxLetters(contours, depth,
+                new ColorRGBA(0.82f, 0.85f, 0.90f, 1f),
+                new ColorRGBA(0.10f, 0.11f, 0.14f, 1f),
+                new ColorRGBA(0.40f, 0.44f, 0.51f, 1f));
+        }
+
+        /// <summary>
         /// A flat front and a plain return for the far level. It uses the same contour points
         /// and front triangulation as the close mesh, but leaves out the back face so the word
         /// keeps the same outline with fewer triangles.
