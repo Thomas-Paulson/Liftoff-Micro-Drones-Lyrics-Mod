@@ -426,8 +426,7 @@ namespace LiftoffLyrics.Core
                 return false;
             }
 
-            if ((trimmed[0] == '(' && trimmed[trimmed.Length - 1] == ')') ||
-                (trimmed[0] == '[' && trimmed[trimmed.Length - 1] == ']'))
+            if (trimmed[0] == '(' && trimmed[trimmed.Length - 1] == ')')
             {
                 return false;
             }
@@ -476,16 +475,38 @@ namespace LiftoffLyrics.Core
             var words = trimmed.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             if (hasPeriod && words.Length > 1)
             {
-                return false;
+                // 1.135.0: real names such as "John A. Smith" and "Mr. Thomas" keep
+                // capitals after the first word; lower head lines such as "U.S. update"
+                // and news phrases do not.
+                for (var w = 1; w < words.Length; w++)
+                {
+                    if (!char.IsLetter(words[w][0]) || !char.IsUpper(words[w][0]) || IsHeadlineWord(words[w]))
+                    {
+                        return false;
+                    }
+                }
             }
 
             if (hasApostrophe && words.Length > 1)
             {
                 var lower = trimmed.ToLowerInvariant();
-                var nextName = words.Length == 2 && char.IsUpper(words[1][0]);
-                if (!lower.EndsWith(" profile", StringComparison.Ordinal) && !nextName)
+                if (!lower.EndsWith(" profile", StringComparison.Ordinal))
                 {
-                    return false;
+                    // 1.135.0: reject a headline such as "Today's News" or a long
+                    // punctuation phrase, but accept a real 2 or 3 word name such as
+                    // "Thomas's Work Laptop" when every later word starts with a capital.
+                    if (words.Length > 3)
+                    {
+                        return false;
+                    }
+
+                    for (var w = 1; w < words.Length; w++)
+                    {
+                        if (!char.IsLetter(words[w][0]) || !char.IsUpper(words[w][0]) || IsHeadlineWord(words[w]))
+                        {
+                            return false;
+                        }
+                    }
                 }
             }
 
@@ -495,6 +516,17 @@ namespace LiftoffLyrics.Core
             }
 
             return true;
+        }
+
+        private static bool IsHeadlineWord(string word)
+        {
+            var cleaned = (word ?? string.Empty).Trim('.', ',', ':', ';', '!', '?', '(', ')', '[', ']');
+            return cleaned.Equals("news", StringComparison.OrdinalIgnoreCase) ||
+                   cleaned.Equals("headlines", StringComparison.OrdinalIgnoreCase) ||
+                   cleaned.Equals("update", StringComparison.OrdinalIgnoreCase) ||
+                   cleaned.Equals("weather", StringComparison.OrdinalIgnoreCase) ||
+                   cleaned.Equals("sports", StringComparison.OrdinalIgnoreCase) ||
+                   cleaned.Equals("traffic", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool IsTitleDelimiter(char ch)
@@ -917,16 +949,64 @@ namespace LiftoffLyrics.Core
             "official", "audio", "video", "lyrics", "slowed", "reverb", "sped up"
         };
 
-        private static bool StartsWithDotLabel(string text)
+        private static readonly string[] DotLabelTails =
         {
-            var lower = (text ?? string.Empty).TrimStart().ToLowerInvariant();
+            "version", "mix", "edit", "remaster", "remastered", "video", "audio", "lyric", "lyrics",
+            "visualizer", "visualiser", "music", "session", "acoustic", "instrumental", "karaoke",
+            "cover", "demo", "extended", "radio", "unplugged", "reverb", "slowed", "sped up",
+            "hd", "hq", "4k", "8k"
+        };
+
+        private static bool StartsWithDotLabel(string text, char dot)
+        {
+            var lower = (text ?? string.Empty).Trim().ToLowerInvariant();
+            var pipe = lower.IndexOf('|');
+            if (pipe >= 0)
+            {
+                lower = lower.Substring(0, pipe).Trim();
+            }
+
             for (var i = 0; i < DotLabels.Length; i++)
             {
                 var label = DotLabels[i];
-                if (lower == label || lower.StartsWith(label + " ", StringComparison.Ordinal) ||
-                    lower.StartsWith(label + " - ", StringComparison.Ordinal))
+                if (lower == label)
+                {
+                    // 1.135.0: a middle dot before the exact word "Live" is the band
+                    // Live (Song . Live), while a bullet or a longer phrase such as
+                    // "Live at Wembley" stays a label on the song.
+                    if (label == "live" && dot == '\u00b7')
+                    {
+                        return false;
+                    }
+
+                    return true;
+                }
+
+                if (!lower.StartsWith(label + " ", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var rest = lower.Substring(label.Length + 1).TrimStart();
+                if (label == "live" &&
+                    (rest == "at" || rest == "from" || rest == "in" ||
+                     rest.StartsWith("at ", StringComparison.Ordinal) ||
+                     rest.StartsWith("from ", StringComparison.Ordinal) ||
+                     rest.StartsWith("in ", StringComparison.Ordinal)))
                 {
                     return true;
+                }
+
+                // Only a real label phrase such as "Official Video", "Live Version"
+                // or "Radio Edit" counts; an artist name such as "Official Hige
+                // Dandism" or "Live Band" must still split.
+                for (var t = 0; t < DotLabelTails.Length; t++)
+                {
+                    if (rest == DotLabelTails[t] ||
+                        rest.StartsWith(DotLabelTails[t] + " ", StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
                 }
             }
 
@@ -965,7 +1045,7 @@ namespace LiftoffLyrics.Core
                     var dotSpaced = (i > 0 && text[i - 1] == ' ') ||
                                    (i + 1 < text.Length && text[i + 1] == ' ');
                     splitDot = dotSpaced && i + 1 < text.Length &&
-                               !StartsWithDotLabel(text.Substring(i + 1));
+                               !StartsWithDotLabel(text.Substring(i + 1), ch);
                 }
 
                 if (ch == '|' || splitDot || spaced)

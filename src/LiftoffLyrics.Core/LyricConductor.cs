@@ -640,6 +640,17 @@ namespace LiftoffLyrics.Core
 
         public bool Nudge(double seconds)
         {
+            // 1.135.0: StartNow on a track past 10 minutes leaves a temporary shift above
+            // the 600 s save limit. A nudge must move that shift by the step, not clamp it
+            // to 600 s and jump the words or save the clamped value.
+            if (_manualOwn || Math.Abs(_clock.Offset) > LyricClock.MaxOffsetSeconds + 1e-9)
+            {
+                _clock.ShiftOffset(seconds);
+                _offsetTouched = true;
+                ForgetTapShift();
+                return false;
+            }
+
             var wanted = _clock.Offset + seconds;
             _clock.Nudge(seconds);
             _offsetTouched = true;

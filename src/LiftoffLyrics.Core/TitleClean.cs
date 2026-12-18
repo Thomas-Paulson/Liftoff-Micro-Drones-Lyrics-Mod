@@ -76,7 +76,9 @@ namespace LiftoffLyrics.Core
             text = DropTrailingWord(text);
             text = StripVevoSuffix(text);
             text = FixPunctuation(text);
-            return text.Trim();
+            // 1.135.0: a dangling dash, middle dot or bullet at either end is not part of
+            // the name. A separator inside a real name (AC-DC, AC•DC, Beyoncé • Live) stays.
+            return text.Trim(' ', '-', '\u2013', '\u2014', '\u2015', '\u2022', '\u00b7').Trim();
         }
 
         /// <summary>
@@ -478,7 +480,7 @@ namespace LiftoffLyrics.Core
         private static bool IsSeparator(char ch)
         {
             return ch == '-' || ch == '|' || ch == '/' || ch == ',' || ch == ':' || ch == '~' || ch == '_' ||
-                   char.IsWhiteSpace(ch);
+                   ch == '\u2022' || ch == '\u00b7' || char.IsWhiteSpace(ch);
         }
 
         /// <summary>

@@ -1,5 +1,12 @@
 # Liftoff Lyrics changelog
 
+## 1.135.0 - 2026-12-18
+- A dangling bullet, middle dot or dash after removed noise is cleaned from both ends, so `Get Lucky • Official Video` becomes `Get Lucky`. A bullet or middle dot inside a real name or label, such as `AC•DC` or `Beyoncé • Live`, stays.
+- The Edge profile check rejects a capitalized headline such as `Today's News`, and accepts real profiles such as `John A. Smith`, `Mr. Thomas`, `Thomas's Work Laptop` and `[Work]`. Earlier lowercase headline cases and `(Update)` still fail.
+- Song-first Spotify titles split again when the artist starts with a label word such as `Official Hige Dandism`, `Live`, `Lyrics Born` or `Audio Adrenaline`. Labels such as `Live at Wembley` and `Official Video` still stay with the song.
+- `This song starts now` past 600 s then one nudge moves the temporary offset by the step without clamping to 600 s, jumping the words or saving the offset. A normal offset still clamps and saves at 600 s.
+- Full offline suite prints `4324 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.135.0.md` in place of `INSTALL_1.134.0.md`.
+
 ## 1.134.0 - 2026-12-18
 - Real numbered names such as `(99) Problems`, `(100) Years` and `(24) Hours` keep their prefix after a play or pause mark and in Edge windows with more than one tab. A clear counter before a mark, with no space after it, or ending in `+` is still removed.
 - `(99+)` and an unspaced `(100)` counter are removed from plain titles. A plain `(100) Song` keeps its full title for display, and lyric lookup tries both the full title and the title without the leading counter.

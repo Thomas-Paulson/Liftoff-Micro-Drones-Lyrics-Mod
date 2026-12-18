@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.134.0.
+The current release is 1.135.0.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.134.0.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.135.0.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -31,6 +31,14 @@ Do these steps in order.
    To use the desktop control app, double-click `LiftoffLyricsControl.exe`.
 
 If `Verify.bat` fails, send the `FAIL` line, the end lines and `verify.txt`.
+
+## Round 23 bug hunt 10 fixes (1.135.0)
+
+- **Dangling separators:** a bullet, middle dot or dash left at either end after noise removal is cleaned, so `Get Lucky • Official Video` becomes `Get Lucky`. A separator inside a real name such as `AC•DC` or `Beyoncé • Live` stays.
+- **Edge profiles:** a capitalized headline such as `Today's News` is rejected. Real profiles such as `John A. Smith`, `Mr. Thomas`, `Thomas's Work Laptop` and `[Work]` are accepted, and earlier rejected cases still fail.
+- **Song-first dots:** song-first Spotify titles split when the artist starts with `Official`, `Live`, `Lyrics` or `Audio`, while labels such as `Live at Wembley` or `Official Video` stay with the song.
+- **StartNow and 600 s:** `This song starts now` past 600 s then one nudge moves by the step without clamping to 600 s, jumping the words or saving. A normal offset still clamps and saves at 600 s.
+- **Checks:** `Round23Check` adds 4 offline checks; full suite prints `4324 checks, 0 failed.` `LiftoffLyrics-1.135.0.zip` replaces `LiftoffLyrics-1.134.0.zip` and has 29 entries.
 
 ## Round 22 bug hunt 9 fixes (1.134.0)
 
