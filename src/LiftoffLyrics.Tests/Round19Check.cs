@@ -141,10 +141,10 @@ namespace LiftoffLyrics.Tests
         private static void CheckTabCounterStripped()
         {
             string artist, title, site;
-            var youtube = BrowserTitle.TryParse("(1) Artist - Song - YouTube",
+            var youtube = BrowserTitle.TryParse("(1) \u25b6 Artist - Song - YouTube",
                 out artist, out title, out site) &&
                 artist == "Artist" && title == "Song" && site == "youtube";
-            var music = BrowserTitle.TryParse("(12) Song - YouTube Music",
+            var music = BrowserTitle.TryParse("(12) \u25b6 Song - YouTube Music",
                 out artist, out title, out site) &&
                 title == "Song" && artist == string.Empty && site == "youtube music";
             var marked = BrowserTitle.TryParse("(1) \u25b6 Daft Punk - Get Lucky - YouTube - Google Chrome",
@@ -153,10 +153,10 @@ namespace LiftoffLyrics.Tests
             var plain = BrowserTitle.TryParse("Daft Punk - Get Lucky - YouTube",
                 out artist, out title, out site) &&
                 artist == "Daft Punk" && title == "Get Lucky";
-            var player = PlayerTitle.TryParse("(1) Artist - Song - VLC media player", "vlc",
+            var player = PlayerTitle.TryParse("(1) \u25b6 Artist - Song - VLC media player", "vlc",
                 out artist, out title) && artist == "Artist" && title == "Song";
             var ok = youtube && music && marked && plain && player &&
-                     BrowserTitle.StripTitleCounter("(12) Song") == "Song" &&
+                     BrowserTitle.StripTitleCounter("(12)Song") == "Song" &&
                      BrowserTitle.StripTitleCounter("Song (1)") == "Song (1)";
             Program.Check(ok,
                 "M4: a leading \"(n)\" tab counter is removed from the parsed artist and title before lookup and display, for browser and player titles");

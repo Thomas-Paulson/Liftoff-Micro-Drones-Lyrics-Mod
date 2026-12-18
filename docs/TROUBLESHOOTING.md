@@ -156,7 +156,7 @@ Then press `Numpad 1` to turn the level words on or off.
 5. In the control app, open `Words & HUD` and turn `HUD docking` and
    `Occlusion docking over 35% hidden` off. Then words stay on the wall when
    they leave your view or are partly hidden. With docking on, the docked word
-   sits centre-left and slides smoothly from its wall spot to the HUD. If it pops in or sits top-left, check that the installed plugin and control app are 1.132.0.
+   sits centre-left and slides smoothly from its wall spot to the HUD. If it pops in or sits top-left, check that the installed plugin and control app are 1.133.0.
    If a HUD line is missing a word from the gap (for example `with` in `Never a frown with golden brown`), check that the installed plugin is 1.116.0.
    If duplicate HUD words show or a word hidden by an object does not dock, check that the installed plugin is 1.116.0.
    If an extra intro makes the words early, press `F3` once when the first sung line starts (or click `Align first line to now`), then `Numpad 9` to undo. That saves the offset for this audio length, so the album version and a long-intro video of the same song keep separate offsets; old song-only lines still work as a fallback.

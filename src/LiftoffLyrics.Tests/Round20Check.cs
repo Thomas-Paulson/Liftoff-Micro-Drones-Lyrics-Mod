@@ -104,11 +104,11 @@ namespace LiftoffLyrics.Tests
                 out artist, out title) &&
                 artist == "(500) Days" && title == "The Offspring";
             var counter = BrowserTitle.TryParse(
-                "(1) Artist - Song - YouTube",
+                "(1) \u25b6 Artist - Song - YouTube",
                 out artist, out title, out site) &&
                 artist == "Artist" && title == "Song" && site == "youtube";
             var counterTwo = BrowserTitle.TryParse(
-                "(12) Song - YouTube Music",
+                "(12) \u25b6 Song - YouTube Music",
                 out artist, out title, out site) &&
                 title == "Song" && artist == string.Empty && site == "youtube music";
             var marked = BrowserTitle.TryParse(
@@ -116,20 +116,20 @@ namespace LiftoffLyrics.Tests
                 out artist, out title, out site) &&
                 artist == "Daft Punk" && title == "Get Lucky" && site == "youtube";
             var player = PlayerTitle.TryParse(
-                "(1) Artist - Song - VLC media player", "vlc",
+                "(1) \u25b6 Artist - Song - VLC media player", "vlc",
                 out artist, out title) &&
                 artist == "Artist" && title == "Song";
             var ok = nineteen && days && band && vlc && counter && counterTwo && marked && player &&
                      BrowserTitle.StripTitleCounter("(1999) Song") == "(1999) Song" &&
                      BrowserTitle.StripTitleCounter("(500) Days") == "(500) Days" &&
-                     BrowserTitle.StripTitleCounter("(12) Song") == "Song" &&
-                     BrowserTitle.StripTitleCounter("(1) Song") == "Song" &&
+                     BrowserTitle.StripTitleCounter("(12) Song") == "(12) Song" &&
+                     BrowserTitle.StripTitleCounter("(1) Song") == "(1) Song" &&
                      BrowserTitle.StripTitleCounter("(999) Song") == "(999) Song" &&
                      BrowserTitle.HasPlayMark("(1) \u25b6 Song - YouTube") &&
                      BrowserTitle.HasPlayMark("(12) \u25b6 Song - YouTube") &&
-                     !BrowserTitle.HasPauseOrStopMark("(500) \u23f8 Song - YouTube");
+                     BrowserTitle.HasPauseOrStopMark("(500) \u23f8 Song - YouTube");
             Program.Check(ok,
-                "M3: real names that start with a number in brackets keep their prefix, while a short 1-2 digit tab counter followed by a space is still removed and play and pause mark checks still work");
+                "M3: real names that start with a number in brackets keep their prefix, including short 1-2 digit names, while a clear tab counter before a play or pause mark is still removed and mark checks work with a kept counter of any length");
         }
     }
 }

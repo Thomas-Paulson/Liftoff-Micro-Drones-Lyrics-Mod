@@ -132,12 +132,14 @@ namespace LiftoffLyrics.Core
             "audiomack", "vimeo", "dailymotion", "twitch", "netflix"
         };
 
-        /// <summary>Marks a browser puts in front of a tab that is playing or paused.</summary>
+        /// <summary>
+        /// 1.133.0: only play, pause and stop glyphs are removed as marks. Dash and
+        /// bullet separators stay, so SplitDashes can split the artist from the song.
+        /// </summary>
         private static readonly string[] Marks =
         {
             "\u25b6", "\u25b8", "\u25ba", "\u25b7", "\u23f8", "\u23f9", "\u23ef", "\u23f5", "\u23f4", "\u23f1",
-            "\u2161", "\u275a", "\u258c", "\u258b", "\u2022",
-            "\u00b7", "\u2013", "\u2014", "\u2015", "\u2212", "\u00bb", "\u00ab", "\u203a", "\u2039"
+            "\u2161", "\u275a", "\u258c", "\u258b"
         };
 
         private static readonly string[] BrowserSuffixes =
@@ -288,6 +290,66 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
+        /// 1.133.0: true when the title has an Edge multi-tab segment such as
+        /// "and 1 more page" or "and 16 more pages". This is also a clear sign that
+        /// a leading "(n)" is a browser tab counter, not part of a real name.
+        /// </summary>
+        private static bool HasEdgeTabCount(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return false;
+            }
+
+            var pos = 0;
+            while (pos < text.Length)
+            {
+                var at = text.IndexOf("and ", pos, StringComparison.OrdinalIgnoreCase);
+                if (at < 0)
+                {
+                    return false;
+                }
+
+                var beforeOk = at == 0 || char.IsWhiteSpace(text[at - 1]);
+                var i = at + 4;
+                var digits = 0;
+                while (i < text.Length && char.IsDigit(text[i]))
+                {
+                    digits++;
+                    i++;
+                }
+
+                while (i < text.Length && char.IsWhiteSpace(text[i]))
+                {
+                    i++;
+                }
+
+                if (beforeOk && digits > 0 && digits <= 4)
+                {
+                    const string pageWord = "more page";
+                    if (i + pageWord.Length <= text.Length &&
+                        string.Compare(text, i, pageWord, 0, pageWord.Length, StringComparison.OrdinalIgnoreCase) == 0)
+                    {
+                        var end = i + pageWord.Length;
+                        if (end < text.Length && (text[end] == 's' || text[end] == 'S'))
+                        {
+                            end++;
+                        }
+
+                        if (end >= text.Length || char.IsWhiteSpace(text[end]) || IsTitleDelimiter(text[end]))
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                pos = at + 4;
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// 1.130.0: accept a real browser suffix with profile or private-window
         /// decoration, such as "Google Chrome - Work", "Mozilla Firefox Private
         /// Browsing", "Microsoft Edge (InPrivate)" or "Profile 1 - Microsoft Edge".
@@ -412,26 +474,34 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.132.0: a profile name, before or after the browser, is a short plain name
-        /// (Work, Personal, Thomas, etc.) with no further separator, so a news site
-        /// cannot pass as one.
+        /// 1.133.0: a profile name, before or after the browser, can be a longer real name
+        /// such as "Thomas's profile", "Thomas (Work)" or "Work-Main". A spaced hyphen,
+        /// a pipe and longer dash separators still fail, so a news or article title cannot
+        /// pass as a profile.
         /// </summary>
         private static bool IsPlainName(string trimmed)
         {
-            if (trimmed.Length == 0 || trimmed.Length > 24)
-            {
-                return false;
-            }
-
-            if (trimmed.IndexOf('-') >= 0 || trimmed.IndexOf('|') >= 0 ||
-                trimmed.IndexOf('\u2013') >= 0 || trimmed.IndexOf('\u2014') >= 0)
+            if (trimmed.Length == 0 || trimmed.Length > 64)
             {
                 return false;
             }
 
             for (var i = 0; i < trimmed.Length; i++)
             {
-                if (!char.IsLetterOrDigit(trimmed[i]) && trimmed[i] != ' ' && trimmed[i] != '_')
+                var ch = trimmed[i];
+                if (ch == '|' || ch == '\u2013' || ch == '\u2014' || ch == '\u2015')
+                {
+                    return false;
+                }
+
+                if (ch == '-' && ((i > 0 && trimmed[i - 1] == ' ') ||
+                                  (i + 1 < trimmed.Length && trimmed[i + 1] == ' ')))
+                {
+                    return false;
+                }
+
+                if (!char.IsLetterOrDigit(ch) && ch != ' ' && ch != '_' && ch != '\'' && ch != '\u2019' &&
+                    ch != '.' && ch != '(' && ch != ')' && ch != '-')
                 {
                     return false;
                 }
@@ -471,8 +541,8 @@ namespace LiftoffLyrics.Core
             var text = before;
             site = found;
             text = StripZeroWidth(text);
+            text = StripTitleCounter(text, HasEdgeTabCount(windowTitle));
             text = StripMarks(text);
-            text = StripTitleCounter(text);
             text = text.Trim(' ', '-', '|', ':', ',', '.', '\u00b7', '\u2022');
 
             // "Song - Artist - YouTube Music": the site puts the song first.
@@ -556,9 +626,9 @@ namespace LiftoffLyrics.Core
         };
 
         /// <summary>
-        /// 1.130.0: a tab-state mark is at the start of the title, after any leading
-        /// spaces and an optional "(n)" tab counter. A glyph inside the song name is not
-        /// a play-state mark.
+        /// 1.133.0: a tab-state mark is at the start of the title, after any leading
+        /// spaces and an optional "(n)" or "(99+)" counter of any length, with or without
+        /// a space after it. A glyph inside the song name is not a play-state mark.
         /// </summary>
         private static bool StartsWithStateMark(string windowTitle, string[] marks)
         {
@@ -567,7 +637,18 @@ namespace LiftoffLyrics.Core
                 return false;
             }
 
-            var text = StripTitleCounter(windowTitle);
+            var text = windowTitle.TrimStart();
+            while (text.Length > 1 && text[0] == '(')
+            {
+                var close = text.IndexOf(')');
+                if (close <= 1 || !IsCounterNumber(text, 1, close))
+                {
+                    break;
+                }
+
+                text = text.Substring(close + 1).TrimStart();
+            }
+
             for (var i = 0; i < marks.Length; i++)
             {
                 if (text.StartsWith(marks[i], StringComparison.Ordinal))
@@ -580,11 +661,17 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.132.0: remove a leading "(n)" tab counter from a browser tab title. Only a
-        /// short 1-2 digit counter followed by a space is a tab counter, so real names
-        /// such as "(1999) Song" and "(500) Days" stay intact.
+        /// 1.133.0: a leading "(n)" or "(99+)" is removed only when it is clearly a tab
+        /// counter: followed by a state mark, placed after a state mark, with no space
+        /// after it, or in a title that has an Edge multi-tab segment. Real names such as
+        /// "(1) Song", "(12) Hits" and "(1999) Song" keep their prefix.
         /// </summary>
         public static string StripTitleCounter(string text)
+        {
+            return StripTitleCounter(text, false);
+        }
+
+        private static string StripTitleCounter(string text, bool forceCounter)
         {
             if (string.IsNullOrEmpty(text))
             {
@@ -592,30 +679,122 @@ namespace LiftoffLyrics.Core
             }
 
             var trimmed = text.TrimStart();
-            if (trimmed.Length > 2 && trimmed[0] == '(')
+            if (trimmed.Length < 3)
             {
-                var close = trimmed.IndexOf(')');
-                if (close > 1 && close <= 3 && close + 1 < trimmed.Length &&
-                    char.IsWhiteSpace(trimmed[close + 1]))
-                {
-                    var digits = true;
-                    for (var i = 1; i < close; i++)
-                    {
-                        if (!char.IsDigit(trimmed[i]))
-                        {
-                            digits = false;
-                            break;
-                        }
-                    }
+                return trimmed;
+            }
 
-                    if (digits)
-                    {
-                        return trimmed.Substring(close + 1).TrimStart();
-                    }
+            var prefix = string.Empty;
+            var pos = 0;
+            string mark;
+            if (TryStateMarkAt(trimmed, 0, out mark))
+            {
+                prefix = mark;
+                pos = mark.Length;
+                while (pos < trimmed.Length && char.IsWhiteSpace(trimmed[pos]))
+                {
+                    pos++;
                 }
             }
 
-            return trimmed;
+            if (pos >= trimmed.Length || trimmed[pos] != '(')
+            {
+                return trimmed;
+            }
+
+            var close = trimmed.IndexOf(')', pos);
+            if (close <= pos + 1 || !IsCounterNumber(trimmed, pos + 1, close))
+            {
+                return trimmed;
+            }
+
+            var after = close + 1;
+            var hadSpace = after < trimmed.Length && char.IsWhiteSpace(trimmed[after]);
+            var next = after;
+            while (next < trimmed.Length && char.IsWhiteSpace(trimmed[next]))
+            {
+                next++;
+            }
+
+            var followedByMark = TryStateMarkAt(trimmed, next, out mark);
+            var clear = forceCounter || prefix.Length > 0 || !hadSpace || followedByMark ||
+                        HasEdgeTabCount(trimmed);
+            if (!clear)
+            {
+                return trimmed;
+            }
+
+            var rest = trimmed.Substring(after).TrimStart();
+            if (prefix.Length > 0)
+            {
+                return rest.Length > 0 ? prefix + " " + rest : prefix;
+            }
+
+            return rest;
+        }
+
+        private static bool IsCounterNumber(string text, int start, int end)
+        {
+            if (start < 0 || end > text.Length || end <= start)
+            {
+                return false;
+            }
+
+            var last = end - 1;
+            if (text[last] == '+')
+            {
+                if (last == start)
+                {
+                    return false;
+                }
+
+                last--;
+            }
+
+            for (var i = start; i <= last; i++)
+            {
+                if (!char.IsDigit(text[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool TryStateMarkAt(string text, int index, out string mark)
+        {
+            mark = string.Empty;
+            if (string.IsNullOrEmpty(text) || index < 0 || index >= text.Length)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < PauseMarks.Length; i++)
+            {
+                if (MatchesAt(text, index, PauseMarks[i]))
+                {
+                    mark = PauseMarks[i];
+                    return true;
+                }
+            }
+
+            for (var i = 0; i < PlayMarks.Length; i++)
+            {
+                if (MatchesAt(text, index, PlayMarks[i]))
+                {
+                    mark = PlayMarks[i];
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool MatchesAt(string text, int index, string value)
+        {
+            return index + value.Length <= text.Length &&
+                   string.CompareOrdinal(text, index, value, 0, value.Length) == 0;
         }
 
         /// <summary>
@@ -765,9 +944,9 @@ namespace LiftoffLyrics.Core
             for (var i = 0; i < text.Length; i++)
             {
                 var ch = text[i];
-                var dash = ch == '-' || ch == '\u2013' || ch == '\u2014' || ch == '\u2015';
+                var dash = ch == '-' || ch == '\u2013' || ch == '\u2014' || ch == '\u2015' || ch == '\u2212';
                 var spaced = dash && ((i > 0 && text[i - 1] == ' ') || (i + 1 < text.Length && text[i + 1] == ' '));
-                if (ch == '|' || spaced)
+                if (ch == '|' || ch == '\u00b7' || ch == '\u2022' || spaced)
                 {
                     var part = sb.ToString().Trim();
                     if (part.Length > 0)

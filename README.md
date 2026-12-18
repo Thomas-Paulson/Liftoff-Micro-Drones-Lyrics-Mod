@@ -1,11 +1,11 @@
-# Liftoff Lyrics 1.132.0
+# Liftoff Lyrics 1.133.0
 
 Lyrics as 3D signs, fixed in the world around the player, in time with the song.
 BepInEx 5.4 mod for Liftoff: Micro Drones (Unity 2022.3, SteamVR / Quest 3).
 
 ## Quick start
 1. Install **BepInEx 5.4** in your Liftoff Micro Drones game folder.
-2. Unzip the **whole** `LiftoffLyrics-1.132.0.zip` into one folder. Double-click **`INSTALL.bat`**. It finds the game folder, backs up old files and copies the mod. If it cannot find the game, drag the game folder onto `INSTALL.bat`.
+2. Unzip the **whole** `LiftoffLyrics-1.133.0.zip` into one folder. Double-click **`INSTALL.bat`**. It finds the game folder, backs up old files and copies the mod. If it cannot find the game, drag the game folder onto `INSTALL.bat`.
 3. Start Liftoff Micro Drones and play a song. The mod follows YouTube (Chrome), YouTube Music, Spotify and other players that report to Windows. To use your own audio, put song files in `BepInEx\plugins\LiftoffLyrics\Music` and matching lyric files in `BepInEx\plugins\LiftoffLyrics\lyrics` (`.lrc`, `.srt`, `.vtt` or `.txt`), then pick a song with `F8`.
 4. Keys: `F3` aligns the first sung line to now for a long intro; `Numpad 7` / `Numpad 8` move the words 0.1 s earlier / later; `Numpad 9` resets the timing; `F2` opens the in-game control window; `Numpad 0` opens the settings menu.
 5. To open the desktop control app, double-click `BepInEx\plugins\LiftoffLyrics\LiftoffLyricsControl.exe`. It works with the game closed.
@@ -16,10 +16,17 @@ See [docs/CONTROLS.md](docs/CONTROLS.md) for every key, the control app buttons 
 
 ## Install
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.132.0.zip` into a folder, then run `INSTALL.bat` with the game folder, or copy the `BepInEx` folder from the zip into your game folder. The plugin files go in `<game folder>\BepInEx\plugins\LiftoffLyrics\`. Keep your existing `Music` and `lyrics` folders; `INSTALL.bat` keeps your songs, lyric files, `LyricOffsets.txt`, `Songs.txt`, `logs`, `control` and config, and never overwrites them.
+2. Unzip `LiftoffLyrics-1.133.0.zip` into a folder, then run `INSTALL.bat` with the game folder, or copy the `BepInEx` folder from the zip into your game folder. The plugin files go in `<game folder>\BepInEx\plugins\LiftoffLyrics\`. Keep your existing `Music` and `lyrics` folders; `INSTALL.bat` keeps your songs, lyric files, `LyricOffsets.txt`, `Songs.txt`, `logs`, `control` and config, and never overwrites them.
 3. The zip includes one sample lyric, `example.lrc`. `INSTALL.bat` adds it only when you have no song files and no lyric files yet. A manual copy of the `BepInEx` folder also includes it.
 4. Check that all six plugin files are next to each other in `<game folder>\BepInEx\plugins\LiftoffLyrics\`: `LiftoffLyrics.dll`, `LiftoffLyricsControl.exe`, `ArchivoBlack-Regular.ttf`, `NeonGlyphs.txt`, `MediaWatcher.ps1` and `SourceCheck.exe`.
 5. Start the game. The words show with no key press.
+
+## Round 21 bug hunt 8 fixes (1.133.0)
+- **Tab counters and real names:** a leading `(n)` tab counter is removed only when it is clearly a counter: before or after a play, pause or stop mark, with no space after it, or in a title with an Edge multi-tab tail. Real names such as `(1) Song`, `(12) Hits`, `(1999) Song` and `(500) Days` keep their prefix. Play, pause and stop mark checks work with counters of any length.
+- **Dashes and bullets:** en, em, figure and minus dashes, middle dots and bullets now split the artist and song name in browser and player titles.
+- **Renamed Edge profiles:** profiles with an apostrophe, brackets, a period, an unspaced hyphen or a longer name now count as music tabs and parse correctly. Article titles with spaced hyphens or pipes and names over 64 characters are still rejected.
+- **Checks and release:** `Round21Check` adds 3 offline checks; full suite prints `4315 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.133.0.md` in place of `INSTALL_1.132.0.md`.
+- **Windows check:** see the Windows test sheet, section 42 (in the source tree only).
 
 ## Round 20 bug hunt 7 fixes (1.132.0)
 - **Edge titles:** Edge windows with more than one tab (`and 1 more page`, `and 16 more pages`) and windows with a renamed profile now count as music tabs and parse to the right artist and song. A plain non-music tab still fails.

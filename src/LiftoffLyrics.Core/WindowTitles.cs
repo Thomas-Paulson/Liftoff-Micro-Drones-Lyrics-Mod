@@ -349,7 +349,7 @@ namespace LiftoffLyrics.Core
             }
 
             text = BrowserTitle.StripZeroWidth(text);
-            text = BrowserTitle.StripTitleCounter(BrowserTitle.StripMarks(text)).Trim(' ', '-', '|', ':', ',', '.');
+            text = BrowserTitle.StripMarks(BrowserTitle.StripTitleCounter(text)).Trim(' ', '-', '|', ':', ',', '.');
             if (text.Length == 0)
             {
                 return false;

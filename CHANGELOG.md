@@ -1,5 +1,11 @@
 # Liftoff Lyrics changelog
 
+## 1.133.0 - 2026-12-18
+- A leading `(n)` tab counter is now removed only when it is clearly a counter: before or after a play, pause or stop mark, with no space after it, or in a title with an Edge multi-tab tail. Real names such as `(1) Song` and `(12) Hits` keep their prefix, and play, pause and stop mark checks work with counters of any length.
+- En, em, figure and minus dashes, middle dots and bullets now split the artist and song name instead of being replaced with spaces, in browser and player titles.
+- Renamed Edge profiles with an apostrophe, brackets, a period, an unspaced hyphen or a longer name now count as music tabs and parse correctly. Article titles with spaced hyphens or pipes and names over 64 characters are still rejected.
+- Full offline suite prints `4315 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.133.0.md` in place of `INSTALL_1.132.0.md`.
+
 ## 1.132.0 - 2026-12-18
 - Real Microsoft Edge windows with more than one tab (`Get Lucky - YouTube and 16 more pages - Personal - Microsoft Edge`) and Edge windows with a renamed profile now count as music tabs and parse to the right artist and song. Plain non-music tabs are still rejected.
 - Real Google Chrome Incognito music tabs (`... - Google Chrome (Incognito)`) now count as music tabs. Normal Chrome rules still apply.
