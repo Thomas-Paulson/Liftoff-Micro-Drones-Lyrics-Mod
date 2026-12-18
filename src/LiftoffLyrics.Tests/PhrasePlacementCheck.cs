@@ -269,7 +269,7 @@ namespace LiftoffLyrics.Tests
                           painter.Contains("queue.Advance(page.WordCount)"),
                 "the painter groups each cue into one phrase page, refuses phrase splits, and advances the whole group");
             Program.Check(painter.Contains("TryPlaceFallbackWord") &&
-                          painter.Contains("_wordShapes, _scanner.WorldFor(cam));") &&
+                          painter.Contains("_wordShapes, _scanner.WorldFor(cam), default(ScreenBox),") &&
                           !painter.Contains("_wordShapes, _scanner.WorldFor(cam), PreviousPlacedBox(cam));") &&
                           placement.Contains("PhrasePlacement.IsPhrase") &&
                           fallback.Contains("PhrasePlacement.IsPhrase"),

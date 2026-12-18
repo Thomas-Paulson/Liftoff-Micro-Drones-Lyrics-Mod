@@ -106,7 +106,7 @@ Every setting and its default is in this one table.
 | Word style (Neon, Channel, LED, Block or Metal) | 4 - Look | Neon, Channel, LED, Block, Metal or Off | LED |
 | Outline font file | 5 - Text | a `.ttf` path or name; empty uses `Fonts\` or the shipped font | empty |
 | Surface text faces the player | 2 - Placement | on or off | false (off: wall words never turn) |
-| Text mode (Normal or Tricks) | 2 - Placement | Normal, Tricks | Normal (Tricks: fixed words, collision, no HUD, 10 s) |
+| Text mode (Normal or Tricks) | 2 - Placement | Normal, Tricks | Normal (Tricks: words in the air far ahead, fixed, collision, no HUD, 10 s) |
 | Neon tube radius (fraction of word height) | 4 - Look | 0.010 to 0.080 | 0.030 |
 | Neon tube thickness (fraction of word height) | 4 - Look | 0.012 to 0.060 | 0.032 |
 | Neon glow strength | 4 - Look | 0 to 2 | 1.0 |

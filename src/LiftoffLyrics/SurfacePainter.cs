@@ -1459,12 +1459,15 @@ namespace LiftoffLyrics
             RankHitsForPrevious(cam);
             UpdateGrades(cam, queue, track, measure, now);
 
-            if (_lineFirstWordPending && !_lineSpotLocked && !_lineSpotInvalid && followAnchor == null)
+            // 1.143.1: Tricks mode places words in the air, so it does not lock a wall spot
+            // or wait for an old wall line to fade.
+            if (!TricksMode && _lineFirstWordPending && !_lineSpotLocked && !_lineSpotInvalid &&
+                followAnchor == null)
             {
                 TryLockLineSpot(cam, track, activeLine, now, songTime);
             }
 
-            if (_lineSpotWaitingForOld)
+            if (_lineSpotWaitingForOld && !TricksMode)
             {
                 // 1.62.0: the old line is fading faster so the new line can take its place.
                 // Keep the new line in the queue; it is never dropped and never shrinks.
@@ -1538,6 +1541,25 @@ namespace LiftoffLyrics
                         MakeRoom(songTime, activeLine, limit);
                         if (NonFadingCount < limit)
                         {
+                            // 1.143.1: Tricks mode puts the words in the air first, farthest
+                            // away, so the player can fly tricks around them. A wall spot is
+                            // only a backup when no clear air spot exists.
+                            if (painted == 0 && TricksMode && queue.Remaining > 0 &&
+                                queue.Cursor >= 0 && queue.Cursor < queue.Window.Count &&
+                                _lodBudget.CanReserve(1))
+                            {
+                                var airWord = phraseText.Length > 0
+                                    ? phraseText
+                                    : (queue.Window[queue.Cursor].Text ?? string.Empty);
+                                if (airWord.Length > 0 &&
+                                    TryPlaceFallbackWord(cam, queue.Window[queue.Cursor], airWord,
+                                        queue, track, now, songTime, measure, ref painted, phrasePage,
+                                        true))
+                                {
+                                    NoteEvent("Tricks air word: " + word);
+                                }
+                            }
+
                             // 1.113.0: an old live word more than three words ago whose spot
                             // is a good placement for this next word may be replaced by it.
                             if (painted == 0 && !TricksMode && TryReplaceOldWord(cam, queue, track, now,
@@ -2743,7 +2765,7 @@ namespace LiftoffLyrics
         /// </summary>
         private bool TryPlaceFallbackWord(Camera cam, WordToken token, string word, WordQueue queue,
             LyricTrack track, double now, double songTime, IWordMeasure measure, ref int painted,
-            TextPage phrasePage = null)
+            TextPage phrasePage = null, bool farAir = false)
         {
             var baseHeight = _settings.WordHeight.Value > 0.0001f
                 ? _settings.WordHeight.Value
@@ -2759,7 +2781,9 @@ namespace LiftoffLyrics
                 // fully faded and retired.
                 var data = FallbackPlacement.NearPlayer(view, word, measure, baseHeight,
                     _settings.LineSpacing.Value, tryIndex, "no good spot for " + word, _boxes,
-                    _wordShapes, _scanner.WorldFor(cam));
+                    _wordShapes, _scanner.WorldFor(cam), default(ScreenBox),
+                    farAir ? FallbackPlacement.TricksDistances : null,
+                    farAir ? double.MaxValue : PhrasePagePlacement.ReadableBandMetres);
                 var fallbackReason = string.Empty;
                 if (data.WordValid && !string.IsNullOrEmpty(data.Kind))
                 {

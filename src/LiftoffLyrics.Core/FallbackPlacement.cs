@@ -14,6 +14,16 @@ namespace LiftoffLyrics.Core
         /// <summary>Distance ahead of the eye for the air fallback panel, in metres.</summary>
         public const double NearDistance = 8.0;
 
+        /// <summary>
+        /// 1.143.1: Tricks mode air distances, farthest first. The words stand far ahead in
+        /// the air so the player can fly tricks around them, with nearer spots only as a
+        /// backup when a wall or roof blocks the far ones.
+        /// </summary>
+        public static readonly double[] TricksDistances = new double[]
+        {
+            30.0, 24.0, 18.0, 14.0, 10.0, 8.0, 5.0, 3.0, 2.2, 1.2, 0.8
+        };
+
         /// <summary>Largest share of the view width a fallback word may use.</summary>
         public const double MaxViewWidthShare = 0.66;
 
@@ -145,7 +155,9 @@ namespace LiftoffLyrics.Core
         public static SurfaceHitData NearPlayer(ScanView cam, string word, IWordMeasure measure,
             double baseWordHeight, double lineSpacing, int slot, string reason,
             IList<ScreenBox> avoid, IList<PlacedWordShape> avoidWords = null,
-            IRayWorld world = null, ScreenBox previous = default(ScreenBox))
+            IRayWorld world = null, ScreenBox previous = default(ScreenBox),
+            double[] distancesOverride = null,
+            double eyeBandMetres = PhrasePagePlacement.ReadableBandMetres)
         {
             // Always search the slots, even when nothing is up yet: slot 0 sits near the left
             // edge, so a long word at full width would be cut off there. The search checks
@@ -156,9 +168,11 @@ namespace LiftoffLyrics.Core
             // When a previous piece is given, slots to its right are tried first, but any
             // clear slot still works when the right side is full.
             var shares = new[] { MaxViewWidthShare, 0.42, 0.26, 0.18 };
-            var distances = world != null
-                ? new[] { NearDistance, 5.0, 3.0, 2.2, 1.2, 0.8 }
-                : new[] { NearDistance };
+            var distances = distancesOverride != null && distancesOverride.Length > 0
+                ? distancesOverride
+                : (world != null
+                    ? new[] { NearDistance, 5.0, 3.0, 2.2, 1.2, 0.8 }
+                    : new[] { NearDistance });
             var hasPrevious = !previous.IsEmpty;
             // 1.81.0: with no previous word, the free air slot nearest the centre of the
             // view is tried first, then outward. With a previous word, right-of-previous
@@ -201,9 +215,10 @@ namespace LiftoffLyrics.Core
                             }
 
                             // 1.98.0: an air panel also keeps the phrase centre inside the
-                            // 1.5 m band around eye level.
+                            // 1.5 m band around eye level. Tricks mode passes a wider band so
+                            // far air words can spread across the view.
                             if (Math.Abs(candidate.Point.Y - cam.Position.Y) >
-                                PhrasePagePlacement.ReadableBandMetres + 1e-6)
+                                eyeBandMetres + 1e-6)
                             {
                                 continue;
                             }

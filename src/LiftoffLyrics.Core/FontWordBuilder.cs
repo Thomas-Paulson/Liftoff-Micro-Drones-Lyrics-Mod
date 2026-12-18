@@ -682,8 +682,28 @@ namespace LiftoffLyrics.Core
                 }
             }
 
-            return BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing, quality,
-                level, look);
+            var result = BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing,
+                quality, level, look);
+            // 1.143.1: the estimate is conservative, but if a word still lands over the
+            // budget, step down the outline quality instead of cutting the last letters off
+            // the mesh. Trimming is only the final hard cap for a pathological word.
+            if (result.Triangles > MaxTriangles && quality < 3)
+            {
+                for (int q = quality + 1; q <= 3; q++)
+                {
+                    var next = BuildOnce(font, text, fromChar, visibleChars, style, capHeight,
+                        lineSpacing, q, level, look);
+                    if (next.Triangles <= MaxTriangles || q == 3)
+                    {
+                        quality = q;
+                        result = next;
+                        WordQualities[key] = quality;
+                        break;
+                    }
+                }
+            }
+
+            return result;
         }
 
         /// <summary>Cheap triangle guess for one quality, from the flattened outline points.</summary>
@@ -692,11 +712,18 @@ namespace LiftoffLyrics.Core
         {
             double flatness = quality == 0 ? OutlineFlatness : Flatness(quality);
             int points = 0;
+            int rows = 1;
             int end = Math.Min(text.Length, Math.Max(fromChar, visibleChars));
             for (int i = Math.Max(0, fromChar); i < end; i++)
             {
                 char c = text[i];
-                if (c == ' ' || c == '\n' || c == '\r')
+                if (c == '\n')
+                {
+                    rows++;
+                    continue;
+                }
+
+                if (c == ' ' || c == '\r')
                 {
                     continue;
                 }
@@ -704,9 +731,13 @@ namespace LiftoffLyrics.Core
                 points += CountPoints(font.GetGlyph(c).FlattenedContours(flatness));
             }
 
-            // A box letter has a front face, a back face and side walls: about 4 triangles
-            // per outline point, plus two dark shadow copies of the front face.
-            return points * 6;
+            // Every non-Neon glyph is appended three times: two dark shadow copies and the
+            // main copy. Each box has a front face, a back face and side walls: about 4
+            // triangles per outline point, so three copies cost about 12 per point. Channel
+            // adds a back plate, rails and tabs for each row. The old guess of 6 per point
+            // was half the real cost, so long phrases hit the hard cap and lost their last
+            // letters (or showed only the dark shadow copies).
+            return points * 14 + rows * 100;
         }
 
         private static WordBuildResult BuildOnce(TrueTypeFont font, string text, int fromChar, int visibleChars,

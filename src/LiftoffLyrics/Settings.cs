@@ -403,9 +403,9 @@ namespace LiftoffLyrics
                 "words turn to face you, like words in the air. The companion app has this switch.");
             TextMode = config.Bind(paint, "Text mode (Normal or Tricks)", "Normal",
                 "Normal keeps words following you and docking to the HUD. Tricks: every word " +
-                "stays fixed in the world on its surface with collision, never docks to the HUD, " +
-                "and disappears after 10 s. Fly your drone tricks around the words. The " +
-                "companion app has this switch.");
+                "stands in the air far ahead with collision, stays fixed in the world, never " +
+                "docks to the HUD, and disappears after 10 s. Fly your drone tricks around the " +
+                "words. The companion app has this switch.");
             if (!TextModes.TryParse(TextMode.Value, out var cleanMode))
             {
                 cleanMode = TextModes.Normal;

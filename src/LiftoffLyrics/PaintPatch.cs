@@ -240,7 +240,9 @@ namespace LiftoffLyrics
             var width = Mathf.Max(0.10f, _phraseWidth * scale);
             var height = Mathf.Max(0.10f, _rowHeight * Mathf.Max(1, _phraseRows) * scale);
             var depth = Mathf.Clamp(CapHeight * 0.45f, 0.12f, 0.55f) * scale;
-            _collider.center = new Vector3(0f, 0f, -depth * 0.5f);
+            // Local +Z points away from the viewer (into the wall for a wall sign), so the
+            // box covers the text face at z = 0 and the letter body behind it.
+            _collider.center = new Vector3(0f, 0f, depth * 0.5f);
             _collider.size = new Vector3(width, height, depth);
         }
 
