@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.133.0.
+The current release is 1.134.0.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.133.0.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.134.0.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -31,6 +31,13 @@ Do these steps in order.
    To use the desktop control app, double-click `LiftoffLyricsControl.exe`.
 
 If `Verify.bat` fails, send the `FAIL` line, the end lines and `verify.txt`.
+
+## Round 22 bug hunt 9 fixes (1.134.0)
+
+- **Numbered names and counters:** real names such as `(99) Problems`, `(100) Years` and `(24) Hours` keep their prefix after a play or pause mark and in Edge multi-tab windows. A clear counter before a mark, with no space after it, or ending in `+` is removed. `(99+)` and unspaced `(100)` counters are removed, and lyric lookup tries both forms for a plain `(100) Song`.
+- **Middle dots and bullets:** middle dots and bullets inside real names such as `Beyoncé • Live` and `AC•DC` stay in the name in artist-first YouTube, VLC and Spotify titles. Song-first `Song · Artist` forms still split, and labels such as `Live` stay with the song.
+- **Edge profiles:** article-like punctuation segments no longer pass as music tabs. Real profiles with `&`, `+`, a comma, a colon, apostrophes, brackets, periods or unspaced hyphens still parse.
+- **Checks:** `Round22Check` adds 5 offline checks; full suite prints `4320 checks, 0 failed.` `LiftoffLyrics-1.134.0.zip` replaces `LiftoffLyrics-1.133.0.zip` and has 29 entries.
 
 ## Round 21 bug hunt 8 fixes (1.133.0)
 

@@ -43,11 +43,11 @@ namespace LiftoffLyrics.Tests
                 title == "Song" && site == "spotify";
             var afterMark = BrowserTitle.TryParse(
                 "\u25b6 (1) Daft Punk - Get Lucky - YouTube", out artist, out title, out site) &&
-                artist == "Daft Punk" && title == "Get Lucky" && site == "youtube";
+                artist == "(1) Daft Punk" && title == "Get Lucky" && site == "youtube";
             var edgeCounter = BrowserTitle.TryParse(
                 "(1) Daft Punk - Get Lucky - YouTube and 2 more pages - Personal - Microsoft\u200b Edge",
                 out artist, out title, out site) &&
-                artist == "Daft Punk" && title == "Get Lucky" && site == "youtube";
+                artist == "(1) Daft Punk" && title == "Get Lucky" && site == "youtube";
             var player = PlayerTitle.TryParse(
                 "(100) \u25b6 Daft Punk - Get Lucky - VLC media player", "vlc",
                 out artist, out title) &&
@@ -58,7 +58,7 @@ namespace LiftoffLyrics.Tests
                      BrowserTitle.StripTitleCounter("(1) Song") == "(1) Song" &&
                      BrowserTitle.StripTitleCounter("(1)Song") == "Song" &&
                      BrowserTitle.StripTitleCounter("(100) \u25b6 Song") == "\u25b6 Song" &&
-                     BrowserTitle.StripTitleCounter("\u25b6 (1) Song") == "\u25b6 Song" &&
+                     BrowserTitle.StripTitleCounter("\u25b6 (1) Song") == "\u25b6 (1) Song" &&
                      BrowserTitle.HasPlayMark("(100) \u25b6 Song - YouTube") &&
                      BrowserTitle.HasPlayMark("(1)\u25b6 Song - YouTube") &&
                      BrowserTitle.HasPauseOrStopMark("(100) \u23f8 Song | Spotify") &&
@@ -69,7 +69,7 @@ namespace LiftoffLyrics.Tests
                      !BrowserTitle.IsPlayingTitle("(100) Song - YouTube", "youtube") &&
                      !BrowserTitle.IsPlayingTitle("(100) \u23f8 Song | Spotify", "spotify");
             Program.Check(ok,
-                "M1: real names that start with (1) or (12) keep their prefix, clear tab counters of any size with or without a space, before or after a mark, or with an Edge tab tail are removed, and play, pause and stop mark checks work with a counter");
+                "M1: real names that start with (1) or (12) keep their prefix, clear tab counters before a mark or with no space after them are removed, and play, pause and stop mark checks work with a counter");
         }
 
         private static void CheckSeparatorsSplitArtistAndSong()
@@ -135,7 +135,7 @@ namespace LiftoffLyrics.Tests
                 "Daft Punk - Get Lucky - YouTube - A.B. - Microsoft\u200b Edge",
                 out artist, out title, out site) &&
                 artist == "Daft Punk" && title == "Get Lucky" && site == "youtube";
-            var longName = "Thomas's Work Profile Number One";
+            var longName = "Thomas Work Profile Number One";
             var longProfile = BrowserTitle.TryParse(
                 "Daft Punk - Get Lucky - YouTube - " + longName + " - Microsoft\u200b Edge",
                 out artist, out title, out site) &&

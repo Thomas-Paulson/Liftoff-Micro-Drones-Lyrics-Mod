@@ -355,7 +355,10 @@ namespace LiftoffLyrics.Core
                 return false;
             }
 
-            var parts = BrowserTitle.SplitDashes(text);
+            // Spotify puts the song first; VLC and the others put the artist first.
+            var name = (processName ?? string.Empty).ToLowerInvariant();
+            var songFirst = name.IndexOf("spotify", StringComparison.Ordinal) >= 0;
+            var parts = BrowserTitle.SplitDashes(text, songFirst);
             if (parts.Count == 0)
             {
                 return false;
@@ -373,9 +376,6 @@ namespace LiftoffLyrics.Core
                 return title.Length > 0;
             }
 
-            // Spotify puts the song first; VLC and the others put the artist first.
-            var name = (processName ?? string.Empty).ToLowerInvariant();
-            var songFirst = name.IndexOf("spotify", StringComparison.Ordinal) >= 0;
             if (songFirst)
             {
                 title = TitleClean.Clean(parts[0]);

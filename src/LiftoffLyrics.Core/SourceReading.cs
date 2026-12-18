@@ -290,66 +290,6 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.133.0: true when the title has an Edge multi-tab segment such as
-        /// "and 1 more page" or "and 16 more pages". This is also a clear sign that
-        /// a leading "(n)" is a browser tab counter, not part of a real name.
-        /// </summary>
-        private static bool HasEdgeTabCount(string text)
-        {
-            if (string.IsNullOrEmpty(text))
-            {
-                return false;
-            }
-
-            var pos = 0;
-            while (pos < text.Length)
-            {
-                var at = text.IndexOf("and ", pos, StringComparison.OrdinalIgnoreCase);
-                if (at < 0)
-                {
-                    return false;
-                }
-
-                var beforeOk = at == 0 || char.IsWhiteSpace(text[at - 1]);
-                var i = at + 4;
-                var digits = 0;
-                while (i < text.Length && char.IsDigit(text[i]))
-                {
-                    digits++;
-                    i++;
-                }
-
-                while (i < text.Length && char.IsWhiteSpace(text[i]))
-                {
-                    i++;
-                }
-
-                if (beforeOk && digits > 0 && digits <= 4)
-                {
-                    const string pageWord = "more page";
-                    if (i + pageWord.Length <= text.Length &&
-                        string.Compare(text, i, pageWord, 0, pageWord.Length, StringComparison.OrdinalIgnoreCase) == 0)
-                    {
-                        var end = i + pageWord.Length;
-                        if (end < text.Length && (text[end] == 's' || text[end] == 'S'))
-                        {
-                            end++;
-                        }
-
-                        if (end >= text.Length || char.IsWhiteSpace(text[end]) || IsTitleDelimiter(text[end]))
-                        {
-                            return true;
-                        }
-                    }
-                }
-
-                pos = at + 4;
-            }
-
-            return false;
-        }
-
-        /// <summary>
         /// 1.130.0: accept a real browser suffix with profile or private-window
         /// decoration, such as "Google Chrome - Work", "Mozilla Firefox Private
         /// Browsing", "Microsoft Edge (InPrivate)" or "Profile 1 - Microsoft Edge".
@@ -474,10 +414,10 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.133.0: a profile name, before or after the browser, can be a longer real name
-        /// such as "Thomas's profile", "Thomas (Work)" or "Work-Main". A spaced hyphen,
-        /// a pipe and longer dash separators still fail, so a news or article title cannot
-        /// pass as a profile.
+        /// 1.134.0: a profile name, before or after the browser, can be a short real name
+        /// such as "Thomas's profile", "Thomas (Work)", "Work-Main" or "Thomas & Work".
+        /// A spaced hyphen, a pipe, long dashes, whole-bracket labels and headline-like
+        /// punctuation still fail, so a news or article title cannot pass as a profile.
         /// </summary>
         private static bool IsPlainName(string trimmed)
         {
@@ -486,6 +426,15 @@ namespace LiftoffLyrics.Core
                 return false;
             }
 
+            if ((trimmed[0] == '(' && trimmed[trimmed.Length - 1] == ')') ||
+                (trimmed[0] == '[' && trimmed[trimmed.Length - 1] == ']'))
+            {
+                return false;
+            }
+
+            var hasPunctuation = false;
+            var hasApostrophe = false;
+            var hasPeriod = false;
             for (var i = 0; i < trimmed.Length; i++)
             {
                 var ch = trimmed[i];
@@ -501,10 +450,48 @@ namespace LiftoffLyrics.Core
                 }
 
                 if (!char.IsLetterOrDigit(ch) && ch != ' ' && ch != '_' && ch != '\'' && ch != '\u2019' &&
-                    ch != '.' && ch != '(' && ch != ')' && ch != '-')
+                    ch != '.' && ch != '(' && ch != ')' && ch != '-' && ch != '&' && ch != '+' &&
+                    ch != ',' && ch != ':' && ch != '[' && ch != ']')
                 {
                     return false;
                 }
+
+                if (ch == '\'' || ch == '\u2019')
+                {
+                    hasApostrophe = true;
+                    hasPunctuation = true;
+                }
+                else if (ch == '.')
+                {
+                    hasPeriod = true;
+                    hasPunctuation = true;
+                }
+                else if (ch == '(' || ch == ')' || ch == '[' || ch == ']' || ch == '-' ||
+                         ch == '&' || ch == '+' || ch == ',' || ch == ':')
+                {
+                    hasPunctuation = true;
+                }
+            }
+
+            var words = trimmed.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (hasPeriod && words.Length > 1)
+            {
+                return false;
+            }
+
+            if (hasApostrophe && words.Length > 1)
+            {
+                var lower = trimmed.ToLowerInvariant();
+                var nextName = words.Length == 2 && char.IsUpper(words[1][0]);
+                if (!lower.EndsWith(" profile", StringComparison.Ordinal) && !nextName)
+                {
+                    return false;
+                }
+            }
+
+            if (hasPunctuation && words.Length > 3)
+            {
+                return false;
             }
 
             return true;
@@ -541,7 +528,7 @@ namespace LiftoffLyrics.Core
             var text = before;
             site = found;
             text = StripZeroWidth(text);
-            text = StripTitleCounter(text, HasEdgeTabCount(windowTitle));
+            text = StripTitleCounter(text);
             text = StripMarks(text);
             text = text.Trim(' ', '-', '|', ':', ',', '.', '\u00b7', '\u2022');
 
@@ -550,7 +537,7 @@ namespace LiftoffLyrics.Core
                             found == "spotify" || found == "spotify web" || found == "deezer" ||
                             found == "tidal" || found == "apple music" || found == "amazon music";
 
-            var parts = SplitDashes(text);
+            var parts = SplitDashes(text, songFirst);
             if (parts.Count == 0)
             {
                 return false;
@@ -661,17 +648,12 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.133.0: a leading "(n)" or "(99+)" is removed only when it is clearly a tab
-        /// counter: followed by a state mark, placed after a state mark, with no space
-        /// after it, or in a title that has an Edge multi-tab segment. Real names such as
-        /// "(1) Song", "(12) Hits" and "(1999) Song" keep their prefix.
+        /// 1.134.0: a leading "(n)" or "(99+)" is removed only when it is clearly a tab
+        /// counter: followed by a state mark, with no space after it, or ending in '+'. A
+        /// mark before the counter and an Edge multi-tab tail are not enough, so real names
+        /// such as "(99) Problems", "(100) Years" and "(24) Hours" keep their prefix.
         /// </summary>
         public static string StripTitleCounter(string text)
-        {
-            return StripTitleCounter(text, false);
-        }
-
-        private static string StripTitleCounter(string text, bool forceCounter)
         {
             if (string.IsNullOrEmpty(text))
             {
@@ -717,8 +699,8 @@ namespace LiftoffLyrics.Core
             }
 
             var followedByMark = TryStateMarkAt(trimmed, next, out mark);
-            var clear = forceCounter || prefix.Length > 0 || !hadSpace || followedByMark ||
-                        HasEdgeTabCount(trimmed);
+            var plusCounter = trimmed[close - 1] == '+';
+            var clear = !hadSpace || followedByMark || plusCounter;
             if (!clear)
             {
                 return trimmed;
@@ -928,11 +910,41 @@ namespace LiftoffLyrics.Core
             return result;
         }
 
+        private static readonly string[] DotLabels =
+        {
+            "live", "remix", "version", "edit", "acoustic", "instrumental", "karaoke", "cover",
+            "demo", "remaster", "remastered", "extended", "radio", "mix", "session", "unplugged",
+            "official", "audio", "video", "lyrics", "slowed", "reverb", "sped up"
+        };
+
+        private static bool StartsWithDotLabel(string text)
+        {
+            var lower = (text ?? string.Empty).TrimStart().ToLowerInvariant();
+            for (var i = 0; i < DotLabels.Length; i++)
+            {
+                var label = DotLabels[i];
+                if (lower == label || lower.StartsWith(label + " ", StringComparison.Ordinal) ||
+                    lower.StartsWith(label + " - ", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>
         /// The parts of a tab title, split on the dashes a site uses. A dash inside a name
         /// (Jay-Z, AC-DC) is not a divider: only a dash with a space on one side is.
+        /// 1.134.0: middle dots and bullets only split for song-first sites, when spaced,
+        /// and not before a label such as "Live" or "Remix".
         /// </summary>
         public static List<string> SplitDashes(string text)
+        {
+            return SplitDashes(text, false);
+        }
+
+        public static List<string> SplitDashes(string text, bool splitDots)
         {
             var parts = new List<string>(4);
             if (string.IsNullOrEmpty(text))
@@ -946,7 +958,17 @@ namespace LiftoffLyrics.Core
                 var ch = text[i];
                 var dash = ch == '-' || ch == '\u2013' || ch == '\u2014' || ch == '\u2015' || ch == '\u2212';
                 var spaced = dash && ((i > 0 && text[i - 1] == ' ') || (i + 1 < text.Length && text[i + 1] == ' '));
-                if (ch == '|' || ch == '\u00b7' || ch == '\u2022' || spaced)
+                var dot = ch == '\u00b7' || ch == '\u2022';
+                var splitDot = false;
+                if (dot && splitDots)
+                {
+                    var dotSpaced = (i > 0 && text[i - 1] == ' ') ||
+                                   (i + 1 < text.Length && text[i + 1] == ' ');
+                    splitDot = dotSpaced && i + 1 < text.Length &&
+                               !StartsWithDotLabel(text.Substring(i + 1));
+                }
+
+                if (ch == '|' || splitDot || spaced)
                 {
                     var part = sb.ToString().Trim();
                     if (part.Length > 0)

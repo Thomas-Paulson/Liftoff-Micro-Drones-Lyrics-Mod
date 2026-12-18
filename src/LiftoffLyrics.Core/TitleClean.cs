@@ -573,11 +573,53 @@ namespace LiftoffLyrics.Core
             }
 
             Add(list, clean);
+            Add(list, RemoveLeadingCounter(clean));
             var withoutBrackets = RemoveTrailingBrackets(clean);
             Add(list, withoutBrackets);
             Add(list, RemoveTrailingSegments(withoutBrackets));
             Add(list, RemoveTrailingSegments(clean));
             return list;
+        }
+
+        /// <summary>
+        /// 1.134.0: the same title without a leading tab-counter form such as "(100) ".
+        /// The full title stays first, so a real name still tries its own form before this one.
+        /// </summary>
+        private static string RemoveLeadingCounter(string text)
+        {
+            var trimmed = (text ?? string.Empty).TrimStart();
+            if (trimmed.Length < 4 || trimmed[0] != '(')
+            {
+                return trimmed;
+            }
+
+            var close = trimmed.IndexOf(')');
+            if (close <= 1)
+            {
+                return trimmed;
+            }
+
+            var last = close - 1;
+            if (trimmed[last] == '+')
+            {
+                if (last == 1)
+                {
+                    return trimmed;
+                }
+
+                last--;
+            }
+
+            for (var i = 1; i <= last; i++)
+            {
+                if (!char.IsDigit(trimmed[i]))
+                {
+                    return trimmed;
+                }
+            }
+
+            var rest = trimmed.Substring(close + 1).TrimStart();
+            return rest.Length > 0 ? rest : trimmed;
         }
 
         private static string RemoveTrailingBrackets(string text)

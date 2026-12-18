@@ -1,5 +1,12 @@
 # Liftoff Lyrics changelog
 
+## 1.134.0 - 2026-12-18
+- Real numbered names such as `(99) Problems`, `(100) Years` and `(24) Hours` keep their prefix after a play or pause mark and in Edge windows with more than one tab. A clear counter before a mark, with no space after it, or ending in `+` is still removed.
+- `(99+)` and an unspaced `(100)` counter are removed from plain titles. A plain `(100) Song` keeps its full title for display, and lyric lookup tries both the full title and the title without the leading counter.
+- Middle dots and bullets inside real names such as `Beyoncé • Live` and `AC•DC` stay in the name in artist-first YouTube, VLC and Spotify titles. Song-first titles with a spaced `Song · Artist` form still split, and labels such as `Live` stay with the song.
+- Article-like Edge or Chrome profile segments with punctuation, a period in a multi-word name, a whole-bracket label or a long punctuation name no longer pass as music tabs. Real profiles such as `Thomas & Work` with `&`, `+`, a comma, a colon, apostrophes, brackets, periods or unspaced hyphens still parse.
+- Full offline suite prints `4320 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.134.0.md` in place of `INSTALL_1.133.0.md`.
+
 ## 1.133.0 - 2026-12-18
 - A leading `(n)` tab counter is now removed only when it is clearly a counter: before or after a play, pause or stop mark, with no space after it, or in a title with an Edge multi-tab tail. Real names such as `(1) Song` and `(12) Hits` keep their prefix, and play, pause and stop mark checks work with counters of any length.
 - En, em, figure and minus dashes, middle dots and bullets now split the artist and song name instead of being replaced with spaces, in browser and player titles.
