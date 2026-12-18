@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.136.0.
+The current release is 1.137.0.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.136.0.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.137.0.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -32,11 +32,20 @@ Do these steps in order.
 
 If `Verify.bat` fails, send the `FAIL` line, the end lines and `verify.txt`.
 
+## Round 25 bug hunt 12 fixes (1.137.0)
+- **StartNow:** `Numpad +` / `This song starts now` drops any tap shift and shifts by the position minus the saved offset, so line one starts now with a saved offset or tap shift.
+- **Nudge during tap sync:** a nudge while tap sync is active absorbs the tap shift into the manual offset first, moves one step from where the words are, and saves the new value.
+- **Remember timing off:** `Remember timing per song = off` stops Align and `Save offset for this recording` from writing `LyricOffsets.txt`. Align still applies live and reports not saved; Save refuses.
+- **Tap sync status:** tap sync and the app say saved only when `Songs.txt` was written; otherwise the tap shift is live only.
+- **Package batch:** `scripts/package.bat` captures the PowerShell exit code before `pause` and exits with it.
+- **Troubleshooting:** the extra-intro step says `Numpad 9` undoes the `F3` align if needed.
+- **Checks and release:** `Round25Check` adds 6 offline checks; full suite prints `4336 checks, 0 failed.` `LiftoffLyrics-1.137.0.zip` replaces `LiftoffLyrics-1.136.0.zip` and has 29 entries.
+
 ## Round 24 bug hunt 11 fixes (1.136.0)
 - **Package script:** `scripts/package.ps1` now copies `LiftoffLyricsControl.exe` and ships exactly the 29 files in `RELEASE-FILES.txt`. A zip built with it installs and passes the release check. No dev or test files ship.
 - **Nudge saving:** after `StartNow` or `Numpad -` below 600 s, a nudge changes and saves the live offset again.
 - **Save above 600 s:** `Save offset for this recording` after `StartNow` above 600 s is refused with `offset must be between -600.0 and 600.0 s`. What is saved and what the app reports agree.
-- **Docs versions:** `docs/TROUBLESHOOTING.md` names the current plugin version. All release docs say 1.136.0, and a release check guards the current version.
+- **Docs versions:** `docs/TROUBLESHOOTING.md` names the current plugin version. All release docs said 1.136.0, and a release check guarded the current version.
 - **Checks and release:** `Round24Check` adds 5 offline checks and the release docs check adds 1; full suite prints `4330 checks, 0 failed.` `LiftoffLyrics-1.136.0.zip` replaces `LiftoffLyrics-1.135.0.zip` and has 29 entries.
 
 ## Round 23 bug hunt 10 fixes (1.135.0)

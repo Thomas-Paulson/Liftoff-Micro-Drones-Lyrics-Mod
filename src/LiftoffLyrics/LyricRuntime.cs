@@ -5704,10 +5704,12 @@ namespace LiftoffLyrics
 
             _alignedKey = string.Empty;
             var shift = _conductor.Taps.Offset;
+            // 1.137.0: say saved only when Songs.txt was really written.
+            var saved = _songs != null && _songs.LastSaveOk;
             _hintText = "tap: " + ShiftLabel(shift);
             _hintUntil = now + 1.4;
             _log.Info("Tap sync: " + _conductor.Taps.Taps + " tap(s), the words now follow " +
-                         ShiftLabel(shift) + ", saved for this song.");
+                         ShiftLabel(shift) + (saved ? ", saved for this song." : ", live only; not saved."));
         }
 
         /// <summary>Forget the tap shift for this song: the words go back to the manual offset.</summary>
@@ -6242,9 +6244,16 @@ namespace LiftoffLyrics
 
                     if (_conductor.Clock.HasTapShift)
                     {
-                        return _alignedKey == RecordingIdentity()
-                            ? "Aligned first line to now; saved for this recording."
-                            : "Saved for this recording (tap sync).";
+                        if (_alignedKey == RecordingIdentity())
+                        {
+                            return "Aligned first line to now; saved for this recording.";
+                        }
+
+                        // 1.137.0: a tap shift is live only when Songs.txt is off or the
+                        // write failed; do not claim it was saved.
+                        return _songs != null && _songs.LastSaveOk
+                            ? "Saved for this recording (tap sync)."
+                            : "Tap sync is live only. Not saved.";
                     }
 
                     var shift = _conductor.Clock.AppliedShift;
@@ -6281,6 +6290,13 @@ namespace LiftoffLyrics
 
         private bool EnsureNudges()
         {
+            // 1.137.0: Remember timing per song = off means no timing file at all.
+            // Align still applies live and reports that it was not saved; Save refuses.
+            if (_settings == null || !_settings.RememberTiming.Value)
+            {
+                return false;
+            }
+
             if (_nudges == null && _plugin != null && _conductor != null)
             {
                 _nudges = new NudgeFile(Path.Combine(_plugin.PluginFolder, NudgeFile.FileName),

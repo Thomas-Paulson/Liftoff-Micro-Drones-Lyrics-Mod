@@ -478,8 +478,9 @@ namespace LiftoffLyrics.Tests
             Program.Check(Math.Abs(store.Get("Gamma Band", "Start Song") - 0.3) < 0.0001,
                 "StartNow does not write its temporary shift into LyricOffsets.txt, got " +
                 store.Get("Gamma Band", "Start Song").ToString("0.000"));
-            Program.Check(Math.Abs(c.Time + 0.3) < 0.001,
-                "StartNow still applies the +0.3 s later offset once, got " +
+            Program.Check(Math.Abs(c.Clock.Offset - 12.0) < 0.001 &&
+                          Math.Abs(c.Time) < 0.001,
+                "StartNow starts line one now with the saved offset in place, got " +
                 c.Time.ToString("0.00"));
         }
 
@@ -545,10 +546,12 @@ namespace LiftoffLyrics.Tests
                 "pause stops the line gate and keeps song-time fades frozen, and skipped lines carry their late time");
             Program.Check(!painter.Contains("_lineGate.Enqueue(l, track.Lines[l].Start, now)"),
                 "the painter no longer enqueues skipped lines as if they were due now");
-            Program.Check(conductor.Contains("_clock.ShiftOffset(_clock.Position)") &&
+            Program.Check(conductor.Contains("_clock.ShiftOffset(_clock.Position - _clock.Offset)") &&
+                          Between(conductor, "public void StartNow()", "public bool ManualOwn")
+                              .Contains("ForgetTapShift();") &&
                           !Between(conductor, "public void StartNow()", "public bool ManualOwn")
                               .Contains("_clock.Nudge("),
-                "StartNow shifts the clock without saving a new per-song offset");
+                "StartNow drops the tap shift and shifts by the position minus the offset without saving a new per-song offset");
             var clear = Between(runtime, "private void ClearWordsForChange()", "private void FadeOldWords");
             var painterClear = Between(painter, "public void Clear()", "public void FinishHalfPlaced()");
             Program.Check(clear.Contains("_painter.Clear()") && clear.Contains("_midair.Clear()") &&

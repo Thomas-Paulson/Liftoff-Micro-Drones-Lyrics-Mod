@@ -104,6 +104,9 @@ namespace LiftoffLyrics.Core
 
         public string LastMessage { get; private set; }
 
+        /// <summary>1.137.0: true when the last tap or look write reached Songs.txt.</summary>
+        public bool LastSaveOk { get; private set; }
+
         public bool UsedDefault { get; private set; }
 
         /// <summary>1.125.0: true when an unmarked file held at least one saved tap shift.</summary>
@@ -290,6 +293,7 @@ namespace LiftoffLyrics.Core
 
         public void SetTap(string artist, string title, double seconds, int taps)
         {
+            LastSaveOk = false;
             var key = TitleClean.Key(artist, title);
             if (key.Length == 0)
             {
@@ -319,6 +323,7 @@ namespace LiftoffLyrics.Core
 
         public void ClearTap(string artist, string title)
         {
+            LastSaveOk = false;
             var key = TitleClean.Key(artist, title);
             SongEntry entry;
             if (!_values.TryGetValue(key, out entry))
@@ -333,6 +338,7 @@ namespace LiftoffLyrics.Core
 
         public void SetLook(string artist, string title, string style, string colour)
         {
+            LastSaveOk = false;
             var key = TitleClean.Key(artist, title);
             if (key.Length == 0)
             {
@@ -353,6 +359,10 @@ namespace LiftoffLyrics.Core
                 if (_values.Remove(key))
                 {
                     Save();
+                }
+                else
+                {
+                    LastSaveOk = true;
                 }
 
                 return;
@@ -432,8 +442,11 @@ namespace LiftoffLyrics.Core
                 {
                     _saveWarned = false;
                     LegacyFormatNotice = false;
+                    LastSaveOk = true;
                     return true;
                 }
+
+                LastSaveOk = false;
 
                 if (!_saveWarned)
                 {
@@ -449,10 +462,11 @@ namespace LiftoffLyrics.Core
                 if (!_saveWarned)
                 {
                     _saveWarned = true;
-                    Note("Songs: Songs.txt could not be saved (" + exception.Message +
-                         "); the look is kept for this session only.");
+                                    Note("Songs: Songs.txt could not be saved (" + exception.Message +
+                     "); the look is kept for this session only.");
                 }
 
+                LastSaveOk = false;
                 return false;
             }
         }

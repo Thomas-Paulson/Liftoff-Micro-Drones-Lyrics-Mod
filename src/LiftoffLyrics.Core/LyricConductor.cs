@@ -640,6 +640,14 @@ namespace LiftoffLyrics.Core
 
         public bool Nudge(double seconds)
         {
+            // 1.137.0: while tap sync is active the words follow the tap shift, not the
+            // manual offset. Keep that shift: absorb it into the manual offset first, so
+            // the nudge moves the words by one step from where they are now and saves it.
+            if (_clock.HasTapShift)
+            {
+                _clock.SetOffset(_clock.TapShift);
+            }
+
             // 1.135.0: StartNow on a track past 10 minutes leaves a temporary shift above
             // the 600 s save limit. A nudge must move that shift by the step, not clamp it
             // to 600 s and jump the words or save the clamped value.
@@ -764,11 +772,15 @@ namespace LiftoffLyrics.Core
             _manualOwn = true;
             _holding = false;
             _paused = false;
+            // 1.137.0: tap sync replaces the manual offset; drop it first so line one
+            // starts now in both branches.
+            ForgetTapShift();
             if (_usingMediaPosition)
             {
-                // Positive offset = words later, and Time = Position - Offset. Shifting
-                // the offset by the current position resets the song clock to now.
-                _clock.ShiftOffset(_clock.Position);
+                // Positive offset = words later, and Time = Position - Offset. To make
+                // line one start now the applied shift must become the current position,
+                // whatever manual offset was saved before.
+                _clock.ShiftOffset(_clock.Position - _clock.Offset);
             }
             else
             {

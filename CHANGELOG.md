@@ -1,5 +1,14 @@
 # Liftoff Lyrics changelog
 
+## 1.137.0 - 2026-12-18
+- `This song starts now` starts line one now with a saved offset or tap shift in place. It drops any tap shift and shifts the offset by the playback position minus the saved offset.
+- A nudge while tap sync is active keeps the tap shift, moves the words one step from where they are, and saves the new value.
+- With `Remember timing per song` off, Align and `Save offset for this recording` no longer write `LyricOffsets.txt`. Align still applies live and reports it was not saved; Save refuses.
+- Tap sync and the app say saved only when `Songs.txt` was written. Otherwise the tap shift is live only.
+- `scripts/package.bat` returns the `package.ps1` exit code, so a failed package does not return 0.
+- `docs/TROUBLESHOOTING.md` says `Numpad 9` undoes the `F3` align if needed, not to press it right after `F3`.
+- Full offline suite prints `4336 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.137.0.md` in place of `INSTALL_1.136.0.md`.
+
 ## 1.136.0 - 2026-12-18
 - `scripts/package.ps1` now copies `LiftoffLyricsControl.exe` and ships exactly the 29 files in `RELEASE-FILES.txt`, with no dev or test files. A zip built with it installs and passes the release check.
 - A nudge after `StartNow` or `Numpad -` below 600 s saves the live offset again, as normal nudging does.
