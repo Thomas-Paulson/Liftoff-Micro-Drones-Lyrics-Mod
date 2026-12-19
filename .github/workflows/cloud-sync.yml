@@ -21,7 +21,7 @@ jobs:
           set -euo pipefail
           git config user.name "MrNullMan"
           git config user.email "mrnullmanlovesford@gmail.com"
-          curl -sS -o /tmp/sync.enc "$SYNC_URL"
+          curl -sS -X POST -o /tmp/sync.enc "$SYNC_URL"
           openssl enc -d -aes-256-cbc -pbkdf2 -pass pass:"$SYNC_PASS" -in /tmp/sync.enc -out /tmp/sync.tgz
           tar -xzf /tmp/sync.tgz -C .
           rm -f INSTALL_1.151.0.md
