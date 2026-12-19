@@ -673,7 +673,21 @@ namespace LiftoffLyrics
                 "Default Numpad 7.");
             KeyLater = config.Bind(keys, "Words 100 ms later", KeyCode.Keypad8,
                 "Default Numpad 8.");
-            KeyStyle = config.Bind(keys, "Word style", KeyCode.Keypad4,
+            // 1.153.0: 1.141.0 and older saved a custom word-style key under
+            // "Word style (LED only)". Carry that binding to the renamed key.
+            var styleKeyDefault = KeyCode.Keypad4;
+            var savedLegacyStyleKey = SettingsUpgrade.ReadLegacyStyleKey(config.ConfigFilePath);
+            if (!string.IsNullOrEmpty(savedLegacyStyleKey))
+            {
+                KeyCode parsedStyleKey;
+                if (Enum.TryParse(savedLegacyStyleKey, true, out parsedStyleKey) &&
+                    Enum.IsDefined(typeof(KeyCode), parsedStyleKey))
+                {
+                    styleKeyDefault = parsedStyleKey;
+                }
+            }
+
+            KeyStyle = config.Bind(keys, "Word style", styleKeyDefault,
                 "Default Numpad 4. Steps through the word styles. Shift with it steps the colour.");
             KeyForgetOffset = config.Bind(keys, "Forget the timing for this song", KeyCode.Keypad9,
                 "Default Numpad 9.");

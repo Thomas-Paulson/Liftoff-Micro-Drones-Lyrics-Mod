@@ -114,6 +114,8 @@ namespace LiftoffLyrics.Core
         public static readonly ConfigRule TapWindow = Rule("Tap window (s)", 0.2, 3.0, 0.9);
 
         public static readonly ConfigRule TubeRatio = Rule("Neon tube radius", 0.010, 0.080, 0.030);
+        public static readonly ConfigRule NeonTubeThickness = Rule("Neon tube thickness", 0.012, 0.060, 0.032);
+        public static readonly ConfigRule NeonGlowStrength = Rule("Neon glow strength", 0.0, 2.0, 1.0);
         public static readonly ConfigRule OutlineWidth = Rule("Outline width", 0.0, 0.6, 0.18);
         public static readonly ConfigRule SceneLightTint = Rule("Scene light tint", 0.0, 1.0, 0.45);
 
@@ -153,7 +155,7 @@ namespace LiftoffLyrics.Core
                 MinDistance, MaxDistance, LineAreaRadius, LineAhead, LineGap, ViewAngle, LookaheadLines, RaysPerSecond,
                 CurveFlatness,
                 MaxSurfaces, VisibleWords, MaxPaintPerScan, PaintHold, FadeSeconds, FadeInSeconds, LineCatchUp, DimUnsung, CueWords, CueChars,
-                WriteSeconds, DwellMin, DwellMax, TapWindow, TubeRatio, OutlineWidth,
+                WriteSeconds, DwellMin, DwellMax, TapWindow, TubeRatio, NeonTubeThickness, NeonGlowStrength, OutlineWidth,
                 SceneLightTint, ShaderGradientStops, ShaderScroll, ShaderGlowPower, ShaderBevelDepth,
                 OsdHeight, OsdDistance, OsdOffsetY, MidairWordHeight, MidairColumnWidth,
                 MidairGapWidth, MidairRows, MidairFirstDistance, MidairSpacing, MidairMaxAge,
@@ -179,6 +181,15 @@ namespace LiftoffLyrics.Core
             }
 
             return used;
+        }
+
+        /// <summary>
+        /// True when a fixed value is close enough to what was loaded. A NaN or endless value
+        /// is never the same, so a fallback is written back instead of being dropped.
+        /// </summary>
+        public static bool SameNumber(double raw, double used)
+        {
+            return !double.IsNaN(raw) && !double.IsNaN(used) && Math.Abs(raw - used) <= 1e-9;
         }
 
         /// <summary>The shortest stay must be under the longest one.</summary>
