@@ -1,34 +1,13 @@
 # Liftoff Lyrics changelog
 
 ## 1.153.0 - 2026-12-19
-- Upgrade path from 1.141.0: a custom `Word style (LED only)` key binding moves to the renamed `Word style` key, and an old max distance under 20 m stays as saved in the control app instead of being clamped to 200 m.
-- A config value of NaN or infinity is written back to its shipped default (including the neon tube thickness and glow strength rules), so a damaged config keeps loading safely; new settings still default to Normal mode (Tricks off) and ghost off.
-- New upgrade checks cover a 1.141.0 config and key binding, user files, state files, the control folder, app/plugin defaults and old installer leftovers.
-- Full offline suite prints `4463 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.153.0.md` in place of `INSTALL_1.152.0.md`.
-
-## 1.152.0 - 2026-12-19
-- Safety review fixes: Normal mode keeps its own fallback in-face rule and 0.15 m air pullback, while only a Tricks close backup uses the exception and 0.005 m pullback.
-- A song with a saved look restores its saved style and colour when it starts again, and the surface offset guard accepts the real 2 cm whole-word Neon lift as well as the full standoff.
-- Full offline suite prints `4426 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.152.0.md` in place of `INSTALL_1.151.0.md`. The review is in `docs/branch-review-1.151.md`.
-
-## 1.151.0 - 2026-12-19
-- Tricks words never share space: replacing an older word retires it in the same frame instead of cross-fading on top of the new word, and floor, wall and air word rectangles keep the 0.5 m word gap.
-- Every new Tricks word is checked over its full rectangle to stay in front, clear of the near plane for both eyes, and outside the 0.50 m comfort distance, while close backups keep their in-face exception.
-- Floor and wall words must stay at the existing surface standoff, so no word sits inside the ground or a wall.
-- Full offline suite prints `4422 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.151.0.md` in place of `INSTALL_1.150.0.md`.
-
-## 1.150.0 - 2026-12-19
-- Disposed neon signs leave the workshop sign list at once, so they are not kept or visited after their word fades, is replaced, or is cleared on pause or song end.
-- After Tricks mode, the spare word pool trims back to the Normal mode cap, releasing extra pooled patches, signs and meshes instead of keeping them.
-- Full offline suite prints `4417 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.150.0.md` in place of `INSTALL_1.149.0.md`.
-
-## 1.149.0 - 2026-12-19
-- Tricks words clear cleanly on pause, including their collision, so no fixed word is left stuck in the air or on a wall; Normal mode pause still holds its words.
-- Switching between Normal and Tricks mode while words are live removes the old words and turns their collision off.
-- Pressing F6 or changing style clears live Tricks words and their collision.
-- A new song clears the old prediction cache before the first new word, and a paused or stopped song places no due word.
-- Last Tricks words fade on the game clock when the song ends and can retire cleanly.
-- Full offline suite prints `4415 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.149.0.md` in place of `INSTALL_1.148.0.md`.
+- Tricks words clear cleanly on pause, when you switch between Normal and Tricks mode or press F6 or change style, and when the song ends. A new song clears the old cached words before the first new word.
+- Tricks signs leave the live sign list when they fade or are cleared, and the spare word pool trims back to the Normal mode cap after Tricks.
+- Tricks words never share space or block player clearance: an old word leaves in the same frame when a new word replaces it, and floor, wall and air words keep a 0.5 m gap. Each new Tricks word stays in front of your eyes, at least 0.50 m away, and just outside the wall or floor, so it does not sit inside a surface. Close backup words stay in front of walls.
+- Normal mode keeps its own fallback rule and 0.15 m air pullback, and a song with a saved look restores its saved style and colour when it starts again.
+- Upgrade path from 1.141.0: a custom `Word style (LED only)` key binding moves to the renamed `Word style` key, and an old max distance under 20 m stays as saved in the control app instead of being clamped to 200 m. A config value of NaN or infinity is written back to its shipped default, so a damaged config keeps loading safely.
+- Line-timed `.lrc` songs in Tricks mode show words in groups of three, with a single word at line end, at separate spots and times. Each group has a readable hold, with no stacking, overlap or empty screen while the line is due. Word-timed songs keep their old timing.
+- Full offline suite prints `4472 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.153.0.md` in the zip and `INSTALL_1.148.0.md` kept in the repository as history.
 
 ## 1.148.0 - 2026-12-19
 - Tricks words fade cleanly when close, from the side and from above; collision turns off when a word hides, so it no longer keeps blocking other words.

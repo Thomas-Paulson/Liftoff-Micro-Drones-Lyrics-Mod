@@ -26,6 +26,15 @@ Lyrics are 3D signs fixed in the world around the player, in time with the song.
   self-test when the game is not running.
 - Music sources: YouTube (Chrome), YouTube Music, Spotify and Local file.
 
+## What changed in 1.153.0
+- Tricks words clear cleanly on pause, on mode or style switches (including F6), and at song end. A new song clears the old cached words before the first new word.
+- Tricks signs leave the live sign list when they fade or clear, and the spare word pool trims back to the Normal mode cap after Tricks.
+- Tricks words keep a 0.5 m gap, stay clear of your eyes, the near plane and walls or the floor, and an old word retires in the same frame when a new one replaces it.
+- Normal mode keeps its fallback placement, and a song with a saved look restores its saved style and colour.
+- Upgrading from 1.141.0 keeps a custom `Word style (LED only)` key and an old max distance under 20 m. A config value of `NaN` or `infinity` falls back to its shipped default.
+- Line-timed `.lrc` songs in Tricks mode show words in groups of three (one word at line end) at separate spots and times, with a readable hold. Word-timed songs keep their old timing.
+- `INSTALL_1.148.0.md` stays in the repository as history. See `CHANGELOG.md` for the full list.
+
 ## Round 29 bug hunt 16 fixes (1.141.0)
 - **Restored tap with a failed look write:** a failed colour save for a song no longer makes its restored tap show as not saved.
 - **Zero-offset status:** after a failed offset clear or save, the zero-shift status warns that an old saved offset may come back instead of saying `no offset saved`.
