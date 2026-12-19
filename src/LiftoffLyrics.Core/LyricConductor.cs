@@ -359,6 +359,40 @@ namespace LiftoffLyrics.Core
                 _holding = false;
                 if (!snapshot.Playing)
                 {
+                    var manualHasPosition = snapshot.HasPosition;
+                    var manualReported = manualHasPosition ? snapshot.PositionAt(unixNow) : _clock.Position;
+                    if (snapshot.IsFresh(unixNow, StaleSeconds) && TrackReachedEnd(snapshot, manualReported))
+                    {
+                        _paused = false;
+                        _usingMediaPosition = false;
+                        if (!_finishing)
+                        {
+                            _finishing = true;
+                            if (manualHasPosition)
+                            {
+                                _clock.Seek(manualReported);
+                            }
+                        }
+
+                        if (!_clock.Running)
+                        {
+                            _clock.Start(_clock.Position);
+                        }
+
+                        if (!ticked)
+                        {
+                            AdvanceClock(deltaSeconds);
+                        }
+
+                        UpdateLines();
+                        if (_clock.Time >= LastOwnEnd() - 1e-9)
+                        {
+                            return EndSong();
+                        }
+
+                        return ConductorEvent.None;
+                    }
+
                     if (!_paused)
                     {
                         _paused = true;
@@ -609,6 +643,7 @@ namespace LiftoffLyrics.Core
             _lineIndex = -1;
             _manualOwn = false;
             _paused = false;
+            _usingMediaPosition = false;
             _holding = false;
             _finishing = false;
             _audioLength = 0.0;
@@ -889,6 +924,7 @@ namespace LiftoffLyrics.Core
             _lineIndex = -1;
             _manualOwn = false;
             _paused = false;
+            _usingMediaPosition = false;
             _holding = false;
             _finishing = false;
             _audioLength = 0.0;

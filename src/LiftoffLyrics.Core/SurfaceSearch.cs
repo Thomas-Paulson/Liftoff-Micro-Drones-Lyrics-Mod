@@ -855,7 +855,7 @@ namespace LiftoffLyrics.Core
             {
                 capacity.Width = halfFlat * 2.0;
                 c.Curved++;
-                if (!hitEdge && surfaceType != SurfaceType.Ceiling)
+                if (!hitEdge && surfaceType != SurfaceType.Ceiling && surfaceType != SurfaceType.Floor)
                 {
                     surfaceType = SurfaceType.Curved;
                 }
