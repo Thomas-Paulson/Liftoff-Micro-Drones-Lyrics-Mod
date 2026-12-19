@@ -1,5 +1,17 @@
 # Liftoff Lyrics changelog
 
+## 1.148.0 - 2026-12-19
+- Tricks words fade cleanly when close, from the side and from above; collision turns off when a word hides, so it no longer keeps blocking other words.
+- Word detail level switches at one clean moment, with no pop.
+- Close backup words stay in front of walls.
+- Floor words show only when you look down and stay upright.
+- Tricks mode hides the HUD.
+- A new Tricks word can replace an older word when the old spot is still a good fit; current, docked and protected words stay.
+- Tricks groups words in threes for the air, or one word at line end.
+- Air words stay within 15 degrees of view centre and at a comfortable view height.
+- Word-timed `.lrc` files that share one tag across two or more words now give each word its own realistic time, never past the next tag or line end; fully tagged and line-timed files keep their old timing.
+- Release checks that need the Windows zip skip cleanly when it is absent, and timing checks use stable warm measurements.
+
 ## 1.141.0 - 2026-12-18
 - A failed look write for a song no longer makes its restored tap shift show as not saved in `Songs.txt`.
 - After a failed offset clear or save, the zero-shift status says `LyricOffsets.txt could not be updated; an old saved offset may come back on the next play.` instead of `no offset saved`.
