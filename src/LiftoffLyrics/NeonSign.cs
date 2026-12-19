@@ -1,3 +1,4 @@
+using System;
 using LiftoffLyrics.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -33,6 +34,9 @@ namespace LiftoffLyrics
         private readonly MeshRenderer[] _extraGlowRenderers;
         private readonly Material[] _extraGlowMaterials;
         private readonly bool _textureHalo;
+
+        /// <summary>1.150.0: called once when this sign is disposed, so the workshop forgets it.</summary>
+        public Action<NeonSign> Released;
         private readonly MeshFilter _textureFilter = null;
         private readonly MeshRenderer _textureRenderer = null;
         private readonly Material _textureMaterial = null;
@@ -728,6 +732,13 @@ namespace LiftoffLyrics
             if (_root != null)
             {
                 Object.Destroy(_root);
+            }
+
+            var released = Released;
+            Released = null;
+            if (released != null)
+            {
+                released(this);
             }
         }
     }

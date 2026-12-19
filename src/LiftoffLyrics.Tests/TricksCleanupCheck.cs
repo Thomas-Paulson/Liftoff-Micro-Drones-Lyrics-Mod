@@ -21,6 +21,8 @@ namespace LiftoffLyrics.Tests
             var predictor = Norm(Read("src", "LiftoffLyrics", "PredictionRuntime.cs"));
             var engineSource = Norm(Read("src", "LiftoffLyrics.Core", "FlightPrediction.cs"));
             var conductor = Norm(Read("src", "LiftoffLyrics.Core", "LyricConductor.cs"));
+            var neonSign = Norm(Read("src", "LiftoffLyrics", "NeonSign.cs"));
+            var neonWorkshop = Norm(Read("src", "LiftoffLyrics", "NeonWorkshop.cs"));
 
             // Pause: a Tricks pause clears painter, gate, ghost and canvas words; Normal keeps
             // its hold and still finishes any half-written base word.
@@ -199,6 +201,44 @@ namespace LiftoffLyrics.Tests
                           Math.Abs(flow.Time - pausedAtTime) < 0.001 &&
                           flow.Queue.Remaining == queueAtPause,
                 "1.149.0: a paused song freezes its clock and queue and does not raise repeated pause work");
+
+            // 1.150.0: a disposed sign leaves the workshop's live list, still frees its
+            // reflection, materials and root, and a scene reset walks backwards while the
+            // callback removes each sign so no sign is skipped.
+            var signDisposeAt = neonSign.IndexOf("public void Dispose()", StringComparison.Ordinal);
+            var rootDestroyAt = neonSign.IndexOf("Object.Destroy(_root);", signDisposeAt, StringComparison.Ordinal);
+            var releasedAt = neonSign.IndexOf("released(this);", signDisposeAt, StringComparison.Ordinal);
+            var workshopReset = Between(neonWorkshop, "public void ResetForSceneChange()", "public void Dispose()");
+            Program.Check(neonSign.Contains("public Action<NeonSign> Released;") &&
+                          signDisposeAt >= 0 && rootDestroyAt > signDisposeAt && releasedAt > rootDestroyAt &&
+                          neonSign.Contains("_reflection.Dispose();") &&
+                          neonSign.Contains("Object.Destroy(_coreMaterial);") &&
+                          neonSign.Contains("Object.Destroy(_glassMaterial);") &&
+                          neonWorkshop.Contains("sign.Released = ForgetSign;") &&
+                          Between(neonWorkshop, "private void ForgetSign(NeonSign sign)", "public void ResetForSceneChange()")
+                              .Contains("_signs.Remove(sign);") &&
+                          workshopReset.Contains("for (var i = _signs.Count - 1; i >= 0; i--)") &&
+                          workshopReset.Contains("_signs[i].Dispose();") &&
+                          workshopReset.Contains("_signs.Clear();"),
+                "1.150.0: disposed signs leave the workshop sign list, free their objects and are all cleared on a scene reset");
+
+            // 1.150.0: after Tricks, the spare pool trims back to the Normal mode cap, so
+            // switching or clearing releases extra pooled patches and their signs instead of
+            // keeping them or disposing every later Normal retire.
+            var trimBlock = Between(painter, "private void TrimSpare()", "private void RetireSoon(");
+            var patchDispose = Between(patch, "public void Dispose()", "public bool IsAlive");
+            Program.Check(trimBlock.Contains("var cap = MaxSurfaces + 2;") &&
+                          trimBlock.Contains("for (var i = _spare.Count - 1; i >= cap; i--)") &&
+                          trimBlock.Contains("_spare.RemoveAt(i);") &&
+                          trimBlock.Contains("patch.Dispose();") &&
+                          painterClear.Contains("TrimSpare();") &&
+                          retireBlock.Contains("_spare.Count < MaxSurfaces + 2") &&
+                          retireBlock.Contains("TrimSpare();") &&
+                          patchDispose.Contains("_sign.Dispose();") &&
+                          patchDispose.Contains("_brightSign.Dispose();") &&
+                          patchDispose.Contains("UnityEngine.Object.Destroy(_root);") &&
+                          painter.Contains("return TricksMode ? Mathf.Max(24, set) : set;"),
+                "1.150.0: changing from Tricks to a smaller cap trims spare patches and disposes their signs, meshes and roots");
         }
 
         private static NowPlayingSnapshot Snapshot(string title, double position, double unix,
