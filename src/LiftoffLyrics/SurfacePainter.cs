@@ -730,6 +730,8 @@ namespace LiftoffLyrics
                 Retire(i);
             }
 
+            TrimSpare();
+
             _lastPlacement = new LinePlacement();
             _placedLine = -1;
             _recordedLine = -1;
@@ -5872,6 +5874,21 @@ namespace LiftoffLyrics
             return new PaintPatch(_rig, _holder, "LiftoffLyrics.Patch" + _created++, _settings, _workshop);
         }
 
+        /// <summary>1.150.0: keep the spare pool at the current mode's cap, not an old larger one.</summary>
+        private void TrimSpare()
+        {
+            var cap = MaxSurfaces + 2;
+            for (var i = _spare.Count - 1; i >= cap; i--)
+            {
+                var patch = _spare[i];
+                _spare.RemoveAt(i);
+                if (patch != null && patch.IsAlive)
+                {
+                    patch.Dispose();
+                }
+            }
+        }
+
         /// <summary>
         /// Start the reference's early removal: a visible piece keeps its whole fade (1.2 s),
         /// and is retired when its alpha reaches zero. If its normal fade would end sooner,
@@ -5967,6 +5984,10 @@ namespace LiftoffLyrics
             {
                 patch.Dispose();
             }
+
+            // 1.150.0: if the mode changed and the cap is smaller than the old spare pool,
+            // release the extra pooled patches and their signs now.
+            TrimSpare();
 
             // 1.88.0: after the last phrase retires, no stale spot, box, HUD item or
             // last-patch reference may stay behind. The spare pool stays bounded.

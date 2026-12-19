@@ -1692,14 +1692,22 @@ namespace LiftoffLyrics
             var sign = new NeonSign(parent, name, _shaders, _settings.SceneLightTint.Value,
                 _settings.QualityNow.GlowLayers, (float)_settings.QualityNow.HaloStrength, layer,
                 UseTextureHalo, _haloTexture, _font != null, _settings.LookNow);
+            sign.Released = ForgetSign;
             _signs.Add(sign);
             return sign;
+        }
+
+        /// <summary>1.150.0: drop a disposed sign from the live list so it does not pile up.</summary>
+        private void ForgetSign(NeonSign sign)
+        {
+            _signs.Remove(sign);
         }
 
         /// <summary>Destroy every sign, mesh, material and halo object for a new scene.</summary>
         public void ResetForSceneChange()
         {
-            for (var i = 0; i < _signs.Count; i++)
+            // Dispose removes each sign from _signs through ForgetSign, so walk backwards.
+            for (var i = _signs.Count - 1; i >= 0; i--)
             {
                 _signs[i].Dispose();
             }

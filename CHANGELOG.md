@@ -1,5 +1,10 @@
 # Liftoff Lyrics changelog
 
+## 1.150.0 - 2026-12-19
+- Disposed neon signs leave the workshop sign list at once, so they are not kept or visited after their word fades, is replaced, or is cleared on pause or song end.
+- After Tricks mode, the spare word pool trims back to the Normal mode cap, releasing extra pooled patches, signs and meshes instead of keeping them.
+- Full offline suite prints `4417 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.150.0.md` in place of `INSTALL_1.149.0.md`.
+
 ## 1.149.0 - 2026-12-19
 - Tricks words clear cleanly on pause, including their collision, so no fixed word is left stuck in the air or on a wall; Normal mode pause still holds its words.
 - Switching between Normal and Tricks mode while words are live removes the old words and turns their collision off.

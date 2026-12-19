@@ -1,11 +1,11 @@
-# Liftoff Lyrics 1.149.0 - install and quick try
+# Liftoff Lyrics 1.150.0 - install and quick try
 
 Lyrics are 3D signs fixed in the world around the player, in time with the song.
 
 ## Install (Windows)
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.149.0.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.150.0.zip` into a new folder.
 3. Close the game.
 4. Run `INSTALL.bat`, or copy the `BepInEx` folder from the zip into the game folder.
    The plugin files go in `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
