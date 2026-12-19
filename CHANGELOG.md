@@ -1,5 +1,13 @@
 # Liftoff Lyrics changelog
 
+## 1.156.0 - 2026-12-19
+- Glow strength now applies once in the font neon path, so a Glow strength of 0.5 gives 0.5x glow and 2.0 gives 2x glow. The default 1.0 look and the F6 styles are unchanged.
+- Glow no longer dims with distance. The distance rule now changes only the halo size, so far words keep full glow and near words keep the same glow as at mid range.
+- Emphasis words give a small neon flourish to the words a song leans on. Gold marks a held or repeated word; warm white marks a word after a pause or with `!` or `?`. A Strong word can use taller letters chosen before placement, and one smooth swell runs once per word. Letters never move after they are placed, HUD words keep their old look, and a line with no good spot still waits.
+- The companion app has two new options beside the style settings. `Emphasis colour` is on by default and uses gold `ffd23a`; turn it off for the old look. `Most recent word colour` is off by default and uses warm white `fff1d0` for the newest word until the next lands. Both are saved in config and a bad value keeps the safe default.
+- The online lyric lookup tries lrc.red first for word-timed lyrics, matches YouTube titles and song lengths better, and uses cache markers for misses.
+- Full offline suite prints `4639 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.0.md` in the zip and `INSTALL_1.155.0.md` kept in the repository as history.
+
 ## 1.155.0 - 2026-12-19
 - Neon glow strength now applies once in the font neon path. Before, the strength was baked into the letter glow mesh and multiplied again by the halo material, so a setting of 0.5 gave 0.25x glow and 2.0 gave about 4x; now each setting gives its stated amount. The default 1.0 look and the F6 styles are unchanged.
 - Glow no longer dims with distance. The distance rule now changes only the halo size. Before it also multiplied halo alpha, so far words (15 m and beyond) had 28% less glow and near words had 69% more than at 10 m.

@@ -541,7 +541,7 @@ namespace LiftoffLyrics.Tests
                           !setEmphasis.Contains("SetVertices") && !setEmphasis.Contains("SetTriangles") &&
                           !setEmphasis.Contains("new Mesh") &&
                           neon.Contains("Color.Lerp(core, new Color(1f, 1f, 1f, core.a), _emphasisWhite)") &&
-                          neon.Contains("NeonMaterials.ApplyColour(_coreMaterial, core)") &&
+                          neon.Contains("NeonMaterials.ApplyColour(_coreMaterial, baseCore)") &&
                           neon.Contains("public void SetColour(Color colour)"),
                 "emphasis mixes the gas colour toward white and swells on the existing neon materials; no mesh is rebuilt");
 
