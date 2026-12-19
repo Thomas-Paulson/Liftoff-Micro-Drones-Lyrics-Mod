@@ -85,6 +85,12 @@ namespace LiftoffLyrics
         /// </summary>
         public bool TricksNearFade = true;
 
+        /// <summary>
+        /// 1.143.5: shown near-fade alpha, eased by the smooth frame clock. It starts at 1
+        /// so a new or close backup word never snaps to a lower value on its first frame.
+        /// </summary>
+        public float TricksNearShown = 1f;
+
         /// <summary>1.93.0: true once the HUD line layout has fixed this docked word's place.</summary>
         public bool HudPlaced;
 
@@ -423,6 +429,7 @@ namespace LiftoffLyrics
             Curve = null;
             Fading = false;
             TricksNearFade = true;
+            TricksNearShown = 1f;
             Docked = false;
             WasSeen = false;
             HudSlot = 0;
