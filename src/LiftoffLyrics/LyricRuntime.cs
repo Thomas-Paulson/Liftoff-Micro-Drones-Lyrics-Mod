@@ -7221,7 +7221,15 @@ namespace LiftoffLyrics
                         return false;
                     }
 
+                    var beforeMode = _settings.TextMode.Value;
                     _settings.TextMode.Value = mode;
+                    if (!string.Equals(beforeMode, mode, StringComparison.OrdinalIgnoreCase))
+                    {
+                        // 1.149.0: a live mode change removes old words, so no Tricks word
+                        // or Tricks collision box survives into Normal or the other way round.
+                        ClearWordsForChange();
+                    }
+
                     Changed("Mode " + mode);
                     SafeLogInfo("Control: text mode " + mode + ".");
                     return true;
@@ -7785,7 +7793,14 @@ namespace LiftoffLyrics
             }
             else if (evt == ConductorEvent.Pause)
             {
-                // Pause holds the current words; finish any half-written base word first.
+                // Normal mode pause holds the current words; finish any half-written base word first.
+                // 1.149.0: Tricks words are fixed and solid, so a pause clears them and their
+                // collision boxes instead of leaving them stuck in the air or on a wall.
+                if (_settings != null && TextModes.IsTricks(_settings.TextMode.Value))
+                {
+                    ClearWordsForChange();
+                }
+
                 if (_painter != null)
                 {
                     _painter.FinishHalfPlaced();

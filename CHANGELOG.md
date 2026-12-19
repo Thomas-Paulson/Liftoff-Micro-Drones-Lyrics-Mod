@@ -1,5 +1,13 @@
 # Liftoff Lyrics changelog
 
+## 1.149.0 - 2026-12-19
+- Tricks words clear cleanly on pause, including their collision, so no fixed word is left stuck in the air or on a wall; Normal mode pause still holds its words.
+- Switching between Normal and Tricks mode while words are live removes the old words and turns their collision off.
+- Pressing F6 or changing style clears live Tricks words and their collision.
+- A new song clears the old prediction cache before the first new word, and a paused or stopped song places no due word.
+- Last Tricks words fade on the game clock when the song ends and can retire cleanly.
+- Full offline suite prints `4415 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.149.0.md` in place of `INSTALL_1.148.0.md`.
+
 ## 1.148.0 - 2026-12-19
 - Tricks words fade cleanly when close, from the side and from above; collision turns off when a word hides, so it no longer keeps blocking other words.
 - Word detail level switches at one clean moment, with no pop.
