@@ -236,6 +236,9 @@ namespace LiftoffLyrics.Core
                 }
             }
 
+            // 1.148.0: a word-timed line can share one tag across two or more words.
+            // Fill the untagged words between real tags before the cue spans are set.
+            CueTiming.EstimateMissingWordTimes(kept);
             CueTiming.FillSpans(kept);
             Lines.Clear();
             Lines.AddRange(kept);
