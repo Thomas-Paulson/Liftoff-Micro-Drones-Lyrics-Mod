@@ -138,7 +138,8 @@ namespace LiftoffLyrics.Core
             }
 
             var timed = track.Lines[line];
-            return timed != null && timed.WordTimes != null && timed.WordTimes.Length > 0;
+            return timed != null && timed.WordTimes != null && timed.WordTimes.Length > 0 &&
+                   !CueTiming.IsFlatWordTiming(timed);
         }
 
         /// <summary>Share of the line before this word, applied to the line's cue span.</summary>
@@ -436,9 +437,12 @@ namespace LiftoffLyrics.Core
                     total += Weight(line.Words[w]);
                 }
 
+                // A short gap must not stretch the cue span past the next line start,
+                // or a line-timed line's last group would be due after that line is gone.
+                var cap = gap > 0.0 ? gap * 0.92 : 0.3;
                 line.CueSpan = total <= 0.0
                     ? 0.0
-                    : Math.Max(0.3, Math.Min(gap * 0.92, total * pace + 0.3));
+                    : Math.Min(cap, Math.Max(0.3, total * pace + 0.3));
 
                 // 1.109.0: exact word times own the span when the line has them.
                 if (line.WordTimes != null)
@@ -484,7 +488,10 @@ namespace LiftoffLyrics.Core
 
             // 1.109.0: an exact per-word time wins. A word without one keeps the old
             // character-share timing, so songs without word timing work as before.
-            if (line.WordTimes != null && wordInLine >= 0 && wordInLine < line.WordTimes.Length)
+            // If every word carries the same time, that is line timing in word-timed
+            // form: spread the words over the line instead of lighting the whole line at once.
+            if (line.WordTimes != null && wordInLine >= 0 && wordInLine < line.WordTimes.Length &&
+                !IsFlatWordTiming(line))
             {
                 var exact = line.WordTimes[wordInLine];
                 if (IsExactTime(exact))
@@ -510,6 +517,31 @@ namespace LiftoffLyrics.Core
             var span = line.CueSpan > 0.0 ? line.CueSpan : line.Duration;
             var share = total <= 0.0 ? 0.0 : Math.Min(1.0, before / total);
             return line.Start + Math.Max(0.0, span) * share;
+        }
+
+        /// <summary>True when a multi-word line has exact times but all of them are equal.</summary>
+        public static bool IsFlatWordTiming(TimedLine line)
+        {
+            if (line == null || line.WordTimes == null || line.WordTimes.Length <= 1)
+            {
+                return false;
+            }
+
+            var first = line.WordTimes[0];
+            if (!IsExactTime(first))
+            {
+                return false;
+            }
+
+            for (var i = 1; i < line.WordTimes.Length; i++)
+            {
+                if (!IsExactTime(line.WordTimes[i]) || Math.Abs(line.WordTimes[i] - first) > 1e-9)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>

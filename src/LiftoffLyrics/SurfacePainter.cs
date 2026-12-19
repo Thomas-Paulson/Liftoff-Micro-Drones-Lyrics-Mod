@@ -2001,6 +2001,12 @@ namespace LiftoffLyrics
                     continue;
                 }
 
+                if (!WordReplacementRules.SameLineReplaceAllowed(track, TricksMode,
+                        currentToken.Line, patch.LineIndex))
+                {
+                    continue;
+                }
+
                 if (patch.ColliderId <= -1000)
                 {
                     continue;
