@@ -1,5 +1,11 @@
 # Liftoff Lyrics changelog
 
+## 1.153.0 - 2026-12-19
+- Upgrade path from 1.141.0: a custom `Word style (LED only)` key binding moves to the renamed `Word style` key, and an old max distance under 20 m stays as saved in the control app instead of being clamped to 200 m.
+- A config value of NaN or infinity is written back to its shipped default (including the neon tube thickness and glow strength rules), so a damaged config keeps loading safely; new settings still default to Normal mode (Tricks off) and ghost off.
+- New upgrade checks cover a 1.141.0 config and key binding, user files, state files, the control folder, app/plugin defaults and old installer leftovers.
+- Full offline suite prints `4463 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.153.0.md` in place of `INSTALL_1.152.0.md`.
+
 ## 1.152.0 - 2026-12-19
 - Safety review fixes: Normal mode keeps its own fallback in-face rule and 0.15 m air pullback, while only a Tricks close backup uses the exception and 0.005 m pullback.
 - A song with a saved look restores its saved style and colour when it starts again, and the surface offset guard accepts the real 2 cm whole-word Neon lift as well as the full standoff.

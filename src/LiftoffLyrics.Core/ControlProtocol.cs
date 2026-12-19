@@ -617,7 +617,7 @@ namespace LiftoffLyrics.Core
         public const int MaxVisibleWordsMin = 1;
         public const int MaxVisibleWordsMax = 24;
         public const double MaxDistanceDefault = 200.0;
-        public const double MaxDistanceMin = 20.0;
+        public const double MaxDistanceMin = 1.0;
         public const double MaxDistanceMax = 350.0;
         public const double FadeOutDefault = 1.20;
         public const double FadeOutMin = 0.05;

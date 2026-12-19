@@ -125,8 +125,8 @@ namespace LiftoffLyrics
             settings.ApplyQuality();
 
             // The new neon look settings: clamp numbers and fall back to Normal on a bad name.
-            settings.NeonTubeThickness.Value = Math.Max(0.012f, Math.Min(0.060f, settings.NeonTubeThickness.Value));
-            settings.NeonGlowStrength.Value = Math.Max(0.0f, Math.Min(2.0f, settings.NeonGlowStrength.Value));
+            settings.NeonTubeThickness.Value = Float(settings.NeonTubeThickness, ConfigRules.NeonTubeThickness, notes);
+            settings.NeonGlowStrength.Value = Float(settings.NeonGlowStrength, ConfigRules.NeonGlowStrength, notes);
             NeonLookQuality lookQuality;
             if (!NeonLookProfiles.TryParse(settings.NeonLookQualityName.Value, out lookQuality))
             {
@@ -322,8 +322,9 @@ namespace LiftoffLyrics
 
         private static float Float(ConfigEntry<float> entry, ConfigRule rule, List<string> notes)
         {
-            var value = ConfigRules.Fix(rule, entry.Value, notes);
-            if (Math.Abs(value - entry.Value) > 1e-6)
+            var raw = entry.Value;
+            var value = ConfigRules.Fix(rule, raw, notes);
+            if (!ConfigRules.SameNumber(raw, value))
             {
                 entry.Value = (float)value;
             }
@@ -333,8 +334,9 @@ namespace LiftoffLyrics
 
         private static double Double(ConfigEntry<double> entry, ConfigRule rule, List<string> notes)
         {
-            var value = ConfigRules.Fix(rule, entry.Value, notes);
-            if (Math.Abs(value - entry.Value) > 1e-9)
+            var raw = entry.Value;
+            var value = ConfigRules.Fix(rule, raw, notes);
+            if (!ConfigRules.SameNumber(raw, value))
             {
                 entry.Value = value;
             }
