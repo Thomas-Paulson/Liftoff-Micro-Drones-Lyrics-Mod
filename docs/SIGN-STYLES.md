@@ -13,6 +13,11 @@ All numbers below are offline numbers from the same `LiftoffLyrics.Core` code th
 game runs. The full table is written to `testout/sign-styles.txt` by the offline
 suite. Game look and frame rate in VR are not yet tested in game.
 
+Preview renders live in `docs/renders/` (wireframe and shaded, front and 45 degrees,
+`HELLO WORLD` and a longer line, same light for all styles). They are painted
+from the real geometry and texture code by `tools/SignRender` and
+`tools/render-sign-styles.py`.
+
 ## Why these four styles
 
 - `Rooftop` is Thomas's example: a big sign standing on a roof. It has the most
