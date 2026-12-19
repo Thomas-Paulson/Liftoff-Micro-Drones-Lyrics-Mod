@@ -1089,10 +1089,11 @@ namespace LiftoffLyrics
             // A piece behind the camera or off the screen is hidden, not retired: it comes
             // back when the camera turns to it. The reference does the same in `wsh_alpha`.
             UpdateVisibility(cam, now, songTime);
-            // 1.143.3: after visibility, so a hidden word drops its Tricks collision this frame.
-            UpdateCollision();
             FadeInvalidLines(cam, now);
             UpdateWordLod(cam);
+            // 1.143.4: after visibility, line fades and LOD mesh swaps, so collision matches
+            // what is really drawn this frame: on while drawn, off while hidden.
+            UpdateCollision();
 
             if (WorldStyles.IsSign(_style) && now >= _nextLight)
             {
@@ -4393,9 +4394,23 @@ namespace LiftoffLyrics
                 ColourFor(_colourSerial++, hit.Normal), timing, hit.ColliderId, phrase.FirstLine, now,
                 hit.CapHeight, phrase, (float)System.Math.Max(0.05, PageWidth(page)),
                 Mathf.Max(1, page.Rows.Count), hit.RowHeight, revealed, fullText.Length, lod);
-            // 1.143.3: only a word placed outside the near fade zone fades when approached.
-            // A close backup word skips that fade, so it is never invisible when it appears.
-            patch.TricksNearFade = hit.Distance >= TextModes.TricksNearFadeMinMetres;
+            // 1.143.4: use the same nearest-eye distance to the real piece that the near
+            // fade uses. A word placed inside the near zone skips that fade, so it is never
+            // invisible when it appears, even when its centre distance is 5 m or more.
+            var placementNear = hit.Distance;
+            if (_frameCamera != null)
+            {
+                var placementScale = Mathf.Max(0.0001f, patch.RootScale);
+                var placementHalfW = Mathf.Max(0.05f, patch.PhraseWidth) * 0.5f * placementScale;
+                var placementHalfH = Mathf.Max(0.05f, patch.RowHeight *
+                                                  Mathf.Max(1, patch.PhraseRows)) * 0.5f * placementScale;
+                placementNear = VrRules.NearestEyeDistance(ToCore(_frameCamera.transform.position),
+                    ToCore(_frameCamera.transform.right), ToCore(patch.TextCentre),
+                    ToCore(patch.Rotation * Vector3.right), ToCore(patch.Rotation * Vector3.up),
+                    placementHalfW, placementHalfH);
+            }
+
+            patch.TricksNearFade = TextModes.TricksNearFadeForPlacement(placementNear);
             patch.SongShowAt = wordShowAt;
             patch.FadeOutByGame = false;
             patch.PlacementSurfacePoint = hit.SurfacePoint;
@@ -4455,10 +4470,9 @@ namespace LiftoffLyrics
                 FillHudGaps(_frameCamera, songTime);
             }
 
-            if (TricksMode)
-            {
-                patch.SetCollision(true);
-            }
+            // 1.143.4: a new piece starts hidden at alpha 0, so its box starts off.
+            // UpdateCollision turns the box on in the same frame the word is really drawn.
+            patch.SetCollision(TricksMode && patch.ShowsCollision);
 
             return patch;
         }
@@ -5589,18 +5603,16 @@ namespace LiftoffLyrics
                     VrRules.PieceHalfThicknessMetres);
                 var comfort = VrRules.ComfortAlphaForEyes(head, camRight, centre, ToCore(pieceRight),
                     ToCore(pieceUp), halfW, halfH);
-                if (TricksMode && patch.TricksNearFade)
+                if (TricksMode)
                 {
-                    // 1.143.3: Tricks words placed outside the near zone fade away when the
-                    // drone gets close, so they never block the flight path and you can do
-                    // tricks through the empty spot. A close backup word keeps the comfort guard.
+                    // 1.143.4: Tricks words placed outside the near zone fade away when the
+                    // drone gets close from any direction, including from above or below, so
+                    // they never block the flight path and you can do tricks through the spot.
+                    // A close backup word arms once the drone has been outside the near zone.
                     var nearPiece = VrRules.NearestEyeDistance(head, camRight, centre,
                         ToCore(pieceRight), ToCore(pieceUp), halfW, halfH);
-                    var nearAlpha = TextModes.TricksNearAlpha(nearPiece);
-                    if (nearAlpha < comfort)
-                    {
-                        comfort = nearAlpha;
-                    }
+                    patch.TricksNearFade = TextModes.TricksNearFadeArmed(patch.TricksNearFade, nearPiece);
+                    comfort = TextModes.TricksComfortAlpha(nearPiece, comfort, patch.TricksNearFade);
                 }
 
                 patch.SetComfortAlpha((float)(nearClear ? comfort : 0.0));
