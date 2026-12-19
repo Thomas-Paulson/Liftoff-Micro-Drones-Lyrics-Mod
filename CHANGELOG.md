@@ -6,7 +6,18 @@
 - Every style keeps the same placement box, timing, emphasis words, most recent colour and wrap. Emphasis and colour tint the letter faces or tubes as makes sense for that style.
 - The style also works from the control protocol key `sign_style` and the config key `Sign style (Neon, Rooftop, Industrial, Marquee or Bracket)`.
 - Sign geometry uses three distance levels (Close, Mid, Far) with honest budgets, at most 7 mesh parts and 5 shared 128x128 textures per sign, so words stay fast in VR on a Quest 3.
-- Full offline suite prints `5094 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.0.md` in the zip and `INSTALL_1.156.3.md`, `INSTALL_1.156.2.md` kept in the repository as history. Also includes all the 1.156.3 bug fixes above the 1.156.2 base.
+- This sign style work is built on top of the 1.156.4 fixes below.
+- Full offline suite prints `5100 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.0.md` in the zip and `INSTALL_1.156.4.md` kept in the repository as history.
+
+## 1.156.4 - 2026-12-19
+- Cross-line old word replacement now allows a word exactly four places old, matching the single-line rule. A word three places old stays protected.
+- A floor hit whose edge falls away near a step keeps the floor kind instead of curved, so a level view still blocks it.
+- When the newest word starts fading or docking, it drops the most-recent colour at once.
+- With the manual clock, a media stop at the track end finishes the last line and ends the song instead of freezing paused. Song end and ResetForNewSong also clear the media-position flag.
+- Lines with the same timestamp keep the lyric file order, so bilingual pairs and equal-time lines stay in order.
+- Tap targets include the first lines cue when several lines share a timestamp.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `4670 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.4.md` in the zip and `INSTALL_1.156.3.md` kept in the repository as history.
 
 ## 1.156.3 - 2026-12-19
 - A bad optional colour value in `status.txt` now uses the safe default (on for emphasis, off for most recent colour) instead of turning emphasis off. An explicit on or off value still reads as before.

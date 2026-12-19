@@ -1,6 +1,13 @@
-﻿# Liftoff Lyrics 1.157.0 - install and quick try
+# Liftoff Lyrics 1.157.0 - install and quick try
 
 Lyrics are 3D signs fixed in the world around the player, in time with the song.
+
+## What changed in 1.157.0
+- Four new physical sign styles join the current Neon look: `Rooftop` is a steel scaffold sign with lattice bracing, legs, feet, rails, letter boards and bolts; `Industrial` is a set of deep channel letters with side walls, a trim lip, backplate, standoffs and a lit tube inside; `Marquee` is a vintage bulb sign with a metal can, painted rim and three rows of bulbs; `Bracket` is a thick glossy glass tube on a wall arm with clips, a transformer box and a cable. Each is real geometry with real depth, thickness, gaps and bevels, and each uses textures generated in code at startup (no downloads).
+- Pick the style in the companion app beside `Word style` with the new `Sign style (default Neon):` list, or set the config key `Sign style (Neon, Rooftop, Industrial, Marquee or Bracket)` in section `4 - Look`, or use the control key `sign_style`. `Neon` stays the default and the current look does not change until Thomas approves. A bad or missing value falls back to `Neon`, and `F6` keeps the old look.
+- Every style keeps the same placement box, timing, emphasis words, most recent colour and wrap. Emphasis and colour tint the letter faces or tubes as makes sense for that style.
+- These sign styles are built on top of the 1.156.4 fixes listed below. These new styles are checked offline only and were not viewed in the Unity game.
+- Full offline suite prints `5100 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.0.md` in the zip.
 
 ## Install (Windows)
 
@@ -52,12 +59,15 @@ Use these steps to make the release zip from a clean clone.
 - Music sources: YouTube (Chrome), YouTube Music, Spotify and Local file.
 
 ## What changed in 1.157.0
-- Four new physical sign styles join the current Neon look: `Rooftop` is a steel scaffold sign with lattice bracing, legs, feet, rails, letter boards and bolts; `Industrial` is a set of deep channel letters with side walls, a trim lip, backplate, standoffs and a lit tube inside; `Marquee` is a vintage bulb sign with a metal can, painted rim and three rows of bulbs; `Bracket` is a thick glossy glass tube on a wall arm with clips, a transformer box and a cable. Each is real geometry with real depth, thickness, gaps and bevels, and each uses textures generated in code at startup (no downloads).
-- Pick the style in the companion app beside `Word style` with the new `Sign style (default Neon):` list, or set the config key `Sign style (Neon, Rooftop, Industrial, Marquee or Bracket)`, or send `sign_style`. `Neon` stays the default and the current look does not change until Thomas approves. A bad or missing value falls back to `Neon`, and `F6` keeps the old look.
-- Every style keeps the same placement box, timing, emphasis words, most recent colour and wrap. Emphasis and colour tint the letter faces or tubes as makes sense for that style.
-- These sign styles are built on top of the 1.156.3 fixes listed below. These new styles are checked offline only and were not viewed in the Unity game.
+- Cross-line old word replacement now allows a word exactly four places old, matching the single-line rule. A word three places old stays protected.
+- A floor hit whose edge falls away near a step keeps the floor kind instead of curved, so a level view still blocks it.
+- When the newest word starts fading or docking, it drops the most-recent colour at once.
+- With the manual clock, a media stop at the track end finishes the last line and ends the song instead of freezing paused. Song end and ResetForNewSong also clear the media-position flag.
+- Lines with the same timestamp keep the lyric file order, so bilingual pairs and equal-time lines stay in order.
+- Tap targets include the first lines cue when several lines share a timestamp.
+- These fixes are checked offline only. They were not viewed in the Unity game.
 - `INSTALL_1.156.3.md`, `INSTALL_1.156.2.md`, `INSTALL_1.156.1.md`, `INSTALL_1.156.0.md`, `INSTALL_1.155.0.md`, `INSTALL_1.154.0.md`, `INSTALL_1.153.0.md` and `INSTALL_1.148.0.md` stay in the repository as history. See `CHANGELOG.md` for the full list.
-- Full offline suite prints `5094 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.0.md` in the zip.
+- Full offline suite prints `4670 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.0.md` in the zip.
 
 ## What changed in 1.156.3
 - A bad optional colour value in `status.txt` uses the safe default (on for emphasis, off for most recent colour) instead of turning emphasis off. Explicit on or off values still read as before.
@@ -1282,4 +1292,4 @@ active: each cue is one whole phrase on one surface row or one air panel. Local
 placement from 1.81.0 is still active: the scan is limited to 15 m and 60
 degrees and picks the free spot nearest the centre of the view when starting
 fresh. Old install files stay in the source tree for history; this file matches
-the 1.157.0 zip.
+the 1.156.3 zip.

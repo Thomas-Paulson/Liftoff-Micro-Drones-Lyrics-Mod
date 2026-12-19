@@ -4070,6 +4070,11 @@ namespace LiftoffLyrics
 
                 if (!live)
                 {
+                    if (_mostRecentPatch != null)
+                    {
+                        _mostRecentPatch.SetMostRecent(false, Color.white);
+                    }
+
                     _mostRecentPatch = null;
                     for (var i = _patches.Count - 1; i >= 0; i--)
                     {
