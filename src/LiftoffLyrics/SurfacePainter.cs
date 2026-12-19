@@ -1574,7 +1574,9 @@ namespace LiftoffLyrics
 
                             // 1.113.0: an old live word more than three words ago whose spot
                             // is a good placement for this next word may be replaced by it.
-                            if (painted == 0 && !TricksMode && TryReplaceOldWord(cam, queue, track, now,
+                            // 1.145.0: Tricks mode may replace an older air word too, so a
+                            // full screen still shows the due word at an older clear spot.
+                            if (painted == 0 && TryReplaceOldWord(cam, queue, track, now,
                                     songTime, phraseCount, phraseText, phrasePage, ref painted))
                             {
                                 // The next phrase is up at that spot; no normal placement this frame.
@@ -1973,10 +1975,15 @@ namespace LiftoffLyrics
                 var oldLineWords = patch.LineIndex >= 0 && patch.LineIndex < track.Count
                     ? track.Lines[patch.LineIndex].Words.Length
                     : 0;
+                // 1.145.0: Tricks words live for 10 s and can be several lines old, so count
+                // words through the whole track there. Normal mode keeps its cross-line rule.
+                var oldEnough = TricksMode
+                    ? WordReplacementRules.IsOldEnoughInTrack(track, currentToken.Line,
+                        currentToken.WordInLine, patch.LineIndex, patch.LineWordStart, patch.WordsHeld)
+                    : WordReplacementRules.IsOldEnoughAcrossLines(currentToken.Line, currentToken.WordInLine,
+                        patch.LineIndex, patch.LineWordStart, patch.WordsHeld, oldLineWords);
                 if (!patch.Active || patch.Phrase == null || patch.Fading || patch.FadingGhost ||
-                    patch.Docked || patch.HudPlaced || patch.Hud.Docked ||
-                    !WordReplacementRules.IsOldEnoughAcrossLines(currentToken.Line, currentToken.WordInLine,
-                        patch.LineIndex, patch.LineWordStart, patch.WordsHeld, oldLineWords))
+                    patch.Docked || patch.HudPlaced || patch.Hud.Docked || !oldEnough)
                 {
                     continue;
                 }
@@ -2073,6 +2080,13 @@ namespace LiftoffLyrics
                 var newBox = BoxFor(cam, patch.Position, patch.Rotation,
                     Mathf.Max(0.05f, (float)endX) * 0.5f * scale,
                     Mathf.Max(0.05f, patch.RowHeight) * newRows * 0.5f * scale);
+                // 1.145.0: an off-screen or behind old spot is not a good placement; skip it
+                // so another on-screen old word can still take the due word.
+                if (newBox.IsEmpty || !ScreenBox.Fits(newBox, 0.02))
+                {
+                    continue;
+                }
+
                 var conflicts = false;
                 for (var b = 0; b < _boxes.Count && b < _patches.Count; b++)
                 {

@@ -10,6 +10,7 @@ namespace LiftoffLyrics.Tests
     /// word placed inside the near zone skips the near fade, the near fade works from above
     /// and below, collision follows the drawn word, and the near fade is eased per frame.
     /// 1.144.0 adds close backup wall clearance, real-view floor gating and no Tricks HUD dock.
+    /// 1.145.0 adds Tricks replacement across earlier lines with the 3-word rule and good spot.
     /// </summary>
     internal static class TricksCheck
     {
@@ -307,6 +308,31 @@ namespace LiftoffLyrics.Tests
                           dockBlock.Contains("never dock a word or move a docked word") &&
                           gapBlock.Contains("|| TricksMode"),
                 "Tricks placement filters floor hits with the real camera view and never docks or moves a word in the HUD");
+
+            // 1.145.0: Tricks words stay up for 10 s, so replacement must reach an older
+            // word from any earlier line, protect the last 3 words, and never be skipped
+            // just because the mode is Tricks.
+            var replacementTrack = LyricFormat.Parse(
+                "[00:00.00]one two three four\n[00:02.00]five six seven eight\n[00:04.00]nine ten\n",
+                "tricks-replacement.lrc", 3.4).Finish();
+            Program.Check(!WordReplacementRules.IsOldEnoughInTrack(replacementTrack, 0, 3, 0, 0, 1) &&
+                          WordReplacementRules.IsOldEnoughInTrack(replacementTrack, 1, 0, 0, 0, 1) &&
+                          !WordReplacementRules.IsOldEnoughInTrack(replacementTrack, 0, 2, 0, 2, 1) &&
+                          WordReplacementRules.IsOldEnoughInTrack(replacementTrack, 2, 0, 0, 3, 1) &&
+                          !WordReplacementRules.IsOldEnoughInTrack(replacementTrack, 0, 0, 1, 0, 1),
+                "Tricks replacement protects the last 3 words and allows an older word from any earlier line");
+            var replaceStart = painter.IndexOf("private bool TryReplaceOldWord(", StringComparison.Ordinal);
+            var replaceEnd = painter.IndexOf("private bool TryPlaceWholeWord(", replaceStart, StringComparison.Ordinal);
+            var replaceBlock = replaceStart >= 0 && replaceEnd > replaceStart
+                ? painter.Substring(replaceStart, replaceEnd - replaceStart)
+                : string.Empty;
+            Program.Check(painter.Contains("if (painted == 0 && TryReplaceOldWord(cam, queue, track, now,") &&
+                          !painter.Contains("if (painted == 0 && !TricksMode && TryReplaceOldWord") &&
+                          replaceBlock.Contains("TricksMode") &&
+                          replaceBlock.Contains("IsOldEnoughInTrack(track, currentToken.Line") &&
+                          replaceBlock.Contains("IsOldEnoughAcrossLines(currentToken.Line, currentToken.WordInLine") &&
+                          replaceBlock.Contains("if (newBox.IsEmpty || !ScreenBox.Fits(newBox, 0.02))"),
+                "Tricks mode can replace an older air or wall word only after the 3-word rule and the good-spot check");
         }
 
         private static string Norm(string text)
