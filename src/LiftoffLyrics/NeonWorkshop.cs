@@ -1712,7 +1712,15 @@ namespace LiftoffLyrics
                 }
             }
 
+            // 1.157.1: the bright layer calls pass an end index (like BuildRange does), so
+            // the count must be measured from visibleStart. Before this, the highlight lit
+            // the wrong letters in every word after the first of a sign-object style.
             var count = visibleChars == int.MaxValue ? text.Length : visibleChars;
+            if (litOnly)
+            {
+                count = Math.Max(0, Math.Min(text.Length - visibleStart, visibleChars - visibleStart));
+            }
+
             SignBuildResult built;
             try
             {
@@ -1792,6 +1800,51 @@ namespace LiftoffLyrics
             }
 
             _fontMeshes.Clear();
+        }
+
+        /// <summary>
+        /// 1.157.1: called when the sign style changes mid song. Every live sign stops
+        /// drawing, cached word meshes of the other styles are destroyed, and the glyph
+        /// caches are cleared, so no old-style mesh or glyph stays in memory. The shared
+        /// sign textures stay in the bank: every style reuses them, and Show resets the
+        /// texture slot of each material on the next word.
+        /// </summary>
+        public void OnSignStyleChanged()
+        {
+            var current = _settings != null ? _settings.SignStyleNow : SignStyle.Neon;
+            HideAllSigns();
+            List<string> drop = null;
+            foreach (var entry in _fontMeshes)
+            {
+                if (entry.Value != null && entry.Value.SignStyle == current)
+                {
+                    continue;
+                }
+
+                if (drop == null)
+                {
+                    drop = new List<string>();
+                }
+
+                drop.Add(entry.Key);
+                NeonMeshCache.DisposeMesh(entry.Value);
+            }
+
+            if (drop != null)
+            {
+                for (var i = 0; i < drop.Count; i++)
+                {
+                    _fontMeshes.Remove(drop[i]);
+                }
+            }
+
+            _meshes.ReleaseAll();
+            _meshes.Glyphs.Clear();
+            SignGeometry.ClearCache();
+            FontWordBuilder.ClearCache();
+            _fontNeeded.Clear();
+            _reported.Clear();
+            _prefetch.Clear();
         }
 
         private NeonSignMesh BrightAt(string text, int words, int chars, double capHeight, bool hang,

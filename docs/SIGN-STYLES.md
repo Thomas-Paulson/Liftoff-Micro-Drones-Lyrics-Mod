@@ -1,4 +1,4 @@
-# Sign styles (1.157.0)
+# Sign styles (1.157.1)
 
 This note describes the four 3D sign styles added beside the current `Neon` look.
 It is a design note for the repository and is not part of the release zip.

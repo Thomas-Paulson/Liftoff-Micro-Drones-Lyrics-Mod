@@ -1,5 +1,13 @@
 # Liftoff Lyrics changelog
 
+## 1.157.1 - 2026-12-19
+- A live switch of the sign style now leaves no old sign, mesh or glyph behind. Every live sign stops drawing, the cached word meshes of every other style are destroyed, and the sign glyph caches are cleared. The shared textures stay in the one bank, and each sign resets its texture slots when it shows the next word.
+- The current-word highlight now lights the right letters in every word of a sign-object style. Before this fix, the bright layer took the end index of the word range as a count, so every word after the first lit the wrong letters.
+- A sign style edit in the config file or the config manager now applies live mid song, like the companion app list and the control key `sign_style`. The F6 word style key and the old look are unchanged.
+- Placement, wrap, per-letter fit, gates, emphasis words and most recent colour still use the same code for every style, and the offline checks now prove it.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `5133 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.1.md` in the zip and `INSTALL_1.157.0.md` kept in the repository as history.
+
 ## 1.157.0 - 2026-12-19
 - Four new physical sign styles join the current Neon look: `Rooftop` is a steel scaffold sign with lattice bracing, legs, feet, rails, letter boards and bolts; `Industrial` is a set of deep channel letters with side walls, a trim lip, backplate, standoffs and a lit tube inside; `Marquee` is a vintage bulb sign with a metal can, painted rim and three rows of bulbs; `Bracket` is a thick glossy glass tube on a wall arm with clips, a transformer box and a cable. Each is real geometry with real depth, thickness, gaps and bevels, and each uses textures generated in code at startup (no downloads).
 - Pick the style in the companion app beside `Word style` with the new `Sign style (default Neon):` list. `Neon` stays the default and the current look does not change until Thomas approves. A bad or missing value falls back to `Neon`, and `F6` keeps the old look.
