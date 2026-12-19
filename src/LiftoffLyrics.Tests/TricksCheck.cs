@@ -248,7 +248,8 @@ namespace LiftoffLyrics.Tests
                 new Vec3(0.0, 1.0, 0.0), 5.0, 5.0, "close wall", "wall");
             var covered = FallbackPlacement.NearPlayer(view, "never a frown", measure, 0.35,
                 1.15, 0, "close wall", new List<ScreenBox>(), new List<PlacedWordShape>(),
-                closeWall, default(ScreenBox), new[] { 0.8 }, double.MaxValue);
+                closeWall, default(ScreenBox), new[] { 0.8 }, double.MaxValue, 0.0,
+                FallbackPlacement.CloseAirPullback);
             Program.Check(!covered.WordValid,
                 "Tricks air fallback does not place its 0.8 m close backup behind a wall at 0.75 m");
 
@@ -267,9 +268,9 @@ namespace LiftoffLyrics.Tests
 
             var fallbackSource = Norm(Read("src", "LiftoffLyrics.Core", "FallbackPlacement.cs"));
             var rulesSource = Norm(Read("src", "LiftoffLyrics.Core", "LineSpotRules.cs"));
-            Program.Check(fallbackSource.Contains("AirClearPullback = 0.005") &&
-                          fallbackSource.Contains("slots, AirClearPullback) >= 0.9999") &&
-                          painter.Contains("data.Up, data.Width, data.Height, true);") &&
+            Program.Check(fallbackSource.Contains("CloseAirPullback = 0.005") &&
+                          fallbackSource.Contains("slots, pullback) >= 0.9999") &&
+                          painter.Contains("data.Up, data.Width, data.Height, farAir);") &&
                           painter.Contains("// This slot was rejected by the camera check; rotate to the next slot.") &&
                           rulesSource.Contains("bool allowInFace = false") &&
                           rulesSource.Contains("!allowInFace && SurfaceGuard.InFace"),

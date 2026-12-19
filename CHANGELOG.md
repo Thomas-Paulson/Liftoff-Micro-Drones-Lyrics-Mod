@@ -1,5 +1,10 @@
 # Liftoff Lyrics changelog
 
+## 1.152.0 - 2026-12-19
+- Safety review fixes: Normal mode keeps its own fallback in-face rule and 0.15 m air pullback, while only a Tricks close backup uses the exception and 0.005 m pullback.
+- A song with a saved look restores its saved style and colour when it starts again, and the surface offset guard accepts the real 2 cm whole-word Neon lift as well as the full standoff.
+- Full offline suite prints `4426 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.152.0.md` in place of `INSTALL_1.151.0.md`. The review is in `docs/branch-review-1.151.md`.
+
 ## 1.151.0 - 2026-12-19
 - Tricks words never share space: replacing an older word retires it in the same frame instead of cross-fading on top of the new word, and floor, wall and air word rectangles keep the 0.5 m word gap.
 - Every new Tricks word is checked over its full rectangle to stay in front, clear of the near plane for both eyes, and outside the 0.50 m comfort distance, while close backups keep their in-face exception.

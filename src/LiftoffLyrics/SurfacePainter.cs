@@ -2889,14 +2889,16 @@ namespace LiftoffLyrics
                     _wordShapes, _scanner.WorldFor(cam), default(ScreenBox),
                     farAir ? FallbackPlacement.TricksDistances : null,
                     farAir ? double.MaxValue : PhrasePagePlacement.ReadableBandMetres,
-                    farAir ? FallbackPlacement.TricksMaxElevationDegrees : 0.0);
+                    farAir ? FallbackPlacement.TricksMaxElevationDegrees : 0.0,
+                    farAir ? FallbackPlacement.CloseAirPullback : FallbackPlacement.DefaultAirPullback);
                 var fallbackReason = string.Empty;
                 if (data.WordValid && !string.IsNullOrEmpty(data.Kind))
                 {
-                    // The air panel is a last resort: skip the in-face rule so the close backup
-                    // slots can still show a due word, but keep behind and off-view checks.
+                    // 1.152.0: only a Tricks far-air fallback may skip the in-face rule so the
+                    // close backup slots can still show a due word. Normal keeps the in-face
+                    // rule, and both modes keep behind and off-view checks.
                     fallbackReason = LineSpotRules.CheckCamera(view, data.SurfacePoint, data.Right,
-                        data.Up, data.Width, data.Height, true);
+                        data.Up, data.Width, data.Height, farAir);
                 }
                 else
                 {
