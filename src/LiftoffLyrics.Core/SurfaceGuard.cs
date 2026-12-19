@@ -65,6 +65,64 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
+        /// Why a new piece is too close to the player for either eye, or empty when it is
+        /// clear. It uses the same near-plane test and comfort distance as visibility, on
+        /// the full word rectangle, so no corner clips the near plane or sits inside the head.
+        /// </summary>
+        public static string PlayerClearanceError(Vec3 head, Vec3 forward, Vec3 camRight,
+            double nearPlaneMetres, Vec3 centre, Vec3 normal, Vec3 right, Vec3 up,
+            double width, double height)
+        {
+            if (width <= 0.001 || height <= 0.001)
+            {
+                return "no size";
+            }
+
+            var r = Vec3.Normalize(right);
+            var u = Vec3.Normalize(up);
+            var n = Vec3.Normalize(normal);
+            if (n.SqrLength < 0.5)
+            {
+                return "no facing";
+            }
+
+            var halfW = width * 0.5;
+            var halfH = height * 0.5;
+            var away = n * -1.0;
+            if (!VrRules.BothEyesClearNearPlane(head, forward, camRight, nearPlaneMetres, centre,
+                    r, u, away, halfW, halfH, VrRules.PieceHalfThicknessMetres))
+            {
+                return "near plane";
+            }
+
+            if (VrRules.NearestEyeDistance(head, camRight, centre, r, u, halfW, halfH) <
+                VrRules.ComfortFullMetres - 1e-6)
+            {
+                return "too close";
+            }
+
+            return string.Empty;
+        }
+
+        /// <summary>
+        /// True when a surface word sits at the existing wall/floor standoff in front of its
+        /// surface, so its letters are not inside the ground or the wall.
+        /// </summary>
+        public static bool SurfaceOffsetClear(Vec3 point, Vec3 surfacePoint, Vec3 normal,
+            WorldStyle style, double capHeight)
+        {
+            var n = Vec3.Normalize(normal);
+            if (n.SqrLength < 0.5)
+            {
+                return false;
+            }
+
+            var lift = Vec3.Dot(point - surfacePoint, n);
+            var expected = WallFit.Standoff(style, capHeight);
+            return lift >= expected - 0.003 && lift <= expected + 0.003;
+        }
+
+        /// <summary>
         /// Reading order: the next word of a line is never left of or above the start of
         /// the previous row. The start of the previous row is <paramref name="previousRowStartX"/>.
         /// </summary>
