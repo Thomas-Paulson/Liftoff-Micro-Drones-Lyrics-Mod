@@ -332,6 +332,13 @@ namespace LiftoffLyrics.Tests
         private static void CheckFreshInstall()
         {
             var zipPath = Path.Combine("dist", "LiftoffLyrics-1.141.0.zip");
+            if (!File.Exists(zipPath))
+            {
+                Program.Skip("fresh-install dry run: dist/LiftoffLyrics-1.141.0.zip is not present in " +
+                             "this workspace; skipped");
+                return;
+            }
+
             var manifest = Read("RELEASE-FILES.txt");
             var entries = new List<string>();
             var lines = manifest.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);

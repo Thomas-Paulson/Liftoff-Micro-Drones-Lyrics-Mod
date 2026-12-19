@@ -187,6 +187,7 @@ namespace LiftoffLyrics.Core
         public int MultiFadeFrames;
         public double LongestQueueWaitSeconds;
         public double WorstFrameMs;
+        public double P999FrameMs;
 
         public int DroppedStale
         {
@@ -230,6 +231,7 @@ namespace LiftoffLyrics.Core
             public int MultiFadeFrames;
             public double LongestQueueWaitSeconds;
             public double WorstFrameMs;
+            public double P999FrameMs;
         }
 
         private sealed class ActiveLine
@@ -254,7 +256,8 @@ namespace LiftoffLyrics.Core
                 OverlapFrames = pass.OverlapFrames,
                 MultiFadeFrames = pass.MultiFadeFrames,
                 LongestQueueWaitSeconds = pass.LongestQueueWaitSeconds,
-                WorstFrameMs = pass.WorstFrameMs
+                WorstFrameMs = pass.WorstFrameMs,
+                P999FrameMs = pass.P999FrameMs
             };
         }
 
@@ -273,6 +276,7 @@ namespace LiftoffLyrics.Core
             var multiFade = 0;
             var longest = 0.0;
             var worst = 0.0;
+            var samples = measure ? new List<double>(frames) : null;
             var result = new SoakPass { Frames = frames, Lines = LineCount };
 
             for (var frame = 0; frame < frames; frame++)
@@ -372,6 +376,8 @@ namespace LiftoffLyrics.Core
                     {
                         worst = elapsed;
                     }
+
+                    samples.Add(elapsed);
                 }
             }
 
@@ -382,6 +388,23 @@ namespace LiftoffLyrics.Core
             result.MultiFadeFrames = multiFade;
             result.LongestQueueWaitSeconds = longest;
             result.WorstFrameMs = worst;
+            if (samples != null && samples.Count > 0)
+            {
+                samples.Sort();
+                var index = (int)Math.Ceiling(samples.Count * 0.999) - 1;
+                if (index < 0)
+                {
+                    index = 0;
+                }
+
+                if (index >= samples.Count)
+                {
+                    index = samples.Count - 1;
+                }
+
+                result.P999FrameMs = samples[index];
+            }
+
             return result;
         }
 
