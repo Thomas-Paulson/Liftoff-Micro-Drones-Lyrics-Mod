@@ -271,7 +271,7 @@ namespace LiftoffLyrics
             }
 
             _collider.enabled = on;
-            _root.layer = on ? 2 : 0;
+            _root.layer = on ? TextModes.CollisionLayer : 0;
             if (!on)
             {
                 return;

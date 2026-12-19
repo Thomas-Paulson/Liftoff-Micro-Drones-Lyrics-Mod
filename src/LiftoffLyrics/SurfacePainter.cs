@@ -1868,7 +1868,7 @@ namespace LiftoffLyrics
             }
 
             // 1.143.0: Tricks collision boxes sit on layer 2; rays must not see the text itself.
-            mask &= ~(1 << 2);
+            mask &= ~(1 << TextModes.CollisionLayer);
 
             var gap = capHeight * (float)LetterRow.ClearGapShare;
             for (var i = 0; i < layout.Count; i++)
@@ -2542,7 +2542,7 @@ namespace LiftoffLyrics
             }
 
             // 1.143.0: Tricks collision boxes sit on layer 2; rays must not see the text itself.
-            mask &= ~(1 << 2);
+            mask &= ~(1 << TextModes.CollisionLayer);
 
             var gap = capHeight * (float)LetterRow.ClearGapShare;
             var origin = surfaceCentre + hit.Normal * (float)PiecePlacement.LiftMetres;
@@ -3188,7 +3188,7 @@ namespace LiftoffLyrics
             }
 
             // 1.143.0: Tricks collision boxes sit on layer 2; rays must not see the text itself.
-            mask &= ~(1 << 2);
+            mask &= ~(1 << TextModes.CollisionLayer);
 
             var gap = capHeight * (float)LetterRow.ClearGapShare;
             var origin = surfaceCentre + hit.Normal * (float)PiecePlacement.LiftMetres;
@@ -3849,39 +3849,11 @@ namespace LiftoffLyrics
             }
         }
 
-        /// <summary>Drop cues that are already too old to be read in time.</summary>
+        /// <summary>Keep every due cue: old late-cue dropping is gone on purpose.</summary>
         private void DropLateCues(WordQueue queue, LyricTrack track, double songTime)
         {
-            if (queue == null || track == null || queue.Remaining <= 0)
-            {
-                return;
-            }
-
-            // 1.153.0: old cue dropping is gone on purpose and the report count is never
-            // negative. Do not rebuild a cue sheet every frame for a path that cannot drop.
-            if (_wordStats.Dropped >= 0)
-            {
-                return;
-            }
-
-            var sheet = CueSheet.Build(queue.Window, queue.Cursor, queue.Remaining, track, ActiveCues);
-            var drop = 0;
-            for (var i = 0; i < sheet.Count; i++)
-            {
-                if (sheet.Times[i] + PieceRules.LateCueSeconds >= songTime)
-                {
-                    break;
-                }
-
-                drop = sheet.Bounds[i];
-            }
-
-            // Old cue dropping is gone on purpose: every due word must go up. Keeping
-            // the field reference documents the report count that is now always zero.
-            if (drop > 0 && _wordStats.Dropped < 0)
-            {
-                NoteEvent("Skipped word(s) with no good spot: " + drop);
-            }
+            // 1.153.0: old cue dropping is gone on purpose. Every due word must go up,
+            // and _wordStats.Dropped stays at zero, so no cue sheet is built here.
         }
 
         /// <summary>
@@ -5234,7 +5206,7 @@ namespace LiftoffLyrics
             }
 
             // 1.143.0: Tricks collision boxes sit on layer 2; rays must not see the text itself.
-            mask &= ~(1 << 2);
+            mask &= ~(1 << TextModes.CollisionLayer);
 
             _hudOcclusionWorld.Mask = mask;
             var scale = Mathf.Max(0.0001f, patch.RootScale);

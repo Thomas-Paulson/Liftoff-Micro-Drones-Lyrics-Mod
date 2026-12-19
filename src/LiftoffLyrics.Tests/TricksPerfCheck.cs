@@ -89,7 +89,7 @@ namespace LiftoffLyrics.Tests
             var search = Norm(Read("src", "LiftoffLyrics.Core", "SurfaceSearch.cs"));
             var placement = Norm(Read("src", "LiftoffLyrics.Core", "WordPlacement.cs"));
             var patch = Norm(Read("src", "LiftoffLyrics", "PaintPatch.cs"));
-            Program.Check(painter.Contains("if (_wordStats.Dropped >= 0)") &&
+            Program.Check(painter.Contains("old cue dropping is gone on purpose") &&
                           painter.Contains("_trackBoxes") &&
                           painter.Contains("project each piece once per frame instead of once per pair") &&
                           painter.Contains("one nearest-eye distance serves both the comfort and near fade") &&

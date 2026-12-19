@@ -2,7 +2,7 @@
 
 Read-only review of the 1.141.0 tree (commit `182d264`, round 29). No code or existing doc was changed. No build or test was run. `T:` and `D:` were not touched. Earlier reports (`docs/bug-hunt-11.md` to `docs/bug-hunt-16.md`) were read first so this report does not repeat fixed findings.
 
-Location note: the worktree at `182d264` (`/workspace/chats/f2b6c3ba3b26374b546f86e6`) belongs to another chat and is read-only from here. This report was written in this chat's own worktree (`docs/bug-hunt-17.md` on branch `freebuff/dada187a89ea9d753fc49efd`), whose tree is identical to `182d264` (`git diff 182d264 HEAD` is empty).
+This report was written against commit `182d264`. No Windows or game run was made.
 
 Count: **0 High, 0 Medium** (0 findings).
 

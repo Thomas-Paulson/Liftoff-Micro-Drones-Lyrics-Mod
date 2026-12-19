@@ -9,6 +9,9 @@ namespace LiftoffLyrics.Core
     /// </summary>
     public static class TextModes
     {
+        /// <summary>Unity layer 2 (Ignore Raycast): holds the Tricks collision boxes.</summary>
+        public const int CollisionLayer = 2;
+
         public const string Normal = "Normal";
         public const string Tricks = "Tricks";
         public const double TricksHoldSeconds = 10.0;
