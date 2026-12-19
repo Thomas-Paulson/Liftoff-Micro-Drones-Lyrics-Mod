@@ -223,7 +223,11 @@ namespace LiftoffLyrics.Tests
                     WordLodLevel.Mid, false).Triangles;
             }
 
-            Program.Check(twelve <= 80000, "twelve Mid signs (three of each style, 'HELLO WORLD') use " + twelve +
+            // 1.159.0: the Painted style also goes into the twelve-sign total (three signs of it).
+            twelve += 3 * SignGeometry.Build(font, "HELLO WORLD", 0, 11, SignStyle.Painted, cap, spacing,
+                WordLodLevel.Mid, false).Triangles;
+
+            Program.Check(twelve <= 80000, "fifteen Mid signs (three of each physical style, 'HELLO WORLD') use " + twelve +
                                            " triangles, under the 80 000 target");
         }
 

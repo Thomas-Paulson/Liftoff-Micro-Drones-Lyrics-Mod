@@ -683,7 +683,7 @@ namespace LiftoffLyrics.Core
             return TryChoice(raw, ModeNames, out name);
         }
 
-        /// <summary>Strict sign style parse: true only for Neon, Rooftop, Industrial, Marquee or Bracket.</summary>
+        /// <summary>Strict sign style parse: true only for Neon, Rooftop, Industrial, Marquee, Bracket or Painted.</summary>
         public static bool TryParseSignStyle(string raw, out string name)
         {
             name = SignStyleDefault;
@@ -850,7 +850,7 @@ namespace LiftoffLyrics.Core
                 string signStyleName;
                 if (!TryParseSignStyle(raw, out signStyleName))
                 {
-                    problem = "sign_style is not Neon, Rooftop, Industrial, Marquee or Bracket";
+                    problem = "sign_style is not Neon, Rooftop, Industrial, Marquee, Bracket or Painted";
                     return false;
                 }
 

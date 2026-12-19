@@ -8,8 +8,8 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.158.0 offline checks for the physical sign object styles: Rooftop, Industrial,
-    /// Marquee and Bracket. Covers geometry built per style and level, bounds inside the
+    /// 1.159.0 offline checks for the physical sign object styles: Rooftop, Industrial,
+    /// Marquee, Bracket and Painted. Covers geometry built per style and level, bounds inside the
     /// placement box, letter cells that never overlap, no degenerate triangles, normals and
     /// winding that face the right way, generated textures, config and control fallback, the
     /// unchanged default style and F6 look, and the real performance numbers.
@@ -18,7 +18,8 @@ namespace LiftoffLyrics.Tests
     {
         private static readonly SignStyle[] Styles =
         {
-            SignStyle.Rooftop, SignStyle.Industrial, SignStyle.Marquee, SignStyle.Bracket
+            SignStyle.Rooftop, SignStyle.Industrial, SignStyle.Marquee, SignStyle.Bracket,
+            SignStyle.Painted
         };
 
         private static readonly WordLodLevel[] Levels =
@@ -51,20 +52,23 @@ namespace LiftoffLyrics.Tests
 
         private static void CheckNames()
         {
-            Program.Check(SignStyles.Count == 5 && SignStyles.Names.Length == 5 &&
-                          SignStyles.DefaultName == "Neon" && (int)SignStyle.Neon == 0,
-                "five sign styles, Neon is the default and is value 0");
+            Program.Check(SignStyles.Count == 6 && SignStyles.Names.Length == 6 &&
+                          SignStyles.DefaultName == "Neon" && (int)SignStyle.Neon == 0 &&
+                          (int)SignStyle.Painted == 5,
+                "six sign styles, Neon is the default and is value 0, Painted is value 5");
             Program.Check(SignStyles.Names[0] == "Neon" && SignStyles.Names[1] == "Rooftop" &&
                           SignStyles.Names[2] == "Industrial" && SignStyles.Names[3] == "Marquee" &&
-                          SignStyles.Names[4] == "Bracket" &&
-                          SignStyles.AllNames == "Neon, Rooftop, Industrial, Marquee or Bracket",
-                "style names are Neon, Rooftop, Industrial, Marquee and Bracket");
+                          SignStyles.Names[4] == "Bracket" && SignStyles.Names[5] == "Painted" &&
+                          SignStyles.AllNames == "Neon, Rooftop, Industrial, Marquee, Bracket or Painted",
+                "style names are Neon, Rooftop, Industrial, Marquee, Bracket and Painted");
 
             SignStyle parsed;
             Program.Check(SignStyles.TryParse("Rooftop", out parsed) && parsed == SignStyle.Rooftop &&
                           SignStyles.TryParse("  industrial ", out parsed) && parsed == SignStyle.Industrial &&
                           SignStyles.TryParse("MARQUEE", out parsed) && parsed == SignStyle.Marquee &&
                           SignStyles.TryParse("bracket", out parsed) && parsed == SignStyle.Bracket &&
+                          SignStyles.TryParse("painted", out parsed) && parsed == SignStyle.Painted &&
+                          SignStyles.TryParse("PAINTED", out parsed) && parsed == SignStyle.Painted &&
                           SignStyles.TryParse("Neon", out parsed) && parsed == SignStyle.Neon,
                 "a known name parses, ignoring case and spaces");
             Program.Check(!SignStyles.TryParse("", out parsed) && parsed == SignStyle.Neon &&
@@ -82,8 +86,9 @@ namespace LiftoffLyrics.Tests
                           SignStyles.IsSignObject(SignStyle.Rooftop) &&
                           SignStyles.IsSignObject(SignStyle.Industrial) &&
                           SignStyles.IsSignObject(SignStyle.Marquee) &&
-                          SignStyles.IsSignObject(SignStyle.Bracket),
-                "Neon is not a sign object; the four new styles are");
+                          SignStyles.IsSignObject(SignStyle.Bracket) &&
+                          SignStyles.IsSignObject(SignStyle.Painted),
+                "Neon is not a sign object; the five physical styles are");
 
             var described = true;
             for (var i = 0; i < SignStyles.Names.Length; i++)
@@ -103,9 +108,10 @@ namespace LiftoffLyrics.Tests
         private static void CheckTextures()
         {
             var all = SignTextures.All;
-            Program.Check(all.Length == 5 && all[0].Name == "steel" && all[1].Name == "paint" &&
-                          all[2].Name == "rust" && all[3].Name == "acrylic" && all[4].Name == "face",
-                "five generated textures: steel, paint, rust, acrylic and face");
+            Program.Check(all.Length == 6 && all[0].Name == "steel" && all[1].Name == "paint" &&
+                          all[2].Name == "rust" && all[3].Name == "acrylic" && all[4].Name == "face" &&
+                          all[5].Name == "wornblue",
+                "six generated textures: steel, paint, rust, acrylic, face and worn blue paint");
             var ok = true;
             var line = new StringBuilder();
             for (var i = 0; i < all.Length; i++)
@@ -154,6 +160,8 @@ namespace LiftoffLyrics.Tests
                           ReferenceEquals(SignTextures.ForName("RUST"), SignTextures.Rust) &&
                           ReferenceEquals(SignTextures.ForName("acrylic"), SignTextures.Acrylic) &&
                           ReferenceEquals(SignTextures.ForName("face"), SignTextures.Face) &&
+                          ReferenceEquals(SignTextures.ForName("WornBlue"), SignTextures.WornBlue) &&
+                          ReferenceEquals(SignTextures.ForName("worn blue"), SignTextures.WornBlue) &&
                           ReferenceEquals(SignTextures.ForName("unknown"), SignTextures.Steel),
                 "texture lookup by name is case-insensitive and falls back to steel");
             Program.Check(SignTextures.DefaultSize == 128 && Math.Abs(SignTextures.TileMetres - 0.25) < 1e-9,
@@ -181,12 +189,14 @@ namespace LiftoffLyrics.Tests
                           WorldStyles.TryParse("Metal", out oldStyle) && oldStyle == WorldStyle.Metal,
                 "F6 still parses LED, Off and Metal");
             Program.Check(ControlSettings.SignStyleDefault == "Neon" && ControlSettings.SignStyleKey == "sign_style" &&
-                          ControlSettings.SignStyleNames.Length == 5 &&
-                          ControlSettings.SignStyleNames[4] == "Bracket",
+                          ControlSettings.SignStyleNames.Length == 6 &&
+                          ControlSettings.SignStyleNames[4] == "Bracket" &&
+                          ControlSettings.SignStyleNames[5] == "Painted",
                 "the control protocol signs style key is sign_style with Neon as default");
 
             string name;
             Program.Check(ControlSettings.TryParseSignStyle("rooftop", out name) && name == "Rooftop" &&
+                          ControlSettings.TryParseSignStyle("painted", out name) && name == "Painted" &&
                           ControlSettings.TryParseSignStyle("Neon", out name) && name == "Neon" &&
                           !ControlSettings.TryParseSignStyle("Rust", out name) &&
                           !ControlSettings.TryParseSignStyle("", out name) &&
@@ -260,6 +270,7 @@ namespace LiftoffLyrics.Tests
             Program.Check(sign.Contains("private void EnsureSignParts()") &&
                           sign.Contains("SignStyles.IsSignObject(mesh.SignStyle) ? SignTextureBank.Get(\"Face\") : Texture2D.whiteTexture") &&
                           sign.Contains("mesh.SignStyle == SignStyle.Industrial ? \"Acrylic\" : \"Rust\"") &&
+                          sign.Contains("mesh.SignStyle == SignStyle.Painted ? \"WornBlue\" : \"Paint\"") &&
                           sign.Contains("_metalRenderer.enabled = visible && _metalFilter.sharedMesh != null") &&
                           sign.Contains("_paintRenderer.enabled = visible && _paintFilter.sharedMesh != null") &&
                           sign.Contains("_detailRenderer.enabled = visible && _detailFilter.sharedMesh != null") &&
@@ -343,7 +354,8 @@ namespace LiftoffLyrics.Tests
                             result.MinY.ToString("0.000", CultureInfo.InvariantCulture) + "," +
                             result.MaxY.ToString("0.000", CultureInfo.InvariantCulture) + "] depth " +
                             result.MaxZ.ToString("0.000", CultureInfo.InvariantCulture) + " m");
-                        Program.Check(result.PartCount >= 4 && HasStyleParts(result, style, level),
+                        var minParts = style == SignStyle.Painted ? 2 : 4;
+                        Program.Check(result.PartCount >= minParts && HasStyleParts(result, style, level),
                             label + ": the real sign parts are there: " + result.PartLine());
                         var degenerate = CountDegenerate(result);
                         Program.Check(degenerate == 0, label + ": no degenerate or NaN triangles");
@@ -449,9 +461,9 @@ namespace LiftoffLyrics.Tests
             // Real numbers for the performance budget section of the report.
             report.AppendLine();
             report.AppendLine("Performance budget (honest offline numbers):");
-            report.AppendLine("  sign style meshes per base sign: up to 7 parts (lit, metal, paint, detail, shadow; glass+halo for Bracket)");
-            report.AppendLine("  bright layer parts: 1 for Rooftop/Industrial/Marquee, 3 for Bracket (gas, glass, halo); no frame on the bright layer");
-            report.AppendLine("  materials per base sign: 7 materials, all shared shaders; textures: 5 shared 128x128 RGBA32 = 5 x 64 KB = 320 KB (about 426 KB with mipmaps)");
+            report.AppendLine("  sign style meshes per base sign: up to 7 parts (lit, metal, paint, detail, shadow; glass+halo for Bracket); Painted has 2 parts (lit face and painted shell)");
+            report.AppendLine("  bright layer parts: 1 for Rooftop/Industrial/Marquee/Painted, 3 for Bracket (gas, glass, halo); no frame on the bright layer");
+            report.AppendLine("  materials per base sign: 7 materials, all shared shaders; textures: 6 shared 128x128 RGBA32 = 6 x 64 KB = 384 KB (about 490 KB with mipmaps)");
             report.AppendLine("  textures uploaded once per scene and shared by every sign and every style");
             report.AppendLine("  glyph parts are cached per font, style, character and level and shared by every word");
             report.AppendLine("  draw calls per sign: Neon 5-9 as before; Rooftop/Industrial/Marquee base 4-7 plus bright 1; Bracket base 5-7 plus bright 3");
@@ -481,6 +493,9 @@ namespace LiftoffLyrics.Tests
                     return r.Metal.Positions.Count > 0 && r.Paint.Positions.Count > 0 &&
                            r.Glass.Positions.Count > 0 && r.Halo.Positions.Count > 0 &&
                            r.Shadow.Positions.Count > 0 && r.Bolts > 0;
+                case SignStyle.Painted:
+                    return r.Lit.Positions.Count > 0 && r.Paint.Positions.Count > 0 &&
+                           r.Paint.TriangleCount >= r.Letters * (far ? 4 : 6) && r.Letters > 0;
                 default:
                     return false;
             }

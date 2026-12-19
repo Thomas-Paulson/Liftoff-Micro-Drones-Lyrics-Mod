@@ -19,7 +19,7 @@ DATA = "testout/sign-render-data.bin"
 OUT = "docs/renders"
 PW, PH = 1200, 300          # one panel
 CW, CH = 860, 216           # one panel in the contact sheet
-STYLES = ["Neon", "Rooftop", "Industrial", "Marquee", "Bracket"]
+STYLES = ["Neon", "Rooftop", "Industrial", "Marquee", "Bracket", "Painted"]
 TEXTS = [("hello", "HELLO WORLD"), ("long", "Flying through the night")]
 VIEWS = [("front", 0.0, 0.0), ("45", 42.0, 16.0)]
 
@@ -35,6 +35,8 @@ PALETTE = {
                 "detail": (120, 66, 40), "glassAlpha": 0.0},
     "Bracket": {"lit": (255, 232, 190), "metal": (168, 172, 178), "paint": (46, 54, 60),
                 "detail": (40, 34, 30), "glass": (150, 198, 232), "glassAlpha": 0.28},
+    "Painted": {"lit": (245, 244, 238), "metal": (170, 172, 176), "paint": (255, 255, 255),
+                "detail": (120, 76, 48), "glassAlpha": 0.0},
 }
 TEXTURE_FOR = {"metal": "Steel", "paint": "Paint", "detail": "Rust", "lit": "Face"}
 LIGHT = (-0.36, 0.56, 0.76)
@@ -106,7 +108,7 @@ def read_data(path):
         size = take("<i")
         pixels = blob[pos:pos + size * size * 4]
         pos += size * size * 4
-        textures[name] = (size, pixels)
+        textures[name.lower()] = (size, pixels)
     items = []
     for _ in range(take("<i")):
         style = take_str()
@@ -130,7 +132,7 @@ def read_data(path):
 
 
 def texel(textures, name, u, v, cx, cy, cz):
-    entry = textures.get(name)
+    entry = textures.get(name.lower()) if name else None
     if entry is None:
         return 190, 190, 190
     size, pixels = entry
@@ -295,6 +297,8 @@ def collect_tris(item, textures, yaw, pitch):
             else:
                 d = abs(fx * LIGHT[0] + fy * LIGHT[1] + fz * LIGHT[2])
                 shade = AMBIENT + DIFFUSE * d
+            if part == "paint" and style == "Painted":
+                tex_name = "WornBlue"
             if tex_name is not None and part != "lit":
                 tr, tg, tb = texel(textures, tex_name, u, v, *p0)
             elif part == "lit" and style != "Neon":

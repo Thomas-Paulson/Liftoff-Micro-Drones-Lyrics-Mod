@@ -411,6 +411,13 @@ namespace LiftoffLyrics
                     _detailMaterial.SetTexture("_MainTex",
                         SignTextureBank.Get(mesh.SignStyle == SignStyle.Industrial ? "Acrylic" : "Rust"));
                 }
+
+                // 1.159.0: the Painted letter shell uses the chipped blue paint texture.
+                if (_paintMaterial != null && _paintMaterial.HasProperty("_MainTex"))
+                {
+                    _paintMaterial.SetTexture("_MainTex",
+                        SignTextureBank.Get(mesh.SignStyle == SignStyle.Painted ? "WornBlue" : "Paint"));
+                }
             }
             else if (_metalFilter != null)
             {

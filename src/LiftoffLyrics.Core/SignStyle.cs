@@ -14,17 +14,19 @@ namespace LiftoffLyrics.Core
         Rooftop = 1,
         Industrial = 2,
         Marquee = 3,
-        Bracket = 4
+        Bracket = 4,
+        /// <summary>1.159.0: one thick painted metal letter with a raised painted rim and an inset off-white plastic face.</summary>
+        Painted = 5
     }
 
     public static class SignStyles
     {
         public const string DefaultName = "Neon";
-        public const int Count = 5;
+        public const int Count = 6;
 
         public static readonly string[] Names =
         {
-            "Neon", "Rooftop", "Industrial", "Marquee", "Bracket"
+            "Neon", "Rooftop", "Industrial", "Marquee", "Bracket", "Painted"
         };
 
         public static string Name(SignStyle style)
@@ -39,6 +41,8 @@ namespace LiftoffLyrics.Core
                     return "Marquee";
                 case SignStyle.Bracket:
                     return "Bracket";
+                case SignStyle.Painted:
+                    return "Painted";
                 default:
                     return "Neon";
             }
@@ -48,7 +52,8 @@ namespace LiftoffLyrics.Core
         public static bool IsSignObject(SignStyle style)
         {
             return style == SignStyle.Rooftop || style == SignStyle.Industrial ||
-                   style == SignStyle.Marquee || style == SignStyle.Bracket;
+                   style == SignStyle.Marquee || style == SignStyle.Bracket ||
+                   style == SignStyle.Painted;
         }
 
         /// <summary>Strict parse: true only for a known name. Used by the control app.</summary>
@@ -92,6 +97,8 @@ namespace LiftoffLyrics.Core
                     return "painted metal can, chipped paint, border bulbs and bulb letters";
                 case SignStyle.Bracket:
                     return "thick round neon tubes on a steel wall bracket with clips and transformer";
+                case SignStyle.Painted:
+                    return "one thick extruded metal letter with weathered blue paint, a raised painted rim and an inset white plastic face";
                 default:
                     return "current look (Neon, Channel, LED, Block, Metal or Off on F6)";
             }
@@ -99,7 +106,7 @@ namespace LiftoffLyrics.Core
 
         public static string AllNames
         {
-            get { return "Neon, Rooftop, Industrial, Marquee or Bracket"; }
+            get { return "Neon, Rooftop, Industrial, Marquee, Bracket or Painted"; }
         }
     }
 }

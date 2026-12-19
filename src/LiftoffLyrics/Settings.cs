@@ -522,6 +522,7 @@ namespace LiftoffLyrics
                 "deep channel letters with a steel trim lip, dark acrylic back and a neon tube inside. " +
                 "Marquee is a painted metal can with chipped paint, border bulbs and bulb letters. " +
                 "Bracket is thick round neon tubes on a steel wall bracket with clips and a transformer. " +
+                "Painted is one thick extruded metal letter with weathered blue paint, a raised painted rim and an inset white plastic face. " +
                 "A bad value falls back to Neon. F6 word styles still work on top; Off shows no words.");
             SignStyleName.Value = SignStyles.Name(SignStyles.ParseOrDefault(SignStyleName.Value));
             NeonTubeRatio = config.Bind(style, "Neon tube radius (fraction of word height)", 0.030f,

@@ -17,12 +17,14 @@ namespace LiftoffLyrics.Tests
     {
         private static readonly SignStyle[] AllStyles =
         {
-            SignStyle.Neon, SignStyle.Rooftop, SignStyle.Industrial, SignStyle.Marquee, SignStyle.Bracket
+            SignStyle.Neon, SignStyle.Rooftop, SignStyle.Industrial, SignStyle.Marquee, SignStyle.Bracket,
+            SignStyle.Painted
         };
 
         private static readonly SignStyle[] Objects =
         {
-            SignStyle.Rooftop, SignStyle.Industrial, SignStyle.Marquee, SignStyle.Bracket
+            SignStyle.Rooftop, SignStyle.Industrial, SignStyle.Marquee, SignStyle.Bracket,
+            SignStyle.Painted
         };
 
         public static void Run()
@@ -188,7 +190,7 @@ namespace LiftoffLyrics.Tests
                 var wrapOk = Math.Abs(refBox.Width - oldWidth) < 1e-6 &&
                              (word.IndexOf('\n') < 0 || refBox.Height > cap * 0.99);
                 Program.Check(ok && wrapOk,
-                    "'" + word.Replace("\n", "\\n") + "': all five styles and all three LOD levels give the same placement box " +
+                    "'" + word.Replace("\n", "\\n") + "': all six styles and all three LOD levels give the same placement box " +
                     refBox.Width.ToString("0.000", CultureInfo.InvariantCulture) + " x " +
                     refBox.Height.ToString("0.000", CultureInfo.InvariantCulture) + " m, so fit, wrap and floor rules match" +
                     (ok ? string.Empty : " (" + detail + ")"));
@@ -407,15 +409,17 @@ namespace LiftoffLyrics.Tests
                           ReferenceEquals(SignTextures.Rust, SignTextures.Rust) &&
                           ReferenceEquals(SignTextures.Acrylic, SignTextures.Acrylic) &&
                           ReferenceEquals(SignTextures.Face, SignTextures.Face) &&
+                          ReferenceEquals(SignTextures.WornBlue, SignTextures.WornBlue) &&
                           ReferenceEquals(SignTextures.ForName("Steel"), SignTextures.ForName("steel")) &&
                           ReferenceEquals(SignTextures.ForName("Bracket"), SignTextures.ForName("Rooftop")),
-                "the five sign textures are shared singletons and an unknown texture name falls back to steel");
+                "the six sign textures are shared singletons and an unknown texture name falls back to steel");
 
             var sign = ReadText("src/LiftoffLyrics/NeonSign.cs");
             var show = sign.IndexOf("public void Show(NeonSignMesh mesh", StringComparison.Ordinal);
-            var showBody = show >= 0 ? sign.Substring(show, 3200) : string.Empty;
+            var showBody = show >= 0 ? sign.Substring(show, 4800) : string.Empty;
             Program.Check(showBody.Contains("SignTextureBank.Get(mesh.SignStyle == SignStyle.Industrial ? \"Acrylic\" : \"Rust\")") &&
                           showBody.Contains("SignStyles.IsSignObject(mesh.SignStyle) ? SignTextureBank.Get(\"Face\") : Texture2D.whiteTexture") &&
+                          showBody.Contains("mesh.SignStyle == SignStyle.Painted ? \"WornBlue\" : \"Paint\"") &&
                           showBody.Contains("_metalFilter.sharedMesh = null;") &&
                           showBody.Contains("_coreMaterial.SetTexture(\"_MainTex\",") &&
                           sign.Contains("UnityEngine.Object.Destroy(_metalMaterial);") &&

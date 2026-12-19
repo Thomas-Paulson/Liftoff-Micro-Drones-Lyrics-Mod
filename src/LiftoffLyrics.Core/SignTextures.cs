@@ -80,6 +80,7 @@ namespace LiftoffLyrics.Core
         private static SignTexture _rust;
         private static SignTexture _acrylic;
         private static SignTexture _face;
+        private static SignTexture _wornBlue;
 
         public static SignTexture Steel
         {
@@ -144,9 +145,25 @@ namespace LiftoffLyrics.Core
             }
         }
 
+        /// <summary>
+        /// 1.159.0: weathered blue paint over white primer and steel, with scratches and rust,
+        /// for the Painted letter style. Matches the look of the user's Blender reference.
+        /// </summary>
+        public static SignTexture WornBlue
+        {
+            get
+            {
+                lock (Gate)
+                {
+                    if (_wornBlue == null) _wornBlue = BuildWornBlue(DefaultSize);
+                    return _wornBlue;
+                }
+            }
+        }
+
         public static SignTexture[] All
         {
-            get { return new[] { Steel, Paint, Rust, Acrylic, Face }; }
+            get { return new[] { Steel, Paint, Rust, Acrylic, Face, WornBlue }; }
         }
 
         public static SignTexture ForName(string name)
@@ -161,6 +178,9 @@ namespace LiftoffLyrics.Core
                     return Acrylic;
                 case "face":
                     return Face;
+                case "wornblue":
+                case "worn blue":
+                    return WornBlue;
                 default:
                     return Steel;
             }
@@ -412,6 +432,82 @@ namespace LiftoffLyrics.Core
             }
 
             return new SignTexture { Name = "face", Size = size, Pixels = pixels };
+        }
+
+        /// <summary>
+        /// 1.159.0 Painted: chipped, weathered blue paint. Mid blue enamel with big irregular
+        /// patches worn through to off-white primer, raw dark steel and brown rust, plus thin
+        /// light scratches. Pure albedo: no light or shadow is baked in.
+        /// </summary>
+        private static SignTexture BuildWornBlue(int size)
+        {
+            var pixels = new byte[size * size * 4];
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    double u = (double)x / size;
+                    double v = (double)y / size;
+                    double mottle = Fbm(u, v, 4, 1201u, 4);
+                    double field = Fbm(u, v, 6, 1307u, 4);
+                    double fine = Fbm(u, v, 20, 1409u, 2);
+                    double streak = Fbm(u * 5.0, v * 0.7, 5, 1601u, 3);
+                    // Blue enamel base, slightly uneven like brushed or rolled paint.
+                    double r = 0.15 + 0.06 * mottle;
+                    double g = 0.35 + 0.08 * mottle;
+                    double b = 0.62 + 0.09 * mottle;
+                    double chipThreshold = 0.575 + 0.05 * fine;
+                    if (field > chipThreshold)
+                    {
+                        double edge = (field - chipThreshold) / (1.0 - chipThreshold + 1e-6);
+                        if (edge < 0.26)
+                        {
+                            // Worn through to off-white primer.
+                            r = 0.80 + 0.07 * fine;
+                            g = 0.81 + 0.07 * fine;
+                            b = 0.80 + 0.06 * fine;
+                        }
+                        else
+                        {
+                            // Deeper chips show brown rust and dark raw steel.
+                            double pit = fine > 0.55 ? 0.72 : 1.0;
+                            r = (0.44 + 0.12 * fine) * pit;
+                            g = (0.25 + 0.08 * fine) * pit;
+                            b = (0.12 + 0.05 * fine) * pit;
+                        }
+                    }
+                    else if (field > chipThreshold - 0.045)
+                    {
+                        // Scuffed paint just before a chip: lighter, chalkier edge.
+                        r += 0.16;
+                        g += 0.14;
+                        b += 0.12;
+                    }
+
+                    // Thin light scratches across the blue paint.
+                    double scratch = Fbm(u * 0.30, v * 3.2, 18, 1511u, 2);
+                    if (scratch > 0.76 && field <= chipThreshold)
+                    {
+                        double s = Math.Min(1.0, (scratch - 0.76) / 0.16) * 0.75;
+                        r = r * (1.0 - s) + 0.78 * s;
+                        g = g * (1.0 - s) + 0.79 * s;
+                        b = b * (1.0 - s) + 0.78 * s;
+                    }
+
+                    // Rust streak running down from a chip.
+                    if (streak > 0.70 && field <= chipThreshold)
+                    {
+                        double s = Math.Min(1.0, (streak - 0.70) / 0.30) * 0.45;
+                        r = r * (1.0 - s) + 0.46 * s;
+                        g = g * (1.0 - s) + 0.24 * s;
+                        b = b * (1.0 - s) + 0.11 * s;
+                    }
+
+                    Put(pixels, (y * size + x) * 4, r, g, b);
+                }
+            }
+
+            return new SignTexture { Name = "wornblue", Size = size, Pixels = pixels };
         }
     }
 }

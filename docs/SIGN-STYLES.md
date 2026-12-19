@@ -1,6 +1,6 @@
-# Sign styles (1.158.0)
+# Sign styles (1.159.0)
 
-This note describes the four 3D sign styles added beside the current `Neon` look.
+This note describes the five 3D sign styles added beside the current `Neon` look.
 It is a design note for the repository and is not part of the release zip.
 
 The default is still `Neon`. Nothing changes for a player until they pick another
@@ -31,6 +31,9 @@ from the real geometry and texture code by `tools/SignRender` and
 - `Bracket` is the current neon idea built as a real object: thick glossy glass
   tubes with electrode ends, wall arm, clips, transformer box and cable. It bridges
   the old look and the new physical set.
+- `Painted` (1.159.0) is one thick extruded metal letter, taken from Thomas's
+  Blender reference letter: weathered blue paint on the shell, a raised painted
+  rim and an inset off-white plastic face. See its own section below.
 - `Neon` stays as it is today, as the default and the fallback.
 
 ## How each one is built
@@ -51,11 +54,12 @@ the letter faces or tubes of the active style.
 | `Industrial` | Backplate 0.035-0.065h; deep letter returns to 0.285h; trim lip at 0.302h; dark acrylic face at 0.272h; inner lit tube at 0.305h with standoff cans; shadow | Metal, Rust, Acrylic, Face |
 | `Marquee` | Metal can side walls 0.020-0.140h; painted rim at 0.170h; inner board at 0.160h; three rows of bulbs with sockets in each letter cell; shadow | Paint, Rust, Steel, Face |
 | `Bracket` | Wall arm 0.060-0.115h; clips; transformer box and cable; thick glass tube at 0.220h with electrode caps; gas core tube inside; glow halo behind | Steel, Paint, Rust, Acrylic, Face |
+| `Painted` | Closed back face at 0.010h; outer wall to 0.156h; chamfer to raised rim at 0.180h; flat rim (inset 0.014-0.038h) at 0.180h; inner rim wall down to the inset plastic face at 0.126h | WornBlue, Face |
 
 Textures are generated in code at startup (128x128 RGBA32, deterministic seed, no
-downloads, no baked lighting into textures). Five textures in total: Steel, Paint,
-Rust, Acrylic and Face. They are uploaded once per scene and shared by every sign
-and every style.
+downloads, no baked lighting into textures). Six textures in total: Steel, Paint,
+Rust, Acrylic, Face and WornBlue (chipped blue paint for Painted). They are
+uploaded once per scene and shared by every sign and every style.
 
 ## Performance budget
 
@@ -64,8 +68,10 @@ Target: VR on Quest 3 with several lyric words on screen.
 - Parts per base sign: up to 7 meshes (lit, metal, paint, detail, shadow; Bracket
   adds glass and halo). The bright layer adds 1 part for Rooftop, Industrial and
   Marquee and 3 for Bracket (gas, glass, halo), with no frame on the bright layer.
-- Materials per sign: 7 materials, all shared shaders. Textures: 5 x 64 KB = 320 KB
-  (about 426 KB with mipmaps), one upload per scene.
+- Materials per sign: 7 materials, all shared shaders. Textures: 6 x 64 KB = 384 KB
+  (about 490 KB with mipmaps), one upload per scene.
+- Painted is the lightest sign: 2 parts per sign (the lit plastic face and the
+  painted shell) and 2 draw calls plus the bright layer.
 - Draw calls per sign: Neon 5-9 as before; Rooftop/Industrial/Marquee base 4-7 plus
   1 bright; Bracket base 5-7 plus 3 bright. Twelve signs on screen at once is about
   84 to 120 draw calls.
@@ -78,8 +84,11 @@ Target: VR on Quest 3 with several lyric words on screen.
   - `Flying through the night` (21 letters): Rooftop 7103 Close / 2270 Far;
     Industrial 11370 Close / 8055 Mid / 1806 Far; Marquee 17093 Close / 5891 Mid /
     2342 Far; Bracket 14876 Close / 11408 Mid / 8036 Far.
-  - Twelve Mid signs (three of each style, `HELLO WORLD`) use 48 132 triangles.
-    The longest test line at Close stays under 20 000 triangles in every style.
+  - Painted: `HELLO WORLD` (10 letters) 3110 Close / 2712 Mid / 1260 Far;
+    `Flying through the night` (21 letters) 7560 Close / 4468 Mid / 3336 Far.
+  - Fifteen Mid signs (three of each physical style, `HELLO WORLD`) use 56 268
+    triangles, under the 80 000 target. The longest test line at Close stays under
+    20 000 triangles in every style.
   - The current Neon font sign is 5960 triangles for `HELLO WORLD` Close and 10512
     for the 21-letter line, so the new styles stay in the same range.
 - LOD: three distance levels (Close, Mid, Far). Far levels use fewer bulb and tube
@@ -111,6 +120,28 @@ did not change from 1.157.1.
 The Marquee Close budget is a little higher (1600 + 780 per letter) because of
 the bulb cups; half of that is the base. The Mid and Far budgets are unchanged.
 `SignStyleDetailCheck` proves the detail counts, the Far drop and the budgets.
+
+## Painted letter (1.159.0)
+
+Built from the proportions of the Blender reference `text prev.obj` (letter S,
+height 0.770, depth 0.139 = 0.18 h, raised rim, face dropped 0.042 = 0.055 h
+below the rim, rim inset about 0.038 h). One thick extruded letter per glyph:
+
+- Painted shell (`Paint` mesh, `WornBlue` texture): closed back face at 0.010 h,
+  vertical outer side walls to 0.156 h, a small chamfer up to the raised flat rim
+  at 0.180 h, the rim itself, then the inner rim wall that drops down to the face
+  at 0.126 h. All walls are real ring geometry with outward, up and inward normals.
+- Plastic face (`Lit` mesh, shared `Face` texture): one flat inset face at 0.126 h,
+  inset 0.038 h from the outline on every side, facing the player. It takes the
+  lyric colour, emphasis and most recent colour.
+- Levels: Close keeps the chamfer, rim and inner rim wall; Mid skips the chamfer
+  and keeps the rim and inner wall; Far is a closed wall with a flat rim ring and
+  the inset face at rim height. The adaptive outline walk picks the coarsest
+  curve that fits the word budget, the same way as the other styles.
+
+`SignStylePaintedCheck` proves the depth profile, the closed back, the rim, the
+chamfer drop at Mid, the flat Far, the recessed face in the lit mesh, the WornBlue
+texture content, the placement box, the budgets and the style switch isolation.
 
 ## What the offline checks prove
 

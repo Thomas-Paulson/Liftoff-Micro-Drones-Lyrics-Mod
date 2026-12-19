@@ -115,6 +115,7 @@ namespace LiftoffLyrics.Core
         public const double IndustrialLetterShare = 0.62;
         public const double MarqueeLetterShare = 0.60;
         public const double BracketLetterShare = 0.59;
+        public const double PaintedLetterShare = 0.70;
 
         // Whole-word triangle budgets per LOD, as base + per letter. The outline flattening
         // coarsens until the word fits, the same way the old neon look does, so a long line
@@ -140,6 +141,13 @@ namespace LiftoffLyrics.Core
                     baseCost = level == WordLodLevel.Close ? 1600 : (level == WordLodLevel.Mid ? 600 : 400);
                     perLetter = level == WordLodLevel.Close ? 780 : (level == WordLodLevel.Mid ? 260 : 140);
                     break;
+                case SignStyle.Painted:
+                    // 1.159.0: one thick painted metal letter with a raised rim and an inset
+                    // plastic face. Close keeps the chamfer, Mid the rim and Far only the
+                    // wall and the flat inset face.
+                    baseCost = level == WordLodLevel.Close ? 500 : (level == WordLodLevel.Mid ? 300 : 200);
+                    perLetter = level == WordLodLevel.Close ? 500 : (level == WordLodLevel.Mid ? 300 : 200);
+                    break;
                 default:
                     baseCost = level == WordLodLevel.Close ? 700 : (level == WordLodLevel.Mid ? 600 : 500);
                     perLetter = level == WordLodLevel.Close ? 620 : (level == WordLodLevel.Mid ? 480 : 330);
@@ -164,6 +172,16 @@ namespace LiftoffLyrics.Core
         public const double BracketTubeZ = 0.220;
         public const double BracketArmBackZ = 0.060;
         public const double BracketArmFrontZ = 0.115;
+
+        // 1.159.0 Painted: depths as a share of the letter height (letter cap, not the word box).
+        // The back sits just off the wall; the outer wall rises to the chamfer, the raised rim
+        // is at the full 0.18 letter heights, and the white plastic face is recessed 0.054 below it.
+        public const double PaintedBackZ = 0.010;
+        public const double PaintedWallTopZ = 0.156;
+        public const double PaintedRimZ = 0.180;
+        public const double PaintedFaceZ = 0.126;
+        public const double PaintedChamferInset = 0.014;
+        public const double PaintedRimInset = 0.038;
 
         private const int MaxGlyphEntries = 4096;
         private static readonly object Gate = new object();
@@ -223,6 +241,8 @@ namespace LiftoffLyrics.Core
                     return MarqueeLetterShare;
                 case SignStyle.Bracket:
                     return BracketLetterShare;
+                case SignStyle.Painted:
+                    return PaintedLetterShare;
                 default:
                     return 1.0;
             }
@@ -298,6 +318,14 @@ namespace LiftoffLyrics.Core
                     }
 
                     return level == WordLodLevel.Mid ? 16 : 12;
+                case SignStyle.Painted:
+                    fixedCost = 40;
+                    if (level == WordLodLevel.Close)
+                    {
+                        return 11;
+                    }
+
+                    return level == WordLodLevel.Mid ? 9 : 7;
                 default:
                     fixedCost = 0;
                     return 4;
@@ -476,11 +504,21 @@ namespace LiftoffLyrics.Core
                         var originX = xCursor + parts.LeftInCell;
                         var originY = yCursor + baseline;
                         AppendOriented(result.Lit, parts.Lit, originX, originY, 0.0);
-                        AppendOriented(result.Glass, parts.Glass, originX, originY, 0.0);
-                        AppendOriented(result.Halo, parts.Halo, originX, originY, 0.0);
-                        AppendOriented(result.Metal, parts.Metal, originX, originY, 0.0);
-                        AppendOriented(result.Paint, parts.Paint, originX, originY, 0.0);
-                        AppendOriented(result.Detail, parts.Detail, originX, originY, 0.0);
+                        // 1.159.0: the Painted bright layer is only the plastic face. It has no
+                        // frame and the shell stays on the base sign, so the bright layer is
+                        // smaller than the base sign and never repeats the painted shell.
+                        if (litOnly && style == SignStyle.Painted)
+                        {
+                            // Only the lit face goes into the bright layer.
+                        }
+                        else
+                        {
+                            AppendOriented(result.Glass, parts.Glass, originX, originY, 0.0);
+                            AppendOriented(result.Halo, parts.Halo, originX, originY, 0.0);
+                            AppendOriented(result.Metal, parts.Metal, originX, originY, 0.0);
+                            AppendOriented(result.Paint, parts.Paint, originX, originY, 0.0);
+                            AppendOriented(result.Detail, parts.Detail, originX, originY, 0.0);
+                        }
                         result.Letters++;
                         result.Bulbs += parts.Bulbs;
                         result.Washers += parts.Washers;
@@ -727,6 +765,9 @@ namespace LiftoffLyrics.Core
                     break;
                 case SignStyle.Bracket:
                     BuildBracketGlyph(parts, mapped, glyphWidth, capHeight, level);
+                    break;
+                case SignStyle.Painted:
+                    BuildPaintedGlyph(parts, mapped, glyphWidth, capHeight, level);
                     break;
             }
 
@@ -1318,6 +1359,185 @@ namespace LiftoffLyrics.Core
                             false, true);
                         parts.GlassCollars++;
                     }
+                }
+            }
+        }
+
+
+        // ------------------------------------------------------------------ style 5: painted letter
+
+        /// <summary>
+        /// 1.159.0 Painted: one thick extruded metal letter, like the user's Blender reference.
+        /// The painted steel shell (WornBlue chipped blue paint) is the outer wall, a small
+        /// chamfer, a flat raised rim and the inner rim wall. The inset face is clean off-white
+        /// plastic in the Lit mesh, so colour and emphasis tint it. Proportions are shares of
+        /// the letter height: depth 0.18, rim inset 0.038, face recess 0.054, chamfer 0.014.
+        /// </summary>
+        private static void BuildPaintedGlyph(GlyphParts parts, List<List<PointD>> contours, double glyphWidth,
+            double h, WordLodLevel level)
+        {
+            var lh = h * PaintedLetterShare;
+            var zBack = PaintedBackZ * lh;
+            var zWallTop = PaintedWallTopZ * lh;
+            var zRim = PaintedRimZ * lh;
+            var zFace = PaintedFaceZ * lh;
+            var rim = PaintedRimInset * lh;
+            var chamfer = PaintedChamferInset * lh;
+
+            var face = InsetContours(contours, rim);
+            if (face.Count != contours.Count)
+            {
+                return;
+            }
+
+            // Closed back face of the extrusion, on the wall side, facing the wall.
+            AppendGlyphBack(parts.Paint, contours, zBack, ColorRGBA.White);
+
+            if (level == WordLodLevel.Far)
+            {
+                // Far: outer wall, flat rim ring and the inset face at rim height. Still a
+                // closed solid, with the coarsest outline the budget allows.
+                AppendGlyphReturns(parts.Paint, contours, zRim, zBack, ColorRGBA.White);
+                AppendRing(parts.Paint, contours, face, zRim, ColorRGBA.White);
+                AppendGlyphFront(parts.Lit, face, zRim, ColorRGBA.White);
+                return;
+            }
+
+            List<List<PointD>> rimOuter;
+            if (level == WordLodLevel.Mid)
+            {
+                // Mid: no chamfer; one outer wall run from the back to rim height.
+                AppendGlyphReturns(parts.Paint, contours, zRim, zBack, ColorRGBA.White);
+                rimOuter = contours;
+            }
+            else
+            {
+                // Close: outer wall to the chamfer start, then a small outward-and-up chamfer
+                // up to the raised rim.
+                AppendGlyphReturns(parts.Paint, contours, zWallTop, zBack, ColorRGBA.White);
+                var bevel = InsetContours(contours, chamfer);
+                rimOuter = bevel.Count == contours.Count ? bevel : contours;
+                if (bevel.Count == contours.Count)
+                {
+                    AppendInsetBevel(parts.Paint, contours, bevel, zWallTop, zRim, ColorRGBA.White);
+                }
+            }
+
+            // Flat painted rim, then the inner rim wall that drops down to the plastic face.
+            AppendRing(parts.Paint, rimOuter, face, zRim, ColorRGBA.White);
+            AppendGlyphReturnsReverse(parts.Paint, face, zRim, zFace, ColorRGBA.White);
+
+            // Smooth off-white plastic face, recessed inside the painted rim.
+            AppendGlyphFront(parts.Lit, face, zFace, ColorRGBA.White);
+            StripDegenerate(parts.Paint);
+            StripDegenerate(parts.Lit);
+        }
+
+        /// <summary>Drop zero-area triangles that a tight inset corner can collapse into.</summary>
+        private static void StripDegenerate(SimpleMesh mesh)
+        {
+            if (mesh == null || mesh.Triangles.Count == 0)
+            {
+                return;
+            }
+
+            var kept = new List<int>(mesh.Triangles.Count);
+            var pos = mesh.Positions;
+            for (var i = 0; i + 2 < mesh.Triangles.Count; i += 3)
+            {
+                var ia = mesh.Triangles[i];
+                var ib = mesh.Triangles[i + 1];
+                var ic = mesh.Triangles[i + 2];
+                if (ia < 0 || ib < 0 || ic < 0 || ia >= pos.Count || ib >= pos.Count || ic >= pos.Count)
+                {
+                    continue;
+                }
+
+                var a = pos[ia];
+                var b = pos[ib];
+                var c = pos[ic];
+                var ux = b.X - a.X;
+                var uy = b.Y - a.Y;
+                var uz = b.Z - a.Z;
+                var vx = c.X - a.X;
+                var vy = c.Y - a.Y;
+                var vz = c.Z - a.Z;
+                var nx = uy * vz - uz * vy;
+                var ny = uz * vx - ux * vz;
+                var nz = ux * vy - uy * vx;
+                if (nx * nx + ny * ny + nz * nz < 4e-24)
+                {
+                    continue;
+                }
+
+                kept.Add(ia);
+                kept.Add(ib);
+                kept.Add(ic);
+            }
+
+            mesh.Triangles.Clear();
+            mesh.Triangles.AddRange(kept);
+        }
+
+        /// <summary>Bevel band between an outer contour at one depth and an inset contour further out.</summary>
+        private static void AppendInsetBevel(SimpleMesh mesh, List<List<PointD>> outer, List<List<PointD>> inner,
+            double zOuter, double zInner, ColorRGBA colour)
+        {
+            var s = OuterSign(outer);
+            for (var c = 0; c < outer.Count && c < inner.Count; c++)
+            {
+                var o = outer[c];
+                var n = inner[c];
+                if (o == null || n == null || o.Count != n.Count || o.Count < 3)
+                {
+                    continue;
+                }
+
+                var count = o.Count;
+                for (var i = 0; i < count; i++)
+                {
+                    var next = (i + 1) % count;
+                    var a = new Point3D(o[i].X, o[i].Y, zOuter);
+                    var b = new Point3D(o[next].X, o[next].Y, zOuter);
+                    var cc = new Point3D(n[next].X, n[next].Y, zInner);
+                    var d = new Point3D(n[i].X, n[i].Y, zInner);
+                    if (s > 0)
+                    {
+                        AddQuad(mesh, a, b, cc, d, colour);
+                    }
+                    else
+                    {
+                        AddQuad(mesh, a, d, cc, b, colour);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Flat closed face that faces the wall (normal -Z), the back of the extrusion.</summary>
+        private static void AppendGlyphBack(SimpleMesh mesh, List<List<PointD>> contours, double z, ColorRGBA colour)
+        {
+            if (contours == null || contours.Count == 0)
+            {
+                return;
+            }
+
+            var tris = OutlineTriangulator.TriangulateGlyph(contours);
+            var normal = new Point3D(0, 0, -1);
+            for (var p = 0; p < tris.Count; p++)
+            {
+                var poly = tris[p];
+                var baseIndex = mesh.Positions.Count;
+                for (var v = 0; v < poly.Vertices.Count; v++)
+                {
+                    var point = poly.Vertices[v];
+                    mesh.Add(new Point3D(point.X, point.Y, z), normal,
+                        new PointD(point.X / Tile, point.Y / Tile), colour);
+                }
+
+                for (var t = 0; t + 2 < poly.Triangles.Count; t += 3)
+                {
+                    mesh.AddTriangle(baseIndex + poly.Triangles[t], baseIndex + poly.Triangles[t + 2],
+                        baseIndex + poly.Triangles[t + 1]);
                 }
             }
         }

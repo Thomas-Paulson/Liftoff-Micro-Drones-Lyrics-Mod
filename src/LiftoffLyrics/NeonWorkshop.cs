@@ -336,7 +336,7 @@ namespace LiftoffLyrics
 
     /// <summary>
     /// 1.157.0: uploads the generated sign textures once per scene and shares them across every
-    /// sign and every style. Five 128 x 128 RGBA32 textures, about 400 KB together with mipmaps.
+    /// sign and every style. Six 128 x 128 RGBA32 textures, about 490 KB together with mipmaps.
     /// </summary>
     internal static class SignTextureBank
     {

@@ -8,7 +8,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.158.0 upgrade path checks for a player coming from 1.141.0: old config and user
+    /// 1.159.0 upgrade path checks for a player coming from 1.141.0: old config and user
     /// files load, new settings get safe defaults, corrupt files fall back, the app and
     /// plugin agree, and old plugin leftovers do not break install or uninstall.
     /// </summary>
@@ -16,7 +16,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("1.158.0 upgrade path from 1.141.0");
+            Program.Section("1.159.0 upgrade path from 1.141.0");
 
             var root = Path.Combine(Path.GetTempPath(), "liftoff-upgrade-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);

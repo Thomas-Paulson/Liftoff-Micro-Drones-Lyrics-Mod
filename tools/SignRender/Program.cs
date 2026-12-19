@@ -33,7 +33,8 @@ namespace SignRender
             {
                 SignStyles.ParseOrDefault("Neon"), SignStyles.ParseOrDefault("Rooftop"),
                 SignStyles.ParseOrDefault("Industrial"), SignStyles.ParseOrDefault("Marquee"),
-                SignStyles.ParseOrDefault("Bracket")
+                SignStyles.ParseOrDefault("Bracket"),
+                SignStyles.ParseOrDefault("Painted")
             };
             var texts = new[] { ("hello", "HELLO WORLD"), ("long", "Flying through the night") };
 

@@ -1,5 +1,13 @@
 # Liftoff Lyrics changelog
 
+## 1.159.0 - 2026-12-19
+- New sign style `Painted`, taken from Thomas's Blender reference letter: one thick extruded metal letter. The shell is weathered blue paint with off-white primer patches, scratches and rust, with a small chamfer up to a raised flat painted rim. The face is clean off-white plastic, inset inside the rim and recessed below it, and it takes the lyric colour and emphasis. Depths follow the reference: total depth 0.18 letter heights, face recessed 0.054 below the rim, rim inset 0.038.
+- New generated texture `WornBlue` (128 x 128, code only): chipped blue paint, white primer, scratches and brown rust. It is shaded on the painted shell only; the plastic face uses the shared Face texture.
+- Levels: Close keeps the chamfer, rim and inner rim wall; Mid keeps the rim and inner wall; Far is a closed outer wall with a flat rim ring and the inset face at rim height. Painted `HELLO WORLD` is 3110 triangles at Close, 2712 at Mid and 1260 at Far; the long test line is 7560 at Close, 4468 at Mid and 3336 at Far.
+- `Painted` is in the companion `Sign style (default Neon):` list, the control key `sign_style` and the config description. `Neon` stays the default, F6 and the old look are unchanged, and a bad value falls back to `Neon`. Placement, wrap, emphasis, colour and style switch use the same code as the other styles.
+- These changes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `5327 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.159.0.md` in the zip and `INSTALL_1.158.0.md` kept in the repository as history.
+
 ## 1.158.0 - 2026-12-19
 - Round 2, hero detail: every sign style now has small real parts that read close up. `Rooftop` gets hex washers under the board and foot bolts, thicker foot plates and raised weld beads at the leg, foot and mid-rail joints. `Industrial` gets round standoff tube sockets behind the inner tubes, rivets along the backplate edge and rivets on the trim lip. `Marquee` gets a wider base cup under every bulb, bare rusty steel strips along the chipped paint edge of the rim and rim screws. `Bracket` gets a sagging curved cable from the transformer box to the tube, thick glass collars at the tube ends, extra wall plate screws and weld beads at the wall joint.
 - The new parts show at Close distance and the cheaper ones at Mid. Far drops them, so the Far triangle counts stay the same as 1.157.1.
