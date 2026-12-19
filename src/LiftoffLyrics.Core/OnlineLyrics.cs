@@ -480,6 +480,48 @@ namespace LiftoffLyrics.Core
         public const string LookupTag = "ll-lookup";
         public const string LookupVersion = "4";
 
+        /// <summary>Header tag that says whether the word timing of this set was checked.</summary>
+        public const string WordTag = "ll-word";
+
+        /// <summary>True when the lyric text has enhanced LRC word tags such as &lt;00:12.34&gt;.</summary>
+        public static bool HasWordTiming(string text)
+        {
+            return LyricFormat.HasWordTags(text);
+        }
+
+        /// <summary>True when this set was already searched for word timing once.</summary>
+        public static bool IsWordChecked(string text)
+        {
+            return HeaderValue(text, WordTag, string.Empty).Length > 0;
+        }
+
+        /// <summary>True when the file was written by an online lookup, not by the user.</summary>
+        public static bool IsOnlineHit(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return false;
+            }
+
+            return text.IndexOf("[ll-source:", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   text.IndexOf("[ll-id:", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>
+        /// Remember in a cached set that the word-timing search ran and found nothing, so
+        /// the same song is not searched again on every play. A real lyric file is kept.
+        /// </summary>
+        public static bool MarkWordChecked(string folder, string artist, string title, string text, bool word)
+        {
+            if (string.IsNullOrEmpty(text) || IsMiss(text) || IsWordChecked(text))
+            {
+                return !string.IsNullOrEmpty(text) && IsMiss(text) == false;
+            }
+
+            return WriteFile(PathFor(folder, artist, title),
+                "[" + WordTag + ":" + (word ? "word" : "line") + "]\n" + text);
+        }
+
         /// <summary>The normal .lrc name: "Artist - Song.lrc".</summary>
         public static string FileName(string artist, string title)
         {
@@ -518,8 +560,10 @@ namespace LiftoffLyrics.Core
                 return false;
             }
 
+            var timing = LyricFormat.HasWordTags(candidate.Text) ? "word" : "line";
             return WriteFile(PathFor(folder, artist, title),
-                LyricPick.Header(candidate, trackDuration) + candidate.Text);
+                LyricPick.Header(candidate, trackDuration) +
+                "[" + WordTag + ":" + timing + "]\n" + candidate.Text);
         }
 
         /// <summary>

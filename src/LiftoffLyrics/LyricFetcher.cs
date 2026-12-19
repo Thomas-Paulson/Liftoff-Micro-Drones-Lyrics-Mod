@@ -119,11 +119,18 @@ namespace LiftoffLyrics
 
             if (!_cacheIsLyricsFolder)
             {
-                return true;
+                // An old line-timed cache hit without the word-timing check mark counts as
+                // not final, so one lookup can try for word timing and mark the file.
+                return LyricCache.HasWordTiming(text) || LyricCache.IsWordChecked(text);
             }
 
-            return text.IndexOf("[ll-source:", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                   text.IndexOf("[ll-id:", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (text.IndexOf("[ll-source:", StringComparison.OrdinalIgnoreCase) < 0 &&
+                text.IndexOf("[ll-id:", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                return false;
+            }
+
+            return LyricCache.HasWordTiming(text) || LyricCache.IsWordChecked(text);
         }
 
         /// <summary>True when a cached miss for this song is still inside its 24-hour window.</summary>
