@@ -4529,7 +4529,7 @@ namespace LiftoffLyrics
                 var placementHalfW = Mathf.Max(0.05f, patch.PhraseWidth) * 0.5f * placementScale;
                 var placementHalfH = Mathf.Max(0.05f, patch.RowHeight *
                                                   Mathf.Max(1, patch.PhraseRows)) * 0.5f * placementScale;
-                placementNear = VrRules.NearestEyeDistance(ToCore(_frameCamera.transform.position),
+                placementNear = (float)VrRules.NearestEyeDistance(ToCore(_frameCamera.transform.position),
                     ToCore(_frameCamera.transform.right), ToCore(patch.TextCentre),
                     ToCore(patch.Rotation * Vector3.right), ToCore(patch.Rotation * Vector3.up),
                     placementHalfW, placementHalfH);

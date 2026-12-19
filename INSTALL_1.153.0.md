@@ -16,6 +16,31 @@ Lyrics are 3D signs fixed in the world around the player, in time with the song.
    `NeonGlyphs.txt`, `MediaWatcher.ps1` and `SourceCheck.exe`.
 7. Start the game. Words show with no key press.
 
+## Build and package from source (Windows)
+
+Use these steps to make the release zip from a clean clone.
+
+1. Install the .NET 8 SDK. Check that `dotnet --version` shows `8.x`.
+2. Install BepInEx 5.4.23.3 in the Liftoff: Micro Drones game folder. Start the game once with
+   BepInEx installed and close it, so `<game folder>\Liftoff Micro Drones_Data\Managed\Unity.TextMeshPro.dll`
+   exists.
+3. Clone the branch and open a terminal in the clone:
+   `git clone -b freebuff/overnight-real-3d-sign-letters https://github.com/Thomas-Paulson/Liftoff-Micro-Drones-Lyrics-mod.git`
+4. Build the plugin and the companion app. Put your game folder in place of the example path:
+   `scripts\build.bat -GameDir "X:\SteamLibrary\steamapps\common\Liftoff Micro Drones"`
+   This prints `OK  dist\LiftoffLyrics.dll` and builds
+   `app\LiftoffLyricsControl\bin\Release\net472\LiftoffLyricsControl.exe`.
+5. Build the SourceCheck tool, then make the release zip:
+   `scripts\build-sourcecheck.bat`
+   `scripts\package.bat`
+   The zip is `dist\LiftoffLyrics-1.153.0.zip` with the 29 entries in `RELEASE-FILES.txt`.
+6. Check the built files with the install checker. From the clone, install the built plugin and
+   app into the game folder, then run the checker with the same game folder:
+   `scripts\install.bat -GameDir "X:\SteamLibrary\steamapps\common\Liftoff Micro Drones"`
+   `scripts\check.bat -GameDir "X:\SteamLibrary\steamapps\common\Liftoff Micro Drones"`
+   Or unzip the release zip into a new folder, run `INSTALL.bat`, then run `Verify.bat`. Every
+   line must show PASS and the log must show `Liftoff Lyrics 1.153.0 loaded`.
+
 ## Quick try
 
 - Play a song with lyrics. Look near the middle of the screen.
