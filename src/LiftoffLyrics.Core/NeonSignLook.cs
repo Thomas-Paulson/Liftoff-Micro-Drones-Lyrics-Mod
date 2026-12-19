@@ -229,6 +229,20 @@ namespace LiftoffLyrics.Core
         public const double MidScale = 1.00;
         public const double FarScale = 0.85;
 
+        /// <summary>Seconds between room-light reads of one sign.</summary>
+        public const double RefreshSeconds = 0.25;
+
+        /// <summary>
+        /// 1.155.0: spread the light reads of live signs over four slots inside the 0.25 s
+        /// period. Before this every sign refreshed its materials on the same frame every
+        /// 0.25 s, which made one spike when many words were up.
+        /// </summary>
+        public static double RefreshPhase(int index)
+        {
+            var slot = ((index % 4) + 4) % 4;
+            return slot * RefreshSeconds * 0.25;
+        }
+
         public static double GrowScale(double distanceMetres)
         {
             if (double.IsNaN(distanceMetres) || distanceMetres <= NearDistance)
