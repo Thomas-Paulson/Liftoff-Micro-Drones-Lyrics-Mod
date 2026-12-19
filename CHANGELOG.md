@@ -12,6 +12,7 @@
 - Malformed `.lrc` files with a BOM, mixed line endings, out-of-order or duplicate tags, broken timestamps, blank lines, a tag at the end, a very long line, non-UTF-8 bytes, accents, emoji or a shared two-word tag never crash or leave a due line without a cue. Very long lines and words are bounded before layout.
 - Missing font and neon glyph characters are quiet gaps and never draw a missing-character box. Malformed neon stroke widths and coordinates are rejected safely, and an emoji is reported as one gap rather than two broken characters.
 - A deleted or rewritten lyric file mid-song keeps the loaded words or clears quietly on the next scan. Empty, truncated, wrong-type and out-of-range config and offset files fall back to defaults the same way other damaged numbers do.
+- Release build from a clean clone: `INSTALL_1.153.0.md` gives the build, install-check and package steps; `scripts\build.bat` also builds the companion app; `scripts\install.bat` installs it and `scripts\check.bat` checks it; the offline reference helper uses Unix line endings; the plugin compiles against the offline references; and `SourceCheck.exe` carries version 1.153.0.
 - Full offline suite prints `4564 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.153.0.md` in the zip and `INSTALL_1.148.0.md` kept in the repository as history.
 
 ## 1.148.0 - 2026-12-19

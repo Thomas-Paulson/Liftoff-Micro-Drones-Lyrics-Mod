@@ -74,7 +74,7 @@ if ($Uninstall) {
         exit 0
     }
 
-    $programFiles = @("LiftoffLyrics.dll", "LiftoffLyrics.pdb", "MediaWatcher.ps1", "ArchivoBlack-Regular.ttf", "NeonGlyphs.txt", "SourceCheck.exe")
+    $programFiles = @("LiftoffLyrics.dll", "LiftoffLyrics.pdb", "LiftoffLyricsControl.exe", "MediaWatcher.ps1", "ArchivoBlack-Regular.ttf", "NeonGlyphs.txt", "SourceCheck.exe")
     foreach ($name in $programFiles) {
         $file = Join-Path $target $name
         if (Test-Path -LiteralPath $file) {
@@ -96,6 +96,10 @@ if (-not (Test-Path -LiteralPath $dll)) {
     Fail "dist\LiftoffLyrics.dll not found. Build it first:  scripts\build.bat"
 }
 $newVersion = VersionOf $dll
+$control = Join-Path $root "app\LiftoffLyricsControl\bin\Release\net472\LiftoffLyricsControl.exe"
+if (-not (Test-Path -LiteralPath $control)) {
+    Fail "app\LiftoffLyricsControl\bin\Release\net472\LiftoffLyricsControl.exe not found. Build it first:  scripts\build.bat"
+}
 
 $lyrics = Join-Path $target "Lyrics"
 $music = Join-Path $target "Music"
@@ -151,6 +155,7 @@ $sourceCheck = Join-Path $root "dist\SourceCheck.exe"
 if (Test-Path -LiteralPath $sourceCheck) {
     Copy-Item -LiteralPath $sourceCheck -Destination (Join-Path $target "SourceCheck.exe") -Force
 }
+Copy-Item -LiteralPath $control -Destination (Join-Path $target "LiftoffLyricsControl.exe") -Force
 
 # The outline font and the old stroke table: data, so shapes can be edited without a rebuild.
 $font = Join-Path $root "tools\fonts\ArchivoBlack-Regular.ttf"

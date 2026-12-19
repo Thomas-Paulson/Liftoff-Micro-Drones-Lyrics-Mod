@@ -688,50 +688,50 @@ namespace LiftoffLyrics
 
             if (_coreMaterial != null)
             {
-                Object.Destroy(_coreMaterial);
+                UnityEngine.Object.Destroy(_coreMaterial);
             }
 
             if (_haloMaterial != null)
             {
-                Object.Destroy(_haloMaterial);
+                UnityEngine.Object.Destroy(_haloMaterial);
             }
 
             if (_plateMaterial != null)
             {
-                Object.Destroy(_plateMaterial);
+                UnityEngine.Object.Destroy(_plateMaterial);
             }
 
             for (var i = 0; i < _extraGlowMaterials.Length; i++)
             {
                 if (_extraGlowMaterials[i] != null)
                 {
-                    Object.Destroy(_extraGlowMaterials[i]);
+                    UnityEngine.Object.Destroy(_extraGlowMaterials[i]);
                 }
             }
 
             if (_textureMaterial != null)
             {
-                Object.Destroy(_textureMaterial);
+                UnityEngine.Object.Destroy(_textureMaterial);
             }
 
             if (_shadowMaterial != null)
             {
-                Object.Destroy(_shadowMaterial);
+                UnityEngine.Object.Destroy(_shadowMaterial);
             }
 
             if (_depthMaterial != null)
             {
-                Object.Destroy(_depthMaterial);
+                UnityEngine.Object.Destroy(_depthMaterial);
             }
 
             if (_glassMaterial != null)
             {
-                Object.Destroy(_glassMaterial);
+                UnityEngine.Object.Destroy(_glassMaterial);
             }
 
             if (_root != null)
             {
-                Object.Destroy(_root);
+                UnityEngine.Object.Destroy(_root);
             }
 
             var released = Released;

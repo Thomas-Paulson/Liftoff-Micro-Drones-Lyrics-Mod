@@ -1,4 +1,4 @@
-# Builds the Liftoff Lyrics plugin against the game's own DLLs.
+# Builds the Liftoff Lyrics plugin against the game's own DLLs and the companion app.
 # Use:  scripts\build.bat        (or: scripts\build.bat -GameDir "X:\path\to\game")
 
 param(
@@ -103,5 +103,25 @@ if (Test-Path -LiteralPath $pdb) {
 }
 $size = [math]::Round((Get-Item -LiteralPath (Join-Path $dist "LiftoffLyrics.dll")).Length / 1KB, 1)
 Write-Host "OK  dist\LiftoffLyrics.dll  ($size KB)" -ForegroundColor Green
-Write-Host "Next: scripts\install.bat, then scripts\check.bat"
+
+# 5. Build the companion app too. package.ps1, install.ps1 and check.ps1 need it.
+$appProject = Join-Path $root "app\LiftoffLyricsControl\LiftoffLyricsControl.csproj"
+if (-not (Test-Path -LiteralPath $appProject)) {
+    Fail "Companion app project missing: $appProject"
+}
+Write-Host "Building the companion app with: $buildExe"
+if ($dotnet) {
+    & $buildExe build $appProject -c Release
+} else {
+    & $buildExe $appProject /p:Configuration=Release /restore
+}
+if ($LASTEXITCODE -ne 0) {
+    Fail "Companion app build failed  --  read the first error line above."
+}
+$appExe = Join-Path $root "app\LiftoffLyricsControl\bin\Release\net472\LiftoffLyricsControl.exe"
+if (-not (Test-Path -LiteralPath $appExe)) {
+    Fail "Companion app build reported success but LiftoffLyricsControl.exe is missing from $appExe"
+}
+Write-Host "OK  app\LiftoffLyricsControl\bin\Release\net472\LiftoffLyricsControl.exe" -ForegroundColor Green
+Write-Host "Next: scripts\build-sourcecheck.bat, scripts\package.bat, then scripts\install.bat and scripts\check.bat"
 exit 0
