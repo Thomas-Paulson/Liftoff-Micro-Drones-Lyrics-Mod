@@ -222,6 +222,13 @@ namespace LiftoffLyrics.Core
         /// <summary>Real free height around the hit point, measured with short rays.</summary>
         public double FreeHeight;
 
+        /// <summary>1.153.0: true when FreeWidth/FreeHeight were measured around this spot.</summary>
+        public bool FreeMeasured;
+
+        /// <summary>1.153.0: this spot's offset from the measured free-space centre, in metres.</summary>
+        public double FreeOffsetX;
+        public double FreeOffsetY;
+
         /// <summary>Height of a capital letter on this surface, from its distance.</summary>
         public double CapHeight;
 

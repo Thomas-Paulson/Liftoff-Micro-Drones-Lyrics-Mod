@@ -102,6 +102,9 @@ namespace LiftoffLyrics
         /// <summary>The same piece as the shared HUD gap rules see it.</summary>
         public readonly HudDockItem Hud = new HudDockItem();
 
+        /// <summary>1.153.0: reusable world rectangle for placement and collision checks.</summary>
+        public readonly PlacedWordShape Shape = new PlacedWordShape();
+
         /// <summary>One latch for the occlusion decision over this word's life.</summary>
         public readonly HudOcclusionLatch Occlusion = new HudOcclusionLatch();
 
