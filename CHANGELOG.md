@@ -1,5 +1,13 @@
 # Liftoff Lyrics changelog
 
+## 1.156.1 - 2026-12-19
+- An lrc.red timeout or offline answer stops the other lrc.red search URLs and falls through to the older lyric sources at once, instead of waiting for each URL to time out.
+- A line-timed lyric found while lrc.red timed out keeps no word-check mark, and a timed-out old-cache upgrade is not marked checked either, so the next play tries lrc.red again. A word-timed answer from lrc.red is still cached as word timed.
+- lrc.red version matching now works both ways: a studio hit is refused for a song title that names a live, remix or other version, just as before in the other direction.
+- The line spot and fit box for a line with a Strong word use the taller Strong letter height even when the Strong word is not the first word in the line.
+- Turning emphasis colour off no longer clears the newest word colour or leaves a stale gold base when the most recent word colour is on; turning the most recent word colour on colours the newest word already placed.
+- Full offline suite prints `4647 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.1.md` in the zip and `INSTALL_1.156.0.md` kept in the repository as history.
+
 ## 1.156.0 - 2026-12-19
 - Glow strength now applies once in the font neon path, so a Glow strength of 0.5 gives 0.5x glow and 2.0 gives 2x glow. The default 1.0 look and the F6 styles are unchanged.
 - Glow no longer dims with distance. The distance rule now changes only the halo size, so far words keep full glow and near words keep the same glow as at mid range.

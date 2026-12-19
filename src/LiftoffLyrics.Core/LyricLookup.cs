@@ -328,13 +328,14 @@ namespace LiftoffLyrics.Core
             string foundOn = null;
             string wordDetail = string.Empty;
             var lrcRedLineOnly = false;
+            var lrcRedUnavailable = false;
             if (lrcRedRoot != null)
             {
                 // Word-timed source first: lrc.red has exact word times for many popular
                 // songs. A miss or a network problem there never stops the older sources.
                 string redDetail;
                 if (TryLrcRedWord(lrcRedRoot, pairs, trackDuration, timeoutMs, out chosen, out redDetail,
-                        out lrcRedLineOnly))
+                        out lrcRedLineOnly, out lrcRedUnavailable))
                 {
                     foundOn = "lrc.red";
                     wordDetail = redDetail;
@@ -443,7 +444,8 @@ namespace LiftoffLyrics.Core
                 }
                 if (!string.IsNullOrEmpty(folder))
                 {
-                    if (LyricCache.WriteSet(folder, artist, title, chosen, trackDuration))
+                    var wordChecked = !lrcRedUnavailable || LyricFormat.HasWordTags(chosen.Text);
+                    if (LyricCache.WriteSet(folder, artist, title, chosen, trackDuration, wordChecked))
                     {
                         result.CachePath = LyricCache.PathFor(folder, artist, title);
                     }
@@ -633,8 +635,11 @@ namespace LiftoffLyrics.Core
 
             for (var i = 0; i < VersionWords.Length; i++)
             {
-                if (candidate.IndexOf(" " + VersionWords[i] + " ", StringComparison.Ordinal) >= 0 &&
-                    requested.IndexOf(" " + VersionWords[i] + " ", StringComparison.Ordinal) < 0)
+                var inCandidate = candidate.IndexOf(" " + VersionWords[i] + " ",
+                    StringComparison.Ordinal) >= 0;
+                var inRequested = requested.IndexOf(" " + VersionWords[i] + " ",
+                    StringComparison.Ordinal) >= 0;
+                if (inCandidate != inRequested)
                 {
                     return false;
                 }
@@ -671,11 +676,13 @@ namespace LiftoffLyrics.Core
         /// tags. A line-only file or a wrong length is skipped, never used as word timing.
         /// </summary>
         private static bool TryLrcRedWord(string root, IList<string[]> pairs, double trackDuration,
-            int timeoutMs, out LyricCandidate chosen, out string detail, out bool lineOnly)
+            int timeoutMs, out LyricCandidate chosen, out string detail, out bool lineOnly,
+            out bool unavailable)
         {
             chosen = default(LyricCandidate);
             detail = string.Empty;
             lineOnly = false;
+            unavailable = false;
             if (string.IsNullOrEmpty(root) || pairs == null || pairs.Count == 0)
             {
                 return false;
@@ -695,6 +702,12 @@ namespace LiftoffLyrics.Core
                 LyricLookupOutcome outcome;
                 string oneDetail;
                 var body = Get(urls[u], timeoutMs, "lrc.red", out outcome, out oneDetail);
+                if (outcome == LyricLookupOutcome.Timeout || outcome == LyricLookupOutcome.Offline)
+                {
+                    unavailable = true;
+                    return false;
+                }
+
                 if (body == null || !LrclibApi.IsValidAnswer(body))
                 {
                     continue;
@@ -749,6 +762,12 @@ namespace LiftoffLyrics.Core
                     LyricLookupOutcome lrcOutcome;
                     string lrcDetail;
                     var lrc = Get(url, timeoutMs, "lrc.red", out lrcOutcome, out lrcDetail);
+                    if (lrcOutcome == LyricLookupOutcome.Timeout || lrcOutcome == LyricLookupOutcome.Offline)
+                    {
+                        unavailable = true;
+                        return false;
+                    }
+
                     if (lrc == null)
                     {
                         continue;
@@ -831,12 +850,13 @@ namespace LiftoffLyrics.Core
                 ? trackDuration
                 : LyricCache.HeaderNumber(cachedText, "ll-track");
             LyricCandidate wordChosen;
+            var redUnavailable = false;
             if (lrcRedRoot != null)
             {
                 string redDetail;
                 bool redLineOnly;
                 if (TryLrcRedWord(lrcRedRoot, pairs, track, timeoutMs, out wordChosen, out redDetail,
-                        out redLineOnly))
+                        out redLineOnly, out redUnavailable))
                 {
                     result.Outcome = LyricLookupOutcome.Hit;
                     result.FromCache = false;
@@ -880,7 +900,8 @@ namespace LiftoffLyrics.Core
             result.Outcome = LyricLookupOutcome.Hit;
             result.FromCache = true;
             result.Reason = "cached hit";
-            if (syncOutcome == LyricLookupOutcome.Timeout || syncOutcome == LyricLookupOutcome.Offline)
+            if (syncOutcome == LyricLookupOutcome.Timeout || syncOutcome == LyricLookupOutcome.Offline ||
+                redUnavailable)
             {
                 // No network: keep the cached words and try the word check again next play.
                 result.Detail = "cached line-timed lyrics used; word timing could not be checked (no network)";
@@ -1295,7 +1316,7 @@ namespace LiftoffLyrics.Core
             {
                 request = (HttpWebRequest)WebRequest.Create(url);
                 request.Method = "GET";
-                request.UserAgent = "LiftoffLyrics/1.156.0";
+                request.UserAgent = "LiftoffLyrics/1.156.1";
                 request.Accept = "application/json";
                 request.Timeout = timeoutMs;
                 request.ReadWriteTimeout = timeoutMs;

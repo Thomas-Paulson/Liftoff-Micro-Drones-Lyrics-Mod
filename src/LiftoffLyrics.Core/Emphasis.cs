@@ -144,6 +144,30 @@ namespace LiftoffLyrics.Core
         /// <summary>Lines after a Strong word that are capped at Accent.</summary>
         public const int StrongSpacingLines = 2;
 
+        /// <summary>
+        /// Tallest Strong word in one line (1 when none is Strong). A line spot and fit box
+        /// must be measured with this scale so a later Strong word fits its own taller letters.
+        /// </summary>
+        public static double LineHeightScale(EmphasisPlan plan, int line)
+        {
+            if (plan == null || line < 0 || line >= plan.Lines.Length || plan.Lines[line] == null)
+            {
+                return 1.0;
+            }
+
+            var scale = 1.0;
+            var row = plan.Lines[line];
+            for (var i = 0; i < row.Length; i++)
+            {
+                if (row[i].IsStrong && row[i].HeightScale > scale)
+                {
+                    scale = row[i].HeightScale;
+                }
+            }
+
+            return scale;
+        }
+
         /// <summary>Return the cached plan for a track, or analyse it once and cache it.</summary>
         public static EmphasisPlan For(LyricTrack track)
         {

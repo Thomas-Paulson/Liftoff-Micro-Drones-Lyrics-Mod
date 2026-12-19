@@ -146,6 +146,12 @@ namespace LiftoffLyrics.Tests
                           Math.Abs(capsMark.HeightScale - 1.0) < 1e-9 &&
                           Math.Abs(capsMark.GasWhiteMix - EmphasisEffect.CapsGasWhiteMix) < 1e-9,
                 "a lone ALL CAPS word at a line edge gets the softer Accent effect with a warmer tube");
+
+            Program.Check(Math.Abs(Emphasis.LineHeightScale(Emphasis.For(strong), 0) -
+                                       strongMark.HeightScale) < 1e-9 &&
+                          Math.Abs(Emphasis.LineHeightScale(Emphasis.For(accent), 0) - 1.0) < 1e-9 &&
+                          Math.Abs(Emphasis.LineHeightScale(Emphasis.For(strong), 1) - 1.0) < 1e-9,
+                "the line height scale finds a Strong word anywhere in the line, not only the first word");
         }
 
         private static void CheckLongHold()
@@ -495,7 +501,8 @@ namespace LiftoffLyrics.Tests
                           painter.Contains("if (_settings != null && !_settings.EmphasisColour.Value)") &&
                           painter.Contains("return default(EmphasisMark);") &&
                           painter.Contains("EmphasisFor(track, token).IsStrong") &&
-                          painter.Contains("first.IsStrong") &&
+                          painter.Contains("Emphasis.LineHeightScale(Emphasis.For(track), lineIndex)") &&
+                          !painter.Contains("first.IsStrong") &&
                           painter.Contains("normalHeight * heightScale"),
                 "switching emphasis colour off returns the old cue grouping and old word look; Strong never splits and its line spot is fitted taller first");
 
@@ -528,9 +535,21 @@ namespace LiftoffLyrics.Tests
                           !update.Contains("Position =") && !update.Contains("Rotation =") &&
                           !update.Contains("RootScale =") && !update.Contains("localScale =") &&
                           clear.Contains("_sign.SetEmphasis(0f, 0f, 0f)") &&
+                          clear.Contains("_baseColour = _hudColour") &&
                           clear.Contains("_colour = _hudColour") &&
                           prep.Contains("ClearEmphasis();"),
                 "the emphasis swell uses the shared smooth frame clock and changes only colour and alpha; HUD words drop emphasis and return to the normal palette with no movement");
+
+            var refreshStart = painter.IndexOf("public void RefreshTextLook()", StringComparison.Ordinal);
+            var refreshEnd = painter.IndexOf("private EmphasisMark EmphasisFor", refreshStart, StringComparison.Ordinal);
+            var refresh = refreshStart >= 0 && refreshEnd > refreshStart
+                ? painter.Substring(refreshStart, refreshEnd - refreshStart)
+                : string.Empty;
+            Program.Check(refresh.Contains("patch.ClearEmphasis();") &&
+                          refresh.Contains("_mostRecentPatch = null;") &&
+                          refresh.Contains("MarkMostRecent(_mostRecentPatch);") &&
+                          refresh.Contains("!patch.Fading"),
+                "text look refresh keeps the newest word coloured when emphasis colour turns off or recent colour turns on, and clears it when recent colour turns off");
 
             var setStart = neon.IndexOf("public void SetEmphasis(", StringComparison.Ordinal);
             var setEnd = neon.IndexOf("public void SetViewDistance(", setStart, StringComparison.Ordinal);

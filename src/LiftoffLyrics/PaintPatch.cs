@@ -1086,6 +1086,7 @@ namespace LiftoffLyrics
                 _emphasis = default(EmphasisMark);
                 _emphasisLocalWord = -1;
                 _emphasisShown = 0f;
+                _baseColour = _hudColour;
                 if (_sign != null)
                 {
                     _sign.SetEmphasis(0f, 0f, 0f);
