@@ -382,8 +382,9 @@ try {
                     try {
                         [System.IO.File]::Replace($temp, $dest, $null)
                     } catch {
-                        [System.IO.File]::Copy($temp, $dest, $true)
-                        [System.IO.File]::Delete($temp)
+                        try { (Get-Item -LiteralPath $dest -Force).Attributes = [System.IO.FileAttributes]::Normal } catch { }
+                        [System.IO.File]::Delete($dest)
+                        [System.IO.File]::Move($temp, $dest)
                     }
                 } else {
                     [System.IO.File]::Move($temp, $dest)

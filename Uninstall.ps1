@@ -194,6 +194,35 @@ function Add-Touched {
     if ($touchedSet.Add($Relative)) { $touched.Add($Relative) }
 }
 
+# Restore one file through a temp copy, so a closed window or a failed copy never
+# leaves the old file half written. A read-only destination is made writable first.
+function Restore-FileAtomic {
+    param([string]$Source, [string]$Destination)
+    $temp = $Destination + ".restore"
+    try {
+        if ([System.IO.File]::Exists($temp)) { [System.IO.File]::Delete($temp) }
+        [System.IO.File]::Copy($Source, $temp, $true)
+        if ([System.IO.File]::Exists($Destination)) {
+            try { (Get-Item -LiteralPath $Destination -Force).Attributes = [System.IO.FileAttributes]::Normal } catch { }
+            try {
+                [System.IO.File]::Replace($temp, $Destination, $null)
+            }
+            catch {
+                try { (Get-Item -LiteralPath $Destination -Force).Attributes = [System.IO.FileAttributes]::Normal } catch { }
+                [System.IO.File]::Delete($Destination)
+                [System.IO.File]::Move($temp, $Destination)
+            }
+        }
+        else {
+            [System.IO.File]::Move($temp, $Destination)
+        }
+    }
+    catch {
+        try { if ([System.IO.File]::Exists($temp)) { [System.IO.File]::Delete($temp) } } catch { }
+        throw
+    }
+}
+
 try {
     foreach ($backup in $validBackups) {
         foreach ($entry in $backup.Entries) {
@@ -203,11 +232,12 @@ try {
                 if (-not [string]::IsNullOrEmpty($parent)) {
                     New-DirectorySafe $parent
                 }
-                Copy-Item -LiteralPath $entry.Backup -Destination $dest -Force
+                Restore-FileAtomic $entry.Backup $dest
                 Add-Touched $entry.Relative
             }
             elseif ($entry.Kind -eq "new") {
                 if (Test-Path -LiteralPath $dest -PathType Leaf) {
+                    try { (Get-Item -LiteralPath $dest -Force).Attributes = [System.IO.FileAttributes]::Normal } catch { }
                     Remove-Item -LiteralPath $dest -Force
                 }
                 Add-Touched $entry.Relative

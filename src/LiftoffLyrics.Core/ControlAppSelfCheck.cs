@@ -165,7 +165,7 @@ namespace LiftoffLyrics.Core
 
             var status = new ControlStatus
             {
-                Version = "1.156.4",
+                Version = "1.156.5",
                 UpdatedUnix = 1999.5,
                 Song = "Artist - Song",
                 Source = "YouTube",
@@ -237,12 +237,12 @@ namespace LiftoffLyrics.Core
             string reportPath;
             string reportError;
             var reportWhen = new DateTime(2026, 12, 17, 12, 0, 0);
-            var wroteReport = DiagnosticsReportFile.Write(pluginFolder, rules, "1.156.4",
+            var wroteReport = DiagnosticsReportFile.Write(pluginFolder, rules, "1.156.5",
                 "Artist - Song", "Spotify", "none", reportWhen, out reportPath, out reportError);
             var reportText = File.Exists(reportPath) ? File.ReadAllText(reportPath) : string.Empty;
             Add(result, wroteReport && reportError == null &&
                        SamePath(reportPath, ControlAppPaths.ReportPath(pluginFolder)) &&
-                       reportText.Contains("Liftoff Lyrics 1.156.4 - report") &&
+                       reportText.Contains("Liftoff Lyrics 1.156.5 - report") &&
                        reportText.Contains("Song: Artist - Song") &&
                        reportText.Contains("Source: Spotify") &&
                        reportText.Contains("Last error: none") &&
@@ -253,7 +253,7 @@ namespace LiftoffLyrics.Core
 
             string secondPath;
             string secondError;
-            var wroteAgain = DiagnosticsReportFile.Write(pluginFolder, rules, "1.156.4",
+            var wroteAgain = DiagnosticsReportFile.Write(pluginFolder, rules, "1.156.5",
                 "Other - Song", "Local file", "none", reportWhen, out secondPath, out secondError);
             var reportFiles = Directory.Exists(Path.Combine(pluginFolder, "logs"))
                 ? Directory.GetFiles(Path.Combine(pluginFolder, "logs"), "report*.txt").Length
