@@ -106,6 +106,36 @@ namespace LiftoffLyrics.Core
             return fits && into != null && into.Count > 0;
         }
 
+        /// <summary>
+        /// Width of the laid-out row in metres, using the same per-letter advances, minimum
+        /// space and tracking as <see cref="Place"/>. A fitter uses this so its panel is never
+        /// narrower than the letters and spaces that will be drawn inside it.
+        /// </summary>
+        public static double Measure(string word, IWordMeasure measure, double capHeight)
+        {
+            if (string.IsNullOrEmpty(word) || measure == null || capHeight <= 0.0)
+            {
+                return 0.0;
+            }
+
+            var tracking = Tracking(capHeight);
+            var space = Math.Max(measure.SpaceWidth, capHeight * 0.35) + tracking;
+            var pen = 0.0;
+            for (var i = 0; i < word.Length; i++)
+            {
+                var c = word[i];
+                if (c == ' ')
+                {
+                    pen += space;
+                    continue;
+                }
+
+                pen += Math.Max(0.001, measure.Measure(CharText(c))) + tracking;
+            }
+
+            return pen > 0.0 ? pen - tracking : 0.0;
+        }
+
         /// <summary>True when two letter boxes along the same row overlap.</summary>
         public static bool Overlap(LetterSlot a, LetterSlot b, double capHeight)
         {

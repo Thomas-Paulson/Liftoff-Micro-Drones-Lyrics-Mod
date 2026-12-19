@@ -19,6 +19,7 @@ namespace LiftoffLyrics
 
         private NeonSign _sign;
         private NeonSign _brightSign;
+        private BoxCollider _collider;
         private NeonSignMesh _baseMesh;
         private NeonSignMesh _brightMesh;
         private string _fullText = string.Empty;
@@ -77,6 +78,19 @@ namespace LiftoffLyrics
         /// <summary>1.94.0: true for the fading copy left at the old wall spot.</summary>
         public bool FadingGhost;
 
+        /// <summary>
+        /// 1.143.3: true when the Tricks near fade applies to this piece. A word placed at
+        /// or beyond TricksNearFadeMinMetres keeps the near fade; a close backup word skips
+        /// it so it is never invisible when it appears, and only the comfort guard hides it.
+        /// </summary>
+        public bool TricksNearFade = true;
+
+        /// <summary>
+        /// 1.143.5: shown near-fade alpha, eased by the smooth frame clock. It starts at 1
+        /// so a new or close backup word never snaps to a lower value on its first frame.
+        /// </summary>
+        public float TricksNearShown = 1f;
+
         /// <summary>1.93.0: true once the HUD line layout has fixed this docked word's place.</summary>
         public bool HudPlaced;
 
@@ -87,6 +101,9 @@ namespace LiftoffLyrics
 
         /// <summary>The same piece as the shared HUD gap rules see it.</summary>
         public readonly HudDockItem Hud = new HudDockItem();
+
+        /// <summary>1.153.0: reusable world rectangle for placement and collision checks.</summary>
+        public readonly PlacedWordShape Shape = new PlacedWordShape();
 
         /// <summary>One latch for the occlusion decision over this word's life.</summary>
         public readonly HudOcclusionLatch Occlusion = new HudOcclusionLatch();
@@ -197,6 +214,77 @@ namespace LiftoffLyrics
         public GameObject RootObject
         {
             get { return _root; }
+        }
+
+        /// <summary>1.143.0: true once this piece got a collision box in Tricks mode.</summary>
+        public bool HasCollider
+        {
+            get { return _collider != null; }
+        }
+
+        /// <summary>
+        /// 1.143.4: true while the piece is really drawn: active, in view, root on, visible
+        /// alpha, and the base sign shown. It does not depend on the fade flag, so a drawn
+        /// piece never loses its box while fading out.
+        /// </summary>
+        public bool IsDrawn
+        {
+            get
+            {
+                return Active && _inView && _root != null && _root.activeSelf &&
+                       VisibleAlpha > 0.02f && _writeProgress > 0.01f &&
+                       ((_sign != null && _sign.IsShown) ||
+                        (_brightSign != null && _brightSign.IsShown));
+            }
+        }
+
+        /// <summary>
+        /// 1.143.4: Tricks collision follows the drawn word, so a drawn word always has a
+        /// box and a hidden word never blocks the drone.
+        /// </summary>
+        public bool ShowsCollision
+        {
+            get { return TextModes.TricksCollisionOn(IsDrawn, FadingGhost); }
+        }
+
+        /// <summary>
+        /// 1.143.0: Tricks mode collision. On adds one solid box over the word so the drone
+        /// can hit it and fly tricks around it. The box sits on the raycast-ignore layer, so
+        /// word placement and occlusion checks still see the wall behind it.
+        /// </summary>
+        public void SetCollision(bool on)
+        {
+            if (_root == null)
+            {
+                return;
+            }
+
+            if (!on && _collider == null)
+            {
+                return;
+            }
+
+            if (_collider == null)
+            {
+                _collider = _root.AddComponent<BoxCollider>();
+                _collider.isTrigger = false;
+            }
+
+            _collider.enabled = on;
+            _root.layer = on ? TextModes.CollisionLayer : 0;
+            if (!on)
+            {
+                return;
+            }
+
+            var scale = Mathf.Max(0.0001f, RootScale);
+            var width = Mathf.Max(0.10f, _phraseWidth * scale);
+            var height = Mathf.Max(0.10f, _rowHeight * Mathf.Max(1, _phraseRows) * scale);
+            var depth = Mathf.Clamp(CapHeight * 0.45f, 0.12f, 0.55f) * scale;
+            // Local +Z points away from the viewer (into the wall for a wall sign), so the
+            // box covers the text face at z = 0 and the letter body behind it.
+            _collider.center = new Vector3(0f, 0f, depth * 0.5f);
+            _collider.size = new Vector3(width, height, depth);
         }
 
         public Color Colour
@@ -343,6 +431,8 @@ namespace LiftoffLyrics
             SplitCount = 0;
             Curve = null;
             Fading = false;
+            TricksNearFade = true;
+            TricksNearShown = 1f;
             Docked = false;
             WasSeen = false;
             HudSlot = 0;
@@ -413,7 +503,10 @@ namespace LiftoffLyrics
             }
 
             var meshStart = StageCosts != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-            var mesh = _workshop.MeshOwned(Text, CapHeight, false, Style, LodLevel);
+            // 1.143.0: flat words share one cached mesh; only a curved word owns a fresh one.
+            var mesh = Curve != null && Curve.HasCurve
+                ? _workshop.MeshOwned(Text, CapHeight, false, Style, LodLevel)
+                : _workshop.MeshShared(Text, CapHeight, false, Style, LodLevel);
             if (StageCosts != null)
             {
                 StageCosts.Add(StageCostProfiler.BuildMesh,
@@ -597,7 +690,9 @@ namespace LiftoffLyrics
             if (_baseChars > 0 && !string.IsNullOrEmpty(Text))
             {
                     var meshStart = StageCosts != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-                    var mesh = _workshop.MeshOwned(Text, CapHeight, false, Style, LodLevel);
+                    var mesh = Curve != null && Curve.HasCurve
+                        ? _workshop.MeshOwned(Text, CapHeight, false, Style, LodLevel)
+                        : _workshop.MeshShared(Text, CapHeight, false, Style, LodLevel);
                     if (StageCosts != null)
                     {
                         StageCosts.Add(StageCostProfiler.BuildMesh,
@@ -1037,6 +1132,14 @@ namespace LiftoffLyrics
             InWindow = false;
             _inView = false;
             Docked = false;
+            if (_collider != null)
+            {
+                _collider.enabled = false;
+                if (_root != null)
+                {
+                    _root.layer = 0;
+                }
+            }
             WasSeen = false;
             HudSlot = 0;
             HudRow = 0;

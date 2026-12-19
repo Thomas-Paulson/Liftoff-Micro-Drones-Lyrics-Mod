@@ -154,9 +154,10 @@ namespace LiftoffLyrics.Core
             return false;
         }
 
-        /// <summary>Camera-only checks: behind, in face, or more than 60 degrees off view.</summary>
+        /// <summary>Camera-only checks: behind, in face, or more than 60 degrees off view. An air
+        /// fallback panel that is a last resort may skip the in-face rule.</summary>
         public static string CheckCamera(ScanView cam, Vec3 centre, Vec3 right, Vec3 up,
-            double width, double height)
+            double width, double height, bool allowInFace = false)
         {
             var hx = Math.Max(0.0, width * 0.5);
             var hy = Math.Max(0.0, height * 0.5);
@@ -179,7 +180,7 @@ namespace LiftoffLyrics.Core
                     return "behind";
                 }
 
-                if (SurfaceGuard.InFace(cam.Position, cam.Forward, point))
+                if (!allowInFace && SurfaceGuard.InFace(cam.Position, cam.Forward, point))
                 {
                     return "in face";
                 }

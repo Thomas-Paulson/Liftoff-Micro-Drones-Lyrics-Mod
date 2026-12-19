@@ -86,7 +86,9 @@ namespace LiftoffLyrics.Core
     /// </summary>
     public static class FontWordBuilder
     {
-        public const int MaxTriangles = 4000;
+        // 1.143.2: raised from 4000 because a single 9-13 letter Neon word needs about 5-7k
+        // triangles with its two tubes; the old cap trimmed its last letters off.
+        public const int MaxTriangles = 12000;
         /// <summary>Neon words keep a lower triangle target so the new look stays inside the frame budget.</summary>
         public const int NeonTrianglesBudget = 2600;
         public const double DefaultLineSpacing = 1.15;
@@ -149,6 +151,15 @@ namespace LiftoffLyrics.Core
             new Dictionary<AdvanceKey, double>(256);
         private static readonly Queue<AdvanceKey> AdvanceOrder = new Queue<AdvanceKey>(256);
         private const int MaxAdvanceEntries = 2048;
+
+        // 1.153.0: a small per-thread direct-mapped width cache. Candidate spots have
+        // slightly different cap heights, so the shared dictionary missed and evicted on
+        // almost every letter while holding its lock. Uncontended misses now reuse the
+        // cached font-unit advance and only do a multiply; repeated sizes still hit.
+        private const int FastAdvanceCount = 256;
+        [ThreadStatic] private static AdvanceKey[] _fastAdvanceKeys;
+        [ThreadStatic] private static double[] _fastAdvanceValues;
+        [ThreadStatic] private static bool[] _fastAdvanceUsed;
         private static long _letterMeshBuilds;
         private static long _letterMeshReuses;
         private static long _widthHits;
@@ -266,13 +277,41 @@ namespace LiftoffLyrics.Core
                 if (style == WorldStyle.Neon)
                 {
                     quality = NeonQualityFor(font, text, fromChar, visibleChars, capHeight, lineSpacing, look);
+                    // 1.143.2: pick the level that fits the triangle cap before the build, so a
+                    // long word keeps all its letters without building the mesh again and again.
+                    var neonLevel = NeonLevelFor(font, text, fromChar, visibleChars, quality, level, look);
                     result = BuildOnce(font, text, fromChar, visibleChars, style, capHeight,
-                        lineSpacing, quality, level, look);
+                        lineSpacing, quality, neonLevel, look);
                 }
                 else
                 {
                     result = BuildMeasured(font, text, fromChar, visibleChars, style, capHeight,
                         lineSpacing, level, look, out quality);
+                }
+
+                // 1.143.2: long phrases often pass the triangle target at the Close level, and
+                // trimming the mesh drops the last letters of the line. Retry the same letters
+                // with a coarser level first (fewer tube sides, or a flat return for the box
+                // styles), so every letter stays until the trim is really needed.
+                if (result.Triangles > MaxTriangles && level != WordLodLevel.Far)
+                {
+                    var retryLevels = level == WordLodLevel.Close
+                        ? new[] { WordLodLevel.Mid, WordLodLevel.Far }
+                        : new[] { WordLodLevel.Far };
+                    for (int r = 0; r < retryLevels.Length; r++)
+                    {
+                        var coarse = BuildOnce(font, text, fromChar, visibleChars, style, capHeight,
+                            lineSpacing, quality, retryLevels[r], look);
+                        if (coarse.Triangles > 0 && coarse.Triangles < result.Triangles)
+                        {
+                            result = coarse;
+                        }
+
+                        if (result.Triangles <= MaxTriangles)
+                        {
+                            break;
+                        }
+                    }
                 }
 
                 // A hard cap: even a pathological word can never exceed the budget.
@@ -374,29 +413,36 @@ namespace LiftoffLyrics.Core
         private static double AdvanceWidth(TrueTypeFont font, char character, double capHeight)
         {
             var size = Math.Max(0.0001, capHeight);
-            // 1.95.0: a typed key avoids building a string for every letter measured.
             var key = new AdvanceKey { Font = font, Size = size, Character = character };
-            lock (Gate)
+            var hash = unchecked((character * 397) ^ size.GetHashCode());
+            if (font != null)
             {
-                double cached;
-                if (Advances.TryGetValue(key, out cached))
-                {
-                    _widthHits++;
-                    return cached;
-                }
-
-                var scale = size / Math.Max(1.0, font.CapHeightUnits);
-                var width = font.AdvanceUnits(character) * scale;
-                _widthMisses++;
-                Advances[key] = width;
-                AdvanceOrder.Enqueue(key);
-                while (AdvanceOrder.Count > MaxAdvanceEntries)
-                {
-                    Advances.Remove(AdvanceOrder.Dequeue());
-                }
-
-                return width;
+                hash = unchecked(hash * 397 ^ font.GetHashCode());
             }
+
+            var slot = hash & (FastAdvanceCount - 1);
+            var keys = _fastAdvanceKeys;
+            if (keys == null)
+            {
+                keys = new AdvanceKey[FastAdvanceCount];
+                _fastAdvanceKeys = keys;
+                _fastAdvanceValues = new double[FastAdvanceCount];
+                _fastAdvanceUsed = new bool[FastAdvanceCount];
+            }
+
+            if (_fastAdvanceUsed[slot] && keys[slot].Equals(key))
+            {
+                System.Threading.Interlocked.Increment(ref _widthHits);
+                return _fastAdvanceValues[slot];
+            }
+
+            var scale = size / Math.Max(1.0, font.CapHeightUnits);
+            var width = font.AdvanceUnits(character) * scale;
+            System.Threading.Interlocked.Increment(ref _widthMisses);
+            keys[slot] = key;
+            _fastAdvanceValues[slot] = width;
+            _fastAdvanceUsed[slot] = true;
+            return width;
         }
 
         /// <summary>
@@ -435,8 +481,13 @@ namespace LiftoffLyrics.Core
                     for (int q = 0; q <= lastQuality; q++)
                     {
                         GetGlyph(font, (char)code, style, WordLodLevel.Close, q, NeonLookSettings.Default);
-                        GetGlyph(font, (char)code, style, WordLodLevel.Mid, q, NeonLookSettings.Default);
-                        GetGlyph(font, (char)code, style, WordLodLevel.Far, q, NeonLookSettings.Default);
+                        if (q == 0)
+                        {
+                            // 1.143.0: only the default quality warms every level. The other
+                            // outline qualities are built on demand, so the warm-up stays small.
+                            GetGlyph(font, (char)code, style, WordLodLevel.Mid, q, NeonLookSettings.Default);
+                            GetGlyph(font, (char)code, style, WordLodLevel.Far, q, NeonLookSettings.Default);
+                        }
                     }
                 }
             }
@@ -507,6 +558,9 @@ namespace LiftoffLyrics.Core
                 PointCounts.Clear();
                 Advances.Clear();
                 AdvanceOrder.Clear();
+                _fastAdvanceKeys = null;
+                _fastAdvanceValues = null;
+                _fastAdvanceUsed = null;
                 _letterMeshBuilds = 0;
                 _letterMeshReuses = 0;
                 _widthHits = 0;
@@ -556,6 +610,9 @@ namespace LiftoffLyrics.Core
         {
             lock (Gate)
             {
+                _fastAdvanceKeys = null;
+                _fastAdvanceValues = null;
+                _fastAdvanceUsed = null;
                 _letterMeshBuilds = 0;
                 _letterMeshReuses = 0;
                 _widthHits = 0;
@@ -610,7 +667,9 @@ namespace LiftoffLyrics.Core
                     int count;
                     if (!PointCounts.TryGetValue(countKey, out count))
                     {
-                        count = CountPoints(font.GetGlyph(ch).FlattenedContours(flatness));
+                        GlyphOutline counted;
+                        count = font.TryGetGlyph(ch, out counted)
+                            ? CountPoints(counted.FlattenedContours(flatness)) : 0;
                         if (PointCounts.Count > 4096)
                         {
                             PointCounts.Clear();
@@ -654,37 +713,140 @@ namespace LiftoffLyrics.Core
             string key = FontKey(font) + "|" + (int)style + "|" + capHeight.ToString("0.000") + "|" +
                          lineSpacing.ToString("0.000") + "|" + fromChar + "-" + visibleChars + "|" +
                          (style == WorldStyle.Neon ? look.Key : "old") + "|" + text;
-            if (WordQualities.TryGetValue(key, out quality))
+            if (!WordQualities.TryGetValue(key, out quality))
             {
-                return BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing,
-                    quality, level, look);
-            }
-
-            quality = 3;
-            for (int q = 0; q <= 3; q++)
-            {
-                var probe = BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing, q,
-                    WordLodLevel.Close, look);
-                if (probe.Triangles <= MaxTriangles || q == 3)
+                // 1.143.0: choose the quality from the outline point count instead of
+                // building whole probe words. A cold word is now built once, not up to five
+                // times, so a new word no longer stalls the frame.
+                quality = 3;
+                for (int q = 0; q <= 3; q++)
                 {
-                    quality = q;
-                    WordQualities[key] = quality;
-                    QualityOrder.Enqueue(key);
-                    while (QualityOrder.Count > MaxWordEntries)
+                    if (EstimateTriangles(font, text, fromChar, visibleChars, q) <= MaxTriangles || q == 3)
                     {
-                        var old = QualityOrder.Dequeue();
-                        WordQualities.Remove(old);
+                        quality = q;
+                        break;
                     }
+                }
 
-                    return level == WordLodLevel.Close
-                        ? probe
-                        : BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing,
-                            quality, level, look);
+                WordQualities[key] = quality;
+                QualityOrder.Enqueue(key);
+                while (QualityOrder.Count > MaxWordEntries)
+                {
+                    WordQualities.Remove(QualityOrder.Dequeue());
                 }
             }
 
-            return BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing, quality,
-                level, look);
+            var result = BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing,
+                quality, level, look);
+            // 1.143.1: the estimate is conservative, but if a word still lands over the
+            // budget, step down the outline quality instead of cutting the last letters off
+            // the mesh. Trimming is only the final hard cap for a pathological word.
+            if (result.Triangles > MaxTriangles && quality < 3)
+            {
+                for (int q = quality + 1; q <= 3; q++)
+                {
+                    var next = BuildOnce(font, text, fromChar, visibleChars, style, capHeight,
+                        lineSpacing, q, level, look);
+                    if (next.Triangles <= MaxTriangles || q == 3)
+                    {
+                        quality = q;
+                        result = next;
+                        WordQualities[key] = quality;
+                        break;
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// 1.143.2: the detail level a Neon word needs to stay under the triangle cap. The
+        /// tube count is about eight triangles per outline point per tube side, so a quick
+        /// point count picks Close, Mid or Far without building the mesh first.
+        /// </summary>
+        private static WordLodLevel NeonLevelFor(TrueTypeFont font, string text, int fromChar,
+            int visibleChars, int quality, WordLodLevel level, NeonLookSettings look)
+        {
+            if (level == WordLodLevel.Far)
+            {
+                return level;
+            }
+
+            var profile = look.Profile;
+            int sidesClose = Math.Max(3, profile.TubeSides);
+            int sidesMid = Math.Max(3, profile.TubeSides - 1);
+            if (level == WordLodLevel.Mid && sidesMid == sidesClose)
+            {
+                return level;
+            }
+
+            double flatness = quality == 0 ? OutlineFlatness : Flatness(quality);
+            int points = 0;
+            int end = Math.Min(text.Length, Math.Max(fromChar, visibleChars));
+            for (int i = Math.Max(0, fromChar); i < end; i++)
+            {
+                char c = text[i];
+                if (c == '\n' || c == '\r' || c == ' ')
+                {
+                    continue;
+                }
+
+                GlyphOutline outlineGlyph;
+                if (font.TryGetGlyph(c, out outlineGlyph))
+                {
+                    points += CountPoints(outlineGlyph.FlattenedContours(flatness));
+                }
+            }
+
+            if (level == WordLodLevel.Close && (long)points * 8 * sidesClose <= MaxTriangles)
+            {
+                return WordLodLevel.Close;
+            }
+
+            if ((long)points * 8 * sidesMid <= MaxTriangles)
+            {
+                return WordLodLevel.Mid;
+            }
+
+            return WordLodLevel.Far;
+        }
+
+        /// <summary>Cheap triangle guess for one quality, from the flattened outline points.</summary>
+        private static int EstimateTriangles(TrueTypeFont font, string text, int fromChar, int visibleChars,
+            int quality)
+        {
+            double flatness = quality == 0 ? OutlineFlatness : Flatness(quality);
+            int points = 0;
+            int rows = 1;
+            int end = Math.Min(text.Length, Math.Max(fromChar, visibleChars));
+            for (int i = Math.Max(0, fromChar); i < end; i++)
+            {
+                char c = text[i];
+                if (c == '\n')
+                {
+                    rows++;
+                    continue;
+                }
+
+                if (c == ' ' || c == '\r')
+                {
+                    continue;
+                }
+
+                GlyphOutline outlineGlyph;
+                if (font.TryGetGlyph(c, out outlineGlyph))
+                {
+                    points += CountPoints(outlineGlyph.FlattenedContours(flatness));
+                }
+            }
+
+            // Every non-Neon glyph is appended three times: two dark shadow copies and the
+            // main copy. 1.143.4: each letter now has a chamfer ring and a trim ring too, so
+            // the box styles cost more triangles per outline point. Channel adds a back
+            // plate, rails and tabs for each row. A conservative guess keeps long phrases
+            // inside the cap so the last letters are never cut off.
+            return points * 22 + rows * 100;
         }
 
         private static WordBuildResult BuildOnce(TrueTypeFont font, string text, int fromChar, int visibleChars,
@@ -754,9 +916,9 @@ namespace LiftoffLyrics.Core
                     continue;
                 }
 
-                var glyph = font.GetGlyph(c);
+                GlyphOutline glyph;
                 double advance = font.AdvanceUnits(c) * scale;
-                if (glyph.Contours.Count == 0)
+                if (!font.TryGetGlyph(c, out glyph))
                 {
                     xCursor += advance + tracking;
                     continue;
@@ -1122,6 +1284,18 @@ namespace LiftoffLyrics.Core
                     else
                     {
                         parts.Core = FontMeshBuilder.BuildLed(flat, 0.03 * capUnits, segments);
+                    }
+                    break;
+                case WorldStyle.Metal:
+                    if (level == WordLodLevel.Far)
+                    {
+                        parts.Core = FontMeshBuilder.BuildFlatReturn(flat, 0.22 * capUnits,
+                            new ColorRGBA(0.82f, 0.85f, 0.90f, 1f),
+                            new ColorRGBA(0.40f, 0.44f, 0.51f, 1f));
+                    }
+                    else
+                    {
+                        parts.Core = FontMeshBuilder.BuildMetal(flat, 0.22 * capUnits, segments);
                     }
                     break;
                 default:

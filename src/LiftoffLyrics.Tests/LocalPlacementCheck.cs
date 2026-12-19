@@ -260,7 +260,7 @@ namespace LiftoffLyrics.Tests
             var placement = Read("src", "LiftoffLyrics.Core", "WordPlacement.cs");
             var fallback = Read("src", "LiftoffLyrics.Core", "FallbackPlacement.cs");
             Program.Check(painter.Contains("LocalPlacement.Reach") &&
-                          !painter.Contains("CollectRescue") &&
+                          painter.Contains("CollectRescue") &&
                           painter.Contains("LineSpotRules.AngleDegrees") &&
                           painter.Contains("_taken.Clear()") &&
                           painter.Contains("_taken.Add(_patches[i].Position)") &&

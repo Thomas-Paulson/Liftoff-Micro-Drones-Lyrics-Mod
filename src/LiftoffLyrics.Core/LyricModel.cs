@@ -130,6 +130,12 @@ namespace LiftoffLyrics.Core
         /// <summary>Used when a file has no timings or a line has no end.</summary>
         public double FallbackLineSeconds = 3.4;
 
+        /// <summary>Cap for one lyric line, so a malformed giant line cannot slow the game.</summary>
+        public const int MaxLineCharacters = 512;
+
+        /// <summary>Cap for one lyric word, so a malformed giant word cannot slow mesh building.</summary>
+        public const int MaxWordCharacters = 64;
+
         public readonly List<TimedLine> Lines = new List<TimedLine>();
 
         public int Count
@@ -204,12 +210,25 @@ namespace LiftoffLyrics.Core
             {
                 var line = Lines[i];
                 line.Text = (line.Text ?? string.Empty).Trim();
+                if (line.Text.Length > MaxLineCharacters)
+                {
+                    line.Text = line.Text.Substring(0,
+                        SafeCutLength(line.Text, MaxLineCharacters)).TrimEnd();
+                }
                 if (!LyricLineFilter.HasRealWords(line.Text))
                 {
                     continue;
                 }
 
                 line.Words = WordSplitter.Split(line.Text);
+                for (var w = 0; w < line.Words.Length; w++)
+                {
+                    if (line.Words[w].Length > MaxWordCharacters)
+                    {
+                        line.Words[w] = line.Words[w].Substring(0,
+                            SafeCutLength(line.Words[w], MaxWordCharacters));
+                    }
+                }
                 line.WordTimes = AlignWordTimes(line.WordTimes, line.Words.Length);
                 kept.Add(line);
             }
@@ -217,6 +236,7 @@ namespace LiftoffLyrics.Core
             for (var i = 0; i < kept.Count; i++)
             {
                 var line = kept[i];
+                ClampWordTimes(line, i + 1 < kept.Count ? kept[i + 1].Start : double.PositiveInfinity);
                 line.Index = i;
                 if (line.End <= line.Start)
                 {
@@ -236,10 +256,53 @@ namespace LiftoffLyrics.Core
                 }
             }
 
+            // 1.148.0: a word-timed line can share one tag across two or more words.
+            // Fill the untagged words between real tags before the cue spans are set.
+            CueTiming.EstimateMissingWordTimes(kept);
             CueTiming.FillSpans(kept);
             Lines.Clear();
             Lines.AddRange(kept);
             return this;
+        }
+
+        /// <summary>Keep malformed word tags inside this line's own window.</summary>
+        private static void ClampWordTimes(TimedLine line, double upper)
+        {
+            if (line == null || line.WordTimes == null || line.WordTimes.Length == 0)
+            {
+                return;
+            }
+
+            for (var i = 0; i < line.WordTimes.Length; i++)
+            {
+                var time = line.WordTimes[i];
+                if (time < 0.0 || double.IsNaN(time) || double.IsInfinity(time))
+                {
+                    continue;
+                }
+
+                if (time < line.Start)
+                {
+                    line.WordTimes[i] = line.Start;
+                }
+                else if (upper > line.Start && time > upper)
+                {
+                    line.WordTimes[i] = upper;
+                }
+            }
+        }
+
+        /// <summary>Do not cut between the two halves of a UTF-16 surrogate pair.</summary>
+        private static int SafeCutLength(string text, int max)
+        {
+            var cut = Math.Min(max, text.Length);
+            if (cut > 0 && cut < text.Length && char.IsHighSurrogate(text[cut - 1]) &&
+                char.IsLowSurrogate(text[cut]))
+            {
+                cut--;
+            }
+
+            return cut;
         }
 
         private static double[] AlignWordTimes(double[] raw, int words)

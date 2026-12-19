@@ -694,7 +694,7 @@ namespace LiftoffLyrics
         private readonly NeonMeshCache _meshes = new NeonMeshCache();
         private readonly NeonLightProbe _light = new NeonLightProbe();
         private readonly List<NeonSign> _signs = new List<NeonSign>(16);
-        private readonly HashSet<char> _reported = new HashSet<char>();
+        private readonly HashSet<string> _reported = new HashSet<string>();
         private readonly NeonMeasure _measure;
         private Texture2D _haloTexture;
         private bool _textureHalo;
@@ -717,17 +717,10 @@ namespace LiftoffLyrics
             _log = log;
             _shaders = NeonShaders.Find();
 
-            // The outline font is the one source of every sign style. Try a few common names.
-            string[] fontNames = new string[] { "ArchivoBlack-Regular.ttf", "ChannelFont.ttf", "Font.ttf" };
-            for (int i = 0; i < fontNames.Length; i++)
-            {
-                var candidate = Path.Combine(pluginFolder, fontNames[i]);
-                if (File.Exists(candidate))
-                {
-                    _fontPath = candidate;
-                    break;
-                }
-            }
+            // The outline font is the one source of every sign style. 1.143.0: an imported
+            // font file wins. It is the config setting when set, else the first .ttf in the
+            // Fonts folder beside the plugin; without those, the shipped names are tried.
+            _fontPath = FindFontFile(pluginFolder, _settings.FontFile.Value);
 
             if (!string.IsNullOrEmpty(_fontPath))
             {
@@ -1026,9 +1019,10 @@ namespace LiftoffLyrics
                         FontWordBuilder.Warm(font, WorldStyle.Neon);
                         FontWordBuilder.Warm(font, WorldStyle.Channel);
                         FontWordBuilder.Warm(font, WorldStyle.Block);
-                        // 1.142.0: the word style is LED, so warm every outline quality too.
-                        // A cold long word then never builds its glyphs on the game frame.
-                        FontWordBuilder.Warm(font, WorldStyle.Led, true);
+                        FontWordBuilder.Warm(font, WorldStyle.Metal);
+                        // 1.143.0: LED warms only the default outline quality, so the worker
+                        // does not stall the game on startup.
+                        FontWordBuilder.Warm(font, WorldStyle.Led);
                     }
                     else if (set != null)
                     {
@@ -1048,7 +1042,7 @@ namespace LiftoffLyrics
         /// <summary>The layer mask a reflection may land on: everything but the ignored raycast layer.</summary>
         public int ReflectionMask
         {
-            get { return ~(1 << 2); }
+            get { return ~(1 << TextModes.CollisionLayer); }
         }
 
         /// <summary>Queue a sign for the line ahead. Bursts are capped, so a song cannot flood it.</summary>
@@ -1106,58 +1100,6 @@ namespace LiftoffLyrics
             }
         }
 
-                /// <summary>Mirror a font mesh from its +Z-toward-viewer layout into the sign's local frame.</summary>
-        private static Mesh FixOrientation(Mesh mesh, float zOffset)
-        {
-            if (mesh == null)
-            {
-                return null;
-            }
-
-            var vertices = mesh.vertices;
-            if (vertices != null && vertices.Length > 0)
-            {
-                for (var i = 0; i < vertices.Length; i++)
-                {
-                    var v = vertices[i];
-                    v.z = zOffset - v.z;
-                    vertices[i] = v;
-                }
-
-                mesh.vertices = vertices;
-            }
-
-            var normals = mesh.normals;
-            if (normals != null && normals.Length > 0)
-            {
-                for (var i = 0; i < normals.Length; i++)
-                {
-                    var n = normals[i];
-                    n.z = -n.z;
-                    normals[i] = n;
-                }
-
-                mesh.normals = normals;
-            }
-
-            // Mirroring flips handedness, so reverse each triangle to keep the front faces visible.
-            var triangles = mesh.triangles;
-            if (triangles != null && triangles.Length >= 3)
-            {
-                for (var i = 0; i + 2 < triangles.Length; i += 3)
-                {
-                    var swap = triangles[i + 1];
-                    triangles[i + 1] = triangles[i + 2];
-                    triangles[i + 2] = swap;
-                }
-
-                mesh.triangles = triangles;
-            }
-
-            mesh.RecalculateBounds();
-            return mesh;
-        }
-
         public static Mesh ToMesh(SimpleMesh data, string name)
         {
             if (data == null || data.Positions.Count == 0)
@@ -1202,7 +1144,7 @@ namespace LiftoffLyrics
         /// <summary>
         /// 1.142.0: build the font mesh already mirrored into the sign's local frame, in one
         /// pass. The old path wrote every array to Unity, read it back, changed it and wrote
-        /// it again. Same vertices, normals, colours and winding as FixOrientation.
+        /// it again. Same vertices, normals, colours and winding as the old two-pass path.
         /// </summary>
         public static Mesh ToOrientedMesh(SimpleMesh data, string name, float zOffset)
         {
@@ -1282,6 +1224,73 @@ namespace LiftoffLyrics
             return Mesh(text, capHeight, hang, style);
         }
 
+        /// <summary>
+        /// 1.143.0: one shared, cached word mesh for flat wall pieces. Repeat words and repeat
+        /// lines reuse the same mesh instead of building a new one on the frame.
+        /// </summary>
+        public NeonSignMesh MeshShared(string text, double capHeight, bool hang, WorldStyle style,
+            WordLodLevel level)
+        {
+            if (_font != null)
+            {
+                return FontMesh(text, capHeight, hang, style, 0, int.MaxValue, true, level);
+            }
+
+            return Mesh(text, capHeight, hang, style);
+        }
+
+        private static string FindFontFile(string pluginFolder, string configured)
+        {
+            if (!string.IsNullOrEmpty(configured))
+            {
+                var name = configured.Trim();
+                string[] tries = Path.IsPathRooted(name)
+                    ? new string[] { name }
+                    : new string[]
+                    {
+                        Path.Combine(pluginFolder, name),
+                        Path.Combine(Path.Combine(pluginFolder, "Fonts"), name)
+                    };
+                for (int i = 0; i < tries.Length; i++)
+                {
+                    if (File.Exists(tries[i]))
+                    {
+                        return tries[i];
+                    }
+                }
+            }
+
+            var fontsFolder = Path.Combine(pluginFolder, "Fonts");
+            try
+            {
+                if (Directory.Exists(fontsFolder))
+                {
+                    var files = Directory.GetFiles(fontsFolder, "*.ttf");
+                    Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+                    if (files.Length > 0)
+                    {
+                        return files[0];
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // A bad Fonts folder falls through to the shipped font names.
+            }
+
+            string[] fontNames = new string[] { "ArchivoBlack-Regular.ttf", "ChannelFont.ttf", "Font.ttf" };
+            for (int i = 0; i < fontNames.Length; i++)
+            {
+                var candidate = Path.Combine(pluginFolder, fontNames[i]);
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+
+            return string.Empty;
+        }
+
         /// <summary>Dispose a word mesh only when this workshop owns it.</summary>
         public void ReleaseWordMesh(NeonSignMesh mesh)
         {
@@ -1314,10 +1323,14 @@ namespace LiftoffLyrics
                 var missing = _set.MissingCharacters(text);
                 for (var i = 0; i < missing.Length; i++)
                 {
-                    if (_reported.Add(missing[i]))
+                    var length = NeonGlyphSet.CharacterLength(missing, i);
+                    var symbol = missing.Substring(i, length);
+                    if (_reported.Add(symbol))
                     {
-                        _log.Info("Neon: no tube shape for '" + missing[i] + "', so it is left as a gap.");
+                        _log.Info("Neon: no tube shape for '" + symbol + "', so it is left as a gap.");
                     }
+
+                    i += length - 1;
                 }
 
                 return _meshes.Get(text, _set, capHeight, _settings.LineSpacing.Value, TubeRatio, hang,
@@ -1334,10 +1347,14 @@ namespace LiftoffLyrics
                 var missingLed = _set.MissingCharacters(text);
                 for (var i = 0; i < missingLed.Length; i++)
                 {
-                    if (_reported.Add(missingLed[i]))
+                    var length = NeonGlyphSet.CharacterLength(missingLed, i);
+                    var symbol = missingLed.Substring(i, length);
+                    if (_reported.Add(symbol))
                     {
-                        _log.Info("Signs: no shape for '" + missingLed[i] + "', so it is left as a gap.");
+                        _log.Info("Signs: no shape for '" + symbol + "', so it is left as a gap.");
                     }
+
+                    i += length - 1;
                 }
 
                 return _meshes.GetLed(text, _set, capHeight, _settings.LineSpacing.Value, hang);
@@ -1428,10 +1445,10 @@ namespace LiftoffLyrics
 
                 if (_fontMeshes.Count >= MaxFontEntries)
                 {
-                    // Live wall and gate signs own their meshes; this cache only serves
-                    // word-width lookups and prefetch, so it is safe to clear without hiding
-                    // any live sign.
-                    ReleaseFontMeshes();
+                    // 1.143.0: live wall pieces now share cached meshes, so never clear the
+                    // cache on overflow. Build this word without caching; the caller owns and
+                    // frees it with ReleaseWordMesh.
+                    cache = false;
                 }
             }
 
@@ -1631,14 +1648,22 @@ namespace LiftoffLyrics
             var sign = new NeonSign(parent, name, _shaders, _settings.SceneLightTint.Value,
                 _settings.QualityNow.GlowLayers, (float)_settings.QualityNow.HaloStrength, layer,
                 UseTextureHalo, _haloTexture, _font != null, _settings.LookNow);
+            sign.Released = ForgetSign;
             _signs.Add(sign);
             return sign;
+        }
+
+        /// <summary>1.150.0: drop a disposed sign from the live list so it does not pile up.</summary>
+        private void ForgetSign(NeonSign sign)
+        {
+            _signs.Remove(sign);
         }
 
         /// <summary>Destroy every sign, mesh, material and halo object for a new scene.</summary>
         public void ResetForSceneChange()
         {
-            for (var i = 0; i < _signs.Count; i++)
+            // Dispose removes each sign from _signs through ForgetSign, so walk backwards.
+            for (var i = _signs.Count - 1; i >= 0; i--)
             {
                 _signs[i].Dispose();
             }

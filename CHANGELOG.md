@@ -1,5 +1,33 @@
 # Liftoff Lyrics changelog
 
+## 1.153.0 - 2026-12-19
+- Tricks words clear cleanly on pause, when you switch between Normal and Tricks mode or press F6 or change style, and when the song ends. A new song clears the old cached words before the first new word.
+- Tricks signs leave the live sign list when they fade or are cleared, and the spare word pool trims back to the Normal mode cap after Tricks.
+- Tricks words never share space or block player clearance: an old word leaves in the same frame when a new word replaces it, and floor, wall and air words keep a 0.5 m gap. Each new Tricks word stays in front of your eyes, at least 0.50 m away, and just outside the wall or floor, so it does not sit inside a surface. Close backup words stay in front of walls.
+- Normal mode keeps its own fallback rule and 0.15 m air pullback, and a song with a saved look restores its saved style and colour when it starts again.
+- Upgrade path from 1.141.0: a custom `Word style (LED only)` key binding moves to the renamed `Word style` key, and an old max distance under 20 m stays as saved in the control app instead of being clamped to 200 m. A config value of NaN or infinity is written back to its shipped default, so a damaged config keeps loading safely.
+- Line-timed `.lrc` songs in Tricks mode show words in groups of three, with a single word at line end, at separate spots and times. Each group has a readable hold, with no stacking, overlap or empty screen while the line is due. Word-timed songs keep their old timing.
+- Tricks air words fit their per-letter panel, very long words shrink to fit, and far air words stay readable.
+- Tricks worst-case update and placement hot paths reuse buffers: the update, fade, window and collision path allocates no bytes after warmup, and a max-live-words soak checks 24 live words.
+- Malformed `.lrc` files with a BOM, mixed line endings, out-of-order or duplicate tags, broken timestamps, blank lines, a tag at the end, a very long line, non-UTF-8 bytes, accents, emoji or a shared two-word tag never crash or leave a due line without a cue. Very long lines and words are bounded before layout.
+- Missing font and neon glyph characters are quiet gaps and never draw a missing-character box. Malformed neon stroke widths and coordinates are rejected safely, and an emoji is reported as one gap rather than two broken characters.
+- A deleted or rewritten lyric file mid-song keeps the loaded words or clears quietly on the next scan. Empty, truncated, wrong-type and out-of-range config and offset files fall back to defaults the same way other damaged numbers do.
+- Release build from a clean clone: `INSTALL_1.153.0.md` gives the build, install-check and package steps; `scripts\build.bat` also builds the companion app; `scripts\install.bat` installs it and `scripts\check.bat` checks it; the offline reference helper uses Unix line endings; the plugin compiles against the offline references; and `SourceCheck.exe` carries version 1.153.0.
+- Offline checks now build the plugin and companion app in Release and fail loudly with the compiler error if either does not compile. Tricks placement keeps the exact double-precision nearest-eye distance, and sign cleanup uses `UnityEngine.Object.Destroy` explicitly.
+- Full offline suite prints `4566 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.153.0.md` in the zip and `INSTALL_1.148.0.md` kept in the repository as history.
+
+## 1.148.0 - 2026-12-19
+- Tricks words fade cleanly when close, from the side and from above; collision turns off when a word hides, so it no longer keeps blocking other words.
+- Word detail level switches at one clean moment, with no pop.
+- Close backup words stay in front of walls.
+- Floor words show only when you look down and stay upright.
+- Tricks mode hides the HUD.
+- A new Tricks word can replace an older word when the old spot is still a good fit; current, docked and protected words stay.
+- Tricks groups words in threes for the air, or one word at line end.
+- Air words stay within 15 degrees of view centre and at a comfortable view height.
+- Word-timed `.lrc` files that share one tag across two or more words now give each word its own realistic time, never past the next tag or line end; fully tagged and line-timed files keep their old timing.
+- Release checks that need the Windows zip skip cleanly when it is absent, and timing checks use stable warm measurements.
+
 ## 1.141.0 - 2026-12-18
 - A failed look write for a song no longer makes its restored tap shift show as not saved in `Songs.txt`.
 - After a failed offset clear or save, the zero-shift status says `LyricOffsets.txt could not be updated; an old saved offset may come back on the next play.` instead of `no offset saved`.

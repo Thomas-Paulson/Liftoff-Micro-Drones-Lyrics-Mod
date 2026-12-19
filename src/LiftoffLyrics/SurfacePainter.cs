@@ -45,6 +45,9 @@ namespace LiftoffLyrics
         private readonly WordLodBudget _lodBudget = new WordLodBudget();
         private readonly WordMeshBuildBudget _meshBudget = new WordMeshBuildBudget();
         private readonly SurfaceHitCache<SurfaceHit> _hitCache = new SurfaceHitCache<SurfaceHit>();
+        /// <summary>1.143.0: far rescue hits, used when the near 15 m scan finds no word spot.</summary>
+        private readonly List<SurfaceHit> _rescueHits = new List<SurfaceHit>(4);
+        private double _nextRescueAt;
         private StageCostProfiler _stageCosts;
         private int _lodFrame;
         private Camera _frameCamera;
@@ -124,6 +127,7 @@ namespace LiftoffLyrics
         private int _frontVersion = -1;
         private int _frontCursor = -1;
         private int _frontLine = -1;
+        private bool _frontTricks;
         private int _frontPhraseCount;
         private string _frontPhraseText = string.Empty;
         private string _frontWord = string.Empty;
@@ -140,6 +144,13 @@ namespace LiftoffLyrics
         private double _nextDiagAt;
         /// <summary>How a line is cut, and how long a piece stays. Set from the config at start.</summary>
         public CueRules Cues = CueRules.Defaults();
+
+        /// <summary>1.146.0: Tricks mode places words in groups of 3 (or 1 at line end),
+        /// even when the lyric line has exact word times or a small character cap.</summary>
+        private CueRules ActiveCues
+        {
+            get { return TricksMode ? CueRules.Tricks() : Cues; }
+        }
         public DwellRules DwellRules = DwellRules.Defaults();
         private readonly ArrivalMeter _arrivals = new ArrivalMeter(4.0);
 
@@ -496,7 +507,50 @@ namespace LiftoffLyrics
 
         public int MaxSurfaces
         {
-            get { return Mathf.Max(1, _settings.MaxActiveSurfaces.Value); }
+            get
+            {
+                // 1.143.0: Tricks mode holds words for 10 s, so more pieces may stand at once.
+                var set = Mathf.Max(1, _settings.MaxActiveSurfaces.Value);
+                return TricksMode ? Mathf.Max(24, set) : set;
+            }
+        }
+
+        /// <summary>1.143.0: true in Tricks mode: fixed words, collision, no HUD, 10 s hold.</summary>
+        private bool TricksMode
+        {
+            get { return _settings != null && TextModes.IsTricks(_settings.TextMode.Value); }
+        }
+
+        private static bool AnyWordHit(List<SurfaceHit> hits)
+        {
+            for (var i = 0; i < hits.Count; i++)
+            {
+                if (hits[i].WordValid && hits[i].Clear > 0.01f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>1.143.0: keep Tricks collision boxes on while a word shows, off otherwise.</summary>
+        private void UpdateCollision()
+        {
+            var tricks = TricksMode;
+            for (var i = 0; i < _patches.Count; i++)
+            {
+                var patch = _patches[i];
+                if (patch == null)
+                {
+                    continue;
+                }
+
+                if (tricks || patch.HasCollider)
+                {
+                    patch.SetCollision(tricks && patch.ShowsCollision);
+                }
+            }
         }
 
         /// <summary>
@@ -506,6 +560,11 @@ namespace LiftoffLyrics
         private int WordLimit(int lineIndex, LyricTrack track)
         {
             var set = Mathf.Clamp(_settings.MaxVisibleWords.Value, 1, 24);
+            if (TricksMode)
+            {
+                // 1.143.0: Tricks words stay for 10 s, so the word window keeps up to 24.
+                return 24;
+            }
             if (track == null || lineIndex < 0 || lineIndex >= track.Lines.Count)
             {
                 return set;
@@ -671,6 +730,8 @@ namespace LiftoffLyrics
                 Retire(i);
             }
 
+            TrimSpare();
+
             _lastPlacement = new LinePlacement();
             _placedLine = -1;
             _recordedLine = -1;
@@ -727,6 +788,7 @@ namespace LiftoffLyrics
             _frontVersion = -1;
             _frontCursor = -1;
             _frontLine = -1;
+            _frontTricks = false;
             _frontPhraseCount = 0;
             _frontPhraseText = string.Empty;
             _frontWord = string.Empty;
@@ -1040,6 +1102,9 @@ namespace LiftoffLyrics
             UpdateVisibility(cam, now, songTime);
             FadeInvalidLines(cam, now);
             UpdateWordLod(cam);
+            // 1.143.4: after visibility, line fades and LOD mesh swaps, so collision matches
+            // what is really drawn this frame: on while drawn, off while hidden.
+            UpdateCollision();
 
             if (WorldStyles.IsSign(_style) && now >= _nextLight)
             {
@@ -1223,15 +1288,17 @@ namespace LiftoffLyrics
             // 1.95.0: the front phrase only changes when the queue or line changes. Cache its
             // count, text, key and page instead of rebuilding strings and lists on every scan.
             if (!ReferenceEquals(_frontQueue, queue) || _frontVersion != queue.Version ||
-                _frontCursor != queue.Cursor || _frontLine != activeLine)
+                _frontCursor != queue.Cursor || _frontLine != activeLine ||
+                _frontTricks != TricksMode)
             {
                 _frontQueue = queue;
                 _frontVersion = queue.Version;
                 _frontCursor = queue.Cursor;
                 _frontLine = activeLine;
+                _frontTricks = TricksMode;
                 _frontPhraseCount = queue.Remaining > 0 && queue.Cursor >= 0 &&
                                     queue.Cursor < queue.Window.Count
-                    ? PhrasePlacement.CueCount(queue.Window, queue.Cursor, track, Cues)
+                    ? PhrasePlacement.CueCount(queue.Window, queue.Cursor, track, ActiveCues)
                     : 0;
                 _frontPhraseText = _frontPhraseCount > 0
                     ? PhrasePlacement.Text(queue.Window, queue.Cursor, _frontPhraseCount)
@@ -1354,6 +1421,24 @@ namespace LiftoffLyrics
                 _scanner.Collect(cam, _taken, _lastPlacement, Rules(), activeLine, maxNew, now, _hits,
                     usable, Mathf.Max(0f, closing), _smoothedForward, _smoothedUp, null, null, wordQuery);
                 scanRays = _scanner.LastRays;
+                // 1.143.0: surface placement for far walls. When the near 15 m scan found no
+                // usable word spot, the rescue fan looks further ahead to 300 m so the word
+                // still lands on a visible wall or building instead of only in the HUD.
+                if (wordQuery != null && !AnyWordHit(_hits) && now >= _nextRescueAt)
+                {
+                    _nextRescueAt = now + 0.4;
+                    _scanner.CollectRescue(cam, _taken, Rules(), activeLine, 1, now, _rescueHits,
+                        usable, wordQuery);
+                    scanRays += _scanner.LastRays;
+                    for (var r = 0; r < _rescueHits.Count; r++)
+                    {
+                        if (_rescueHits[r].WordValid && _rescueHits[r].Clear > 0.01f)
+                        {
+                            _hits.Add(_rescueHits[r]);
+                        }
+                    }
+                }
+
                 _hitCache.Store(scanPos, scanForward, frontKey, now, _hits);
                 _cacheHits.Clear();
                 _cacheHits.AddRange(_hits);
@@ -1385,15 +1470,29 @@ namespace LiftoffLyrics
                 }
             }
 
+            // 1.144.0: floor spots use the real camera direction, not the smoothed scan gaze
+            // or a cached hit, so a floor word never appears while looking level or up.
+            var actualForward = ToCore(cam.transform.forward);
+            for (var i = _hits.Count - 1; i >= 0; i--)
+            {
+                if (!SurfaceRules.HitAllowedForView(_hits[i].Kind, actualForward))
+                {
+                    _hits.RemoveAt(i);
+                }
+            }
+
             RankHitsForPrevious(cam);
             UpdateGrades(cam, queue, track, measure, now);
 
-            if (_lineFirstWordPending && !_lineSpotLocked && !_lineSpotInvalid && followAnchor == null)
+            // 1.143.1: Tricks mode places words in the air, so it does not lock a wall spot
+            // or wait for an old wall line to fade.
+            if (!TricksMode && _lineFirstWordPending && !_lineSpotLocked && !_lineSpotInvalid &&
+                followAnchor == null)
             {
                 TryLockLineSpot(cam, track, activeLine, now, songTime);
             }
 
-            if (_lineSpotWaitingForOld)
+            if (_lineSpotWaitingForOld && !TricksMode)
             {
                 // 1.62.0: the old line is fading faster so the new line can take its place.
                 // Keep the new line in the queue; it is never dropped and never shrinks.
@@ -1412,7 +1511,7 @@ namespace LiftoffLyrics
                 _chorusWords = ChorusPhrases.MatchAt(track, queue.Window, queue.Cursor);
             }
 
-            if (_chorusWords >= ChorusPhrases.MinWords && queue.Cursor >= 0 &&
+            if (!TricksMode && _chorusWords >= ChorusPhrases.MinWords && queue.Cursor >= 0 &&
                 queue.Cursor < queue.Window.Count)
             {
                 var chorusTime = CueSheet.WordTime(queue.Window, queue.Cursor, track);
@@ -1467,10 +1566,31 @@ namespace LiftoffLyrics
                         MakeRoom(songTime, activeLine, limit);
                         if (NonFadingCount < limit)
                         {
+                            // 1.143.1: Tricks mode puts the words in the air first, farthest
+                            // away, so the player can fly tricks around them. A wall spot is
+                            // only a backup when no clear air spot exists.
+                            if (painted == 0 && TricksMode && queue.Remaining > 0 &&
+                                queue.Cursor >= 0 && queue.Cursor < queue.Window.Count &&
+                                _lodBudget.CanReserve(1))
+                            {
+                                var airWord = phraseText.Length > 0
+                                    ? phraseText
+                                    : (queue.Window[queue.Cursor].Text ?? string.Empty);
+                                if (airWord.Length > 0 &&
+                                    TryPlaceFallbackWord(cam, queue.Window[queue.Cursor], airWord,
+                                        queue, track, now, songTime, measure, ref painted, phrasePage,
+                                        true))
+                                {
+                                    NoteEvent("Tricks air word: " + word);
+                                }
+                            }
+
                             // 1.113.0: an old live word more than three words ago whose spot
                             // is a good placement for this next word may be replaced by it.
-                            if (painted == 0 && TryReplaceOldWord(cam, queue, track, now, songTime,
-                                    phraseCount, phraseText, phrasePage, ref painted))
+                            // 1.145.0: Tricks mode may replace an older air word too, so a
+                            // full screen still shows the due word at an older clear spot.
+                            if (painted == 0 && TryReplaceOldWord(cam, queue, track, now,
+                                    songTime, phraseCount, phraseText, phrasePage, ref painted))
                             {
                                 // The next phrase is up at that spot; no normal placement this frame.
                             }
@@ -1478,7 +1598,7 @@ namespace LiftoffLyrics
                             // Predictive placement: when the counter model is sure, the stored
                             // spot is validated with the same per-letter rules and tried first.
                             // Any refusal falls through to the normal scan and fallback below.
-                            if (painted == 0 && _lineFirstWordPending && !_lineSpotLocked &&
+                            if (painted == 0 && !TricksMode && _lineFirstWordPending && !_lineSpotLocked &&
                                 followAnchor == null && Prediction != null && wordQuery != null &&
                                 _lodBudget.CanReserve(1))
                             {
@@ -1578,6 +1698,10 @@ namespace LiftoffLyrics
                             // No normal spot scored well enough, or the wall was out of
                             // reach. The due word still goes up at the guaranteed fallback
                             // near the player so the screen is never left with no line.
+                            // 1.143.2: in Tricks mode this is also the last resort when the far
+                            // air panel and every wall spot failed, so a due word is never stuck.
+                            // 1.143.3: Tricks mode uses the far air list here too, so a last-resort
+                            // word is never placed inside the near-hide zone.
                             if (painted == 0 && queue.Remaining > 0 &&
                                 queue.Cursor >= 0 && queue.Cursor < queue.Window.Count &&
                                 _lodBudget.CanReserve(1))
@@ -1587,9 +1711,11 @@ namespace LiftoffLyrics
                                     : (queue.Window[queue.Cursor].Text ?? string.Empty);
                                 if (fallbackWord.Length > 0 &&
                                     TryPlaceFallbackWord(cam, queue.Window[queue.Cursor], fallbackWord,
-                                        queue, track, now, songTime, measure, ref painted, phrasePage))
+                                        queue, track, now, songTime, measure, ref painted, phrasePage,
+                                        TricksMode))
                                 {
-                                    NoteEvent("Fallback near player: " + word + " (" +
+                                    NoteEvent((TricksMode ? "Tricks air word fallback: " :
+                                              "Fallback near player: ") + word + " (" +
                                               "no normal spot scored well enough)");
                                 }
                             }
@@ -1741,6 +1867,9 @@ namespace LiftoffLyrics
                 mask &= ~(1 << ui);
             }
 
+            // 1.143.0: Tricks collision boxes sit on layer 2; rays must not see the text itself.
+            mask &= ~(1 << TextModes.CollisionLayer);
+
             var gap = capHeight * (float)LetterRow.ClearGapShare;
             for (var i = 0; i < layout.Count; i++)
             {
@@ -1859,10 +1988,21 @@ namespace LiftoffLyrics
                 var oldLineWords = patch.LineIndex >= 0 && patch.LineIndex < track.Count
                     ? track.Lines[patch.LineIndex].Words.Length
                     : 0;
+                // 1.145.0: Tricks words live for 10 s and can be several lines old, so count
+                // words through the whole track there. Normal mode keeps its cross-line rule.
+                var oldEnough = TricksMode
+                    ? WordReplacementRules.IsOldEnoughInTrack(track, currentToken.Line,
+                        currentToken.WordInLine, patch.LineIndex, patch.LineWordStart, patch.WordsHeld)
+                    : WordReplacementRules.IsOldEnoughAcrossLines(currentToken.Line, currentToken.WordInLine,
+                        patch.LineIndex, patch.LineWordStart, patch.WordsHeld, oldLineWords);
                 if (!patch.Active || patch.Phrase == null || patch.Fading || patch.FadingGhost ||
-                    patch.Docked || patch.HudPlaced || patch.Hud.Docked ||
-                    !WordReplacementRules.IsOldEnoughAcrossLines(currentToken.Line, currentToken.WordInLine,
-                        patch.LineIndex, patch.LineWordStart, patch.WordsHeld, oldLineWords))
+                    patch.Docked || patch.HudPlaced || patch.Hud.Docked || !oldEnough)
+                {
+                    continue;
+                }
+
+                if (!WordReplacementRules.SameLineReplaceAllowed(track, TricksMode,
+                        currentToken.Line, patch.LineIndex))
                 {
                     continue;
                 }
@@ -1959,6 +2099,13 @@ namespace LiftoffLyrics
                 var newBox = BoxFor(cam, patch.Position, patch.Rotation,
                     Mathf.Max(0.05f, (float)endX) * 0.5f * scale,
                     Mathf.Max(0.05f, patch.RowHeight) * newRows * 0.5f * scale);
+                // 1.145.0: an off-screen or behind old spot is not a good placement; skip it
+                // so another on-screen old word can still take the due word.
+                if (newBox.IsEmpty || !ScreenBox.Fits(newBox, 0.02))
+                {
+                    continue;
+                }
+
                 var conflicts = false;
                 for (var b = 0; b < _boxes.Count && b < _patches.Count; b++)
                 {
@@ -2062,14 +2209,35 @@ namespace LiftoffLyrics
                 return false;
             }
 
-            best.Fading = true;
-            best.FadeOutByGame = false;
-            var fadeSeconds = _settings != null
-                ? (double)_settings.FadeInSeconds.Value
-                : SmoothArrivalRules.WordFadeInSeconds;
-            best.Timing = WordReplacementRules.FadeTiming(songTime, newPatch.SongShowAt,
-                fadeSeconds);
-            best.Hud.Fading = true;
+            if (TricksMode)
+            {
+                // 1.151.0: a Tricks word stays drawn while it fades, so the old word must
+                // retire in the same frame as the replacement lands instead of sharing its
+                // old rectangle with the new word during a cross-fade.
+                var oldIndex = _patches.IndexOf(best);
+                if (oldIndex >= 0)
+                {
+                    Retire(oldIndex);
+                }
+
+                if (ReferenceEquals(oldAnchorPatch, best))
+                {
+                    oldAnchor = new PhrasePageAnchor();
+                    oldAnchorPatch = null;
+                }
+            }
+            else
+            {
+                best.Fading = true;
+                best.FadeOutByGame = false;
+                var fadeSeconds = _settings != null
+                    ? (double)_settings.FadeInSeconds.Value
+                    : SmoothArrivalRules.WordFadeInSeconds;
+                best.Timing = WordReplacementRules.FadeTiming(songTime, newPatch.SongShowAt,
+                    fadeSeconds);
+                best.Hud.Fading = true;
+            }
+
             _pageAnchor = oldAnchor;
             _pageAnchorPatch = oldAnchorPatch;
             NoteEvent("Word replaced: " + (best.Text ?? string.Empty) + " by " + phraseText);
@@ -2087,6 +2255,12 @@ namespace LiftoffLyrics
         {
             var surfaceTemplate = SurfaceScanner.ToCoreHit(hit);
             var eye = ToCore(cam.transform.position);
+            if (!SurfaceRules.HitAllowedForView(hit.Kind, ToCore(cam.transform.forward)))
+            {
+                _wordStats.Refused++;
+                NoteEvent("Word refused: " + word + " floor needs look down");
+                return false;
+            }
             var maxDistance = hit.Rescue
                 ? System.Math.Max(_settings.MaxDistance.Value, SurfaceSearch.RescueReachMetres)
                 : LocalPlacement.Reach(_settings.MaxDistance.Value);
@@ -2128,6 +2302,14 @@ namespace LiftoffLyrics
             var height = (float)System.Math.Max(0.02, hit.Height);
             var cap = Mathf.Max(0.02f, hit.CapHeight);
             var row = Mathf.Max(0.01f, hit.RowHeight);
+            if (hit.ColliderId > 0 && !hit.Fallback &&
+                !SurfaceGuard.SurfaceOffsetClear(ToCore(hit.Point), ToCore(hit.SurfacePoint),
+                    ToCore(hit.Normal), _style, cap))
+            {
+                _wordStats.Refused++;
+                NoteEvent("Word refused: " + word + " is not off its surface");
+                return false;
+            }
             // 1.82.0: a cue phrase, a single word and a chorus phrase all arrive as one
             // prebuilt page. The whole row is laid out here on one surface and one baseline.
             var page = predefinedPage ?? SingleWordPage(queue.Cursor, word, width, token.Line);
@@ -2179,7 +2361,26 @@ namespace LiftoffLyrics
                     ColliderId = hit.ColliderId, Centre = ToCore(hit.Point), Right = ToCore(hit.Right),
                     Up = ToCore(hit.Up), Normal = ToCore(hit.Normal), Width = pageWidth, Height = pageHeight
                 };
-                var fits = !box.IsEmpty && ScreenBox.Fits(box, 0.02) && !Conflicts(box) &&
+                var cameraClear = true;
+                if (TricksMode)
+                {
+                    var view = ScanView.Make(eye, ToCore(cam.transform.forward),
+                        ToCore(cam.transform.up), cam.fieldOfView, cam.aspect);
+                    // 1.151.0: close backups keep their in-face exception, but every Tricks
+                    // piece, including a replacement or fallback, must be in front, clear of
+                    // the near plane and far enough from both eyes.
+                    var allowInFace = hit.Fallback ||
+                                      string.Equals(hit.Kind, "fallback", StringComparison.Ordinal);
+                    cameraClear = string.IsNullOrEmpty(LineSpotRules.CheckCamera(view,
+                                       ToCore(hit.Point), ToCore(hit.Right), ToCore(hit.Up),
+                                       pageWidth, pageHeight, allowInFace)) &&
+                                  string.IsNullOrEmpty(SurfaceGuard.PlayerClearanceError(eye,
+                                       view.Forward, view.Right, cam.nearClipPlane, ToCore(hit.Point),
+                                       ToCore(hit.Normal), ToCore(hit.Right), ToCore(hit.Up),
+                                       pageWidth, pageHeight));
+                }
+
+                var fits = cameraClear && !box.IsEmpty && ScreenBox.Fits(box, 0.02) && !Conflicts(box) &&
                            SurfaceGuard.ClearOfWords(candidateShape, _wordShapes) &&
                            (force || hit.Rescue || !_hasGhost ||
                             (!ScreenBox.Overlaps(box, _ghostBox, 0.02) &&
@@ -2205,7 +2406,7 @@ namespace LiftoffLyrics
                 return false;
             }
 
-            var phrase = PhrasePlan.Build(queue.Window, page, track, Cues);
+            var phrase = PhrasePlan.Build(queue.Window, page, track, ActiveCues);
             if (phrase.IsEmpty)
             {
                 _placed.Forget(keys);
@@ -2340,6 +2541,9 @@ namespace LiftoffLyrics
                 mask &= ~(1 << ui);
             }
 
+            // 1.143.0: Tricks collision boxes sit on layer 2; rays must not see the text itself.
+            mask &= ~(1 << TextModes.CollisionLayer);
+
             var gap = capHeight * (float)LetterRow.ClearGapShare;
             var origin = surfaceCentre + hit.Normal * (float)PiecePlacement.LiftMetres;
             var halfW = Mathf.Max(0.02f, (float)width * 0.5f);
@@ -2422,6 +2626,12 @@ namespace LiftoffLyrics
             ref int painted, ref int duplicates)
         {
             var eye = ToCore(cam.transform.position);
+            if (!SurfaceRules.HitAllowedForView(hit.Kind, ToCore(cam.transform.forward)))
+            {
+                _wordStats.Refused++;
+                NoteEvent("Word refused: " + word + " floor needs look down");
+                return false;
+            }
             var maxDistance = hit.Rescue
                 ? System.Math.Max(_settings.MaxDistance.Value, SurfaceSearch.RescueReachMetres)
                 : LocalPlacement.Reach(_settings.MaxDistance.Value);
@@ -2496,7 +2706,7 @@ namespace LiftoffLyrics
             page.Rows.Add(word);
             page.RowWords.Add(1);
             page.RowWidths.Add((float)plan.OriginalWidth);
-            var phrase = PhrasePlan.Build(queue.Window, page, track, Cues);
+            var phrase = PhrasePlan.Build(queue.Window, page, track, ActiveCues);
             if (phrase.IsEmpty)
             {
                 _placed.Forget(keys);
@@ -2666,7 +2876,7 @@ namespace LiftoffLyrics
         /// </summary>
         private bool TryPlaceFallbackWord(Camera cam, WordToken token, string word, WordQueue queue,
             LyricTrack track, double now, double songTime, IWordMeasure measure, ref int painted,
-            TextPage phrasePage = null)
+            TextPage phrasePage = null, bool farAir = false)
         {
             var baseHeight = _settings.WordHeight.Value > 0.0001f
                 ? _settings.WordHeight.Value
@@ -2682,24 +2892,40 @@ namespace LiftoffLyrics
                 // fully faded and retired.
                 var data = FallbackPlacement.NearPlayer(view, word, measure, baseHeight,
                     _settings.LineSpacing.Value, tryIndex, "no good spot for " + word, _boxes,
-                    _wordShapes, _scanner.WorldFor(cam));
+                    _wordShapes, _scanner.WorldFor(cam), default(ScreenBox),
+                    farAir ? FallbackPlacement.TricksDistances : null,
+                    farAir ? double.MaxValue : PhrasePagePlacement.ReadableBandMetres,
+                    farAir ? FallbackPlacement.TricksMaxElevationDegrees : 0.0,
+                    farAir ? FallbackPlacement.CloseAirPullback : FallbackPlacement.DefaultAirPullback);
                 var fallbackReason = string.Empty;
                 if (data.WordValid && !string.IsNullOrEmpty(data.Kind))
                 {
+                    // 1.152.0: only a Tricks far-air fallback may skip the in-face rule so the
+                    // close backup slots can still show a due word. Normal keeps the in-face
+                    // rule, and both modes keep behind and off-view checks.
                     fallbackReason = LineSpotRules.CheckCamera(view, data.SurfacePoint, data.Right,
-                        data.Up, data.Width, data.Height);
+                        data.Up, data.Width, data.Height, farAir);
                 }
                 else
                 {
                     fallbackReason = "no clear air spot";
                 }
 
-                if (!data.WordValid || !string.IsNullOrEmpty(fallbackReason))
+                if (!data.WordValid || string.IsNullOrEmpty(data.Kind))
                 {
+                    _wordStats.Refused++;
+                    NoteEvent("Word waits: " + word + " fallback spot is no clear air spot" +
+                              "; no live word retired early");
+                    return false;
+                }
+
+                if (!string.IsNullOrEmpty(fallbackReason))
+                {
+                    // This slot was rejected by the camera check; rotate to the next slot.
                     _wordStats.Refused++;
                     NoteEvent("Word waits: " + word + " fallback spot is " + fallbackReason +
                               "; no live word retired early");
-                    return false;
+                    continue;
                 }
 
                 var hit = SurfaceScanner.ToSurfaceHit(data);
@@ -2718,7 +2944,9 @@ namespace LiftoffLyrics
                         ref painted, true, phrasePage))
                 {
                     _fallbackCount++;
-                    if (_lineFirstWordPending)
+                    // 1.143.2: a Tricks air word is relative to the camera at its own moment.
+                    // It must not become the locked wall spot of the line.
+                    if (_lineFirstWordPending && !farAir)
                     {
                         _lineSpotLocked = true;
                         _lineSpotInvalid = false;
@@ -2959,6 +3187,9 @@ namespace LiftoffLyrics
                 mask &= ~(1 << ui);
             }
 
+            // 1.143.0: Tricks collision boxes sit on layer 2; rays must not see the text itself.
+            mask &= ~(1 << TextModes.CollisionLayer);
+
             var gap = capHeight * (float)LetterRow.ClearGapShare;
             var origin = surfaceCentre + hit.Normal * (float)PiecePlacement.LiftMetres;
             for (var i = 0; i < layout.Count; i++)
@@ -3186,7 +3417,7 @@ namespace LiftoffLyrics
                 return false;
             }
 
-            var phrase = PhrasePlan.Build(tokens, page, track, Cues);
+            var phrase = PhrasePlan.Build(tokens, page, track, ActiveCues);
             if (phrase.IsEmpty)
             {
                 return false;
@@ -3539,7 +3770,7 @@ namespace LiftoffLyrics
         /// </summary>
         private void FadeInvalidLines(Camera cam, double now)
         {
-            if (cam == null)
+            if (cam == null || TricksMode)
             {
                 return;
             }
@@ -3618,32 +3849,11 @@ namespace LiftoffLyrics
             }
         }
 
-        /// <summary>Drop cues that are already too old to be read in time.</summary>
+        /// <summary>Keep every due cue: old late-cue dropping is gone on purpose.</summary>
         private void DropLateCues(WordQueue queue, LyricTrack track, double songTime)
         {
-            if (queue == null || track == null || queue.Remaining <= 0)
-            {
-                return;
-            }
-
-            var sheet = CueSheet.Build(queue.Window, queue.Cursor, queue.Remaining, track, Cues);
-            var drop = 0;
-            for (var i = 0; i < sheet.Count; i++)
-            {
-                if (sheet.Times[i] + PieceRules.LateCueSeconds >= songTime)
-                {
-                    break;
-                }
-
-                drop = sheet.Bounds[i];
-            }
-
-            // Old cue dropping is gone on purpose: every due word must go up. Keeping
-            // the field reference documents the report count that is now always zero.
-            if (drop > 0 && _wordStats.Dropped < 0)
-            {
-                NoteEvent("Skipped word(s) with no good spot: " + drop);
-            }
+            // 1.153.0: old cue dropping is gone on purpose. Every due word must go up,
+            // and _wordStats.Dropped stays at zero, so no cue sheet is built here.
         }
 
         /// <summary>
@@ -3942,7 +4152,7 @@ namespace LiftoffLyrics
                 }
 
                 // Every step of the phrase is a sign of its own, so build each step ahead.
-                var phrase = PhrasePlan.Build(tokens, page, track, Cues);
+                var phrase = PhrasePlan.Build(tokens, page, track, ActiveCues);
                 if (phrase.IsEmpty)
                 {
                     continue;
@@ -4163,7 +4373,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            var phrase = PhrasePlan.Build(queue.Window, page, track, Cues);
+            var phrase = PhrasePlan.Build(queue.Window, page, track, ActiveCues);
             if (phrase.IsEmpty)
             {
                 return;
@@ -4242,7 +4452,15 @@ namespace LiftoffLyrics
             // Its own time is never cut short, even when the wall fills or the song is paused.
             // 1.63.0: a line held in the rate-limit queue shifts its timing so it is still
             // readable when its turn comes instead of expiring before it appears.
-            var timing = LineLife.ForLine(track, phrase.FirstLine, fade);
+            // 1.143.0: in Tricks mode a word stays fixed in the world for 10 s, then fades.
+            var timing = TricksMode
+                ? new PatchTiming
+                {
+                    ShowAt = 0.0,
+                    FadeStart = wordShowAt + TextModes.TricksHoldSeconds,
+                    HideAt = wordShowAt + TextModes.TricksHoldSeconds + Mathf.Max(0.01f, fade)
+                }
+                : LineLife.ForLine(track, phrase.FirstLine, fade);
             if (track != null && phrase.FirstLine >= 0 && phrase.FirstLine < track.Count)
             {
                 var lineStart = track.Lines[phrase.FirstLine].Start;
@@ -4273,6 +4491,23 @@ namespace LiftoffLyrics
                 ColourFor(_colourSerial++, hit.Normal), timing, hit.ColliderId, phrase.FirstLine, now,
                 hit.CapHeight, phrase, (float)System.Math.Max(0.05, PageWidth(page)),
                 Mathf.Max(1, page.Rows.Count), hit.RowHeight, revealed, fullText.Length, lod);
+            // 1.143.4: use the same nearest-eye distance to the real piece that the near
+            // fade uses. A word placed inside the near zone skips that fade, so it is never
+            // invisible when it appears, even when its centre distance is 5 m or more.
+            double placementNear = hit.Distance;
+            if (_frameCamera != null)
+            {
+                var placementScale = Mathf.Max(0.0001f, patch.RootScale);
+                var placementHalfW = Mathf.Max(0.05f, patch.PhraseWidth) * 0.5f * placementScale;
+                var placementHalfH = Mathf.Max(0.05f, patch.RowHeight *
+                                                  Mathf.Max(1, patch.PhraseRows)) * 0.5f * placementScale;
+                placementNear = VrRules.NearestEyeDistance(ToCore(_frameCamera.transform.position),
+                    ToCore(_frameCamera.transform.right), ToCore(patch.TextCentre),
+                    ToCore(patch.Rotation * Vector3.right), ToCore(patch.Rotation * Vector3.up),
+                    placementHalfW, placementHalfH);
+            }
+
+            patch.TricksNearFade = TextModes.TricksNearFadeForPlacement(placementNear);
             patch.SongShowAt = wordShowAt;
             patch.FadeOutByGame = false;
             patch.PlacementSurfacePoint = hit.SurfacePoint;
@@ -4326,10 +4561,15 @@ namespace LiftoffLyrics
             };
 
             // A word placed after a HUD word, inside the HUD span, docks at once.
-            if (_frameCamera != null && _currentLine == patch.LineIndex)
+            // 1.143.0: Tricks mode never docks words to the HUD.
+            if (!TricksMode && _frameCamera != null && _currentLine == patch.LineIndex)
             {
                 FillHudGaps(_frameCamera, songTime);
             }
+
+            // 1.143.4: a new piece starts hidden at alpha 0, so its box starts off.
+            // UpdateCollision turns the box on in the same frame the word is really drawn.
+            patch.SetCollision(TricksMode && patch.ShowsCollision);
 
             return patch;
         }
@@ -4391,8 +4631,21 @@ namespace LiftoffLyrics
                 return;
             }
 
+            var count = _patches.Count;
+            if (count > _trackBoxes.Length)
+            {
+                _trackBoxes = new ScreenBox[count + 4];
+            }
+
+            // 1.153.0: project each piece once per frame instead of once per pair.
+            for (var i = 0; i < count; i++)
+            {
+                var patch = _patches[i];
+                _trackBoxes[i] = patch != null ? BoxFor(patch, cam) : new ScreenBox();
+            }
+
             var overlap = false;
-            for (var i = 0; i < _patches.Count && !overlap; i++)
+            for (var i = 0; i < count && !overlap; i++)
             {
                 var a = _patches[i];
                 if (a == null || !a.Active || a.Phrase == null)
@@ -4400,8 +4653,8 @@ namespace LiftoffLyrics
                     continue;
                 }
 
-                var boxA = BoxFor(a, cam);
-                for (var j = i + 1; j < _patches.Count; j++)
+                var boxA = _trackBoxes[i];
+                for (var j = i + 1; j < count; j++)
                 {
                     var b = _patches[j];
                     if (b == null || !b.Active || b.Phrase == null || b.LineIndex == a.LineIndex)
@@ -4409,7 +4662,7 @@ namespace LiftoffLyrics
                         continue;
                     }
 
-                    if (ScreenBox.Overlaps(boxA, BoxFor(b, cam), 0.02))
+                    if (ScreenBox.Overlaps(boxA, _trackBoxes[j], 0.02))
                     {
                         overlap = true;
                         break;
@@ -4463,18 +4716,18 @@ namespace LiftoffLyrics
             var up = Vec3.Normalize(ToCore(rotation * Vector3.up));
             var away = Vec3.Normalize(ToCore(rotation * Vector3.forward));
             var scale = Mathf.Max(0.0001f, patch.RootScale);
-            return new PlacedWordShape
-            {
-                ColliderId = patch.ColliderId,
-                Centre = ToCore(patch.Position),
-                Right = right,
-                Up = up,
-                Normal = away * -1.0,
-                Width = Mathf.Max(0.05f, patch.PhraseWidth * scale),
-                Height = Mathf.Max(0.05f, Mathf.Max(patch.RowHeight, patch.CapHeight * 1.25f)) *
-                         Mathf.Max(1, patch.PhraseRows) * scale,
-                WordCount = patch.Phrase != null ? Mathf.Max(1, patch.Phrase.TotalWords) : 1
-            };
+            // 1.153.0: update the patch-owned shape so a scan allocates no new rectangles.
+            var shape = patch.Shape;
+            shape.ColliderId = patch.ColliderId;
+            shape.Centre = ToCore(patch.Position);
+            shape.Right = right;
+            shape.Up = up;
+            shape.Normal = away * -1.0;
+            shape.Width = Mathf.Max(0.05f, patch.PhraseWidth * scale);
+            shape.Height = Mathf.Max(0.05f, Mathf.Max(patch.RowHeight, patch.CapHeight * 1.25f)) *
+                           Mathf.Max(1, patch.PhraseRows) * scale;
+            shape.WordCount = patch.Phrase != null ? Mathf.Max(1, patch.Phrase.TotalWords) : 1;
+            return shape;
         }
 
         private bool Conflicts(ScreenBox box)
@@ -4598,6 +4851,7 @@ namespace LiftoffLyrics
         /// </summary>
         private ScreenBox[] _overlapBoxes = new ScreenBox[32];
         private bool[] _overlapHidden = new bool[32];
+        private ScreenBox[] _trackBoxes = new ScreenBox[32];
 
         /// <summary>
         /// A current-line word that leaves the view or goes behind the camera slides into the
@@ -4618,9 +4872,19 @@ namespace LiftoffLyrics
                 return;
             }
 
+            // 1.144.0: Tricks mode has no HUD: never dock a word or move a docked word.
+            if (TricksMode)
+            {
+                _hudItems.Clear();
+                _hudChain.Clear();
+                _dockTargets.Clear();
+                return;
+            }
+
             SyncHudItems();
             ReorderDocked(_currentLine);
-            var hudDocking = _settings == null || _settings.HudDocking.Value;
+            // 1.143.0: Tricks mode never docks a word to the HUD, off screen or hidden.
+            var hudDocking = !TricksMode && (_settings == null || _settings.HudDocking.Value);
             var occlusionDocking = hudDocking &&
                                    (_settings == null || _settings.HudOcclusionDocking.Value);
             _dockTargets.Clear();
@@ -4737,7 +5001,7 @@ namespace LiftoffLyrics
         /// </summary>
         private void FillHudGaps(Camera cam, double songTime)
         {
-            if (cam == null || _currentLine < 0)
+            if (cam == null || _currentLine < 0 || TricksMode)
             {
                 return;
             }
@@ -4940,6 +5204,9 @@ namespace LiftoffLyrics
             {
                 mask &= ~(1 << ui);
             }
+
+            // 1.143.0: Tricks collision boxes sit on layer 2; rays must not see the text itself.
+            mask &= ~(1 << TextModes.CollisionLayer);
 
             _hudOcclusionWorld.Mask = mask;
             var scale = Mathf.Max(0.0001f, patch.RootScale);
@@ -5168,12 +5435,26 @@ namespace LiftoffLyrics
                 return;
             }
 
+            // 1.143.0: Tricks mode keeps every word fixed in the world: nothing follows you.
+            if (TricksMode)
+            {
+                return;
+            }
+
             var camPos = cam.transform.position;
             var camUp = cam.transform.up;
+            var surfaceFacesPlayer = _settings != null && _settings.SurfaceFacesPlayer.Value;
             for (var i = 0; i < _patches.Count; i++)
             {
                 var patch = _patches[i];
                 if (patch == null || !patch.Active || patch.Docked || patch.FadingGhost)
+                {
+                    continue;
+                }
+
+                // 1.143.0: wall words keep the wall angle and do not rotate. Turn on
+                // "Surface text faces the player" in the companion app to let them turn.
+                if (patch.ColliderId > 0 && !surfaceFacesPlayer)
                 {
                     continue;
                 }
@@ -5408,18 +5689,20 @@ namespace LiftoffLyrics
         {
             var camPos = cam.transform.position;
             var forward = cam.transform.forward;
+            var head = ToCore(camPos);
+            var camRight = ToCore(cam.transform.right);
+            var forwardCore = ToCore(forward);
+            var tricks = TricksMode;
             for (var i = 0; i < _patches.Count; i++)
             {
                 var patch = _patches[i];
-                var to = patch.Position - camPos;
-                var distance = to.magnitude;
-                var head = ToCore(camPos);
-                var camRight = ToCore(cam.transform.right);
-                var forwardCore = ToCore(forward);
                 var pieceRight = patch.Rotation * Vector3.right;
                 var pieceUp = patch.Rotation * Vector3.up;
                 var pieceAway = patch.Rotation * Vector3.forward;
                 var centre = ToCore(patch.TextCentre);
+                var pieceRightCore = ToCore(pieceRight);
+                var pieceUpCore = ToCore(pieceUp);
+                var pieceAwayCore = ToCore(pieceAway);
                 var rootScale = Mathf.Max(0.0001f, patch.RootScale);
                 var halfW = Mathf.Max(0.05f, patch.PhraseWidth) * 0.5f * rootScale;
                 var halfH = Mathf.Max(0.05f, patch.RowHeight * Mathf.Max(1, patch.PhraseRows)) * 0.5f * rootScale;
@@ -5438,10 +5721,37 @@ namespace LiftoffLyrics
                 }
 
                 var nearClear = VrRules.BothEyesClearNearPlane(head, forwardCore, camRight, cam.nearClipPlane,
-                    centre, ToCore(pieceRight), ToCore(pieceUp), ToCore(pieceAway), halfW, halfH,
+                    centre, pieceRightCore, pieceUpCore, pieceAwayCore, halfW, halfH,
                     VrRules.PieceHalfThicknessMetres);
-                var comfort = VrRules.ComfortAlphaForEyes(head, camRight, centre, ToCore(pieceRight),
-                    ToCore(pieceUp), halfW, halfH);
+                double comfort;
+                if (tricks)
+                {
+                    // 1.143.4: Tricks words placed outside the near zone fade away when the
+                    // drone gets close from any direction, including from above or below, so
+                    // they never block the flight path and you can do tricks through the spot.
+                    // A close backup word arms once the drone has been outside the near zone.
+                    var nearPiece = VrRules.NearestEyeDistance(head, camRight, centre,
+                        pieceRightCore, pieceUpCore, halfW, halfH);
+                    // 1.153.0: one nearest-eye distance serves both the comfort and near fade.
+                    comfort = VrRules.ComfortAlpha(nearPiece);
+                    patch.TricksNearFade = TextModes.TricksNearFadeArmed(patch.TricksNearFade, nearPiece);
+                    var nearTarget = TextModes.TricksNearTargetAlpha(nearPiece, patch.TricksNearFade);
+                    patch.TricksNearShown = (float)TextModes.TricksStepNearAlpha(patch.TricksNearShown,
+                        nearTarget, _hitchFrame, _frameSeconds);
+                    comfort = TextModes.TricksComfortAlpha(comfort, patch.TricksNearShown);
+                }
+                else
+                {
+                    comfort = VrRules.ComfortAlphaForEyes(head, camRight, centre, pieceRightCore,
+                        pieceUpCore, halfW, halfH);
+                    if (patch.TricksNearShown != 1f)
+                    {
+                        // 1.143.5: a word seen in Normal mode starts at full near alpha when the
+                        // mode is switched back to Tricks, so it never appears from a stale fade.
+                        patch.TricksNearShown = 1f;
+                    }
+                }
+
                 patch.SetComfortAlpha((float)(nearClear ? comfort : 0.0));
                 // Far words keep their brightness at every distance in reach.
                 patch.SetDistanceAlpha(1f);
@@ -5621,6 +5931,21 @@ namespace LiftoffLyrics
             return new PaintPatch(_rig, _holder, "LiftoffLyrics.Patch" + _created++, _settings, _workshop);
         }
 
+        /// <summary>1.150.0: keep the spare pool at the current mode's cap, not an old larger one.</summary>
+        private void TrimSpare()
+        {
+            var cap = MaxSurfaces + 2;
+            for (var i = _spare.Count - 1; i >= cap; i--)
+            {
+                var patch = _spare[i];
+                _spare.RemoveAt(i);
+                if (patch != null && patch.IsAlive)
+                {
+                    patch.Dispose();
+                }
+            }
+        }
+
         /// <summary>
         /// Start the reference's early removal: a visible piece keeps its whole fade (1.2 s),
         /// and is retired when its alpha reaches zero. If its normal fade would end sooner,
@@ -5628,6 +5953,12 @@ namespace LiftoffLyrics
         /// </summary>
         private void RetireSoon(int index, double songTime, double seconds)
         {
+            // 1.143.0: Tricks mode words keep their full 10 s and fade only on their own timing.
+            if (TricksMode)
+            {
+                return;
+            }
+
             var patch = _patches[index];
             if (patch.Fading || LineLife.InOwnTime(patch.Timing, songTime))
             {
@@ -5710,6 +6041,10 @@ namespace LiftoffLyrics
             {
                 patch.Dispose();
             }
+
+            // 1.150.0: if the mode changed and the cap is smaller than the old spare pool,
+            // release the extra pooled patches and their signs now.
+            TrimSpare();
 
             // 1.88.0: after the last phrase retires, no stale spot, box, HUD item or
             // last-patch reference may stay behind. The spare pool stays bounded.

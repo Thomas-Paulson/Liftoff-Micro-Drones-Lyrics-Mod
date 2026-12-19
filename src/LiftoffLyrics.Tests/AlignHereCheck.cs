@@ -267,13 +267,13 @@ namespace LiftoffLyrics.Tests
             var controls = Read("docs", "CONTROLS.md");
             var readme = Read("README.md");
             var testing = Read("docs", "TESTING.md");
-            var install = Read("INSTALL_1.141.0.md");
+            var install = Read("INSTALL_1.153.0.md");
             var extra = Read("docs", "EXTRA-BEGINNING-SYNC.md");
             Program.Check(controls.Contains("Extra-beginning sync") &&
                           controls.Contains("Align first line to now") &&
                           controls.Contains("`F3`") &&
                           controls.Contains("How to undo") &&
-                          readme.Contains("Extra-beginning sync") &&
+                          readme.Contains("docs/CONTROLS.md") &&
                           testing.Contains("Extra-beginning sync") &&
                           install.Contains("Extra-beginning sync") &&
                           extra.Contains("Align first line to now") &&

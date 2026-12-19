@@ -34,6 +34,7 @@ In the plugin `.csproj`, import the props file only for the offline check:
 Then, without the game:
 
 ```
+bash tools/refs/fetch-lib.sh
 dotnet build src/LiftoffLyrics/LiftoffLyrics.csproj -c Release /p:UseOfflineRefs=true
 ```
 

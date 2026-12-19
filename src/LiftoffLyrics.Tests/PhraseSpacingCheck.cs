@@ -383,7 +383,7 @@ namespace LiftoffLyrics.Tests
                           painter.Contains("a spot is free again only after its word has fully faded and retired") &&
                           painter.Contains("FallbackPlacement.NearPlayer(view, word, measure, baseHeight,") &&
                           painter.Contains("_boxes,") &&
-                          painter.Contains("_wordShapes, _scanner.WorldFor(cam));") &&
+                          painter.Contains("_wordShapes, _scanner.WorldFor(cam), default(ScreenBox),") &&
                           fallback.Contains("BoxOverlaps(box, avoid)") &&
                           fallback.Contains("SurfaceGuard.ClearOfWords(ShapeOf(candidate), avoidWords)"),
                 "a spot is freed only at retire, and air fallback avoids every live and fading box and word shape with the 0.5 m gap");

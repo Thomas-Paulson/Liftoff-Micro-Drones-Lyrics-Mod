@@ -54,7 +54,7 @@ namespace LiftoffLyrics
 
         private readonly Settings _settings;
         private readonly IHost _host;
-        private readonly List<Item> _items = new List<Item>(19);
+        private readonly List<Item> _items = new List<Item>(21);
 
         public SettingsMenu(Settings settings, IHost host)
         {

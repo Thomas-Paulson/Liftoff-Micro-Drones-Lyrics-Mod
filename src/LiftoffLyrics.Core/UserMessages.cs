@@ -35,7 +35,7 @@ namespace LiftoffLyrics.Core
         public const string TimingMemoryOff = "timing memory is off; the offset is not saved";
         public const string SongsSaveFailed = "could not update Songs.txt; the old tap shift may come back";
         public const string HudTextRemoved = "HUD text removed; words stay in the world";
-        public const string NoLedSign = "LED words are off";
+        public const string NoLedSign = "word style is off";
         public const string PresetsUnavailable = "presets are not available";
         public const string FlatTestUnavailable = "flat view test is not available";
         public const string SelfTestUnavailable = "placement self-test is not available";

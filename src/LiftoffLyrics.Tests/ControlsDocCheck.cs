@@ -22,11 +22,24 @@ namespace LiftoffLyrics.Tests
 
             var codeKeys = new HashSet<string>(StringComparer.Ordinal);
 
-            // Default keys bound in section 9 - Keys.
-            var bind = new Regex(@"config\.Bind\(keys,\s*""[^""]*"",\s*KeyCode\.(\w+)");
+            // Default keys bound in section 9 - Keys. A key bound to a local variable is
+            // accepted too when that variable starts as a KeyCode literal (word style).
+            var bind = new Regex(@"config\.Bind\(keys,\s*""[^""]*"",\s*(?:KeyCode\.(\w+)|(\w+))");
             foreach (Match match in bind.Matches(settings))
             {
-                codeKeys.Add(Label(match.Groups[1].Value));
+                if (match.Groups[1].Success)
+                {
+                    codeKeys.Add(Label(match.Groups[1].Value));
+                    continue;
+                }
+
+                var variable = Regex.Escape(match.Groups[2].Value);
+                var start = Regex.Match(settings,
+                    @"\b" + variable + @"\s*=\s*KeyCode\.(\w+)");
+                if (start.Success)
+                {
+                    codeKeys.Add(Label(start.Groups[1].Value));
+                }
             }
 
             // F6 keeps the style when the saved style key is the number pad.

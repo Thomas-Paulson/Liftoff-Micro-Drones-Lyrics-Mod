@@ -1,4 +1,4 @@
-# Settings and files
+﻿# Settings and files
 
 Everything a person can change, and every file the plugin keeps. The quick start is in
 [QUICKSTART.md](QUICKSTART.md).
@@ -14,7 +14,7 @@ One table lists every F key and every numpad key. The default keys are shown.
 | `F3` | Align first line to now | Press once at the first sung line to align line one. With Remember timing per song on, it saves the offset for this audio length; with it off, it applies live only and is not saved. `Numpad 9` undoes it. |
 | `F4` | No default action | Free unless set in section `9 - Keys`. |
 | `F5` | No default action | Free unless set in section `9 - Keys`. |
-| `F6` | Keep LED word style | LED is the only style. `Shift+F6` changes the line colour. |
+| `F6` | Word style | Steps through Neon, Channel, LED, Block, Metal and Off. `Shift+F6` changes the line colour. |
 | `F7` | Write the report | Same as `Numpad Enter`. Writes the game-root report and the `logs\report-<song>-<time>.txt` fault report. |
 | `F8` | Song picker | Type to search. `Tab` sorts title, artist or length. `Enter` plays. `Esc` closes. |
 | `F9` | Placement debug overlay (reason box) | Off by default. Shows the nearest word score and the model cell, direction, confidence and why. |
@@ -25,7 +25,7 @@ One table lists every F key and every numpad key. The default keys are shown.
 | `Numpad 1` | Toggle surface paint | Words on the level on or off. On by default. |
 | `Numpad 2` | Remove old on-screen HUD text | Clears old HUD text; words stay on the level. Does not turn on an on-screen overlay. |
 | `Numpad 3` | Toggle midair gates | Words between the gates on or off. |
-| `Numpad 4` | Keep LED word style | LED is the only style. `Shift+Numpad 4` changes the line colour. |
+| `Numpad 4` | Word style | Steps through Neon, Channel, LED, Block, Metal and Off. `Shift+Numpad 4` changes the line colour. |
 | `Shift+Numpad 4` | Next line colour | With `Shift+Numpad 4` or `Shift+F6`. |
 | `Numpad 5` | Diagnostic panel | Version, loop, routes, song, cue and FAIL lines. |
 | `Numpad 6` | Next lyric set or file | Long press (0.7 s) or second press (0.8 s) fetches fresh lyrics online. |
@@ -83,7 +83,7 @@ Every setting and its default is in this one table.
 | Max block width (m) | 2 - Placement | 0.5 to 12 | 2.8 |
 | Min block width (m) | 2 - Placement | 0.1 to 3 | 0.55 |
 | Min distance (m) | 2 - Placement | 1 to 15 | 1 |
-| Max distance (m) | 2 - Placement | 20 to 350 | 200 |
+| Max distance (m) | 2 - Placement | 1 to 350 | 200 |
 | HUD docking | 2 - Placement | on or off | true (on) |
 | Occlusion HUD docking (over 35% hidden) | 2 - Placement | on or off | true (on) |
 | Line area radius (m) | 2 - Placement | 1 to 15 | 4 |
@@ -103,7 +103,10 @@ Every setting and its default is in this one table.
 | Line catch up (s) | 3 - Timing | 0.5 to 3.0 | 1.5 |
 | Dim unsung words (0 to 0.75) | 3 - Timing | 0 to 0.75 | 0.45 |
 | Bright current word | 3 - Timing | on or off | true (on) |
-| Word style (LED only) | 4 - Look | LED (old styles are moved to LED) | LED |
+| Word style (Neon, Channel, LED, Block or Metal) | 4 - Look | Neon, Channel, LED, Block, Metal or Off | LED |
+| Outline font file | 5 - Text | a `.ttf` path or name; empty uses `Fonts\` or the shipped font | empty |
+| Surface text faces the player | 2 - Placement | on or off | false (off: wall words never turn) |
+| Text mode (Normal or Tricks) | 2 - Placement | Normal, Tricks | Normal (Tricks: words in the air far ahead, fixed, collision, no HUD, 10 s) |
 | Neon tube radius (fraction of word height) | 4 - Look | 0.010 to 0.080 | 0.030 |
 | Neon tube thickness (fraction of word height) | 4 - Look | 0.012 to 0.060 | 0.032 |
 | Neon glow strength | 4 - Look | 0 to 2 | 1.0 |
@@ -141,7 +144,7 @@ Every setting and its default is in this one table.
 | Song folder | 7 - Lyrics | folder name or full path | Music |
 | Lyrics folder | 7 - Lyrics | folder name or full path | lyrics |
 | Seconds per line for plain .txt | 7 - Lyrics | 0.5 to 15 | 3.4 |
-| Start the media watcher script (fallback) | 7 - Lyrics | on or off | true (on) |
+| Start the media watcher script | 7 - Lyrics | on or off | true (on) |
 | Read the Windows media session directly | 7 - Lyrics | on or off | true (on) |
 | Media poll (s) | 7 - Lyrics | 0.5 to 5 | 0.5 |
 | Remember timing per song | 7 - Lyrics | on or off | true (on) |
@@ -244,9 +247,9 @@ in over `Fade in (s)` (default 0.25 s) and fades out only when its visible windo
 line is over (and a full window or new line needs the room). Each line stays in one area:
 every word of the line is within `Line area radius (m)` (default 4 m) of the first word of
 that line. After a wrap the next word starts at the left on the row below, never above it
-or to the right. A word is placed between `Min distance (m)` and `Max distance (m)` (both
-1 to 15; defaults 1 m and 15 m); if the far limit is set below the near limit, the far
-limit is lifted to the near limit or 15 m.
+or to the right. A word is placed between `Min distance (m)` and `Max distance (m)` (1 to
+15 m and 1 to 350 m; defaults 1 m and 200 m); if the far limit is set below the near
+limit, the far limit is lifted to the near limit or 200 m.
 
 **Curves, clutter and his face.** On a curved surface each letter gets its own frame on
 the local normal; neighbouring letters may tilt at most 10 degrees, the word stays level,

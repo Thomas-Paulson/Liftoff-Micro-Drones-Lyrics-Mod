@@ -8,7 +8,8 @@ namespace LiftoffLyrics.Core
         Channel = 1,
         Led = 2,
         Block = 3,
-        Off = 4
+        Off = 4,
+        Metal = 5
     }
 
     public static class WorldStyles
@@ -17,7 +18,7 @@ namespace LiftoffLyrics.Core
 
         public static int Count
         {
-            get { return 5; }
+            get { return 6; }
         }
 
         public static string Name(WorldStyle style)
@@ -32,6 +33,8 @@ namespace LiftoffLyrics.Core
                     return "Off";
                 case WorldStyle.Block:
                     return "Block";
+                case WorldStyle.Metal:
+                    return "Metal";
                 default:
                     return "Neon";
             }
@@ -39,7 +42,22 @@ namespace LiftoffLyrics.Core
 
         public static WorldStyle Next(WorldStyle style)
         {
-            return (WorldStyle)(((int)style + 1) % Count);
+            // 1.143.0: Metal sits between Block and Off, whatever the enum numbers are.
+            switch (style)
+            {
+                case WorldStyle.Neon:
+                    return WorldStyle.Channel;
+                case WorldStyle.Channel:
+                    return WorldStyle.Led;
+                case WorldStyle.Led:
+                    return WorldStyle.Block;
+                case WorldStyle.Block:
+                    return WorldStyle.Metal;
+                case WorldStyle.Metal:
+                    return WorldStyle.Off;
+                default:
+                    return WorldStyle.Neon;
+            }
         }
 
         public static bool ShowsWords(WorldStyle style)
@@ -50,7 +68,7 @@ namespace LiftoffLyrics.Core
         public static bool IsSign(WorldStyle style)
         {
             return style == WorldStyle.Neon || style == WorldStyle.Channel ||
-                   style == WorldStyle.Led || style == WorldStyle.Block;
+                   style == WorldStyle.Led || style == WorldStyle.Block || style == WorldStyle.Metal;
         }
 
         public static bool TryParse(string text, out WorldStyle style)
@@ -87,6 +105,12 @@ namespace LiftoffLyrics.Core
                 return true;
             }
 
+            if (string.Equals(name, "Metal", StringComparison.OrdinalIgnoreCase))
+            {
+                style = WorldStyle.Metal;
+                return true;
+            }
+
             if (string.Equals(name, "Off", StringComparison.OrdinalIgnoreCase))
             {
                 style = WorldStyle.Off;
@@ -98,7 +122,7 @@ namespace LiftoffLyrics.Core
 
         public static string AllNames
         {
-            get { return "Neon, Channel, LED, Block or Off"; }
+            get { return "Neon, Channel, LED, Block, Metal or Off"; }
         }
     }
 }

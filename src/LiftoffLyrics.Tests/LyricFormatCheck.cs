@@ -38,6 +38,7 @@ namespace LiftoffLyrics.Tests
 
             var samples = new List<Sample>();
             CheckEnhancedLrc(report, ref failed, samples);
+            CheckSharedWordTag(report, ref failed, samples);
             CheckMultipleTimeTags(report, ref failed, samples);
             CheckOffsetSign(report, ref failed, samples);
             CheckMetadata(report, ref failed, samples);
@@ -83,6 +84,77 @@ namespace LiftoffLyrics.Tests
             Record(report, ref failed, "enhanced LRC word tags",
                 ok, ok ? "text 'Hello world' and 'next line', no tags" :
                 "lines=" + track.Lines.Count + " text0='" + TextAt(track, 0) + "' text1='" + TextAt(track, 1) + "'");
+        }
+
+        private static void CheckSharedWordTag(StringBuilder report, ref int failed, List<Sample> samples)
+        {
+            // A short made-up fixture: one tag can cover two or more words. Fully tagged
+            // words and line-timed lines sit beside it to check that they do not change.
+            const string input =
+                "[00:01.00]<00:01.00>One <00:01.40>two three\r\n" +
+                "[00:02.20]<00:02.20>four five six\r\n" +
+                "[00:04.00]<00:04.00>seven <00:04.50>eight nine <00:05.20>ten\r\n" +
+                "[00:06.00]<00:06.00>alpha <00:06.30>beta <00:06.70>gamma\r\n" +
+                "[00:08.00]plain line here\r\n";
+            var track = LyricFormat.Parse(input, "shared-tag.lrc", 3.4).Finish();
+            samples.Add(new Sample { Label = "shared word tag", Track = track });
+            var ok = track.Lines.Count == 5;
+            var detail = "lines=" + track.Lines.Count;
+            if (ok)
+            {
+                var first = track.Lines[0];
+                var t0 = first.WordTimes;
+                var firstOk = t0 != null && t0.Length == 3 &&
+                              NearValue(t0[0], 1.0) && NearValue(t0[1], 1.4) &&
+                              t0[2] > t0[1] + 1e-6 && t0[2] < track.Lines[1].Start - 1e-6 &&
+                              NearValue(CueTiming.WordTime(first, 2), t0[2]);
+                var tokens = new List<WordToken>
+                {
+                    new WordToken(first.Words[0], 0, 0),
+                    new WordToken(first.Words[1], 0, 1),
+                    new WordToken(first.Words[2], 0, 2)
+                };
+                var cues = CueSheet.Build(tokens, 0, 3, track, CueRules.Defaults());
+                var cuesOk = cues.Times.Count == 3 && cues.Times[0] < cues.Times[1] &&
+                             cues.Times[1] < cues.Times[2] && cues.Times[2] < track.Lines[1].Start;
+
+                var second = track.Lines[1];
+                var t1 = second.WordTimes;
+                var groupOk = t1 != null && t1.Length == 3 && NearValue(t1[0], 2.2) &&
+                              t1[1] > t1[0] + 1e-6 && t1[2] > t1[1] + 1e-6 &&
+                              t1[2] < track.Lines[2].Start - 1e-6;
+
+                var middle = track.Lines[2];
+                var t2 = middle.WordTimes;
+                var middleOk = t2 != null && t2.Length == 4 && NearValue(t2[0], 4.0) &&
+                               NearValue(t2[1], 4.5) && t2[2] > t2[1] + 1e-6 &&
+                               t2[2] < 5.2 - 1e-6 && NearValue(t2[3], 5.2);
+
+                var exact = track.Lines[3];
+                var t3 = exact.WordTimes;
+                var exactOk = t3 != null && t3.Length == 3 && NearValue(t3[0], 6.0) &&
+                              NearValue(t3[1], 6.3) && NearValue(t3[2], 6.7) &&
+                              NearValue(CueTiming.WordTime(exact, 2), 6.7);
+
+                var plain = track.Lines[4];
+                var plainShare = CueTiming.Weight("plain") /
+                                 (CueTiming.Weight("plain") + CueTiming.Weight("line") +
+                                  CueTiming.Weight("here"));
+                var lineOk = plain.WordTimes == null &&
+                             NearValue(CueTiming.WordTime(plain, 1),
+                                 plain.Start + plain.CueSpan * plainShare);
+                ok = firstOk && cuesOk && groupOk && middleOk && exactOk && lineOk;
+                detail = "shared tag fills: " + firstOk + ", cues distinct: " + cuesOk +
+                         ", multi-word group: " + groupOk + ", bounded middle group: " + middleOk +
+                         ", exact tags unchanged: " + exactOk + ", line timing unchanged: " + lineOk;
+            }
+
+            Record(report, ref failed, "shared word tag estimates stay bounded", ok, detail);
+        }
+
+        private static bool NearValue(double actual, double expected)
+        {
+            return Math.Abs(actual - expected) < 0.01;
         }
 
         private static void CheckMultipleTimeTags(StringBuilder report, ref int failed, List<Sample> samples)

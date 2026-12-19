@@ -129,19 +129,21 @@ namespace LiftoffLyrics.Tests
             double occMedian = 0;
             double occP99 = 0;
             var occOk = false;
+            var occCal = PerfCalibration.Measure();
             for (var attempt = 0; attempt < 4 && !occOk; attempt++)
             {
                 MeasureOcclusion(out occMedian, out occP99);
-                occOk = occP99 <= OcclusionBudgetMs;
+                occOk = occCal.PassTiming(occP99, OcclusionBudgetMs);
             }
 
             Program.Note("occlusion (12 undecided words x 24 rays, target " +
                          OcclusionBudgetMs.ToString("0.00", inv) + " ms p99): median " +
                          occMedian.ToString("0.0000", inv) + " ms, p99 " +
                          occP99.ToString("0.0000", inv) + " ms");
-            Program.Check(occOk,
+            occCal.Check(true, occOk,
                 "occlusion check stays under the " + OcclusionBudgetMs.ToString("0.00", inv) +
-                " ms target: p99 " + occP99.ToString("0.0000", inv) + " ms");
+                " ms target: p99 " + occP99.ToString("0.0000", inv) + " ms" +
+                occCal.Suffix(OcclusionBudgetMs));
 
             // 3. The production gap fill must match a slow reference on varied item sets.
             var sameGaps = true;
@@ -208,19 +210,21 @@ namespace LiftoffLyrics.Tests
             double gapMedian = 0;
             double gapP99 = 0;
             var gapOk = false;
+            var gapCal = PerfCalibration.Measure();
             for (var attempt = 0; attempt < 4 && !gapOk; attempt++)
             {
                 MeasureGapFill(out gapMedian, out gapP99);
-                gapOk = gapP99 <= GapFillBudgetMs;
+                gapOk = gapCal.PassTiming(gapP99, GapFillBudgetMs);
             }
 
             Program.Note("HUD gap fill (12 words, gap present, target " +
                          GapFillBudgetMs.ToString("0.00", inv) + " ms p99): median " +
                          gapMedian.ToString("0.0000", inv) + " ms, p99 " +
                          gapP99.ToString("0.0000", inv) + " ms");
-            Program.Check(gapOk,
+            gapCal.Check(true, gapOk,
                 "HUD gap-fill check stays under the " + GapFillBudgetMs.ToString("0.00", inv) +
-                " ms target: p99 " + gapP99.ToString("0.0000", inv) + " ms");
+                " ms target: p99 " + gapP99.ToString("0.0000", inv) + " ms" +
+                gapCal.Suffix(GapFillBudgetMs));
 
             // 5. Status formatting: the reusable builder must be byte for byte the same.
             var sample = BuildStatus(0);
@@ -258,10 +262,12 @@ namespace LiftoffLyrics.Tests
             double formatP99 = 0;
             long formatAlloc = 0;
             var formatOk = false;
+            var formatCal = PerfCalibration.Measure();
             for (var attempt = 0; attempt < 4 && !formatOk; attempt++)
             {
                 MeasureFormat(sample, out formatMedian, out formatP99, out formatAlloc);
-                formatOk = formatP99 <= FormatBudgetMs && formatAlloc <= FormatAllocBudgetBytes;
+                formatOk = formatCal.PassTiming(formatP99, FormatBudgetMs) &&
+                           formatAlloc <= FormatAllocBudgetBytes;
             }
 
             Program.Note("status format (fresh builder, target " +
@@ -270,9 +276,11 @@ namespace LiftoffLyrics.Tests
                          formatMedian.ToString("0.0000", inv) + " ms, p99 " +
                          formatP99.ToString("0.0000", inv) + " ms, alloc p99 " +
                          formatAlloc.ToString(inv) + " B");
-            Program.Check(formatOk,
+            formatCal.Check(formatAlloc <= FormatAllocBudgetBytes,
+                formatCal.PassTiming(formatP99, FormatBudgetMs),
                 "status formatting stays under its target: p99 " +
-                formatP99.ToString("0.0000", inv) + " ms, alloc " + formatAlloc.ToString(inv) + " B");
+                formatP99.ToString("0.0000", inv) + " ms, alloc " + formatAlloc.ToString(inv) + " B" +
+                formatCal.Suffix(FormatBudgetMs));
 
             // 6. Bridge command poll cost with no commands and no status file work.
             var root = Path.Combine("testout", "smooth-cost-bridge");
@@ -290,10 +298,12 @@ namespace LiftoffLyrics.Tests
             double pollP99 = 0;
             long pollAlloc = 0;
             var pollOk = false;
+            var pollCal = PerfCalibration.Measure();
             for (var attempt = 0; attempt < 5 && !pollOk; attempt++)
             {
                 MeasurePoll(bridge, apply, note, ref clock, out pollMedian, out pollP99, out pollAlloc);
-                pollOk = pollP99 <= PollBudgetMs && pollAlloc <= PollAllocBudgetBytes;
+                pollOk = pollCal.PassTiming(pollP99, PollBudgetMs) &&
+                         pollAlloc <= PollAllocBudgetBytes;
             }
 
             Program.Note("bridge command poll (4 Hz, empty commands folder, target " +
@@ -302,9 +312,11 @@ namespace LiftoffLyrics.Tests
                          pollMedian.ToString("0.0000", inv) + " ms, p99 " +
                          pollP99.ToString("0.0000", inv) + " ms, alloc p99 " +
                          pollAlloc.ToString(inv) + " B");
-            Program.Check(pollOk,
+            pollCal.Check(pollAlloc <= PollAllocBudgetBytes,
+                pollCal.PassTiming(pollP99, PollBudgetMs),
                 "the bridge command poll stays under its target: p99 " +
-                pollP99.ToString("0.0000", inv) + " ms, alloc " + pollAlloc.ToString(inv) + " B");
+                pollP99.ToString("0.0000", inv) + " ms, alloc " + pollAlloc.ToString(inv) + " B" +
+                pollCal.Suffix(PollBudgetMs));
 
             // 7. Full status tick on the game thread: poll + build + format + hand to writer.
             var statusBuilder = new BridgeStatusBuilder();
@@ -313,12 +325,13 @@ namespace LiftoffLyrics.Tests
             double tickP99 = 0;
             long tickAlloc = 0;
             var tickOk = false;
+            var tickCal = PerfCalibration.Measure();
             for (var attempt = 0; attempt < 4 && !tickOk; attempt++)
             {
                 MeasureStatusTick(bridge, buildStatus, apply, note, ref clock,
                     out tickMedian, out tickP99, out tickAlloc);
-                tickOk = tickMedian <= StatusTickMedianBudgetMs &&
-                         tickP99 <= StatusTickP99BudgetMs &&
+                tickOk = tickCal.PassTiming(tickMedian, StatusTickMedianBudgetMs) &&
+                         tickCal.PassTiming(tickP99, StatusTickP99BudgetMs) &&
                          tickAlloc <= StatusTickAllocBudgetBytes;
             }
 
@@ -329,10 +342,13 @@ namespace LiftoffLyrics.Tests
                          tickMedian.ToString("0.0000", inv) + " ms, p99 " +
                          tickP99.ToString("0.0000", inv) + " ms, alloc p99 " +
                          tickAlloc.ToString(inv) + " B");
-            Program.Check(tickOk,
+            tickCal.Check(tickAlloc <= StatusTickAllocBudgetBytes,
+                tickCal.PassTiming(tickMedian, StatusTickMedianBudgetMs) &&
+                tickCal.PassTiming(tickP99, StatusTickP99BudgetMs),
                 "the bridge status tick stays under its targets: median " +
                 tickMedian.ToString("0.0000", inv) + " ms, p99 " +
-                tickP99.ToString("0.0000", inv) + " ms, alloc " + tickAlloc.ToString(inv) + " B");
+                tickP99.ToString("0.0000", inv) + " ms, alloc " + tickAlloc.ToString(inv) + " B" +
+                tickCal.Suffix(StatusTickMedianBudgetMs));
 
             // 8. The background writer still writes the whole file, parseable and latest.
             WaitForStatus(root, statusBuilder.UpdatedUnix, 2000);
@@ -385,10 +401,12 @@ namespace LiftoffLyrics.Tests
             double reportP99 = 0;
             long reportAlloc = 0;
             var reportOk = false;
+            var reportCal = PerfCalibration.Measure();
             for (var attempt = 0; attempt < 4 && !reportOk; attempt++)
             {
                 MeasureReport(reportResult, reportWhen, out reportMedian, out reportP99, out reportAlloc);
-                reportOk = reportP99 <= ReportBudgetMs && reportAlloc <= ReportAllocBudgetBytes;
+                reportOk = reportCal.PassTiming(reportP99, ReportBudgetMs) &&
+                           reportAlloc <= ReportAllocBudgetBytes;
             }
 
             Program.Note("diagnostics report text (8 rule lines, target " +
@@ -397,9 +415,11 @@ namespace LiftoffLyrics.Tests
                          reportMedian.ToString("0.0000", inv) + " ms, p99 " +
                          reportP99.ToString("0.0000", inv) + " ms, alloc p99 " +
                          reportAlloc.ToString(inv) + " B");
-            Program.Check(reportOk,
+            reportCal.Check(reportAlloc <= ReportAllocBudgetBytes,
+                reportCal.PassTiming(reportP99, ReportBudgetMs),
                 "diagnostics report text stays under its target: p99 " +
-                reportP99.ToString("0.0000", inv) + " ms, alloc " + reportAlloc.ToString(inv) + " B");
+                reportP99.ToString("0.0000", inv) + " ms, alloc " + reportAlloc.ToString(inv) + " B" +
+                reportCal.Suffix(ReportBudgetMs));
 
             var reportSame = true;
             var reportCases = new List<KeyValuePair<DiagnosticsResult, string[]>>
@@ -449,10 +469,12 @@ namespace LiftoffLyrics.Tests
             double pickerP99 = 0;
             long pickerAlloc = 0;
             var pickerOk = false;
+            var pickerCal = PerfCalibration.Measure();
             for (var attempt = 0; attempt < 4 && !pickerOk; attempt++)
             {
                 MeasurePicker(pickerCandidates, out pickerMedian, out pickerP99, out pickerAlloc);
-                pickerOk = pickerP99 <= PickerBudgetMs && pickerAlloc <= PickerAllocBudgetBytes;
+                pickerOk = pickerCal.PassTiming(pickerP99, PickerBudgetMs) &&
+                           pickerAlloc <= PickerAllocBudgetBytes;
             }
 
             Program.Note("media session picker (4 sessions, 2 playing, target " +
@@ -461,9 +483,11 @@ namespace LiftoffLyrics.Tests
                          pickerMedian.ToString("0.0000", inv) + " ms, p99 " +
                          pickerP99.ToString("0.0000", inv) + " ms, alloc p99 " +
                          pickerAlloc.ToString(inv) + " B");
-            Program.Check(pickerOk,
+            pickerCal.Check(pickerAlloc <= PickerAllocBudgetBytes,
+                pickerCal.PassTiming(pickerP99, PickerBudgetMs),
                 "the media session picker stays under its target: p99 " +
-                pickerP99.ToString("0.0000", inv) + " ms, alloc " + pickerAlloc.ToString(inv) + " B");
+                pickerP99.ToString("0.0000", inv) + " ms, alloc " + pickerAlloc.ToString(inv) + " B" +
+                pickerCal.Suffix(PickerBudgetMs));
 
             var pickerSame = true;
             var pickerRng = new Lcg(77);

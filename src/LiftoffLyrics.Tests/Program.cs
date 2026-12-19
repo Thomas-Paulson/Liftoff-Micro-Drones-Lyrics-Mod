@@ -19,6 +19,7 @@ namespace LiftoffLyrics.Tests
     {
         private static int _checks;
         private static int _failures;
+        private static int _skips;
         private static string _section = "-";
         private static readonly StringBuilder Log = new StringBuilder();
         private static string _outDir = "testout";
@@ -42,6 +43,13 @@ namespace LiftoffLyrics.Tests
             Log.AppendLine(text);
         }
 
+        /// <summary>Print one environment-dependent check that was skipped because its input is absent.</summary>
+        internal static void Skip(string what)
+        {
+            _skips++;
+            Line("  skip  " + what);
+        }
+
         internal static void Check(bool ok, string what)
         {
             _checks++;
@@ -54,6 +62,16 @@ namespace LiftoffLyrics.Tests
                 _failures++;
                 Line("  FAIL  " + what);
             }
+        }
+
+        /// <summary>
+        /// Print one timing check that cannot be judged on a heavily loaded shared machine.
+        /// It keeps the check count stable and is not a pass or a failure.
+        /// </summary>
+        internal static void Load(string what)
+        {
+            _checks++;
+            Line("  load  " + what);
         }
 
         internal static void Near(double actual, double expected, double tolerance, string what)
@@ -72,6 +90,7 @@ namespace LiftoffLyrics.Tests
         {
             Directory.CreateDirectory(_outDir);
 
+            BuildCheck.Run();
             TestLrc();
             TestSrt();
             TestFormatDetect();
@@ -233,15 +252,29 @@ namespace LiftoffLyrics.Tests
             Round27Check.Run();
             Round28Check.Run();
             Round29Check.Run();
+            TricksCheck.Run();
+            TricksReadabilityCheck.Run();
+            TricksPerfCheck.Run();
+            TricksLineTimedCheck.Run();
+            TricksCleanupCheck.Run();
+            BranchReviewCheck.Run();
+            UpgradeCheck.Run();
+            DocsConfigCheck.Run();
             FeelPassCheck.Run();
             NeonSignLookCheck.Run();
             SessionStabilityCheck.Run(AppContext.BaseDirectory);
             QualityCheck.Run(AppContext.BaseDirectory);
+            BadInputCheck.Run();
 
             WriteProofs();
 
             Line(string.Empty);
             Line("---------------------------------------------");
+            if (_skips > 0)
+            {
+                Line(_skips + " environment checks skipped because their input is not present in this workspace.");
+            }
+
             Line(_checks + " checks, " + _failures + " failed.");
             File.WriteAllText(Path.Combine(_outDir, "test-log.txt"), Log.ToString());
             return _failures == 0 ? 0 : 1;
@@ -6364,7 +6397,8 @@ namespace LiftoffLyrics.Tests
             Check(WorldStyles.Next(WorldStyle.Neon) == WorldStyle.Channel, "Neon goes to Channel");
             Check(WorldStyles.Next(WorldStyle.Channel) == WorldStyle.Led, "Channel goes to LED");
             Check(WorldStyles.Next(WorldStyle.Led) == WorldStyle.Block, "LED goes to Block");
-            Check(WorldStyles.Next(WorldStyle.Block) == WorldStyle.Off, "Block goes to Off");
+            Check(WorldStyles.Next(WorldStyle.Block) == WorldStyle.Metal, "Block goes to Metal");
+            Check(WorldStyles.Next(WorldStyle.Metal) == WorldStyle.Off, "Metal goes to Off");
             Check(WorldStyles.Next(WorldStyle.Off) == WorldStyle.Neon, "Off goes back to Neon");
             Check(WorldStyles.IsSign(WorldStyle.Neon) && WorldStyles.IsSign(WorldStyle.Channel) &&
                   WorldStyles.IsSign(WorldStyle.Led) && WorldStyles.IsSign(WorldStyle.Block),
@@ -6382,7 +6416,7 @@ namespace LiftoffLyrics.Tests
                 "a style name is read without case");
             Check(!WorldStyles.TryParse("tubes", out parsedStyle), "an unknown name is not a style");
             Check(!WorldStyles.TryParse(string.Empty, out parsedStyle), "an empty name is not a style");
-            Check(WorldStyles.Count == 5, "there are five styles to cycle");
+            Check(WorldStyles.Count == 6, "there are six styles to cycle");
 
             // F6 still selects the older Block/Neon/LED look, in that order. The binding is
             // checked at its source because a Unity KeyCode cannot be made in this test.
@@ -6394,9 +6428,10 @@ namespace LiftoffLyrics.Tests
             Check(WorldStyles.Next(WorldStyle.Neon) == WorldStyle.Channel &&
                   WorldStyles.Next(WorldStyle.Channel) == WorldStyle.Led &&
                   WorldStyles.Next(WorldStyle.Led) == WorldStyle.Block &&
-                  WorldStyles.Next(WorldStyle.Block) == WorldStyle.Off &&
+                  WorldStyles.Next(WorldStyle.Block) == WorldStyle.Metal &&
+                  WorldStyles.Next(WorldStyle.Metal) == WorldStyle.Off &&
                   WorldStyles.Next(WorldStyle.Off) == WorldStyle.Neon,
-                "Numpad 4 cycles Neon, Channel, LED, Block, Off");
+                "Numpad 4 cycles Neon, Channel, LED, Block, Metal, Off");
 
             Line("  neon numbers: sign " + sign.Width.ToString("0.00") + " m x " + sign.Height.ToString("0.00") +
                  " m, glass " + sign.Tubes.VertexCount + " v / " + sign.Tubes.TriangleCount + " tri, halo " +

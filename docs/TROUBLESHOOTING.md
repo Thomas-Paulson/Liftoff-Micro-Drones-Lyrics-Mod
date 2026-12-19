@@ -103,8 +103,9 @@ line on the `Numpad 5` panel. Then check `LyricOffsets.txt` next to the plugin.
    old positive value now moves words later, opposite of before. The companion
    app shows a one-time notice when an unmarked file loads; saving writes the
    `format 2` marker. The app remembers that it showed this notice in
-   `control\old-timing-notice.txt`. If the `control` folder is not writable, the
-   notice shows once per app run and the app still works without an error.
+   `control\old-timing-notice.txt`; it stays away on later app starts until
+   `LyricOffsets.txt` or `Songs.txt` changes. If the `control` folder is not writable,
+   the notice shows once per app run and the app still works without an error.
    Press `Numpad 9` to clear the old value, then press `F3` at the first sung line (or nudge) to set it again. Values saved by 1.123.0 or newer are already correct.
 2. In the control app, use `-1.0 s`, `-0.1 s`, `+0.1 s` or `+1.0 s`, then press
    `Save offset for this recording`.
@@ -138,7 +139,7 @@ line on the `Numpad 5` panel. Then check `LyricOffsets.txt` next to the plugin.
 No signs show on the walls. The `Numpad 5` panel may say `the level words are off`,
 `all words are off for the cost meter`, `the style is Off`, or
 `No game camera found yet. Words are painted from the drone camera, so they will start once you fly.`.
-The hint may say `LED words are off`.
+The hint may say `word style is off`.
 
 **Check first:** Press `Numpad 5` and check whether the level words are on.
 Then press `Numpad 1` to turn the level words on or off.
@@ -157,9 +158,9 @@ Then press `Numpad 1` to turn the level words on or off.
 5. In the control app, open `Words & HUD` and turn `HUD docking` and
    `Occlusion docking over 35% hidden` off. Then words stay on the wall when
    they leave your view or are partly hidden. With docking on, the docked word
-   sits centre-left and slides smoothly from its wall spot to the HUD. If it pops in or sits top-left, check that the installed plugin and control app are 1.141.0.
-   If a HUD line is missing a word from the gap (for example `with` in `Never a frown with golden brown`), check that the installed plugin is 1.141.0.
-   If duplicate HUD words show or a word hidden by an object does not dock, check that the installed plugin is 1.141.0.
+   sits centre-left and slides smoothly from its wall spot to the HUD. If it pops in or sits top-left, check that the installed plugin and control app are 1.153.0.
+   If a HUD line is missing a word from the gap (for example `with` in `Never a frown with golden brown`), check that the installed plugin is 1.153.0.
+   If duplicate HUD words show or a word hidden by an object does not dock, check that the installed plugin is 1.153.0.
    If an extra intro makes the words early, press `F3` once when the first sung line starts (or click `Align first line to now`); `Numpad 9` undoes it if needed. With `Remember timing per song` on, the mod saves the offset for this audio length, so the album version and a long-intro video of the same song keep separate offsets; with it off, it applies live only and is not saved. Old song-only lines still work as a fallback.
    If the app shows `Length differs; align if line one is off.`, the audio and timed lyric lengths differ by more than 3 s and no offset is active; press `F3` once at the first sung line if the words are early. The line is a quiet hint only and does not change timing.
    The control app shows `Timing:` with `word timing` or `line timing` beside the lyric
@@ -169,7 +170,7 @@ Then press `Numpad 1` to turn the level words on or off.
 6. Press `Numpad 3` to check gate words separately. Gate words are the words
    between the gates. They are not the wall words.
 7. If the log says `No game camera found yet.`, load a level and start flying.
-   If it says `the style is Off`, turn the LED word style back on with
+   If it says `the style is Off`, turn the word style back on with
    `Numpad 4` or `F6` and check the log.
 8. For a monitor test only, press `Numpad *` to cycle the flat view through
    walls, gates and off. It switches off in VR.

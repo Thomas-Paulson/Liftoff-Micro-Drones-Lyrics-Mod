@@ -264,7 +264,7 @@ namespace LiftoffLyrics.Tests
         private static void CheckInstallDocsListSongs()
         {
             var installTxt = Read("INSTALL.txt");
-            var installDoc = Read("INSTALL_1.141.0.md");
+            var installDoc = Read("INSTALL_1.153.0.md");
             var ok = installTxt.Contains("keeps your Music, lyrics, LyricOffsets.txt, Songs.txt, logs, control and BepInEx config files") &&
                      installTxt.Contains("Music, lyrics, LyricOffsets.txt and Songs.txt if you want them") &&
                      installDoc.Contains("Keep your existing `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs` and `control`") &&
@@ -277,15 +277,18 @@ namespace LiftoffLyrics.Tests
         private static void CheckReadmeNoticeText()
         {
             var readme = Read("README.md");
+            var trouble = Read("docs", "TROUBLESHOOTING.md");
             var testing = Read("docs", "TESTING.md");
-            var ok = readme.Contains("The app remembers that it showed this notice in `control\\old-timing-notice.txt`") &&
-                     readme.Contains("stays away on later app starts until `LyricOffsets.txt` or `Songs.txt` changes") &&
-                     readme.Contains("If the `control` folder is not writable, the notice shows once per app run") &&
-                     !readme.Contains("It appears once per app run, only from a valid status") &&
+            var ok = readme.Contains("docs/TROUBLESHOOTING.md") &&
+                     trouble.Contains("The app remembers that it showed this notice in") &&
+                     trouble.Contains("control\\old-timing-notice.txt") &&
+                     trouble.Contains("stays away on later app starts until") &&
+                     trouble.Contains("If the `control` folder is not writable") &&
+                     trouble.Contains("notice shows once per app run") &&
                      testing.Contains("Confirm it shows once, then stays away until the timing files change") &&
                      testing.Contains("(or once per app run if `control` is read-only)");
             Program.Check(ok,
-                "L4: README and the test sheet explain that the old-timing notice is remembered per timing-file change, with a once-per-run fallback when the control folder is read-only");
+                "L4: the troubleshooting page and the test sheet explain that the old-timing notice is remembered per timing-file change, with a once-per-run fallback when the control folder is read-only");
         }
 
         private static void CheckStyleCleanup()

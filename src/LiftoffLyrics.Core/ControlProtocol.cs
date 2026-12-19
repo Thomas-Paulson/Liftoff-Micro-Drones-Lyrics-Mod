@@ -55,6 +55,10 @@ namespace LiftoffLyrics.Core
         public string TimingMode = string.Empty;
         public string OffsetHint = string.Empty;
         public string OffsetNotice = string.Empty;
+        // 1.143.0: additive optional fields for the word style, the text mode and the surface turn.
+        public string Style = string.Empty;
+        public string Mode = string.Empty;
+        public bool SurfaceFacesPlayer;
     }
 
     /// <summary>
@@ -289,6 +293,9 @@ namespace LiftoffLyrics.Core
             LineClean(sb, "timing_mode", status.TimingMode);
             LineClean(sb, "offset_hint", status.OffsetHint);
             LineClean(sb, "offset_notice", status.OffsetNotice);
+            LineClean(sb, "style", status.Style);
+            LineClean(sb, "mode", status.Mode);
+            Line(sb, "surface_faces_player", BoolText(status.SurfaceFacesPlayer));
         }
 
         public static bool TryParseStatus(string text, out ControlStatus status, out string problem)
@@ -373,6 +380,9 @@ namespace LiftoffLyrics.Core
             parsed.TimingMode = Value(map, "timing_mode");
             parsed.OffsetHint = Value(map, "offset_hint");
             parsed.OffsetNotice = Value(map, "offset_notice");
+            parsed.Style = Value(map, "style");
+            parsed.Mode = Value(map, "mode");
+            parsed.SurfaceFacesPlayer = Bool(map, "surface_faces_player");
             status = parsed;
             return true;
         }
@@ -596,6 +606,9 @@ namespace LiftoffLyrics.Core
         public const string DebugPanelKey = "debug_panel";
         public const string PlacementOverlayKey = "placement_overlay";
         public const string GhostLineKey = "ghost_line";
+        public const string StyleKey = "style";
+        public const string ModeKey = "mode";
+        public const string SurfaceFacesKey = "surface_faces_player";
 
         public const double WordHeightDefault = 0.35;
         public const double WordHeightMin = 0.10;
@@ -604,7 +617,7 @@ namespace LiftoffLyrics.Core
         public const int MaxVisibleWordsMin = 1;
         public const int MaxVisibleWordsMax = 24;
         public const double MaxDistanceDefault = 200.0;
-        public const double MaxDistanceMin = 20.0;
+        public const double MaxDistanceMin = 1.0;
         public const double MaxDistanceMax = 350.0;
         public const double FadeOutDefault = 1.20;
         public const double FadeOutMin = 0.05;
@@ -620,6 +633,20 @@ namespace LiftoffLyrics.Core
 
         public static readonly string[] LookQualities = { "Low", "Normal", "High" };
         public static readonly string[] Presets = { "Small", "Medium", "Large" };
+        public static readonly string[] StyleNames = { "Neon", "Channel", "LED", "Block", "Metal" };
+        public static readonly string[] ModeNames = { "Normal", "Tricks" };
+        public const string StyleDefault = "LED";
+        public const string ModeDefault = "Normal";
+
+        public static bool TryParseStyle(string raw, out string name)
+        {
+            return TryChoice(raw, StyleNames, out name);
+        }
+
+        public static bool TryParseMode(string raw, out string name)
+        {
+            return TryChoice(raw, ModeNames, out name);
+        }
 
         public static bool TryParseNudge(string raw, out double seconds)
         {
@@ -754,6 +781,36 @@ namespace LiftoffLyrics.Core
                 return true;
             }
 
+            if (string.Equals(cleanKey, StyleKey, StringComparison.Ordinal))
+            {
+                string styleName;
+                if (!TryParseStyle(raw, out styleName))
+                {
+                    problem = "style is not Neon, Channel, LED, Block or Metal";
+                    return false;
+                }
+
+                var parsed = New(cleanKey);
+                parsed.TextValue = styleName;
+                setting = parsed;
+                return true;
+            }
+
+            if (string.Equals(cleanKey, ModeKey, StringComparison.Ordinal))
+            {
+                string modeName;
+                if (!TryParseMode(raw, out modeName))
+                {
+                    problem = "mode is not Normal or Tricks";
+                    return false;
+                }
+
+                var parsed = New(cleanKey);
+                parsed.TextValue = modeName;
+                setting = parsed;
+                return true;
+            }
+
             if (IsBoolKey(cleanKey))
             {
                 bool value;
@@ -803,7 +860,8 @@ namespace LiftoffLyrics.Core
                    string.Equals(key, OcclusionDockingKey, StringComparison.Ordinal) ||
                    string.Equals(key, DebugPanelKey, StringComparison.Ordinal) ||
                    string.Equals(key, PlacementOverlayKey, StringComparison.Ordinal) ||
-                   string.Equals(key, GhostLineKey, StringComparison.Ordinal);
+                   string.Equals(key, GhostLineKey, StringComparison.Ordinal) ||
+                   string.Equals(key, SurfaceFacesKey, StringComparison.Ordinal);
         }
 
         private static ControlSetting New(string key)

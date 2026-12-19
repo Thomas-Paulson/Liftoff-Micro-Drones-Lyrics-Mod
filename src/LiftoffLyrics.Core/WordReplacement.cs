@@ -57,6 +57,73 @@ namespace LiftoffLyrics.Core
             return between > MinWordsBetween;
         }
 
+        /// <summary>
+        /// 1.145.0: true when every held word of an old phrase is more than three words ago
+        /// when counted through the whole track. This lets a live Tricks word from any earlier
+        /// line be replaced, not only a word from the line before.
+        /// The exact boundary follows IsOldEnough: a word 3 words ago is still protected.
+        /// </summary>
+        public static bool IsOldEnoughInTrack(LyricTrack track, int currentLine, int currentWordInLine,
+            int oldLine, int oldWordStartInLine, int oldWordsHeld)
+        {
+            if (track == null || currentLine < 0 || currentWordInLine < 0 || oldLine < 0 ||
+                oldWordStartInLine < 0 || oldWordsHeld < 1 || oldLine > currentLine ||
+                currentLine >= track.Count || oldLine >= track.Count)
+            {
+                return false;
+            }
+
+            var oldLineWordCount = WordsInLine(track, oldLine);
+            var currentLineWordCount = WordsInLine(track, currentLine);
+            var oldLast = oldWordStartInLine + oldWordsHeld - 1;
+            if (oldLineWordCount <= 0 || currentLineWordCount <= 0 || oldLast >= oldLineWordCount ||
+                currentWordInLine >= currentLineWordCount)
+            {
+                return false;
+            }
+
+            if (currentLine == oldLine)
+            {
+                return IsOldEnough(currentWordInLine, oldWordStartInLine, oldWordsHeld);
+            }
+
+            var between = oldLineWordCount - 1 - oldLast;
+            for (var line = oldLine + 1; line < currentLine; line++)
+            {
+                between += WordsInLine(track, line);
+            }
+
+            between += currentWordInLine;
+            return between >= MinWordsBetween;
+        }
+
+        /// <summary>
+        /// Tricks mode keeps every group of a line-timed line on screen for its hold.
+        /// A later group of the same line must not replace an earlier one. Word-timed
+        /// lines, earlier lines and Normal mode keep their existing replacement rule.
+        /// </summary>
+        public static bool SameLineReplaceAllowed(LyricTrack track, bool tricksMode,
+            int currentLine, int oldLine)
+        {
+            if (!tricksMode || currentLine != oldLine)
+            {
+                return true;
+            }
+
+            return CueSheet.HasExactWordTimes(track, currentLine);
+        }
+
+        private static int WordsInLine(LyricTrack track, int line)
+        {
+            if (track == null || line < 0 || line >= track.Count)
+            {
+                return 0;
+            }
+
+            var words = track.Lines[line].Words;
+            return words != null ? words.Length : 0;
+        }
+
         /// <summary>1.128.0: true while a word is still the one being sung at <paramref name="songTime"/>.</summary>
         public static bool HoldsSungWord(double songTime, double cue, double nextCue)
         {

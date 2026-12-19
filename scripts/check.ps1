@@ -6,7 +6,7 @@ param(
 )
 
 $ErrorActionPreference = "Continue"
-$expectedVersion = "1.141.0"
+$expectedVersion = "1.153.0"
 $versionFile = Join-Path (Split-Path -Parent $PSScriptRoot) "src\LiftoffLyrics\LiftoffLyrics.csproj"
 if (Test-Path -LiteralPath $versionFile) {
     $versionMatch = [regex]::Match((Get-Content -LiteralPath $versionFile -Raw), '<Version>([0-9]+\.[0-9]+\.[0-9]+)</Version>')
@@ -87,6 +87,19 @@ if (Test-Path -LiteralPath $glyphs) {
     Pass ("NeonGlyphs.txt next to the plugin (" + $shapeCount + " tube shapes)")
 } else {
     Fail ("NeonGlyphs.txt missing at " + $glyphs) "run scripts\install.bat again; without the table the old Neon fallback is unavailable, but the font styles still work"
+}
+
+# 4d. The companion app.
+$control = Join-Path $pluginDir "LiftoffLyricsControl.exe"
+if (Test-Path -LiteralPath $control) {
+    $controlVersion = (Get-Item -LiteralPath $control).VersionInfo.FileVersion
+    if ($controlVersion -and $controlVersion.StartsWith($expectedVersion)) {
+        Pass ("companion app next to the plugin (" + $controlVersion + ")")
+    } else {
+        Fail ("companion app version is " + $controlVersion + ", expected " + $expectedVersion) "run scripts\install.bat again"
+    }
+} else {
+    Fail ("LiftoffLyricsControl.exe missing at " + $control) "run scripts\install.bat again"
 }
 
 # 5. Lyrics folder with at least one file.

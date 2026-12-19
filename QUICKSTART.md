@@ -1,7 +1,7 @@
-# Liftoff Lyrics 1.141.0 - quick start
+﻿# Liftoff Lyrics 1.153.0 - quick start
 
 1. Install BepInEx 5.4 in the Liftoff Micro Drones game folder.
-2. Unzip the whole `LiftoffLyrics-1.141.0.zip` into one folder and double-click `INSTALL.bat`.
+2. Unzip the whole `LiftoffLyrics-1.153.0.zip` into one folder and double-click `INSTALL.bat`.
    If it cannot find the game, drag the game folder onto `INSTALL.bat`. It keeps your
    `Music`, `lyrics`, `LyricOffsets.txt`, `logs` and `control` files.
 3. Start Liftoff and play a song. The mod follows YouTube (Chrome), YouTube Music, Spotify
@@ -14,7 +14,8 @@
    `Music` and `lyrics` folders are empty.
 
 The words show with no key press. Press `Numpad 1` to turn level words on or off. The
-style is LED only.
+word style is LED by default; press `F6` to step through Neon, Channel, LED, Block,
+Metal and Off. Put your own `.ttf` font in `Fonts` beside the plugin to change the letters.
 
 ## Common keys
 
@@ -27,7 +28,8 @@ style is LED only.
 - `F2` - open or close the in-game control window.
 - `Numpad 0` - open the settings menu.
 - `F1` - tap sync. `Ctrl+F1` forgets the tap shift for this song.
-- `F6` / `Numpad 4` - keep the LED style. Shift with either key changes the line colour.
+- `F6` / `Numpad 4` - step through Neon, Channel, LED, Block, Metal and Off. Shift with
+  either key changes the line colour.
 - `F8` - song picker. `F7` or `Numpad Enter` - write the report files.
 - `Numpad 6` - next lyric set or file. Hold it for 0.7 s, or press it twice within 0.8 s,
   to fetch fresh lyrics online.

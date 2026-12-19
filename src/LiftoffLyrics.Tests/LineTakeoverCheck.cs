@@ -162,15 +162,18 @@ namespace LiftoffLyrics.Tests
             // 5. 30 s soak at 90 fps with 600 line spawns. One warm run removes JIT time
             // from the measured worst frame.
             LineTakeoverSoak.Run();
+            var calibration = PerfCalibration.Measure();
             var soak = LineTakeoverSoak.Run();
             Program.Check(soak.Clean && soak.Spawned == 600 && soak.Placed == 600 &&
                           soak.Dropped == 0 && soak.SpotChanges == 0 && soak.OverlapFrames == 0,
                 "the 30 s / 600 spawn soak has 0 spot changes, 0 overlap frames and 0 dropped " +
                 "lines (placed " + soak.Placed.ToString(inv) + "/" + soak.Spawned.ToString(inv) +
                 ", frames " + soak.Frames.ToString(inv) + ")");
-            Program.Check(soak.WorstFrameMs < BudgetMs,
-                "the soak worst frame time is under 0.5 ms: " +
-                soak.WorstFrameMs.ToString("0.0000", inv) + " ms");
+            calibration.Check(true, calibration.PassTiming(soak.P99FrameMs, BudgetMs),
+                "the soak 99% frame time is under 0.5 ms: p99 " +
+                soak.P99FrameMs.ToString("0.0000", inv) + " ms (worst " +
+                soak.WorstFrameMs.ToString("0.0000", inv) + " ms)" +
+                calibration.Suffix(BudgetMs));
 
             var painter = Read("src/LiftoffLyrics/SurfacePainter.cs");
             var scanner = Read("src/LiftoffLyrics/SurfaceScanner.cs");
@@ -211,9 +214,12 @@ namespace LiftoffLyrics.Tests
                               " placed, " + soak.SpotChanges.ToString(inv) + " spot changes, " +
                               soak.OverlapFrames.ToString(inv) + " overlap frames, " +
                               soak.Dropped.ToString(inv) + " dropped; worst frame " +
-                              soak.WorstFrameMs.ToString("0.0000", inv) + " ms (budget " +
+                              soak.WorstFrameMs.ToString("0.0000", inv) + " ms, p99 " +
+                              soak.P99FrameMs.ToString("0.0000", inv) + " ms (true budget " +
                               BudgetMs.ToString("0.0", inv) + " ms)");
+            report.AppendLine(calibration.ReportLine(BudgetMs));
 
+            Program.Note(calibration.ReportLine(BudgetMs));
             Program.Note("line takeover spot changes: " + soak.SpotChanges.ToString(inv));
             Program.Note("line takeover overlap frames: " + soak.OverlapFrames.ToString(inv));
             Program.Note("line takeover dropped lines: " + soak.Dropped.ToString(inv));

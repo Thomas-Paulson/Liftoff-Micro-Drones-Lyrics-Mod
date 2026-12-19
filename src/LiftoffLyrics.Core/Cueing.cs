@@ -13,6 +13,11 @@ namespace LiftoffLyrics.Core
         /// <summary>Most characters in one cue, spaces counted.</summary>
         public int MaxChars;
 
+        /// <summary>1.146.0: true to keep groups of MaxWords even when a line has exact
+        /// per-word times. Tricks mode uses this so its words go up in threes and still
+        /// light each word at its own time.</summary>
+        public bool GroupWordTimedLines;
+
         public static CueRules Defaults()
         {
             var rules = new CueRules();
@@ -27,6 +32,17 @@ namespace LiftoffLyrics.Core
             var rules = new CueRules();
             rules.MaxWords = Math.Max(1, Math.Min(6, maxWords));
             rules.MaxChars = Math.Max(1, maxChars);
+            return rules;
+        }
+
+        /// <summary>1.146.0: Tricks mode groups words in threes for the air, or one at line
+        /// end. The character cap does not cut a three-word group into two words; the air
+        /// panel shrinks the letters to fit the whole group instead.</summary>
+        public static CueRules Tricks()
+        {
+            var rules = Defaults();
+            rules.MaxChars = int.MaxValue;
+            rules.GroupWordTimedLines = true;
             return rules;
         }
     }
@@ -81,7 +97,9 @@ namespace LiftoffLyrics.Core
                 var chars = 0;
                 // 1.142.0: a line with exact per-word start times is placed one word per cue,
                 // so every word appears at its own time and word timing wins over cue grouping.
-                var lineWords = HasExactWordTimes(track, line) ? 1 : maxWords;
+                // 1.146.0: Tricks mode keeps its groups of 3 and still highlights each word
+                // at its own exact time, so GroupWordTimedLines skips the one-word split.
+                var lineWords = !rules.GroupWordTimedLines && HasExactWordTimes(track, line) ? 1 : maxWords;
                 // 1.125.0: the character cap always applies. A cue keeps at least one word,
                 // so a long single word is never dropped or left empty.
                 while (i < last && words[i].Line == line && i - cueStart < lineWords)
@@ -120,7 +138,8 @@ namespace LiftoffLyrics.Core
             }
 
             var timed = track.Lines[line];
-            return timed != null && timed.WordTimes != null && timed.WordTimes.Length > 0;
+            return timed != null && timed.WordTimes != null && timed.WordTimes.Length > 0 &&
+                   !CueTiming.IsFlatWordTiming(timed);
         }
 
         /// <summary>Share of the line before this word, applied to the line's cue span.</summary>
@@ -257,6 +276,148 @@ namespace LiftoffLyrics.Core
             return Math.Min(0.25, Math.Max(0.06, paces[paces.Count / 2]));
         }
 
+        /// <summary>
+        /// 1.148.0: enhanced LRC can put one tag before two or more words, for example
+        /// &lt;00:20.11&gt;you were. The words after the first one have no tag of their
+        /// own. Fill each such gap from its leading tag, spread by word weight, and stop
+        /// before the next real tag or the line end. Lines without word tags are untouched.
+        /// </summary>
+        public static void EstimateMissingWordTimes(IList<TimedLine> lines)
+        {
+            if (lines == null)
+            {
+                return;
+            }
+
+            var pace = Pace(lines);
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var line = lines[i];
+                if (line == null || line.WordTimes == null || line.WordTimes.Length == 0)
+                {
+                    continue;
+                }
+
+                var lineEnd = line.End;
+                if (i + 1 < lines.Count && lines[i + 1].Start > line.Start)
+                {
+                    lineEnd = Math.Min(lineEnd, lines[i + 1].Start);
+                }
+
+                FillMissingWordTimes(line, pace, lineEnd);
+            }
+        }
+
+        private static void FillMissingWordTimes(TimedLine line, double pace, double lineEnd)
+        {
+            var times = line.WordTimes;
+            var words = line.Words;
+            if (times == null || times.Length == 0 || words == null)
+            {
+                return;
+            }
+
+            var count = Math.Min(times.Length, words.Length);
+            var anyMissing = false;
+            for (var i = 0; i < count; i++)
+            {
+                if (!IsExactTime(times[i]))
+                {
+                    anyMissing = true;
+                    break;
+                }
+            }
+
+            if (!anyMissing)
+            {
+                return;
+            }
+
+            var index = 0;
+            while (index < count)
+            {
+                if (IsExactTime(times[index]))
+                {
+                    var groupStart = index;
+                    var start = times[groupStart];
+                    var end = groupStart + 1;
+                    while (end < count && !IsExactTime(times[end]))
+                    {
+                        end++;
+                    }
+
+                    if (end > groupStart + 1)
+                    {
+                        var bound = end < count ? times[end] : lineEnd;
+                        FillWordGroup(words, times, count, groupStart, end, start, bound, pace);
+                    }
+
+                    index = end;
+                }
+                else
+                {
+                    var groupStart = index;
+                    var end = groupStart;
+                    while (end < count && !IsExactTime(times[end]))
+                    {
+                        end++;
+                    }
+
+                    var bound = end < count ? times[end] : lineEnd;
+                    FillWordGroup(words, times, count, groupStart, end, line.Start, bound, pace);
+                    index = end;
+                }
+            }
+        }
+
+        private static void FillWordGroup(string[] words, double[] times, int count,
+            int groupStart, int groupEnd, double start, double bound, double pace)
+        {
+            if (groupEnd <= groupStart || !IsExactTime(start))
+            {
+                return;
+            }
+
+            var total = 0.0;
+            for (var i = groupStart; i < groupEnd && i < count; i++)
+            {
+                total += Weight(words[i]);
+            }
+
+            if (total <= 0.0)
+            {
+                return;
+            }
+
+            var available = bound > start ? bound - start : 0.0;
+            var duration = total * pace;
+            if (duration > available)
+            {
+                duration = available;
+            }
+
+            if (duration < 0.0 || double.IsNaN(duration) || double.IsInfinity(duration))
+            {
+                duration = 0.0;
+            }
+
+            var before = 0.0;
+            for (var i = groupStart; i < groupEnd && i < count; i++)
+            {
+                if (!IsExactTime(times[i]))
+                {
+                    times[i] = start + duration * (before / total);
+                }
+
+                before += Weight(words[i]);
+            }
+        }
+
+        private static bool IsExactTime(double value)
+        {
+            return value >= 0.0 && !double.IsNaN(value) && !double.IsInfinity(value);
+        }
+
         /// <summary>Set each line's cue span and cue end from the measured pace.</summary>
         public static void FillSpans(IList<TimedLine> lines)
         {
@@ -276,9 +437,12 @@ namespace LiftoffLyrics.Core
                     total += Weight(line.Words[w]);
                 }
 
+                // A short gap must not stretch the cue span past the next line start,
+                // or a line-timed line's last group would be due after that line is gone.
+                var cap = gap > 0.0 ? gap * 0.92 : 0.3;
                 line.CueSpan = total <= 0.0
                     ? 0.0
-                    : Math.Max(0.3, Math.Min(gap * 0.92, total * pace + 0.3));
+                    : Math.Min(cap, Math.Max(0.3, total * pace + 0.3));
 
                 // 1.109.0: exact word times own the span when the line has them.
                 if (line.WordTimes != null)
@@ -324,13 +488,18 @@ namespace LiftoffLyrics.Core
 
             // 1.109.0: an exact per-word time wins. A word without one keeps the old
             // character-share timing, so songs without word timing work as before.
-            if (line.WordTimes != null && wordInLine >= 0 && wordInLine < line.WordTimes.Length)
+            // If every word carries the same time, that is line timing in word-timed
+            // form: spread the words over the line instead of lighting the whole line at once.
+            if (line.WordTimes != null && wordInLine >= 0 && wordInLine < line.WordTimes.Length &&
+                !IsFlatWordTiming(line))
             {
                 var exact = line.WordTimes[wordInLine];
-                if (exact >= 0.0 && !double.IsNaN(exact) && !double.IsInfinity(exact))
+                if (IsExactTime(exact))
                 {
                     return exact;
                 }
+
+                return EstimateWordTime(line, wordInLine);
             }
 
             var total = 0.0;
@@ -348,6 +517,105 @@ namespace LiftoffLyrics.Core
             var span = line.CueSpan > 0.0 ? line.CueSpan : line.Duration;
             var share = total <= 0.0 ? 0.0 : Math.Min(1.0, before / total);
             return line.Start + Math.Max(0.0, span) * share;
+        }
+
+        /// <summary>True when a multi-word line has exact times but all of them are equal.</summary>
+        public static bool IsFlatWordTiming(TimedLine line)
+        {
+            if (line == null || line.WordTimes == null || line.WordTimes.Length <= 1)
+            {
+                return false;
+            }
+
+            var first = line.WordTimes[0];
+            if (!IsExactTime(first))
+            {
+                return false;
+            }
+
+            for (var i = 1; i < line.WordTimes.Length; i++)
+            {
+                if (!IsExactTime(line.WordTimes[i]) || Math.Abs(line.WordTimes[i] - first) > 1e-9)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// 1.148.0: fallback for a word-timed line that was not filled by Finish. Keep
+        /// the estimate between its leading tag and the next real tag or the line end.
+        /// </summary>
+        private static double EstimateWordTime(TimedLine line, int wordInLine)
+        {
+            var times = line.WordTimes;
+            var words = line.Words;
+            if (times == null || words == null)
+            {
+                return line.Start;
+            }
+
+            var count = Math.Min(times.Length, words.Length);
+            if (wordInLine < 0 || wordInLine >= count)
+            {
+                return line.Start;
+            }
+
+            var anchor = wordInLine - 1;
+            while (anchor >= 0 && !IsExactTime(times[anchor]))
+            {
+                anchor--;
+            }
+
+            var groupStart = anchor >= 0 ? anchor : 0;
+            var start = anchor >= 0 ? times[anchor] : line.Start;
+            var next = wordInLine + 1;
+            while (next < count && !IsExactTime(times[next]))
+            {
+                next++;
+            }
+
+            var groupEnd = next < count ? next : count;
+            var bound = next < count ? times[next] : line.End;
+            var total = 0.0;
+            var all = 0.0;
+            for (var i = 0; i < count; i++)
+            {
+                var weight = Weight(words[i]);
+                all += weight;
+                if (i >= groupStart && i < groupEnd)
+                {
+                    total += weight;
+                }
+            }
+
+            if (total <= 0.0 || all <= 0.0)
+            {
+                return start;
+            }
+
+            var pace = line.CueSpan > 0.0 ? line.CueSpan / all : DefaultPace;
+            var available = bound > start ? bound - start : 0.0;
+            var duration = total * pace;
+            if (duration > available)
+            {
+                duration = available;
+            }
+
+            if (duration < 0.0 || double.IsNaN(duration) || double.IsInfinity(duration))
+            {
+                duration = 0.0;
+            }
+
+            var before = 0.0;
+            for (var i = groupStart; i < wordInLine && i < count; i++)
+            {
+                before += Weight(words[i]);
+            }
+
+            return start + duration * (before / total);
         }
     }
 
