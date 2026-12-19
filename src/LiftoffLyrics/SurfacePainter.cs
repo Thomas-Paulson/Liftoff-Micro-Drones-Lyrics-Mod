@@ -3538,12 +3538,11 @@ namespace LiftoffLyrics
 
             var cap = (float)hit.CapHeight;
             var row = hit.RowHeight;
-            var first = EmphasisFor(track, track.BuildWindow(lineIndex, 1)[0]);
-            if (first.IsStrong)
+            var lineScale = (float)Emphasis.LineHeightScale(Emphasis.For(track), lineIndex);
+            if (lineScale > 1.0001f)
             {
-                var scale = (float)first.HeightScale;
-                cap *= scale;
-                row *= scale;
+                cap *= lineScale;
+                row *= lineScale;
             }
 
             var measure = MeasureFor(cap);
@@ -4043,6 +4042,39 @@ namespace LiftoffLyrics
             if (!recentOn)
             {
                 _mostRecentPatch = null;
+            }
+            else
+            {
+                var live = false;
+                for (var i = 0; i < _patches.Count; i++)
+                {
+                    var patch = _patches[i];
+                    if (ReferenceEquals(patch, _mostRecentPatch) && patch.Active && !patch.Docked &&
+                        !patch.FadingGhost && !patch.Fading)
+                    {
+                        live = true;
+                        break;
+                    }
+                }
+
+                if (!live)
+                {
+                    _mostRecentPatch = null;
+                    for (var i = _patches.Count - 1; i >= 0; i--)
+                    {
+                        var patch = _patches[i];
+                        if (patch.Active && !patch.Docked && !patch.FadingGhost && !patch.Fading)
+                        {
+                            _mostRecentPatch = patch;
+                            break;
+                        }
+                    }
+                }
+
+                if (_mostRecentPatch != null)
+                {
+                    MarkMostRecent(_mostRecentPatch);
+                }
             }
         }
 
