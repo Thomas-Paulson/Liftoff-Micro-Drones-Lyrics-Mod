@@ -2,7 +2,7 @@
 
 Run this checklist once on Windows against `LiftoffLyrics-1.153.0.zip`. Start with the **Release check** list below. It takes about 20 minutes on the real game. The numbered sections after it keep the older detailed checks and history.
 
-**Expected offline result for 1.153.0:** the offline suite prints `4564 checks, 0 failed.`
+**Expected offline result for 1.153.0:** the offline suite prints `4566 checks, 0 failed.`
 
 Install first: unzip, run `INSTALL.bat` (or copy `BepInEx`), keep your `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs` and `control` folders, then start the game.
 
@@ -10,6 +10,7 @@ Install first: unzip, run `INSTALL.bat` (or copy `BepInEx`), keep your `Music`, 
 
 Reports are in `testout\...` after you run the offline suite on Windows:
 `dotnet src\LiftoffLyrics.Tests\bin\Release\net8.0\LiftoffLyrics.Tests.dll`
+On a machine without the game, run `bash tools/refs/fetch-lib.sh` once before the suite so the build check can compile the plugin with the offline references.
 
 ## Release check (1.153.0)
 Do these in order on the real game. It takes about 20 minutes. Brackets name the older sections with more detail.

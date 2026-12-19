@@ -280,7 +280,7 @@ namespace LiftoffLyrics.Tests
                               "Upgrade path from 1.141.0", "NaN or infinity", "Word style (LED only)", "under 20 m",
                               "Line-timed", "groups of three", "separate spots and times", "readable hold", "Word-timed songs keep their old timing",
                               "Tricks air words fit their per-letter panel", "Tricks worst-case update and placement hot paths reuse buffers", "max-live-words soak checks 24 live words",
-                              "4564 checks, 0 failed.", "29 entries",
+                              "4566 checks, 0 failed.", "29 entries",
                               "## 1.148.0 - 2026-12-19", "Tricks words fade cleanly", "collision turns off when a word hides", "Floor words show only when you look down", "Tricks mode hides the HUD", "can replace an older word", "groups words in threes", "15 degrees", "share one tag", "## 1.141.0 - 2026-12-18", "4356 checks, 0 failed.",
                               "## 1.140.0 - 2026-12-18", "4352 checks, 0 failed.", "## 1.139.0 - 2026-12-18", "4349 checks, 0 failed.", "## 1.138.0 - 2026-12-18", "4342 checks, 0 failed.", "## 1.137.0 - 2026-12-18", "## 1.136.0 - 2026-12-18", "## 1.135.0 - 2026-12-18", "4336 checks, 0 failed.", "offset must be between -600.0 and 600.0 s", "4330 checks, 0 failed.", "## 1.134.0 - 2026-12-18", "## 1.133.0 - 2026-12-18", "## 1.132.0 - 2026-12-18", "## 1.131.0 - 2026-12-18",
                               "John A. Smith", "Thomas's Work Laptop", "Live at Wembley", "4324 checks, 0 failed.",
@@ -339,7 +339,7 @@ namespace LiftoffLyrics.Tests
                               "Publish readiness and small fixes (1.117.0)", "30 entries",
                               "4196 checks, 0 failed.", "Windows check", "RELEASE-FILES.txt") &&
                           Has(testing, "# Liftoff Lyrics 1.153.0 - Windows test sheet",
-                              "Expected offline result for 1.153.0", "4564 checks, 0 failed.", "4356 checks, 0 failed.",
+                              "Expected offline result for 1.153.0", "4566 checks, 0 failed.", "4356 checks, 0 failed.",
                               "## Release check (1.153.0)",
                               "## First test after the blind cloud rounds",
                               "## 50. Round 29 bug hunt 16 fixes (1.141.0)", "Round29Check",
