@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.156.2.
+The current release is 1.157.0.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.156.2.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.157.0.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -560,6 +560,7 @@ lyric line and last message.
 `Look` tab:
 
 - `Word style` list: Neon, Channel, LED, Block or Metal.
+- `Sign style (default Neon):` list: Neon, Rooftop, Industrial, Marquee or Bracket. Neon is the current look and stays the default; a bad or missing value falls back to Neon. Rooftop is a steel scaffold sign, Industrial is channel letters with a lit tube, Marquee is a vintage bulb sign, Bracket is a glass tube on a wall arm. Placement, timing, emphasis, most recent colour and wrap stay the same with every style, and F6 keeps the old look.
 - `Look quality` list: Low, Normal or High.
 - `Backing plate`, `Shadow and spill`: turn the glass backing plate or wall shadow on or off.
 - `Emphasis colour, gold (default on)`: turn the gold and warm-white emphasis look and swell on or off. Off gives the old look.

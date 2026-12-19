@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 
 namespace LiftoffLyrics.Tests
@@ -12,7 +12,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("1.156.2 docs, F2 and config consistency");
+            Program.Section("1.157.0 docs, F2 and config consistency");
             var controls = Norm(Read("docs", "CONTROLS.md"));
             var readme = Norm(Read("README.md"));
             var settingsDoc = Norm(Read("SETTINGS.md"));
@@ -96,11 +96,16 @@ namespace LiftoffLyrics.Tests
                           !troubleshooting.Contains("turn the LED word style back on"),
                 "the runtime key report and the off-style hint use the renamed word style, not LED only");
 
-            Program.Check(changelog.Contains("## 1.156.2 - 2026-12-19") &&
+            Program.Check(changelog.Contains("## 1.157.0 - 2026-12-19") &&
+                          changelog.Contains("Rooftop") &&
+                          changelog.Contains("Sign style (default Neon):") &&
+                          changelog.Contains("sign_style") &&
+                          changelog.Contains("5080 checks, 0 failed.") &&
+                          changelog.Contains("## 1.156.2 - 2026-12-19") &&
                           changelog.Contains("Turning emphasis colour back on") &&
                           changelog.Contains("Repeated hooks and repeated lines are Accent only") &&
                           changelog.Contains("StrongHookScale") &&
-                          changelog.Contains("4650 checks, 0 failed.") &&
+                          changelog.Contains("5080 checks, 0 failed.") &&
                           changelog.Contains("## 1.156.1 - 2026-12-19") &&
                           changelog.Contains("lrc.red timeout") &&
                           changelog.Contains("word-check mark") &&
@@ -133,7 +138,7 @@ namespace LiftoffLyrics.Tests
                           changelog.Contains("4566 checks, 0 failed.") &&
                           changelog.Contains("Malformed `.lrc` files") &&
                           changelog.Contains("missing-character box"),
-                "the 1.156.2 changelog covers the fixes and current check count, the 1.156.1 entry stays intact, and the 1.156.0 and older entries stay intact");
+                "the 1.157.0 changelog covers the sign styles and current check count, the 1.156.2 and 1.156.1 entries stay intact, and the 1.156.0 and older entries stay intact");
         }
 
         private static string Norm(string text)

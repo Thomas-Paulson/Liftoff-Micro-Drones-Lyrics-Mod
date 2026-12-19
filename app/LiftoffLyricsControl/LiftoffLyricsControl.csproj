@@ -10,7 +10,7 @@
     <LangVersion>7.3</LangVersion>
     <AssemblyName>LiftoffLyricsControl</AssemblyName>
     <RootNamespace>LiftoffLyrics.Desktop</RootNamespace>
-    <Version>1.156.2</Version>
+    <Version>1.157.0</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -27,6 +27,7 @@
     <!-- The mod and the app share the same file parser and setting checks. -->
     <Compile Include="..\..\src\LiftoffLyrics.Core\FileResilience.cs" Link="FileResilience.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlProtocol.cs" Link="ControlProtocol.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\SignStyle.cs" Link="SignStyle.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppPaths.cs" Link="ControlAppPaths.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppSelfCheck.cs" Link="ControlAppSelfCheck.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\LegacyNoticeState.cs" Link="LegacyNoticeState.cs" />

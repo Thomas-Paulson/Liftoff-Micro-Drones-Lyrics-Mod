@@ -62,6 +62,8 @@ namespace LiftoffLyrics.Core
         // 1.153.0 emphasis look: additive optional fields, safe defaults when absent.
         public bool EmphasisColour = ControlSettings.EmphasisColourDefault;
         public bool MostRecentColour = ControlSettings.MostRecentColourDefault;
+        // 1.157.0 physical sign style: additive optional field. Empty or bad reads as Neon.
+        public string SignStyle = string.Empty;
     }
 
     /// <summary>
@@ -301,6 +303,7 @@ namespace LiftoffLyrics.Core
             Line(sb, "surface_faces_player", BoolText(status.SurfaceFacesPlayer));
             Line(sb, "emphasis_colour", BoolText(status.EmphasisColour));
             Line(sb, "most_recent_colour", BoolText(status.MostRecentColour));
+            LineClean(sb, "sign_style", status.SignStyle);
         }
 
         public static bool TryParseStatus(string text, out ControlStatus status, out string problem)
@@ -395,6 +398,8 @@ namespace LiftoffLyrics.Core
             parsed.MostRecentColour = map.ContainsKey("most_recent_colour")
                 ? Bool(map, "most_recent_colour")
                 : ControlSettings.MostRecentColourDefault;
+            // 1.157.0: absent or bad falls back to the current look, Neon.
+            parsed.SignStyle = SignStyles.Name(SignStyles.ParseOrDefault(Value(map, "sign_style")));
             status = parsed;
             return true;
         }
@@ -623,6 +628,7 @@ namespace LiftoffLyrics.Core
         public const string SurfaceFacesKey = "surface_faces_player";
         public const string EmphasisColourKey = "emphasis_colour";
         public const string MostRecentColourKey = "most_recent_colour";
+        public const string SignStyleKey = "sign_style";
 
         public const double WordHeightDefault = 0.35;
         public const double WordHeightMin = 0.10;
@@ -648,6 +654,8 @@ namespace LiftoffLyrics.Core
         public static readonly string[] LookQualities = { "Low", "Normal", "High" };
         public static readonly string[] Presets = { "Small", "Medium", "Large" };
         public static readonly string[] StyleNames = { "Neon", "Channel", "LED", "Block", "Metal" };
+        public static readonly string[] SignStyleNames = SignStyles.Names;
+        public const string SignStyleDefault = SignStyles.DefaultName;
         public static readonly string[] ModeNames = { "Normal", "Tricks" };
         public const string StyleDefault = "LED";
         public const string ModeDefault = "Normal";
@@ -662,6 +670,20 @@ namespace LiftoffLyrics.Core
         public static bool TryParseMode(string raw, out string name)
         {
             return TryChoice(raw, ModeNames, out name);
+        }
+
+        /// <summary>Strict sign style parse: true only for Neon, Rooftop, Industrial, Marquee or Bracket.</summary>
+        public static bool TryParseSignStyle(string raw, out string name)
+        {
+            name = SignStyleDefault;
+            SignStyle style;
+            if (!SignStyles.TryParse(raw, out style))
+            {
+                return false;
+            }
+
+            name = SignStyles.Name(style);
+            return true;
         }
 
         public static bool TryParseNudge(string raw, out double seconds)
@@ -809,6 +831,21 @@ namespace LiftoffLyrics.Core
                 var parsed = New(cleanKey);
                 parsed.TextValue = styleName;
                 setting = parsed;
+                return true;
+            }
+
+            if (string.Equals(cleanKey, SignStyleKey, StringComparison.Ordinal))
+            {
+                string signStyleName;
+                if (!TryParseSignStyle(raw, out signStyleName))
+                {
+                    problem = "sign_style is not Neon, Rooftop, Industrial, Marquee or Bracket";
+                    return false;
+                }
+
+                var parsedSign = New(cleanKey);
+                parsedSign.TextValue = signStyleName;
+                setting = parsedSign;
                 return true;
             }
 

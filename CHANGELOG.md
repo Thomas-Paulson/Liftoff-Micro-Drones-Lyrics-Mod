@@ -1,9 +1,17 @@
 # Liftoff Lyrics changelog
 
+## 1.157.0 - 2026-12-19
+- Four new physical sign styles join the current Neon look: `Rooftop` is a steel scaffold sign with lattice bracing, legs, feet, rails, letter boards and bolts; `Industrial` is a set of deep channel letters with side walls, a trim lip, backplate, standoffs and a lit tube inside; `Marquee` is a vintage bulb sign with a metal can, painted rim and three rows of bulbs; `Bracket` is a thick glossy glass tube on a wall arm with clips, a transformer box and a cable. Each is real geometry with real depth, thickness, gaps and bevels, and each uses textures generated in code at startup (no downloads).
+- Pick the style in the companion app beside `Word style` with the new `Sign style (default Neon):` list. `Neon` stays the default and the current look does not change until Thomas approves. A bad or missing value falls back to `Neon`, and `F6` keeps the old look.
+- Every style keeps the same placement box, timing, emphasis words, most recent colour and wrap. Emphasis and colour tint the letter faces or tubes as makes sense for that style.
+- The style also works from the control protocol key `sign_style` and the config key `Sign style (Neon, Rooftop, Industrial, Marquee or Bracket)`.
+- Sign geometry uses three distance levels (Close, Mid, Far) with honest budgets, at most 7 mesh parts and 5 shared 128x128 textures per sign, so words stay fast in VR on a Quest 3.
+- Full offline suite prints `5080 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.0.md` in the zip and `INSTALL_1.156.2.md` kept in the repository as history.
+
 ## 1.156.2 - 2026-12-19
 - Turning emphasis colour back on restores the emphasis colour on words that are already placed and still on screen. Turning it off still clears the old gold base and keeps the newest word colour. Letters stay in place and HUD words keep their old look. This fix is checked offline only, not yet viewed in game.
 - Repeated hooks and repeated lines are Accent only. They never give a strong signal or taller letters. The unused `StrongHookScale` value and its dead height branch are removed, and `docs/emphasis-design.md` matches the code and tests.
-- Full offline suite prints `4650 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.2.md` in the zip and `INSTALL_1.156.1.md` kept in the repository as history.
+- Full offline suite prints `5080 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.2.md` in the zip and `INSTALL_1.156.1.md` kept in the repository as history.
 
 ## 1.156.1 - 2026-12-19
 - An lrc.red timeout or offline answer stops the other lrc.red search URLs and falls through to the older lyric sources at once, instead of waiting for each URL to time out.

@@ -6982,6 +6982,7 @@ namespace LiftoffLyrics
             status.SurfaceFacesPlayer = _settings.SurfaceFacesPlayer.Value;
             status.EmphasisColour = _settings.EmphasisColour.Value;
             status.MostRecentColour = _settings.MostRecentColour.Value;
+            status.SignStyle = SignStyles.Name(_settings.SignStyleNow);
             status.Plate = _settings.NeonPlate.Value;
             status.Shadow = _settings.NeonShadow.Value;
             status.TubeThickness = _settings.NeonTubeThickness.Value;
@@ -7198,6 +7199,25 @@ namespace LiftoffLyrics
                     _settings.GhostLineOn.Value = setting.BoolValue;
                     SafeLogInfo("Control: ghost line " + (setting.BoolValue ? "on" : "off") + ".");
                     return true;
+                case ControlSettings.SignStyleKey:
+                {
+                    string signStyleName;
+                    if (!ControlSettings.TryParseSignStyle(setting.TextValue, out signStyleName))
+                    {
+                        return false;
+                    }
+
+                    var beforeSignStyle = _settings.SignStyleName.Value;
+                    _settings.SignStyleName.Value = signStyleName;
+                    if (!string.Equals(beforeSignStyle, signStyleName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        ClearWordsForChange();
+                    }
+
+                    Changed("Sign style " + signStyleName);
+                    SafeLogInfo("Control: sign style " + signStyleName + ".");
+                    return true;
+                }
                 case ControlSettings.StyleKey:
                 {
                     WorldStyle style;

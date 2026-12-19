@@ -46,6 +46,17 @@ namespace LiftoffLyrics
         private readonly MeshFilter _depthFilter = null;
         private readonly MeshRenderer _depthRenderer = null;
         private readonly Material _depthMaterial = null;
+        // 1.157.0: the extra lit parts of a physical sign object. Created lazily on the first
+        // sign-object word, so a Neon sign never pays for them.
+        private MeshFilter _metalFilter;
+        private MeshRenderer _metalRenderer;
+        private Material _metalMaterial;
+        private MeshFilter _paintFilter;
+        private MeshRenderer _paintRenderer;
+        private Material _paintMaterial;
+        private MeshFilter _detailFilter;
+        private MeshRenderer _detailRenderer;
+        private Material _detailMaterial;
         private float _dim;
 
         private NeonReflection _reflection;
@@ -275,8 +286,53 @@ namespace LiftoffLyrics
                     count++;
                 }
 
+                if (_metalRenderer != null && _metalRenderer.enabled)
+                {
+                    count++;
+                }
+
+                if (_paintRenderer != null && _paintRenderer.enabled)
+                {
+                    count++;
+                }
+
+                if (_detailRenderer != null && _detailRenderer.enabled)
+                {
+                    count++;
+                }
+
                 return count;
             }
+        }
+
+        private void EnsureSignParts()
+        {
+            if (_metalFilter != null)
+            {
+                return;
+            }
+
+            var shader = _shaders != null ? _shaders.Plate : null;
+            _metalMaterial = NeonMaterials.Surface(shader, "sign.metal", SignTextureBank.Get("Steel"),
+                0.55f, 0.42f);
+            _metalFilter = AddPart("metal", out _metalRenderer);
+            _metalRenderer.sharedMaterial = _metalMaterial;
+            _metalRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            _metalRenderer.receiveShadows = true;
+
+            _paintMaterial = NeonMaterials.Surface(shader, "sign.paint", SignTextureBank.Get("Paint"),
+                0.20f, 0.34f);
+            _paintFilter = AddPart("paint", out _paintRenderer);
+            _paintRenderer.sharedMaterial = _paintMaterial;
+            _paintRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            _paintRenderer.receiveShadows = true;
+
+            _detailMaterial = NeonMaterials.Surface(shader, "sign.detail", SignTextureBank.Get("Rust"),
+                0.15f, 0.22f);
+            _detailFilter = AddPart("detail", out _detailRenderer);
+            _detailRenderer.sharedMaterial = _detailMaterial;
+            _detailRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            _detailRenderer.receiveShadows = true;
         }
 
         private MeshFilter AddPart(string name, out MeshRenderer renderer)
@@ -340,6 +396,34 @@ namespace LiftoffLyrics
             }
 
             _hardwareFilter.sharedMesh = mesh.Hardware;
+
+            // 1.157.0: metal, paint and detail parts of a physical sign. The bright layer
+            // never gets them: the base sign already carries the frame and the mounts.
+            var signParts = !_layer && (mesh.Metal != null || mesh.Paint != null || mesh.Detail != null);
+            if (signParts)
+            {
+                EnsureSignParts();
+                _metalFilter.sharedMesh = mesh.Metal;
+                _paintFilter.sharedMesh = mesh.Paint;
+                _detailFilter.sharedMesh = mesh.Detail;
+                if (_detailMaterial != null && _detailMaterial.HasProperty("_MainTex"))
+                {
+                    _detailMaterial.SetTexture("_MainTex",
+                        SignTextureBank.Get(mesh.SignStyle == SignStyle.Industrial ? "Acrylic" : "Rust"));
+                }
+            }
+            else if (_metalFilter != null)
+            {
+                _metalFilter.sharedMesh = null;
+                _paintFilter.sharedMesh = null;
+                _detailFilter.sharedMesh = null;
+            }
+
+            if (_coreMaterial != null && _coreMaterial.HasProperty("_MainTex"))
+            {
+                _coreMaterial.SetTexture("_MainTex",
+                    SignStyles.IsSignObject(mesh.SignStyle) ? SignTextureBank.Get("Face") : Texture2D.whiteTexture);
+            }
 
             // The backing plate and standoffs are the hardware mesh for a neon sign; a LED
             // board uses the same part for its panel and brackets. The bright layer never
@@ -659,6 +743,16 @@ namespace LiftoffLyrics
                 NeonMaterials.ApplyColour(_depthMaterial, depthTint);
             }
 
+            // Physical sign surfaces follow the room light so steel and paint sit in the world.
+            if (_metalMaterial != null)
+            {
+                var surfaceGain = Mathf.Clamp(0.70f + luminance * 0.30f, 0.55f, 1.20f);
+                var surface = new Color(surfaceGain, surfaceGain, surfaceGain, alpha);
+                NeonMaterials.ApplyColour(_metalMaterial, surface);
+                NeonMaterials.ApplyColour(_paintMaterial, surface);
+                NeonMaterials.ApplyColour(_detailMaterial, surface);
+            }
+
             // Each copied layer is fainter by the reference curve. The mesh was already grown
             // about each letter's own middle when it was built.
             for (var i = 0; i < _extraGlowRenderers.Length; i++)
@@ -704,6 +798,13 @@ namespace LiftoffLyrics
             if (_depthRenderer != null)
             {
                 _depthRenderer.enabled = visible && !_led && _depthFilter.sharedMesh != null;
+            }
+
+            if (_metalRenderer != null)
+            {
+                _metalRenderer.enabled = visible && _metalFilter.sharedMesh != null;
+                _paintRenderer.enabled = visible && _paintFilter.sharedMesh != null;
+                _detailRenderer.enabled = visible && _detailFilter.sharedMesh != null;
             }
         }
 
@@ -783,6 +884,21 @@ namespace LiftoffLyrics
             if (_depthMaterial != null)
             {
                 UnityEngine.Object.Destroy(_depthMaterial);
+            }
+
+            if (_metalMaterial != null)
+            {
+                UnityEngine.Object.Destroy(_metalMaterial);
+            }
+
+            if (_paintMaterial != null)
+            {
+                UnityEngine.Object.Destroy(_paintMaterial);
+            }
+
+            if (_detailMaterial != null)
+            {
+                UnityEngine.Object.Destroy(_detailMaterial);
             }
 
             if (_glassMaterial != null)
