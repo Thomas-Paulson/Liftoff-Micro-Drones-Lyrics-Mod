@@ -173,6 +173,14 @@ namespace LiftoffLyrics.Tests
             Program.Check(cameBack && maxStep <= 1.0 / 3.0 + 1e-9,
                 "leaving the near zone fades the word back in smoothly with no one-frame pop");
 
+            // A Tricks near fade must not let the mesh level change while the word is still
+            // readable. The gate opens only when the word is almost hidden (5% alpha or less).
+            Program.Check(!WordLodFade.CanSwitch(TextModes.TricksNearAlpha(3.25), false) &&
+                          !WordLodFade.CanSwitch(TextModes.TricksNearAlpha(2.8), false) &&
+                          WordLodFade.CanSwitch(TextModes.TricksNearAlpha(2.55), false) &&
+                          !WordLodFade.CanSwitch(1.0, true),
+                "the Tricks near fade blocks LOD mesh switches until the word is almost hidden");
+
             // Collision follows the drawn word, not the fade flag.
             Program.Check(TextModes.TricksCollisionOn(true, false) &&
                           !TextModes.TricksCollisionOn(true, true) &&
