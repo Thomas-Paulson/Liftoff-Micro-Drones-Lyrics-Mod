@@ -44,7 +44,7 @@ namespace LiftoffLyrics.Tests
                 "INSTALL_1.117.0.md", "INSTALL_1.118.0.md", "INSTALL_1.119.0.md", "INSTALL_1.120.0.md",
                 "INSTALL_1.121.0.md", "INSTALL_1.122.0.md", "INSTALL_1.123.0.md", "INSTALL_1.124.0.md", "INSTALL_1.125.0.md",
                 "INSTALL_1.126.0.md", "INSTALL_1.127.0.md", "INSTALL_1.128.0.md", "INSTALL_1.129.0.md",
-                "INSTALL_1.130.0.md", "INSTALL_1.131.0.md", "INSTALL_1.132.0.md", "INSTALL_1.133.0.md", "INSTALL_1.134.0.md", "INSTALL_1.135.0.md", "INSTALL_1.136.0.md", "INSTALL_1.137.0.md", "INSTALL_1.138.0.md", "INSTALL_1.139.0.md", "INSTALL_1.140.0.md", "INSTALL_1.141.0.md"
+                "INSTALL_1.130.0.md", "INSTALL_1.131.0.md", "INSTALL_1.132.0.md", "INSTALL_1.133.0.md", "INSTALL_1.134.0.md", "INSTALL_1.135.0.md", "INSTALL_1.136.0.md", "INSTALL_1.137.0.md", "INSTALL_1.138.0.md", "INSTALL_1.139.0.md", "INSTALL_1.140.0.md", "INSTALL_1.141.0.md", "INSTALL_1.148.0.md"
             };
             var payload = new[]
             {
@@ -242,9 +242,6 @@ namespace LiftoffLyrics.Tests
             var changelog = Read("CHANGELOG.md");
             var testing = Read("docs", "TESTING.md");
             var changelog153 = changelog.IndexOf("## 1.153.0", StringComparison.Ordinal);
-            var changelog152 = changelog.IndexOf("## 1.152.0", StringComparison.Ordinal);
-            var changelog151 = changelog.IndexOf("## 1.151.0", StringComparison.Ordinal);
-            var changelog150 = changelog.IndexOf("## 1.150.0", StringComparison.Ordinal);
             var changelog148 = changelog.IndexOf("## 1.148.0", StringComparison.Ordinal);
             var changelog141 = changelog.IndexOf("## 1.141.0", StringComparison.Ordinal);
             var changelog140 = changelog.IndexOf("## 1.140.0", StringComparison.Ordinal);
@@ -272,14 +269,17 @@ namespace LiftoffLyrics.Tests
             var changelog118 = changelog.IndexOf("## 1.118.0", StringComparison.Ordinal);
             var changelog117 = changelog.IndexOf("## 1.117.0", StringComparison.Ordinal);
             var changelog116 = changelog.IndexOf("## 1.116.0", StringComparison.Ordinal);
-            Program.Check(                          changelog153 >= 0 && changelog152 > changelog153 && changelog151 > changelog152 && changelog150 > changelog151 && changelog148 > changelog150 && changelog141 > changelog148 && changelog140 > changelog141 && changelog139 > changelog140 && changelog138 > changelog139 && changelog137 > changelog138 && changelog136 > changelog137 && changelog135 > changelog136 && changelog134 > changelog135 && changelog133 > changelog134 && changelog132 > changelog133 && changelog131 > changelog132 && changelog130 > changelog131 && changelog129 > changelog130 && changelog128 > changelog129 && changelog127 > changelog128 && changelog126 > changelog127 && changelog125 > changelog126 && changelog124 > changelog125 && changelog123 > changelog124 && changelog122 > changelog123 && changelog121 > changelog122 && changelog120 > changelog121 &&
+            Program.Check(                          changelog153 >= 0 && changelog148 > changelog153 && changelog141 > changelog148 && changelog140 > changelog141 && changelog139 > changelog140 && changelog138 > changelog139 && changelog137 > changelog138 && changelog136 > changelog137 && changelog135 > changelog136 && changelog134 > changelog135 && changelog133 > changelog134 && changelog132 > changelog133 && changelog131 > changelog132 && changelog130 > changelog131 && changelog129 > changelog130 && changelog128 > changelog129 && changelog127 > changelog128 && changelog126 > changelog127 && changelog125 > changelog126 && changelog124 > changelog125 && changelog123 > changelog124 && changelog122 > changelog123 && changelog121 > changelog122 && changelog120 > changelog121 &&
                           changelog119 > changelog120 &&
                           changelog118 > changelog119 && changelog117 > changelog118 && changelog116 > changelog117 &&
-                          Has(changelog, "## 1.153.0 - 2026-12-19", "Upgrade path from 1.141.0", "NaN or infinity", "4463 checks, 0 failed.",
-                              "## 1.152.0 - 2026-12-19", "Safety review fixes", "saved look restores", "surface offset guard", "4426 checks, 0 failed.",
-                              "## 1.151.0 - 2026-12-19", "Tricks words never share space", "full rectangle", "existing surface standoff", "4422 checks, 0 failed.",
-                              "## 1.150.0 - 2026-12-19", "Disposed neon signs leave the workshop sign list", "spare word pool trims back", "4417 checks, 0 failed.",
-                              "## 1.149.0 - 2026-12-19", "Tricks words clear cleanly on pause", "Switching between Normal and Tricks mode", "Pressing F6 or changing style clears", "new song clears the old prediction cache", "4415 checks, 0 failed.",
+                          Has(changelog, "## 1.153.0 - 2026-12-19",
+                              "Tricks words clear cleanly on pause", "F6", "song ends", "new song clears",
+                              "Tricks signs leave the live sign list", "spare word pool trims back",
+                              "player clearance", "same frame", "0.5 m gap", "your eyes", "0.50 m", "just outside the wall or floor",
+                              "Normal mode keeps its own fallback", "saved style and colour",
+                              "Upgrade path from 1.141.0", "NaN or infinity", "Word style (LED only)", "under 20 m",
+                              "Line-timed", "groups of three", "separate spots and times", "readable hold", "Word-timed songs keep their old timing",
+                              "4472 checks, 0 failed.", "29 entries",
                               "## 1.148.0 - 2026-12-19", "Tricks words fade cleanly", "collision turns off when a word hides", "Floor words show only when you look down", "Tricks mode hides the HUD", "can replace an older word", "groups words in threes", "15 degrees", "share one tag", "## 1.141.0 - 2026-12-18", "4356 checks, 0 failed.",
                               "## 1.140.0 - 2026-12-18", "4352 checks, 0 failed.", "## 1.139.0 - 2026-12-18", "4349 checks, 0 failed.", "## 1.138.0 - 2026-12-18", "4342 checks, 0 failed.", "## 1.137.0 - 2026-12-18", "## 1.136.0 - 2026-12-18", "## 1.135.0 - 2026-12-18", "4336 checks, 0 failed.", "offset must be between -600.0 and 600.0 s", "4330 checks, 0 failed.", "## 1.134.0 - 2026-12-18", "## 1.133.0 - 2026-12-18", "## 1.132.0 - 2026-12-18", "## 1.131.0 - 2026-12-18",
                               "John A. Smith", "Thomas's Work Laptop", "Live at Wembley", "4324 checks, 0 failed.",
@@ -338,7 +338,7 @@ namespace LiftoffLyrics.Tests
                               "Publish readiness and small fixes (1.117.0)", "30 entries",
                               "4196 checks, 0 failed.", "Windows check", "RELEASE-FILES.txt") &&
                           Has(testing, "# Liftoff Lyrics 1.153.0 - Windows test sheet",
-                              "Expected offline result for 1.153.0", "4463 checks, 0 failed.", "4356 checks, 0 failed.",
+                              "Expected offline result for 1.153.0", "4472 checks, 0 failed.", "4356 checks, 0 failed.",
                               "## Release check (1.153.0)",
                               "## First test after the blind cloud rounds",
                               "## 50. Round 29 bug hunt 16 fixes (1.141.0)", "Round29Check",
@@ -368,7 +368,7 @@ namespace LiftoffLyrics.Tests
                           Has(quick, "1.153.0") && Has(settings, "Settings and files") &&
                           !Has(quick, "1.66") && !Has(startHere, "1.66") && !Has(installTxt, "1.66") &&
                           !Has(usage, "1.66"),
-                "changelog, install notes, test sheet and player guides carry 1.135.0 and the publish-ready text");
+                "changelog, install notes, test sheet and player guides carry 1.153.0 and the publish-ready text");
 
             // 9. Batch files all stop on failure; verifier checks the shipped files.
             var verifyBat = Read("Verify.bat");
@@ -461,6 +461,11 @@ namespace LiftoffLyrics.Tests
                                 Has(troubleshooting, "installed plugin and control app are 1.153.0", "installed plugin is 1.153.0") &&
                                 Has(installDoc, "# Liftoff Lyrics 1.153.0 - install and quick try", "LiftoffLyrics-1.153.0.zip") &&
                                 Has(settings, "Settings and files") && extra.Length > 0 &&
+                                File.Exists("INSTALL_1.148.0.md") &&
+                                Has(Read("INSTALL_1.148.0.md"), "# Liftoff Lyrics 1.148.0 - install and quick try", "LiftoffLyrics-1.148.0.zip") &&
+                                Has(changelog, "## 1.148.0 - 2026-12-19") &&
+                                !changelog.Contains("## 1.149.0") && !changelog.Contains("## 1.150.0") &&
+                                !changelog.Contains("## 1.151.0") && !changelog.Contains("## 1.152.0") &&
                                 !releaseDocs.Any(d => stale.Any(s => d.Contains(s)));
             Program.Check(versionDocsOk,
                 "all release docs name 1.153.0 and no old version appears where the current one belongs");

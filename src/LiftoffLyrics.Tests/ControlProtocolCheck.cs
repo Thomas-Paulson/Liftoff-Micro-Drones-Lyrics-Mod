@@ -924,7 +924,7 @@ namespace LiftoffLyrics.Tests
                               "22 checks, 0 failed."),
                 "the installer and 1.106.0 docs carry the focused bug pass, the updated Windows test sheet, non-word line skipping and checks, fault isolation and the complete F10 diagnostics report, the app, several music sources at once, lyric file formats and clean words, placement focus check and eye band, song match for messy browser titles, end of song and stopping music, steady frame cost and hour soak, look-around dock fade and latch, HUD line wrap and safe view margin, long-song clock drift and sleep resume, lyric clock edge cases, bad or missing files, full-song soak, lyric file tolerances, retire safety, simulated player, phrase page movement, phrase page, phrase spacing, phrase placement, local placement, music source proof, stage cost re-measure, rule audit, installer safety, diagnostics report and earlier features");
             Program.Check(Has(testingDoc, "# Liftoff Lyrics 1.153.0 - Windows test sheet",
-                              "Expected offline result for 1.153.0", "4463 checks, 0 failed.", "4356 checks, 0 failed.",
+                              "Expected offline result for 1.153.0", "4472 checks, 0 failed.", "4356 checks, 0 failed.",
                               "## Release check (1.153.0)",
                               "## First test after the blind cloud rounds",
                               "## 50. Round 29 bug hunt 16 fixes (1.141.0)", "Round29Check",

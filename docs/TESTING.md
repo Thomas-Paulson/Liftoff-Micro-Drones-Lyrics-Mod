@@ -2,7 +2,7 @@
 
 Run this checklist once on Windows against `LiftoffLyrics-1.153.0.zip`. Start with the **Release check** list below. It takes about 20 minutes on the real game. The numbered sections after it keep the older detailed checks and history.
 
-**Expected offline result for 1.153.0:** the offline suite prints `4463 checks, 0 failed.`
+**Expected offline result for 1.153.0:** the offline suite prints `4472 checks, 0 failed.`
 
 Install first: unzip, run `INSTALL.bat` (or copy `BepInEx`), keep your `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs` and `control` folders, then start the game.
 
@@ -419,3 +419,8 @@ About 10 minutes in Liftoff. These items need the real game and headset; the off
 - [ ] **Tricks pause clear:** play a Tricks song and pause mid-line. All fixed Tricks words and their collision boxes go away at once, with none left stuck in the air or on a wall. Normal mode pause still holds its words.
 - [ ] **Tricks mode and style switch:** play a Tricks song with words live, switch to Normal or press F6. The old Tricks words and collision boxes go away cleanly and the next words use the new mode or look. Switch Normal to Tricks with words live and confirm the old Normal words go away too.
 - [ ] **New song and paused screen:** let a Tricks song end or start a different song mid-line. No old Tricks word, collision box or previous-song predicted ghost shows. While paused or stopped, no new due word appears.
+- [ ] **Tricks song end:** let a Tricks song play to its end. The last Tricks words fade on the game clock and disappear cleanly, with no old word, collision box, live sign or spare sign left behind.
+- [ ] **Tricks overlap and player clearance:** watch Tricks words appear close to you and near walls and the floor. Words do not overlap each other, your head or the near plane; floor and wall words stay just outside the surface, and close backup words stay readable in front of the wall.
+- [ ] **Normal fallback and saved style:** play Normal mode near a wall and with a saved song style. Normal keeps its old fallback placement, and the song restores its saved style and colour when it starts again.
+- [ ] **Upgrade from 1.141.0:** install 1.153.0 over 1.141.0 with a custom `Word style (LED only)` key and an old max distance under 20 m. The key binding and max distance stay, and a config value of `NaN` or `infinity` falls back to its shipped default.
+- [ ] **Line-timed song in Tricks mode:** play a plain line-timed `.lrc` song with no word tags in Tricks mode. Each line shows in groups of three (one word at line end) at separate spots and times, with a readable hold, no stacking or overlap, and no empty screen while the line is due. Word-timed songs keep their old timing.
