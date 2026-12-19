@@ -1619,13 +1619,6 @@ namespace LiftoffLyrics
                                     continue;
                                 }
 
-                                // 1.143.3: a Tricks word close enough to trigger the near fade
-                                // would show dim or not at all. Leave it to the far air fallback.
-                                if (TricksMode && hit.Distance < TextModes.TricksNearFullMetres)
-                                {
-                                    continue;
-                                }
-
                                 var hitMeasure = MeasureFor(hit);
                                 if (hitMeasure == null)
                                 {
@@ -4400,6 +4393,9 @@ namespace LiftoffLyrics
                 ColourFor(_colourSerial++, hit.Normal), timing, hit.ColliderId, phrase.FirstLine, now,
                 hit.CapHeight, phrase, (float)System.Math.Max(0.05, PageWidth(page)),
                 Mathf.Max(1, page.Rows.Count), hit.RowHeight, revealed, fullText.Length, lod);
+            // 1.143.3: only a word placed outside the near fade zone fades when approached.
+            // A close backup word skips that fade, so it is never invisible when it appears.
+            patch.TricksNearFade = hit.Distance >= TextModes.TricksNearFadeMinMetres;
             patch.SongShowAt = wordShowAt;
             patch.FadeOutByGame = false;
             patch.PlacementSurfacePoint = hit.SurfacePoint;
@@ -5593,10 +5589,11 @@ namespace LiftoffLyrics
                     VrRules.PieceHalfThicknessMetres);
                 var comfort = VrRules.ComfortAlphaForEyes(head, camRight, centre, ToCore(pieceRight),
                     ToCore(pieceUp), halfW, halfH);
-                if (TricksMode)
+                if (TricksMode && patch.TricksNearFade)
                 {
-                    // 1.143.3: Tricks words fade away when the drone gets close, so they never
-                    // block the flight path and you can do tricks through the empty spot.
+                    // 1.143.3: Tricks words placed outside the near zone fade away when the
+                    // drone gets close, so they never block the flight path and you can do
+                    // tricks through the empty spot. A close backup word keeps the comfort guard.
                     var nearPiece = VrRules.NearestEyeDistance(head, camRight, centre,
                         ToCore(pieceRight), ToCore(pieceUp), halfW, halfH);
                     var nearAlpha = TextModes.TricksNearAlpha(nearPiece);

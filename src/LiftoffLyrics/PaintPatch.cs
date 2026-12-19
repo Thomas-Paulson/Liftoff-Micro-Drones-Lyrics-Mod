@@ -78,6 +78,13 @@ namespace LiftoffLyrics
         /// <summary>1.94.0: true for the fading copy left at the old wall spot.</summary>
         public bool FadingGhost;
 
+        /// <summary>
+        /// 1.143.3: true when the Tricks near fade applies to this piece. A word placed at
+        /// or beyond TricksNearFadeMinMetres keeps the near fade; a close backup word skips
+        /// it so it is never invisible when it appears, and only the comfort guard hides it.
+        /// </summary>
+        public bool TricksNearFade = true;
+
         /// <summary>1.93.0: true once the HUD line layout has fixed this docked word's place.</summary>
         public bool HudPlaced;
 
@@ -399,6 +406,7 @@ namespace LiftoffLyrics
             SplitCount = 0;
             Curve = null;
             Fading = false;
+            TricksNearFade = true;
             Docked = false;
             WasSeen = false;
             HudSlot = 0;

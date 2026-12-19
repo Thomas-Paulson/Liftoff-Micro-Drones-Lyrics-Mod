@@ -15,14 +15,15 @@ namespace LiftoffLyrics.Core
         public const double NearDistance = 8.0;
 
         /// <summary>
-        /// 1.143.1: Tricks mode air distances, farthest first. The words stand far ahead in
-        /// the air so the player can fly tricks around them. 1.143.3: every spot is at least 5 m
-        /// away, outside the Tricks near fade (4 m to 2.5 m). A closer air spot would place a
-        /// word that is already fading or invisible, so the near backup spots are gone.
+        /// 1.143.1: Tricks mode air distances, farthest first, so the words stand far ahead in
+        /// the air and the player can fly tricks around them. 1.143.3: the close backups (3 m to
+        /// 0.8 m) are used only when a wall or roof blocks every far spot. A piece placed inside
+        /// the Tricks near fade zone does not get that fade, so it stays visible until the drone
+        /// comes close enough for the normal comfort guard (0.5 m to 0.3 m).
         /// </summary>
         public static readonly double[] TricksDistances = new double[]
         {
-            30.0, 24.0, 18.0, 14.0, 10.0, 8.0, 5.0
+            30.0, 24.0, 18.0, 14.0, 10.0, 8.0, 5.0, 3.0, 2.2, 1.2, 0.8
         };
 
         /// <summary>Largest share of the view width a fallback word may use.</summary>
