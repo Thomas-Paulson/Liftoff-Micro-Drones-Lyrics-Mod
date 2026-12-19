@@ -22,6 +22,15 @@ namespace LiftoffLyrics.Core
         public const int MaxHitchHoldFrames = 1;
     }
 
+    /// <summary>
+    /// 1.154.0: fade time for the screen-overlap guard. A word hidden by a newer overlapping word
+    /// fades out over this time instead of popping off, and fades back in when the overlap clears.
+    /// </summary>
+    public static class OverlapGuardRules
+    {
+        public const double FadeSeconds = 0.12;
+    }
+
     /// <summary>One measured frame step after clamping.</summary>
     public struct FrameStep
     {

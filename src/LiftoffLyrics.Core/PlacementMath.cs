@@ -104,10 +104,18 @@ namespace LiftoffLyrics.Core
             var up = Vec3.ProjectOnPlane(Vec3.Up, normal);
             if (up.SqrLength < 0.04)
             {
+                // 1.154.0: floor or ceiling. Follow the camera's forward projection even when it
+                // gets short near straight down, so its yaw stays steady and the text does not turn
+                // 90 degrees at the old threshold. Only at true straight down (zero projection) use
+                // the camera up, which points the same way along the floor, so the text stays upright.
                 up = Vec3.ProjectOnPlane(camForward, normal);
+                if (up.SqrLength < 1e-8)
+                {
+                    up = Vec3.ProjectOnPlane(Vec3.Cross(camForward, camRight), normal);
+                }
             }
 
-            if (up.SqrLength < 0.04)
+            if (up.SqrLength < 1e-8)
             {
                 up = Vec3.ProjectOnPlane(camRight, normal);
             }

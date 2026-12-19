@@ -1,5 +1,11 @@
 # Liftoff Lyrics changelog
 
+## 1.154.0 - 2026-12-19
+- Floor signs stay upright and steady when you look steeply down. Near straight down they keep the same reading direction instead of turning 90 degrees, and when you look straight down they follow the camera up so the letters do not lie sideways.
+- A word hidden by the on-screen overlap guard fades out over 0.12 s on the shared frame clock instead of popping off, and fades back in when the overlap clears. The fade holds on a one-frame hitch like the other fades.
+- Tricks soak now models the same overlap fade as the game, so its timing and collision checks match what is drawn.
+- Full offline suite prints `4572 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.154.0.md` in the zip and `INSTALL_1.153.0.md` kept in the repository as history.
+
 ## 1.153.0 - 2026-12-19
 - Tricks words clear cleanly on pause, when you switch between Normal and Tricks mode or press F6 or change style, and when the song ends. A new song clears the old cached words before the first new word.
 - Tricks signs leave the live sign list when they fade or are cleared, and the spare word pool trims back to the Normal mode cap after Tricks.

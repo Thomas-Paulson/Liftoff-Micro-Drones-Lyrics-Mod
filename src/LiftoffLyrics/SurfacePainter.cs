@@ -5814,7 +5814,15 @@ namespace LiftoffLyrics
             for (var i = 0; i < count; i++)
             {
                 var patch = _patches[i];
-                patch.SetOverlapAlpha(patch.Docked ? 1f : (_overlapHidden[i] ? 0f : 1f));
+                var target = patch.Docked ? 1f : (_overlapHidden[i] ? 0f : 1f);
+                // 1.154.0: fade the overlap guard on the shared frame clock, so a hidden word
+                // goes out quietly and a cleared overlap comes back, with no pop and no hitch jump.
+                var shown = patch.Docked
+                    ? 1f
+                    : (float)SmoothFrameClock.StepFade(patch.OverlapShown, target, _hitchFrame,
+                        _frameSeconds, OverlapGuardRules.FadeSeconds);
+                patch.OverlapShown = shown;
+                patch.SetOverlapAlpha(patch.Docked ? 1f : shown);
             }
         }
 
