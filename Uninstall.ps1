@@ -98,7 +98,18 @@ $bepDir = Join-Path $gameRoot "BepInEx"
 $allBackups = @()
 if (Test-Path -LiteralPath $bepDir -PathType Container) {
     $allBackups = @(Get-ChildItem -LiteralPath $bepDir -Directory -Filter "LiftoffLyrics-backup-*" -ErrorAction SilentlyContinue |
-        Sort-Object Name -Descending)
+        Sort-Object -Property @{
+            Expression = {
+                $rest = $_.Name.Substring("LiftoffLyrics-backup-".Length)
+                if ($rest -match '^(\d{8}-\d{6})(?:-(\d+))?$') {
+                    $suffix = 1
+                    if ($matches[2]) { $suffix = [int]$matches[2] }
+                    return ([long]($matches[1].Replace('-', '')) * 100000L + $suffix)
+                }
+                return [long]0
+            }
+            Descending = $true
+        })
 }
 
 $validBackups = New-Object 'System.Collections.Generic.List[object]'

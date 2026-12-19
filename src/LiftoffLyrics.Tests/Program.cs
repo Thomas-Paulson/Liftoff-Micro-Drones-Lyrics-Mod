@@ -267,6 +267,7 @@ namespace LiftoffLyrics.Tests
             QualityCheck.Run(AppContext.BaseDirectory);
             BadInputCheck.Run();
             EmphasisCheck.Run();
+            BugHunt1563Check.Run();
 
             WriteProofs();
 

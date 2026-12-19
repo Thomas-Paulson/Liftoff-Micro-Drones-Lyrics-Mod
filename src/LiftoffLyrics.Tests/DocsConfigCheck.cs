@@ -12,7 +12,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("1.156.2 docs, F2 and config consistency");
+            Program.Section("1.156.3 docs, F2 and config consistency");
             var controls = Norm(Read("docs", "CONTROLS.md"));
             var readme = Norm(Read("README.md"));
             var settingsDoc = Norm(Read("SETTINGS.md"));
@@ -96,7 +96,14 @@ namespace LiftoffLyrics.Tests
                           !troubleshooting.Contains("turn the LED word style back on"),
                 "the runtime key report and the off-style hint use the renamed word style, not LED only");
 
-            Program.Check(changelog.Contains("## 1.156.2 - 2026-12-19") &&
+            Program.Check(changelog.Contains("## 1.156.3 - 2026-12-19") &&
+                          changelog.Contains("bad optional colour value") &&
+                          changelog.Contains("no real lyric words") &&
+                          changelog.Contains("custom shader gradient colours") &&
+                          changelog.Contains("stopped `MediaWatcher.ps1` process") &&
+                          changelog.Contains("backup folders by numeric timestamp and suffix") &&
+                          changelog.Contains("4664 checks, 0 failed.") &&
+                          changelog.Contains("## 1.156.2 - 2026-12-19") &&
                           changelog.Contains("Turning emphasis colour back on") &&
                           changelog.Contains("Repeated hooks and repeated lines are Accent only") &&
                           changelog.Contains("StrongHookScale") &&
@@ -133,7 +140,7 @@ namespace LiftoffLyrics.Tests
                           changelog.Contains("4566 checks, 0 failed.") &&
                           changelog.Contains("Malformed `.lrc` files") &&
                           changelog.Contains("missing-character box"),
-                "the 1.156.2 changelog covers the fixes and current check count, the 1.156.1 entry stays intact, and the 1.156.0 and older entries stay intact");
+                "the 1.156.3 changelog covers the fixes and current check count, and the 1.156.2, 1.156.1, 1.156.0 and older entries stay intact");
         }
 
         private static string Norm(string text)
