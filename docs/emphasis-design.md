@@ -64,8 +64,9 @@ Thresholds (proposed):
 - Score below 3: normal look.
 - Score 3 or 4: **Accent** tier.
 - Score 5 or more without a strong signal: Accent tier.
-- Score 5 or more and at least one strong signal (long hold, pause, or repeated hook):
-  **Strong** tier.
+- Score 5 or more and at least one strong signal (long hold, pause, shouted punctuation
+  or ALL CAPS): **Strong** tier.
+- Repeated hooks and repeated lines never give a strong signal. They stay Accent only.
 
 ## 3. When a song has no word timing
 
@@ -73,12 +74,13 @@ Say it plainly in the panel, the report and the log; do not fake timing.
 
 - **Line-timed `.lrc`, `.srt` or `.vtt`:** word starts are spread by character share
   (`CueTiming`). There is no hold signal and no pause inside a line, so only the text
-  and repeat signals apply. Strong can come only from a repeated hook. No timing-based
-  bigger letters.
+  and repeat signals apply. On a line-timed song Strong can come only from shouted
+  punctuation or ALL CAPS. No timing-based bigger letters. Repeated hooks and lines
+  stay Accent only.
 - **Plain text** (`PlainText.Parse`, `HasTimings == false`): the `Start` values are
   fixed slots (default 3.4 s), not song times. No timing signal may be used. Text and
   repeat signals still work, and the landing swell runs at the cue time, which is real
-  display time.
+  display time. Repeated hooks and lines stay Accent only.
 - **Word-timed enhanced LRC or lrcmux result:** all signals are available, minus holds
   on the last word of each line and minus any start that was filled in by estimate.
 
@@ -94,7 +96,7 @@ word-timed Normal line): gold `ffd23a` and warm white `fff1d0`.
 | Pause before word, or a line landing after a real gap | warm-white glow; one landing swell on the bright layer: +35% brightness, 0.12 s up, 0.30 s down, once | letters 15% taller |
 | `!` or `?` | warm-white glow; hot tube (gas colour mixed 25% toward white) | letters 15% taller |
 | ALL CAPS | warmer tube (15% toward white), normal size | letters 20% taller, gold glow |
-| Repeated hook or repeated line | gold glow, one landing swell, normal size | letters 20% taller, only where the line itself repeats or a timing signal is present |
+| Repeated hook or repeated line | gold glow, one landing swell, normal size | none; repeated hooks and lines stay Accent only |
 
 Each effect must keep the standing look and rules:
 
@@ -135,14 +137,15 @@ Proposed defaults:
 - **Song cap:** at most 5% of the song's words (rounded down), and at least 1 when the
   song has 20 or more words. No emphasis in a song with fewer than 2 lines or 8 words.
   If over the cap, drop the weakest scores first.
-- **Strong needs proof:** Strong needs score 5 or more AND one of long hold, pause, or
-  repeated hook. First word, last word, capitals and `!` / `?` alone can reach Accent
-  but never Strong.
-- **The quiet verse rule:** the mod cannot hear "quiet", so it uses repetition and
-  timing as proof. A word that appears once in a line that does not repeat, with no
-  hold and no pause, never gets Strong. Even a hook word (repeated across the song)
-  gets only Accent on a non-repeating line. So the hook word gets the big gold sign in
-  the repeated chorus line, and at most the small warm-white Accent in a quiet verse.
+- **Strong needs proof:** Strong needs score 5 or more AND one of long hold, pause,
+  shouted punctuation (`!` or `?`) or ALL CAPS. Repeated hooks and repeated lines never
+  give Strong. First word, last word, capitals and `!` / `?` alone can reach Accent but
+  never Strong.
+- **The quiet verse rule:** the mod cannot hear "quiet", so it uses repetition,
+  timing and shouts as proof. A word that appears once in a line that does not repeat,
+  with no hold, no pause and no shout, never gets Strong. A repeated hook or line on its
+  own never makes a word Strong. The hook word gets Strong only when it also has a
+  strong signal such as a long hold or a shout; otherwise it stays Accent in every line.
 - **No timing, no timing score:** on a line without exact word times, or in a plain
   text song, hold and pause scores are zero.
 
@@ -229,4 +232,4 @@ did not repeat, "stay" there would score only 2 and get the normal look.
 - Whether HUD words stay exactly as they are (proposed) or take the accent colour.
 - Whether he accepts that a Strong word changes the fit box and so can change where
   that word lands, because letters never move after placement.
-- Whether the "no Strong without timing or a repeated hook" rule is calm enough.
+- Whether the "no Strong without a hold, pause, shout or ALL CAPS" rule is calm enough.

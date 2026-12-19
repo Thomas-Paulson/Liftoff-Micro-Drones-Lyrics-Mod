@@ -33,7 +33,10 @@ namespace LiftoffLyrics.Core
         /// <summary>True for a long hold or a pause before the word.</summary>
         public bool HasTimingSignal;
 
-        /// <summary>True for a long hold, a pause or a repeated hook: proof that allows Strong.</summary>
+        /// <summary>
+        /// True for a long hold, a pause, shouted punctuation or an ALL CAPS shout: proof
+        /// that allows Strong. Repeated hooks and lines never set this.
+        /// </summary>
         public bool HasStrongSignal;
 
         /// <summary>Length of a long hold in seconds, for the hold swell. 0 for other kinds.</summary>
@@ -694,7 +697,6 @@ namespace LiftoffLyrics.Core
         public const double StrongPauseScale = 1.15;
         public const double StrongExclamationScale = 1.15;
         public const double StrongCapsScale = 1.20;
-        public const double StrongHookScale = 1.20;
 
         public static string ColourHex(EmphasisKind kind, EmphasisTier tier)
         {
@@ -730,9 +732,6 @@ namespace LiftoffLyrics.Core
                     return StrongExclamationScale;
                 case EmphasisKind.Caps:
                     return StrongCapsScale;
-                case EmphasisKind.RepeatedHook:
-                case EmphasisKind.RepeatedLine:
-                    return 1.0;
                 default:
                     return 1.0;
             }

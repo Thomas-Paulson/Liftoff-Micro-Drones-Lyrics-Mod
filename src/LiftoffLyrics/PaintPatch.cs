@@ -1115,6 +1115,37 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
+        /// Put back the emphasis colour and base after the emphasis colour setting is turned
+        /// on again. Only colour and emphasis state change; no letter moves and no mesh is built.
+        /// </summary>
+        public void RestoreEmphasis(EmphasisMark emphasis, int localWord)
+        {
+            if (!Active || Docked || FadingGhost || !emphasis.IsEmphasised)
+            {
+                return;
+            }
+
+            _emphasis = emphasis;
+            _emphasisLocalWord = localWord;
+            _emphasisShown = 0f;
+            _baseColour = Settings.ParseColour(emphasis.ColourHex) ?? _hudColour;
+            if (!_mostRecent)
+            {
+                _colour = _baseColour;
+            }
+
+            if (_sign != null && _sign.IsShown)
+            {
+                _sign.SetColour(_colour);
+            }
+
+            if (_brightSign != null && _brightSign.IsShown)
+            {
+                _brightSign.SetColour(_colour);
+            }
+        }
+
+        /// <summary>
         /// Advance the one smooth emphasis swell on the shared frame clock. A hitch holds it.
         /// Only colours and alpha change here; no mesh is built or moved.
         /// </summary>

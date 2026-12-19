@@ -4030,6 +4030,17 @@ namespace LiftoffLyrics
                 {
                     patch.ClearEmphasis();
                 }
+                else if (patch.Active && !patch.Docked && !patch.FadingGhost &&
+                         !patch.EmphasisMarkInUse.IsEmphasised && patch.Phrase != null &&
+                         patch.Phrase.Marks != null)
+                {
+                    int emphasisLocalWord;
+                    var emphasis = EffectiveEmphasis(patch.Phrase, out emphasisLocalWord);
+                    if (emphasis.IsEmphasised)
+                    {
+                        patch.RestoreEmphasis(emphasis, emphasisLocalWord);
+                    }
+                }
 
                 if (!recentOn && patch.MostRecent)
                 {
