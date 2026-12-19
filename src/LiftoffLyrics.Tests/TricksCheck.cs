@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using LiftoffLyrics.Core;
 
@@ -210,6 +211,66 @@ namespace LiftoffLyrics.Tests
                             patch.Contains("_sign != null && _sign.IsShown");
             Program.Check(visibleOk,
                 "Tricks visibility eases the near fade with the frame clock and ties collision to the base sign really being drawn");
+
+            // Close backup air panels: a wall 1 m ahead blocks every far air spot, so Tricks
+            // uses the 0.8 m backup in front of the wall. The camera check must allow that
+            // in-face last-resort panel, while still rejecting behind and off-view panels.
+            var view = ScanView.Make(new Vec3(0.0, 1.5, 0.0), new Vec3(0.0, 0.0, 1.0),
+                new Vec3(0.0, 1.0, 0.0), 60.0, 16.0 / 9.0);
+            var measure = new FixedWidthMeasure(0.1, 0.05);
+            var nearWall = new FakeSurfaceRoom();
+            nearWall.Quad(new Vec3(0.0, 1.5, 1.0), new Vec3(1.0, 0.0, 0.0),
+                new Vec3(0.0, 1.0, 0.0), 5.0, 5.0, "near wall", "wall");
+            var close = FallbackPlacement.NearPlayer(view, "never a frown", measure, 0.35, 1.15, 0,
+                "close backup", new List<ScreenBox>(), new List<PlacedWordShape>(), nearWall,
+                default(ScreenBox), FallbackPlacement.TricksDistances, double.MaxValue);
+            Program.Check(close.WordValid && close.Distance == 0.8 &&
+                          close.SurfacePoint.Z < 1.0 - 1e-6,
+                "Tricks close backup air panel is in front of a wall 1 m ahead, not behind it");
+            Program.Check(LineSpotRules.CheckCamera(view, close.SurfacePoint, close.Right,
+                              close.Up, close.Width, close.Height) == "in face" &&
+                          LineSpotRules.CheckCamera(view, close.SurfacePoint, close.Right,
+                              close.Up, close.Width, close.Height, true) == string.Empty,
+                "Tricks fallback camera check allows its close in-face air panel as a last resort");
+            Program.Check(LineSpotRules.CheckCamera(view, view.Position - view.Forward * 1.0,
+                              view.Right, view.Up, 0.5, 0.5, true) == "behind" &&
+                          LineSpotRules.CheckCamera(view, view.Position + view.Forward * 5.0 +
+                              view.Right * 20.0, view.Right, view.Up, 0.5, 0.5, true) == "off view",
+                "the fallback camera check still rejects a panel behind the player or off view");
+
+            // A wall just in front of a close backup panel must block it. With the old
+            // 15 cm / 8 cm probe pullbacks, the 0.8 m panel behind a 0.75 m wall looked clear.
+            var closeWall = new FakeSurfaceRoom();
+            closeWall.Quad(new Vec3(0.0, 1.5, 0.75), new Vec3(1.0, 0.0, 0.0),
+                new Vec3(0.0, 1.0, 0.0), 5.0, 5.0, "close wall", "wall");
+            var covered = FallbackPlacement.NearPlayer(view, "never a frown", measure, 0.35,
+                1.15, 0, "close wall", new List<ScreenBox>(), new List<PlacedWordShape>(),
+                closeWall, default(ScreenBox), new[] { 0.8 }, double.MaxValue);
+            Program.Check(!covered.WordValid,
+                "Tricks air fallback does not place its 0.8 m close backup behind a wall at 0.75 m");
+
+            var slots = new List<LetterSlot>();
+            double endX;
+            LetterRow.Place("never", 0.0, 1.0, new ScaledWordMeasure(measure, 1.0), 0.3, slots,
+                out endX);
+            var panel = new Vec3(0.0, 1.5, 0.8);
+            var panelNormal = view.Forward * -1.0;
+            var oldClearance = WordPlacement.LetterClearance(closeWall, view.Position, panel,
+                panelNormal, view.Right, view.Up, 1.0, 0.4, 0.3, slots);
+            var airClearance = WordPlacement.LetterClearance(closeWall, view.Position, panel,
+                panelNormal, view.Right, view.Up, 1.0, 0.4, 0.3, slots, 0.005);
+            Program.Check(oldClearance >= 0.9999 && airClearance < 0.9999,
+                "air letter clearance reaches close to the panel, so a wall just in front blocks it");
+
+            var fallbackSource = Norm(Read("src", "LiftoffLyrics.Core", "FallbackPlacement.cs"));
+            var rulesSource = Norm(Read("src", "LiftoffLyrics.Core", "LineSpotRules.cs"));
+            Program.Check(fallbackSource.Contains("AirClearPullback = 0.005") &&
+                          fallbackSource.Contains("slots, AirClearPullback) >= 0.9999") &&
+                          painter.Contains("data.Up, data.Width, data.Height, true);") &&
+                          painter.Contains("// This slot was rejected by the camera check; rotate to the next slot.") &&
+                          rulesSource.Contains("bool allowInFace = false") &&
+                          rulesSource.Contains("!allowInFace && SurfaceGuard.InFace"),
+                "Tricks placement uses the last-resort camera rule, rotates past a rejected slot, and air rays reach the panel");
         }
 
         private static string Norm(string text)

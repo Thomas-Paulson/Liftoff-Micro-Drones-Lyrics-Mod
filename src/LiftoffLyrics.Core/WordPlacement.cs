@@ -1113,10 +1113,11 @@ namespace LiftoffLyrics.Core
         /// <summary>
         /// Share of letter probes with nothing in front of them. Each letter is sampled at its
         /// centre and four corners. The share is 1 only when every probe reaches the wall.
+        /// An air panel passes a small pullback so a wall just in front of it still blocks.
         /// </summary>
         public static double LetterClearance(IRayWorld world, Vec3 eye, Vec3 wordCentre, Vec3 normal,
             Vec3 right, Vec3 up, double wordWidth, double wordHeight, double capHeight,
-            IList<LetterSlot> slots)
+            IList<LetterSlot> slots, double pullback = VisibilityPullback)
         {
             if (world == null || slots == null || slots.Count == 0)
             {
@@ -1144,7 +1145,7 @@ namespace LiftoffLyrics.Core
                     }
 
                     RayHit blocker;
-                    if (!world.Cast(eye, to * (1.0 / length), length - VisibilityPullback, out blocker))
+                    if (!world.Cast(eye, to * (1.0 / length), Math.Max(0.0, length - pullback), out blocker))
                     {
                         visible++;
                     }
