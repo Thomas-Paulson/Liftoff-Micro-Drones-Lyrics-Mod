@@ -48,6 +48,18 @@ namespace LiftoffLyrics.Core
             "feat.", "feat", "featuring", "ft.", "ft", "prod.", "produced by", "prod by"
         };
 
+        // Words that make a bracket or a trailing phrase an edition label, not a version
+        // of the song with different timing. "Remastered 2011", "2022 Remaster",
+        // "Radio Edit", "Album Version" and "CD Pro Version" name the same recording.
+        // "Live", "Remix", "Acoustic", "Demo" and "Reggae Mix" are not here: those are
+        // different recordings and keep their own names.
+        private static readonly HashSet<string> EditionWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "remaster", "remastered", "radio", "edit", "album", "single", "version",
+            "explicit", "clean", "deluxe", "edition", "bonus", "anniversary", "mono",
+            "stereo", "cd", "pro"
+        };
+
         /// <summary>Remove the noise words, the brackets and the emoji. Keep the real name.</summary>
         public static string Clean(string raw)
         {
@@ -153,7 +165,7 @@ namespace LiftoffLyrics.Core
         private static bool IsNoiseBracket(string content)
         {
             var trimmed = (content ?? string.Empty).Trim();
-            if (trimmed.Length == 0 || IsNoiseSegment(trimmed))
+            if (trimmed.Length == 0 || IsNoiseSegment(trimmed) || IsEditionLabel(trimmed))
             {
                 return true;
             }
@@ -353,7 +365,7 @@ namespace LiftoffLyrics.Core
             for (var i = 0; i < text.Length; i++)
             {
                 var ch = text[i];
-                if (ch == '-' || ch == '|' || ch == '/' || ch == '~')
+                if (ch == '-' || ch == '\u2013' || ch == '\u2014' || ch == '\u2015' || ch == '|' || ch == '/' || ch == '~')
                 {
                     parts.Add(sb.ToString());
                     sb.Length = 0;
@@ -477,6 +489,63 @@ namespace LiftoffLyrics.Core
             return trimmed;
         }
 
+        /// <summary>
+        /// True when every word is an edition word (remaster, radio edit, album version,
+        /// CD Pro Version ...) or a four-digit year, and at least one is an edition word.
+        /// </summary>
+        private static bool IsEditionLabel(string text)
+        {
+            var trimmed = (text ?? string.Empty).Trim();
+            if (trimmed.Length == 0)
+            {
+                return false;
+            }
+
+            var words = trimmed.Split(new[] { ' ', '.', ',', '-', '_', '/', '(', ')', '[', ']' },
+                StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length == 0)
+            {
+                return false;
+            }
+
+            var hasEdition = false;
+            for (var i = 0; i < words.Length; i++)
+            {
+                if (IsYear(words[i]))
+                {
+                    continue;
+                }
+
+                if (!EditionWords.Contains(words[i]))
+                {
+                    return false;
+                }
+
+                hasEdition = true;
+            }
+
+            return hasEdition;
+        }
+
+        private static bool IsYear(string word)
+        {
+            if (word == null || word.Length != 4)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < word.Length; i++)
+            {
+                if (!char.IsDigit(word[i]))
+                {
+                    return false;
+                }
+            }
+
+            int year;
+            return int.TryParse(word, out year) && year >= 1900 && year <= 2099;
+        }
+
         private static bool IsSeparator(char ch)
         {
             return ch == '-' || ch == '|' || ch == '/' || ch == ',' || ch == ':' || ch == '~' || ch == '_' ||
@@ -495,6 +564,14 @@ namespace LiftoffLyrics.Core
             for (var i = 0; i < text.Length; i++)
             {
                 var ch = text[i];
+                if (ch == '\u2013' || ch == '\u2014' || ch == '\u2015')
+                {
+                    // A browser tab often separates with an en dash: "Queen – Title".
+                    dash = true;
+                    space = true;
+                    continue;
+                }
+
                 if (ch == '-')
                 {
                     // A hyphen inside a name stays (Jay-Z); a spaced dash is a divider.
