@@ -9,6 +9,7 @@ namespace LiftoffLyrics.Tests
     /// 1.143.4/1.143.5 Tricks placement and visibility checks: far air spots stay first, a
     /// word placed inside the near zone skips the near fade, the near fade works from above
     /// and below, collision follows the drawn word, and the near fade is eased per frame.
+    /// 1.144.0 adds close backup wall clearance, real-view floor gating and no Tricks HUD dock.
     /// </summary>
     internal static class TricksCheck
     {
@@ -271,6 +272,41 @@ namespace LiftoffLyrics.Tests
                           rulesSource.Contains("bool allowInFace = false") &&
                           rulesSource.Contains("!allowInFace && SurfaceGuard.InFace"),
                 "Tricks placement uses the last-resort camera rule, rotates past a rejected slot, and air rays reach the panel");
+
+            // Floor words use the real camera direction: a smoothed or cached scan that still
+            // points down must not place a floor word once the player is level or looking up.
+            var levelForward = new Vec3(0.0, 0.0, 1.0);
+            var downForward = Vec3.Normalize(new Vec3(0.0,
+                -Math.Sin(35.0 * Math.PI / 180.0), Math.Cos(35.0 * Math.PI / 180.0)));
+            var upForward = Vec3.Normalize(new Vec3(0.0,
+                Math.Sin(20.0 * Math.PI / 180.0), Math.Cos(20.0 * Math.PI / 180.0)));
+            Program.Check(!SurfaceRules.HitAllowedForView("floor", levelForward) &&
+                          !SurfaceRules.HitAllowedForView("floor", upForward) &&
+                          SurfaceRules.HitAllowedForView("floor", downForward) &&
+                          SurfaceRules.HitAllowedForView("wall", levelForward) &&
+                          SurfaceRules.HitAllowedForView("fallback", levelForward),
+                "a floor hit is refused when the real camera is level or looks up, and a wall or air hit is allowed");
+
+            var filterAt = painter.IndexOf("SurfaceRules.HitAllowedForView(_hits[i].Kind, actualForward)",
+                StringComparison.Ordinal);
+            var rankAt = painter.IndexOf("RankHitsForPrevious(cam);", StringComparison.Ordinal);
+            var dockStart = painter.IndexOf("private void UpdateDock(", StringComparison.Ordinal);
+            var dockEnd = painter.IndexOf("private void DockPatch(", dockStart, StringComparison.Ordinal);
+            var dockBlock = dockStart >= 0 && dockEnd > dockStart
+                ? painter.Substring(dockStart, dockEnd - dockStart)
+                : string.Empty;
+            var gapStart = painter.IndexOf("private void FillHudGaps(", StringComparison.Ordinal);
+            var gapEnd = painter.IndexOf("private void SyncHudItems(", gapStart, StringComparison.Ordinal);
+            var gapBlock = gapStart >= 0 && gapEnd > gapStart
+                ? painter.Substring(gapStart, gapEnd - gapStart)
+                : string.Empty;
+            Program.Check(painter.Contains("var actualForward = ToCore(cam.transform.forward);") &&
+                          filterAt > 0 && rankAt > filterAt &&
+                          painter.Contains("if (!SurfaceRules.HitAllowedForView(hit.Kind, ToCore(cam.transform.forward)))") &&
+                          dockBlock.Contains("if (TricksMode)") &&
+                          dockBlock.Contains("never dock a word or move a docked word") &&
+                          gapBlock.Contains("|| TricksMode"),
+                "Tricks placement filters floor hits with the real camera view and never docks or moves a word in the HUD");
         }
 
         private static string Norm(string text)

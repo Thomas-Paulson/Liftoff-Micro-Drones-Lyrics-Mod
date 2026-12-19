@@ -54,6 +54,14 @@ namespace LiftoffLyrics.Core
             return PitchDownDegrees(forward) >= FloorPitchThresholdDegrees - 1e-6;
         }
 
+        /// <summary>True when a hit may stand with the player's real view direction. A floor
+        /// hit is refused when the player is level or looking up, even if the smoothed or
+        /// cached scan still points down.</summary>
+        public static bool HitAllowedForView(string kind, Vec3 forward)
+        {
+            return !string.Equals(kind, "floor", StringComparison.Ordinal) || FloorAllowed(forward);
+        }
+
         /// <summary>
         /// True when a word's own up direction projects up the screen and its right direction
         /// projects to screen right. An upside-down or sideways frame fails here.
