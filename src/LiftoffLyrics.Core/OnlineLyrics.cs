@@ -555,15 +555,27 @@ namespace LiftoffLyrics.Core
         public static bool WriteSet(string folder, string artist, string title, LyricCandidate candidate,
             double trackDuration)
         {
+            return WriteSet(folder, artist, title, candidate, trackDuration, true);
+        }
+
+        /// <summary>
+        /// Write one found set. When wordChecked is false the file keeps no word-check mark,
+        /// so a line-timed set is looked at again for word timing on the next play.
+        /// </summary>
+        public static bool WriteSet(string folder, string artist, string title, LyricCandidate candidate,
+            double trackDuration, bool wordChecked)
+        {
             if (candidate.Text == null || candidate.Text.Length == 0)
             {
                 return false;
             }
 
             var timing = LyricFormat.HasWordTags(candidate.Text) ? "word" : "line";
+            var mark = wordChecked || timing == "word"
+                ? "[" + WordTag + ":" + timing + "]\n"
+                : string.Empty;
             return WriteFile(PathFor(folder, artist, title),
-                LyricPick.Header(candidate, trackDuration) +
-                "[" + WordTag + ":" + timing + "]\n" + candidate.Text);
+                LyricPick.Header(candidate, trackDuration) + mark + candidate.Text);
         }
 
         /// <summary>

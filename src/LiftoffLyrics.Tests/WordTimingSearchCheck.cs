@@ -56,6 +56,7 @@ namespace LiftoffLyrics.Tests
             CheckOldCacheUpgrade();
             CheckNoisyRecordTitleWordSync();
             CheckRedTimeoutIsQuick();
+            CheckRedVersionSymmetric();
         }
 
         private static void CheckCleaning()
@@ -405,9 +406,94 @@ namespace LiftoffLyrics.Tests
                 var hit = LyricLookup.Fetch(folder, "The Killers", "Mr. Brightside", 228.0,
                     fast.BaseUrl, 150, Utc(), false, slow.BaseUrl);
                 watch.Stop();
-                Program.Check(hit.Found && watch.ElapsedMilliseconds < 1200,
-                    "an lrc.red timeout does not hang or stop LRCLIB, took " + watch.ElapsedMilliseconds + " ms, got " +
-                    hit.Outcome);
+                var text = LyricCache.Read(folder, "The Killers", "Mr. Brightside") ?? string.Empty;
+                Program.Check(hit.Found && watch.ElapsedMilliseconds < 1200 && slow.RequestCount == 1,
+                    "an lrc.red timeout stops the other lrc.red URLs and falls to LRCLIB, took " +
+                    watch.ElapsedMilliseconds + " ms, requests " + slow.RequestCount + ", got " + hit.Outcome);
+                Program.Check(hit.Found && text.IndexOf("[ll-word:", StringComparison.Ordinal) < 0,
+                    "a line-timed hit found while lrc.red timed out keeps no word-check mark so the next play can retry");
+
+                slow.Dispose();
+                using (var redFast = new ScriptedServer(delegate(string target)
+                {
+                    if (target.StartsWith("/search.json", StringComparison.Ordinal))
+                    {
+                        return LrcRedSearch;
+                    }
+
+                    if (target.StartsWith("/s/USIR20400750.lrc", StringComparison.Ordinal))
+                    {
+                        return WordLrc;
+                    }
+
+                    if (target.StartsWith("/s/GBAAA0000001.lrc", StringComparison.Ordinal))
+                    {
+                        return LineLrc;
+                    }
+
+                    return "[]";
+                }, 0))
+                {
+                    var retry = LyricLookup.Fetch(folder, "The Killers", "Mr. Brightside", 228.0,
+                        fast.BaseUrl, 5000, Utc(), false, redFast.BaseUrl);
+                    var repaired = LyricCache.Read(folder, "The Killers", "Mr. Brightside") ?? string.Empty;
+                    Program.Check(retry.Found && !retry.FromCache && LyricFormat.HasWordTags(repaired) &&
+                                  repaired.IndexOf("[ll-word:word]", StringComparison.Ordinal) >= 0,
+                        "the next play after the lrc.red timeout retries and upgrades the cache to word timing, got " +
+                        retry.Detail);
+                }
+            }
+
+            // A timed-out cached upgrade is not marked checked either.
+            var folderCached = NewFolder("red-timeout-upgrade");
+            Directory.CreateDirectory(folderCached);
+            const string old =
+                "[ti:Old Song]\n[ar:Old Band]\n[length:03:30]\n[ll-id:lrclib #5]\n[ll-source:lrclib.net]\n" +
+                "[00:05.00]line only words\n";
+            File.WriteAllText(LyricCache.PathFor(folderCached, "Old Band", "Old Song"), old);
+            using (var slow = new ScriptedServer(delegate(string target) { return "{\"hits\":[]}"; }, 600))
+            using (var fast = new ScriptedServer(delegate(string target) { return "[]"; }, 0))
+            {
+                var hit = LyricLookup.Fetch(folderCached, "Old Band", "Old Song", 210.0,
+                    fast.BaseUrl, 150, Utc(), false, slow.BaseUrl);
+                var text = LyricCache.Read(folderCached, "Old Band", "Old Song") ?? string.Empty;
+                Program.Check(hit.Found && hit.FromCache && slow.RequestCount == 1 &&
+                              text.IndexOf("[ll-word:", StringComparison.Ordinal) < 0,
+                    "an old cache hit is not marked checked when the lrc.red upgrade times out, requests " +
+                    slow.RequestCount);
+            }
+        }
+
+        private static void CheckRedVersionSymmetric()
+        {
+            var folder = NewFolder("red-version-symmetric");
+            using (var server = new ScriptedServer(delegate(string target)
+            {
+                if (target.StartsWith("/search.json", StringComparison.Ordinal))
+                {
+                    return "{\"hits\":[{\"isrc\":\"USSTUDIO0001\",\"title\":\"Mr. Brightside\"," +
+                           "\"artist\":\"The Killers\",\"duration\":228.0}]}";
+                }
+
+                if (target.StartsWith("/s/USSTUDIO0001.lrc", StringComparison.Ordinal))
+                {
+                    return WordLrc;
+                }
+
+                if (target.StartsWith("/api/search", StringComparison.Ordinal))
+                {
+                    return LrclibLineJson;
+                }
+
+                return "[]";
+            }, 0))
+            {
+                var hit = LyricLookup.Fetch(folder, "The Killers", "Mr. Brightside (Live)", 228.0,
+                    server.BaseUrl, 5000, Utc(), false, server.BaseUrl);
+                Program.Check(hit.Found && hit.Record.Source == "lrclib.net" &&
+                              !HasRequest(server.Requests, "/s/USSTUDIO0001.lrc"),
+                    "a studio lrc.red hit is refused when the requested title names a live version, got " +
+                    hit.Detail);
             }
         }
 

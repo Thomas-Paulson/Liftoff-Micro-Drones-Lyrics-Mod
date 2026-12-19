@@ -12,7 +12,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("1.156.0 docs, F2 and config consistency");
+            Program.Section("1.156.1 docs, F2 and config consistency");
             var controls = Norm(Read("docs", "CONTROLS.md"));
             var readme = Norm(Read("README.md"));
             var settingsDoc = Norm(Read("SETTINGS.md"));
@@ -96,7 +96,14 @@ namespace LiftoffLyrics.Tests
                           !troubleshooting.Contains("turn the LED word style back on"),
                 "the runtime key report and the off-style hint use the renamed word style, not LED only");
 
-            Program.Check(changelog.Contains("## 1.156.0 - 2026-12-19") &&
+            Program.Check(changelog.Contains("## 1.156.1 - 2026-12-19") &&
+                          changelog.Contains("lrc.red timeout") &&
+                          changelog.Contains("word-check mark") &&
+                          changelog.Contains("version matching now works both ways") &&
+                          changelog.Contains("Strong word") &&
+                          changelog.Contains("newest word colour") &&
+                          changelog.Contains("4647 checks, 0 failed.") &&
+                          changelog.Contains("## 1.156.0 - 2026-12-19") &&
                           changelog.Contains("Neon glow strength now applies once") &&
                           changelog.Contains("Glow no longer dims with distance") &&
                           changelog.Contains("Emphasis words") &&
@@ -121,7 +128,7 @@ namespace LiftoffLyrics.Tests
                           changelog.Contains("4566 checks, 0 failed.") &&
                           changelog.Contains("Malformed `.lrc` files") &&
                           changelog.Contains("missing-character box"),
-                "the 1.156.0 changelog covers the glow fix, distance glow, emphasis words and colours, word-timed lookup and the current check count");
+                "the 1.156.1 changelog covers the bug fixes and current check count, and the 1.156.0 and older entries stay intact");
         }
 
         private static string Norm(string text)
