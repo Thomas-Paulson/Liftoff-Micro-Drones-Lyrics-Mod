@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.155.0.
+The current release is 1.156.0.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.155.0.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.156.0.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -562,6 +562,8 @@ lyric line and last message.
 - `Word style` list: Neon, Channel, LED, Block or Metal.
 - `Look quality` list: Low, Normal or High.
 - `Backing plate`, `Shadow and spill`: turn the glass backing plate or wall shadow on or off.
+- `Emphasis colour, gold (default on)`: turn the gold and warm-white emphasis look and swell on or off. Off gives the old look.
+- `Most recent word colour (default off)`: colour only the newest word warm white until the next one lands.
 - `Tube thickness`, `Glow strength`: change the LED look numbers.
 - `Small`, `Medium`, `Large`: set the word size preset.
 

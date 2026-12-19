@@ -1,13 +1,14 @@
 # Online lyrics lookup
 
-When a known song has no matching lyric file, Liftoff Lyrics asks LRCLIB
-(`https://lrclib.net`) first, then lrcmux.dev (`https://api.lrcmux.dev`) and
-lyrics.ovh (`https://api.lyrics.ovh`) for the words. All three are free and
+When a known song has no matching lyric file, Liftoff Lyrics first asks lrc.red
+(`https://lrc.red`) for a word-timed file. If that misses, it asks LRCLIB
+(`https://lrclib.net`), then lrcmux.dev (`https://api.lrcmux.dev`) and
+lyrics.ovh (`https://api.lyrics.ovh`) for the words. All four are free and
 need no key.
 
 **Privacy in one line: the lookup sends only cleaned song title forms and artist
-to lrclib.net, lrcmux.dev and lyrics.ovh; it sends no account, machine name, or
-listening history.**
+to lrc.red, lrclib.net, lrcmux.dev and lyrics.ovh; it sends no account, machine
+name, or listening history.**
 
 ## A few small searches per song change
 
