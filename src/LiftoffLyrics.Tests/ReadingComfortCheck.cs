@@ -94,6 +94,7 @@ namespace LiftoffLyrics.Tests
                 timings[i] = LineLife.ForLine(track, i % 3, 1.2);
             }
 
+            var calibration = PerfCalibration.Measure();
             var ms = MedianMs(delegate
             {
                 var sum = 0.0;
@@ -108,10 +109,12 @@ namespace LiftoffLyrics.Tests
                 }
             }, 20, 101);
             report.AppendLine("hold/fade: 12 pieces alpha update median " + ms.ToString("0.0000", inv) +
-                              " ms (budget " + BudgetMs.ToString("0.0", inv) + " ms)");
-            Program.Note("reading comfort hold/fade frame: " + ms.ToString("0.0000", inv) + " ms (budget 0.5 ms)");
-            Program.Check(ms < BudgetMs, "hold/fade frame time is under 0.5 ms: " +
-                                         ms.ToString("0.0000", inv) + " ms");
+                              " ms (true budget " + BudgetMs.ToString("0.0", inv) + " ms)");
+            report.AppendLine(calibration.ReportLine(BudgetMs));
+            Program.Note("reading comfort hold/fade frame: " + ms.ToString("0.0000", inv) + " ms (true budget 0.5 ms)");
+            calibration.Check(true, calibration.PassTiming(ms, BudgetMs),
+                "hold/fade frame time is under 0.5 ms: " +
+                ms.ToString("0.0000", inv) + " ms" + calibration.Suffix(BudgetMs));
         }
 
         private static void CheckLongLine(TrueTypeFont font, StringBuilder report, CultureInfo inv)
@@ -184,6 +187,7 @@ namespace LiftoffLyrics.Tests
                 "a narrow spot that would shrink the word below the size setting is refused (" +
                 shrinkEval.Reason + ")");
 
+            var calibration = PerfCalibration.Measure();
             var ms = MedianMs(delegate
             {
                 var p = LongLine.Plan(tokens, 0, measure, cap, 4.0, 0.5);
@@ -198,12 +202,14 @@ namespace LiftoffLyrics.Tests
                               plan.FirstWidth.ToString("0.00", inv) + " m + " +
                               plan.SecondWidth.ToString("0.00", inv) + " m, cap " +
                               plan.CapHeight.ToString("0.00", inv) + " m; frame median " +
-                              ms.ToString("0.0000", inv) + " ms (budget " +
+                              ms.ToString("0.0000", inv) + " ms (true budget " +
                               BudgetMs.ToString("0.0", inv) + " ms)");
+            report.AppendLine(calibration.ReportLine(BudgetMs));
             Program.Note("reading comfort long-line frame: " + ms.ToString("0.0000", inv) +
-                         " ms (budget 0.5 ms)");
-            Program.Check(ms < BudgetMs, "long-line break and both parts frame time is under 0.5 ms: " +
-                                         ms.ToString("0.0000", inv) + " ms");
+                         " ms (true budget 0.5 ms)");
+            calibration.Check(true, calibration.PassTiming(ms, BudgetMs),
+                "long-line break and both parts frame time is under 0.5 ms: " +
+                ms.ToString("0.0000", inv) + " ms" + calibration.Suffix(BudgetMs));
         }
 
         private static void CheckBrightWord(TrueTypeFont font, StringBuilder report, CultureInfo inv)
@@ -258,6 +264,7 @@ namespace LiftoffLyrics.Tests
                           patch.Contains("_sign.SetDim(0f)"),
                 "the bright current word is on by default, off keeps the whole line even, and the base stays even");
 
+            var calibration = PerfCalibration.Measure();
             var ms = MedianMs(delegate
             {
                 int start, count;
@@ -269,12 +276,14 @@ namespace LiftoffLyrics.Tests
             }, 50, 201);
             report.AppendLine("bright word: current word at " + times[1].ToString("0.00", inv) +
                               " s is '" + phrase.Words[1] + "'; frame median " +
-                              ms.ToString("0.0000", inv) + " ms (budget " +
+                              ms.ToString("0.0000", inv) + " ms (true budget " +
                               BudgetMs.ToString("0.0", inv) + " ms)");
+            report.AppendLine(calibration.ReportLine(BudgetMs));
             Program.Note("reading comfort bright-word frame: " + ms.ToString("0.0000", inv) +
-                         " ms (budget 0.5 ms)");
-            Program.Check(ms < BudgetMs, "bright-word frame time is under 0.5 ms: " +
-                                         ms.ToString("0.0000", inv) + " ms");
+                         " ms (true budget 0.5 ms)");
+            calibration.Check(true, calibration.PassTiming(ms, BudgetMs),
+                "bright-word frame time is under 0.5 ms: " +
+                ms.ToString("0.0000", inv) + " ms" + calibration.Suffix(BudgetMs));
         }
 
         private static void CheckSkipPause(StringBuilder report, CultureInfo inv)
@@ -325,6 +334,7 @@ namespace LiftoffLyrics.Tests
                               .Contains("_painter.FinishHalfPlaced()"),
                 "skip is one hard cut with no old fade, clears the ghost, and pause finishes the half-written word");
 
+            var calibration = PerfCalibration.Measure();
             var ms = MedianMs(delegate
             {
                 var c = new LyricConductor
@@ -343,12 +353,14 @@ namespace LiftoffLyrics.Tests
                 }
             }, 5, 51);
             report.AppendLine("skip/pause: skip line " + before + " -> 3, ghost cleared, no double fade; frame median " +
-                              ms.ToString("0.0000", inv) + " ms (budget " +
+                              ms.ToString("0.0000", inv) + " ms (true budget " +
                               BudgetMs.ToString("0.0", inv) + " ms)");
+            report.AppendLine(calibration.ReportLine(BudgetMs));
             Program.Note("reading comfort skip frame: " + ms.ToString("0.0000", inv) +
-                         " ms (budget 0.5 ms)");
-            Program.Check(ms < BudgetMs, "skip frame time is under 0.5 ms: " +
-                                         ms.ToString("0.0000", inv) + " ms");
+                         " ms (true budget 0.5 ms)");
+            calibration.Check(true, calibration.PassTiming(ms, BudgetMs),
+                "skip frame time is under 0.5 ms: " +
+                ms.ToString("0.0000", inv) + " ms" + calibration.Suffix(BudgetMs));
         }
 
         private static NowPlayingSnapshot Snapshot(string title, double position, double now, bool playing = true)

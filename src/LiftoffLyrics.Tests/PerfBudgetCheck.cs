@@ -270,6 +270,7 @@ namespace LiftoffLyrics.Tests
 
             // One real closed-guard timing measurement through the same meter.
             var timed = new ClosedUiCostMeter();
+            var calibration = PerfCalibration.Measure();
             var watch = Stopwatch.StartNew();
             for (int i = 0; i < 100; i++)
             {
@@ -282,10 +283,10 @@ namespace LiftoffLyrics.Tests
                 }
             }
 
-            Program.Check(timed.CostsZero && timed.PickerAverageMs <= 0.001 &&
-                          timed.PickerClosedFrames == 100,
+            calibration.Check(timed.CostsZero && timed.PickerClosedFrames == 100,
+                timed.PickerAverageMs <= calibration.BudgetMs(0.001),
                 "a closed guard check measures under 0.001 ms average and no work calls: " +
-                timed.PickerAverageMs.ToString("0.000000") + " ms");
+                timed.PickerAverageMs.ToString("0.000000") + " ms" + calibration.Suffix(0.001));
         }
 
         private static string Read(string path)

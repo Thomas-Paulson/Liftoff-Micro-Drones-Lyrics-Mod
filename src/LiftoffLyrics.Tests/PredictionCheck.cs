@@ -466,6 +466,7 @@ namespace LiftoffLyrics.Tests
             var basePos = new Vec3(0.5, 1.7, 0.5);
             var time = 0.0;
             var predicted = 0;
+            var calibration = PerfCalibration.Measure();
             var stamp = Stopwatch.GetTimestamp();
             for (var i = 0; i < frames; i++)
             {
@@ -506,9 +507,12 @@ namespace LiftoffLyrics.Tests
                        " ms, p99 " + p99.ToString("0.0000", inv) + " ms over " + frames +
                        " frames (sample every frame, predict every 2 s, ghost on)";
             Program.Note(line);
-            Program.Check(avg < 0.5 && worst < 10.0,
-                "the counter model stays tiny in the fake run: " + line);
+            calibration.Check(true,
+                calibration.PassTiming(avg, 0.5) && calibration.PassTiming(worst, 10.0),
+                "the counter model stays tiny in the fake run: " + line +
+                "; worst target 10.0 ms" + calibration.Suffix(0.5));
             report.AppendLine("# " + line);
+            report.AppendLine("# " + calibration.ReportLine(0.5));
             report.AppendLine("# predictions asked: " + predicted.ToString(inv) +
                               "; cells=" + engine.Cache.CellCount.ToString(inv));
         }

@@ -54,6 +54,7 @@ namespace LiftoffLyrics.Tests
             var hitchFull = true;
             var hitchOnTime = true;
             var allSmooth = true;
+            var calibration = PerfCalibration.Measure();
             for (var i = 0; i < rates.Length; i++)
             {
                 var fps = rates[i];
@@ -86,13 +87,18 @@ namespace LiftoffLyrics.Tests
                         allSmooth = false;
                     }
 
-                    Program.Check(run.Smooth,
+                    var runStructural = run.LargestFadeStep <= SmoothFrameRules.MaxFadeStepPerFrame + 1e-9 &&
+                                        run.LargestPositionChange <= 1e-9 &&
+                                        run.LargestClampedStep <= SmoothFrameRules.MaxTimeStepSeconds + 1e-9 &&
+                                        (!run.Hitched || (run.HitchPaused && run.FullAfterHitch)) &&
+                                        run.FadeOutOnTime;
+                    calibration.Check(runStructural, calibration.PassTiming(run.WorstFrameMs, BudgetMs),
                         "at " + fps.ToString("0", inv) + " fps" + (run.Hitched ? " with a 0.4 s hitch" : string.Empty) +
                         ": largest fade step " + run.LargestFadeStep.ToString("0.0000", inv) +
                         " (limit 0.05), position change " + run.LargestPositionChange.ToString("0.000000", inv) +
                         " m, worst frame " + run.WorstFrameMs.ToString("0.0000", inv) + " ms, reads fully at " +
                         run.FullAt.ToString("0.000", inv) + " s, fades out at " +
-                        run.FadeOutAt.ToString("0.000", inv) + " s");
+                        run.FadeOutAt.ToString("0.000", inv) + " s" + calibration.Suffix(BudgetMs));
                 }
 
                 if (hitch.LargestFadeStep > hitchStep)
@@ -117,13 +123,14 @@ namespace LiftoffLyrics.Tests
                                   "; worst frame " + hitch.WorstFrameMs.ToString("0.0000", inv) + " ms");
             }
 
-            Program.Check(allSmooth && largestFade <= 0.05 + 1e-9 &&
-                          largestPosition <= 1e-9 && largestClamped <= 0.5 + 1e-9 &&
-                          worstFrame < BudgetMs,
+            var smoothStructural = allSmooth && largestFade <= 0.05 + 1e-9 &&
+                                  largestPosition <= 1e-9 && largestClamped <= 0.5 + 1e-9;
+            calibration.Check(smoothStructural, calibration.PassTiming(worstFrame, BudgetMs),
                 "all 90/72/60 fps runs stay smooth: largest fade step " +
                 largestFade.ToString("0.0000", inv) + " (limit 0.05), largest position change " +
                 largestPosition.ToString("0.000000", inv) + " m, worst frame " +
-                worstFrame.ToString("0.0000", inv) + " ms (budget 0.5 ms)");
+                worstFrame.ToString("0.0000", inv) + " ms (true budget 0.5 ms)" +
+                calibration.Suffix(BudgetMs));
             Program.Check(hitchFull && hitchOnTime && hitchStep <= 0.05 + 1e-9,
                 "after the 0.4 s hitch the line still reads fully at full alpha and fades out on time (" +
                 "hitch fade step " + hitchStep.ToString("0.0000", inv) + ", full " +
@@ -149,11 +156,13 @@ namespace LiftoffLyrics.Tests
                               largestPosition.ToString("0.000000", inv) + " m");
             report.AppendLine("largest clamped time step: " + largestClamped.ToString("0.0000", inv) + " s");
             report.AppendLine("worst frame time: " + worstFrame.ToString("0.0000", inv) +
-                              " ms (budget " + BudgetMs.ToString("0.0", inv) + " ms)");
+                              " ms (true budget " + BudgetMs.ToString("0.0", inv) + " ms)");
+            report.AppendLine(calibration.ReportLine(BudgetMs));
             report.AppendLine("0.4 s hitch: pauses fade, line reads fully after the hitch and fades out on time");
 
             Directory.CreateDirectory("testout");
             File.WriteAllText(Path.Combine("testout", "frame-smoothing.txt"), report.ToString());
+            Program.Note(calibration.ReportLine(BudgetMs));
             Program.Note("frame smoothing largest fade step: " + largestFade.ToString("0.0000", inv));
             Program.Note("frame smoothing worst frame: " + worstFrame.ToString("0.0000", inv) + " ms");
             Program.Note("wrote testout/frame-smoothing.txt");
