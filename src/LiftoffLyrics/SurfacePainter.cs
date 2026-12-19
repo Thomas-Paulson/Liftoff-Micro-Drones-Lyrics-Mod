@@ -1571,7 +1571,7 @@ namespace LiftoffLyrics
                             // Predictive placement: when the counter model is sure, the stored
                             // spot is validated with the same per-letter rules and tried first.
                             // Any refusal falls through to the normal scan and fallback below.
-                            if (painted == 0 && _lineFirstWordPending && !_lineSpotLocked &&
+                            if (painted == 0 && !TricksMode && _lineFirstWordPending && !_lineSpotLocked &&
                                 followAnchor == null && Prediction != null && wordQuery != null &&
                                 _lodBudget.CanReserve(1))
                             {
@@ -1615,6 +1615,13 @@ namespace LiftoffLyrics
                                     ? _lineSpotHit
                                     : _hits[lockedFirst ? i - 1 : i];
                                 if (!hit.WordValid || hit.Clear <= 0.01f)
+                                {
+                                    continue;
+                                }
+
+                                // 1.143.3: a Tricks word close enough to trigger the near fade
+                                // would show dim or not at all. Leave it to the far air fallback.
+                                if (TricksMode && hit.Distance < TextModes.TricksNearFullMetres)
                                 {
                                     continue;
                                 }
@@ -1673,6 +1680,8 @@ namespace LiftoffLyrics
                             // near the player so the screen is never left with no line.
                             // 1.143.2: in Tricks mode this is also the last resort when the far
                             // air panel and every wall spot failed, so a due word is never stuck.
+                            // 1.143.3: Tricks mode uses the far air list here too, so a last-resort
+                            // word is never placed inside the near-hide zone.
                             if (painted == 0 && queue.Remaining > 0 &&
                                 queue.Cursor >= 0 && queue.Cursor < queue.Window.Count &&
                                 _lodBudget.CanReserve(1))
@@ -1682,9 +1691,11 @@ namespace LiftoffLyrics
                                     : (queue.Window[queue.Cursor].Text ?? string.Empty);
                                 if (fallbackWord.Length > 0 &&
                                     TryPlaceFallbackWord(cam, queue.Window[queue.Cursor], fallbackWord,
-                                        queue, track, now, songTime, measure, ref painted, phrasePage))
+                                        queue, track, now, songTime, measure, ref painted, phrasePage,
+                                        TricksMode))
                                 {
-                                    NoteEvent("Fallback near player: " + word + " (" +
+                                    NoteEvent((TricksMode ? "Tricks air word fallback: " :
+                                              "Fallback near player: ") + word + " (" +
                                               "no normal spot scored well enough)");
                                 }
                             }
