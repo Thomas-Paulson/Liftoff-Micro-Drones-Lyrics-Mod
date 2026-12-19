@@ -118,8 +118,12 @@ namespace LiftoffLyrics.Core
             }
 
             var lift = Vec3.Dot(point - surfacePoint, n);
-            var expected = WallFit.Standoff(style, capHeight);
-            return lift >= expected - 0.003 && lift <= expected + 0.003;
+            // 1.152.0: whole surface words sit at the base lift (2 cm) and split words
+            // sit at the full style standoff, which adds a Neon tube margin. Both are
+            // valid; a point inside the surface or beyond the standoff is not.
+            var min = WallFit.MinStandoff - 0.003;
+            var max = WallFit.Standoff(style, capHeight) + 0.003;
+            return lift >= min && lift <= max;
         }
 
         /// <summary>

@@ -5807,7 +5807,17 @@ namespace LiftoffLyrics
             }
 
             var colour = Settings.ParseColour(entry.Colour);
-            ApplyLook(_normalStyle, colour);
+            // 1.152.0: restore this song's saved style when there is one; otherwise use
+            // the normal style. This keeps the per-song look after a restart.
+            var style = _normalStyle;
+            WorldStyle savedStyle;
+            if (!string.IsNullOrEmpty(entry.Style) &&
+                WorldStyles.TryParse(entry.Style, out savedStyle))
+            {
+                style = savedStyle;
+            }
+
+            ApplyLook(style, colour);
             _log.Info("Song look: " + WorldStyles.Name(_style) +
                          (colour.HasValue ? " in " + entry.Colour : string.Empty) +
                          ", as you left it.");

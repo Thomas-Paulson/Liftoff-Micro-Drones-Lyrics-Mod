@@ -33,9 +33,11 @@ namespace LiftoffLyrics.Core
         private const int SlotColumns = 12;
         private const int SlotRows = 8;
 
-        /// <summary>An air panel is in open air, so its rays reach almost to the panel itself.
-        /// A wall just in front of a close backup panel must still block it.</summary>
-        private const double AirClearPullback = 0.005;
+        /// <summary>1.152.0: Tricks close backup panels in open air, so their rays reach
+        /// almost to the panel itself. A wall just in front of a close backup panel must
+        /// still block it. Normal keeps the old 0.15 m pullback.</summary>
+        public const double CloseAirPullback = 0.005;
+        public const double DefaultAirPullback = 0.15;
 
         /// <summary>1.146.0: a Tricks air panel stays within this vertical angle of the
         /// view centre, so the player does not have to look away from flying to read it.</summary>
@@ -168,7 +170,8 @@ namespace LiftoffLyrics.Core
             IRayWorld world = null, ScreenBox previous = default(ScreenBox),
             double[] distancesOverride = null,
             double eyeBandMetres = PhrasePagePlacement.ReadableBandMetres,
-            double maxElevationDegrees = 0.0)
+            double maxElevationDegrees = 0.0,
+            double airPullback = DefaultAirPullback)
         {
             // Always search the slots, even when nothing is up yet: slot 0 sits near the left
             // edge, so a long word at full width would be cut off there. The search checks
@@ -257,7 +260,7 @@ namespace LiftoffLyrics.Core
                                 continue;
                             }
 
-                            if (world != null && !AirClear(world, cam, candidate, word, measure, baseWordHeight))
+                            if (world != null && !AirClear(world, cam, candidate, word, measure, baseWordHeight, airPullback))
                             {
                                 continue;
                             }
@@ -386,7 +389,7 @@ namespace LiftoffLyrics.Core
         }
 
         private static bool AirClear(IRayWorld world, ScanView cam, SurfaceHitData hit, string word,
-            IWordMeasure measure, double baseHeight)
+            IWordMeasure measure, double baseHeight, double pullback)
         {
             var r = hit.Right * (hit.Width * 0.5);
             var u = hit.Up * (hit.Height * 0.5);
@@ -402,7 +405,7 @@ namespace LiftoffLyrics.Core
                 }
 
                 RayHit blocker;
-                if (world.Cast(cam.Position, to * (1.0 / length), Math.Max(0.0, length - AirClearPullback),
+                if (world.Cast(cam.Position, to * (1.0 / length), Math.Max(0.0, length - pullback),
                         out blocker))
                 {
                     return false;
@@ -424,7 +427,7 @@ namespace LiftoffLyrics.Core
             }
 
             return WordPlacement.LetterClearance(world, cam.Position, hit.SurfacePoint, hit.Normal,
-                hit.Right, hit.Up, hit.Width, hit.Height, hit.CapHeight, slots, AirClearPullback) >= 0.9999;
+                hit.Right, hit.Up, hit.Width, hit.Height, hit.CapHeight, slots, pullback) >= 0.9999;
         }
 
         private static ScreenBox HitBox(ScanView cam, SurfaceHitData hit)
