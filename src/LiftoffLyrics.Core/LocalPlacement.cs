@@ -136,121 +136,152 @@ namespace LiftoffLyrics.Core
                 }
             }
 
+            _sortCam = cam;
             if (hasAnchor)
             {
-                candidates.Sort(delegate(WordCandidate a, WordCandidate b)
-                {
-                    return CompareAnchorFirst(a, b, cam);
-                });
+                candidates.Sort(AnchorComparison);
                 return;
             }
 
-            var ranks = new Dictionary<int, SurfaceRank>();
-            for (var i = 0; i < candidates.Count; i++)
+            var count = candidates.Count;
+            if (_rankIds == null || _rankIds.Length < count)
+            {
+                _rankIds = new int[count];
+                _rankWords = new int[count];
+                _rankFocus = new bool[count];
+                _rankAngle = new double[count];
+                _rankDistance = new double[count];
+                _rankScore = new double[count];
+            }
+
+            _rankCount = 0;
+            for (var i = 0; i < count; i++)
             {
                 var candidate = candidates[i];
                 var hit = candidate.Hit;
                 var angle = ViewAngle(cam, hit.Point);
-                SurfaceRank rank;
-                if (!ranks.TryGetValue(hit.ColliderId, out rank))
+                var rank = -1;
+                for (var k = 0; k < _rankCount; k++)
                 {
-                    rank = new SurfaceRank
+                    if (_rankIds[k] == hit.ColliderId)
                     {
-                        ColliderId = hit.ColliderId,
-                        Words = WordsOn(hit.ColliderId, placed),
-                        Focus = focusCollider != 0 && hit.ColliderId == focusCollider,
-                        Angle = double.MaxValue,
-                        Distance = double.MaxValue
-                    };
-                    ranks[hit.ColliderId] = rank;
-                }
-
-                if (angle < rank.Angle - 1e-9 ||
-                    (Math.Abs(angle - rank.Angle) <= 1e-9 && hit.Distance < rank.Distance))
-                {
-                    rank.Angle = angle;
-                    rank.Distance = hit.Distance;
-                    rank.Score = candidate.Score;
-                }
-            }
-
-            candidates.Sort(delegate(WordCandidate a, WordCandidate b)
-            {
-                if (a.Hit.ColliderId != b.Hit.ColliderId)
-                {
-                    var bySurface = CompareSurfaces(ranks[a.Hit.ColliderId], ranks[b.Hit.ColliderId]);
-                    if (bySurface != 0)
-                    {
-                        return bySurface;
+                        rank = k;
+                        break;
                     }
                 }
 
-                var angleA = ViewAngle(cam, a.Hit.Point);
-                var angleB = ViewAngle(cam, b.Hit.Point);
-                if (Math.Abs(angleA - angleB) > 1e-6)
+                if (rank < 0)
                 {
-                    return angleA.CompareTo(angleB);
+                    rank = _rankCount++;
+                    _rankIds[rank] = hit.ColliderId;
+                    _rankWords[rank] = WordsOn(hit.ColliderId, placed);
+                    _rankFocus[rank] = focusCollider != 0 && hit.ColliderId == focusCollider;
+                    _rankAngle[rank] = double.MaxValue;
+                    _rankDistance[rank] = double.MaxValue;
+                    _rankScore[rank] = 0.0;
                 }
 
-                var byDistance = a.Hit.Distance.CompareTo(b.Hit.Distance);
-                if (byDistance != 0)
+                if (angle < _rankAngle[rank] - 1e-9 ||
+                    (Math.Abs(angle - _rankAngle[rank]) <= 1e-9 && hit.Distance < _rankDistance[rank]))
                 {
-                    return byDistance;
+                    _rankAngle[rank] = angle;
+                    _rankDistance[rank] = hit.Distance;
+                    _rankScore[rank] = candidate.Score;
                 }
 
-                var byScore = b.Score.CompareTo(a.Score);
-                if (byScore != 0)
-                {
-                    return byScore;
-                }
+                candidate.SortRank = rank;
+            }
 
-                var byX = a.Hit.SurfacePoint.X.CompareTo(b.Hit.SurfacePoint.X);
-                if (byX != 0)
-                {
-                    return byX;
-                }
-
-                var byY = a.Hit.SurfacePoint.Y.CompareTo(b.Hit.SurfacePoint.Y);
-                return byY != 0 ? byY : a.Hit.SurfacePoint.Z.CompareTo(b.Hit.SurfacePoint.Z);
-            });
+            candidates.Sort(RankComparison);
         }
 
-        private sealed class SurfaceRank
+        // 1.153.0: reusable ranking state for one candidate sort; no dictionary, rank
+        // objects or capturing delegates are allocated per word placement.
+        [ThreadStatic] private static ScanView _sortCam;
+        [ThreadStatic] private static int _rankCount;
+        [ThreadStatic] private static int[] _rankIds;
+        [ThreadStatic] private static int[] _rankWords;
+        [ThreadStatic] private static bool[] _rankFocus;
+        [ThreadStatic] private static double[] _rankAngle;
+        [ThreadStatic] private static double[] _rankDistance;
+        [ThreadStatic] private static double[] _rankScore;
+        private static readonly Comparison<WordCandidate> AnchorComparison = CompareAnchorPair;
+        private static readonly Comparison<WordCandidate> RankComparison = CompareRankPair;
+
+        private static int CompareAnchorPair(WordCandidate a, WordCandidate b)
         {
-            public int ColliderId;
-            public int Words;
-            public bool Focus;
-            public double Angle;
-            public double Distance;
-            public double Score;
+            return CompareAnchorFirst(a, b, _sortCam);
         }
 
-        private static int CompareSurfaces(SurfaceRank a, SurfaceRank b)
+        private static int CompareRankPair(WordCandidate a, WordCandidate b)
         {
-            if (AboutSameDistance(a.Distance, b.Distance) && a.Words != b.Words)
+            var ia = a.SortRank;
+            var ib = b.SortRank;
+            if (a.Hit.ColliderId != b.Hit.ColliderId)
             {
-                return a.Words.CompareTo(b.Words);
+                var bySurface = CompareSurfaces(ia, ib);
+                if (bySurface != 0)
+                {
+                    return bySurface;
+                }
             }
 
-            if (a.Focus != b.Focus)
+            var angleA = ViewAngle(_sortCam, a.Hit.Point);
+            var angleB = ViewAngle(_sortCam, b.Hit.Point);
+            if (Math.Abs(angleA - angleB) > 1e-6)
             {
-                return a.Focus ? -1 : 1;
+                return angleA.CompareTo(angleB);
             }
 
-            var byAngle = a.Angle.CompareTo(b.Angle);
-            if (Math.Abs(byAngle) > 0.0)
-            {
-                return byAngle;
-            }
-
-            var byDistance = a.Distance.CompareTo(b.Distance);
+            var byDistance = a.Hit.Distance.CompareTo(b.Hit.Distance);
             if (byDistance != 0)
             {
                 return byDistance;
             }
 
             var byScore = b.Score.CompareTo(a.Score);
-            return byScore != 0 ? byScore : a.ColliderId.CompareTo(b.ColliderId);
+            if (byScore != 0)
+            {
+                return byScore;
+            }
+
+            var byX = a.Hit.SurfacePoint.X.CompareTo(b.Hit.SurfacePoint.X);
+            if (byX != 0)
+            {
+                return byX;
+            }
+
+            var byY = a.Hit.SurfacePoint.Y.CompareTo(b.Hit.SurfacePoint.Y);
+            return byY != 0 ? byY : a.Hit.SurfacePoint.Z.CompareTo(b.Hit.SurfacePoint.Z);
+        }
+
+        private static int CompareSurfaces(int ia, int ib)
+        {
+            if (AboutSameDistance(_rankDistance[ia], _rankDistance[ib]) &&
+                _rankWords[ia] != _rankWords[ib])
+            {
+                return _rankWords[ia].CompareTo(_rankWords[ib]);
+            }
+
+            if (_rankFocus[ia] != _rankFocus[ib])
+            {
+                return _rankFocus[ia] ? -1 : 1;
+            }
+
+            var byAngle = _rankAngle[ia].CompareTo(_rankAngle[ib]);
+            if (Math.Abs(byAngle) > 0.0)
+            {
+                return byAngle;
+            }
+
+            var byDistance = _rankDistance[ia].CompareTo(_rankDistance[ib]);
+            if (byDistance != 0)
+            {
+                return byDistance;
+            }
+
+            var byScore = _rankScore[ib].CompareTo(_rankScore[ia]);
+            return byScore != 0 ? byScore : _rankIds[ia].CompareTo(_rankIds[ib]);
         }
 
         private static int CompareAnchorFirst(WordCandidate a, WordCandidate b, ScanView cam)

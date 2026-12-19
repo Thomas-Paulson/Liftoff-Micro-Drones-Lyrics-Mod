@@ -243,6 +243,7 @@ namespace LiftoffLyrics.Tests
             Round29Check.Run();
             TricksCheck.Run();
             TricksReadabilityCheck.Run();
+            TricksPerfCheck.Run();
             TricksLineTimedCheck.Run();
             TricksCleanupCheck.Run();
             BranchReviewCheck.Run();

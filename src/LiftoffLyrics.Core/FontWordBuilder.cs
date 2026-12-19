@@ -151,6 +151,15 @@ namespace LiftoffLyrics.Core
             new Dictionary<AdvanceKey, double>(256);
         private static readonly Queue<AdvanceKey> AdvanceOrder = new Queue<AdvanceKey>(256);
         private const int MaxAdvanceEntries = 2048;
+
+        // 1.153.0: a small per-thread direct-mapped width cache. Candidate spots have
+        // slightly different cap heights, so the shared dictionary missed and evicted on
+        // almost every letter while holding its lock. Uncontended misses now reuse the
+        // cached font-unit advance and only do a multiply; repeated sizes still hit.
+        private const int FastAdvanceCount = 256;
+        [ThreadStatic] private static AdvanceKey[] _fastAdvanceKeys;
+        [ThreadStatic] private static double[] _fastAdvanceValues;
+        [ThreadStatic] private static bool[] _fastAdvanceUsed;
         private static long _letterMeshBuilds;
         private static long _letterMeshReuses;
         private static long _widthHits;
@@ -404,29 +413,36 @@ namespace LiftoffLyrics.Core
         private static double AdvanceWidth(TrueTypeFont font, char character, double capHeight)
         {
             var size = Math.Max(0.0001, capHeight);
-            // 1.95.0: a typed key avoids building a string for every letter measured.
             var key = new AdvanceKey { Font = font, Size = size, Character = character };
-            lock (Gate)
+            var hash = unchecked((character * 397) ^ size.GetHashCode());
+            if (font != null)
             {
-                double cached;
-                if (Advances.TryGetValue(key, out cached))
-                {
-                    _widthHits++;
-                    return cached;
-                }
-
-                var scale = size / Math.Max(1.0, font.CapHeightUnits);
-                var width = font.AdvanceUnits(character) * scale;
-                _widthMisses++;
-                Advances[key] = width;
-                AdvanceOrder.Enqueue(key);
-                while (AdvanceOrder.Count > MaxAdvanceEntries)
-                {
-                    Advances.Remove(AdvanceOrder.Dequeue());
-                }
-
-                return width;
+                hash = unchecked(hash * 397 ^ font.GetHashCode());
             }
+
+            var slot = hash & (FastAdvanceCount - 1);
+            var keys = _fastAdvanceKeys;
+            if (keys == null)
+            {
+                keys = new AdvanceKey[FastAdvanceCount];
+                _fastAdvanceKeys = keys;
+                _fastAdvanceValues = new double[FastAdvanceCount];
+                _fastAdvanceUsed = new bool[FastAdvanceCount];
+            }
+
+            if (_fastAdvanceUsed[slot] && keys[slot].Equals(key))
+            {
+                System.Threading.Interlocked.Increment(ref _widthHits);
+                return _fastAdvanceValues[slot];
+            }
+
+            var scale = size / Math.Max(1.0, font.CapHeightUnits);
+            var width = font.AdvanceUnits(character) * scale;
+            System.Threading.Interlocked.Increment(ref _widthMisses);
+            keys[slot] = key;
+            _fastAdvanceValues[slot] = width;
+            _fastAdvanceUsed[slot] = true;
+            return width;
         }
 
         /// <summary>
@@ -542,6 +558,9 @@ namespace LiftoffLyrics.Core
                 PointCounts.Clear();
                 Advances.Clear();
                 AdvanceOrder.Clear();
+                _fastAdvanceKeys = null;
+                _fastAdvanceValues = null;
+                _fastAdvanceUsed = null;
                 _letterMeshBuilds = 0;
                 _letterMeshReuses = 0;
                 _widthHits = 0;
@@ -591,6 +610,9 @@ namespace LiftoffLyrics.Core
         {
             lock (Gate)
             {
+                _fastAdvanceKeys = null;
+                _fastAdvanceValues = null;
+                _fastAdvanceUsed = null;
                 _letterMeshBuilds = 0;
                 _letterMeshReuses = 0;
                 _widthHits = 0;

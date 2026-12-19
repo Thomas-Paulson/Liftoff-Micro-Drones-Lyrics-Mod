@@ -3857,6 +3857,13 @@ namespace LiftoffLyrics
                 return;
             }
 
+            // 1.153.0: old cue dropping is gone on purpose and the report count is never
+            // negative. Do not rebuild a cue sheet every frame for a path that cannot drop.
+            if (_wordStats.Dropped >= 0)
+            {
+                return;
+            }
+
             var sheet = CueSheet.Build(queue.Window, queue.Cursor, queue.Remaining, track, ActiveCues);
             var drop = 0;
             for (var i = 0; i < sheet.Count; i++)
@@ -4652,8 +4659,21 @@ namespace LiftoffLyrics
                 return;
             }
 
+            var count = _patches.Count;
+            if (count > _trackBoxes.Length)
+            {
+                _trackBoxes = new ScreenBox[count + 4];
+            }
+
+            // 1.153.0: project each piece once per frame instead of once per pair.
+            for (var i = 0; i < count; i++)
+            {
+                var patch = _patches[i];
+                _trackBoxes[i] = patch != null ? BoxFor(patch, cam) : new ScreenBox();
+            }
+
             var overlap = false;
-            for (var i = 0; i < _patches.Count && !overlap; i++)
+            for (var i = 0; i < count && !overlap; i++)
             {
                 var a = _patches[i];
                 if (a == null || !a.Active || a.Phrase == null)
@@ -4661,8 +4681,8 @@ namespace LiftoffLyrics
                     continue;
                 }
 
-                var boxA = BoxFor(a, cam);
-                for (var j = i + 1; j < _patches.Count; j++)
+                var boxA = _trackBoxes[i];
+                for (var j = i + 1; j < count; j++)
                 {
                     var b = _patches[j];
                     if (b == null || !b.Active || b.Phrase == null || b.LineIndex == a.LineIndex)
@@ -4670,7 +4690,7 @@ namespace LiftoffLyrics
                         continue;
                     }
 
-                    if (ScreenBox.Overlaps(boxA, BoxFor(b, cam), 0.02))
+                    if (ScreenBox.Overlaps(boxA, _trackBoxes[j], 0.02))
                     {
                         overlap = true;
                         break;
@@ -4724,18 +4744,18 @@ namespace LiftoffLyrics
             var up = Vec3.Normalize(ToCore(rotation * Vector3.up));
             var away = Vec3.Normalize(ToCore(rotation * Vector3.forward));
             var scale = Mathf.Max(0.0001f, patch.RootScale);
-            return new PlacedWordShape
-            {
-                ColliderId = patch.ColliderId,
-                Centre = ToCore(patch.Position),
-                Right = right,
-                Up = up,
-                Normal = away * -1.0,
-                Width = Mathf.Max(0.05f, patch.PhraseWidth * scale),
-                Height = Mathf.Max(0.05f, Mathf.Max(patch.RowHeight, patch.CapHeight * 1.25f)) *
-                         Mathf.Max(1, patch.PhraseRows) * scale,
-                WordCount = patch.Phrase != null ? Mathf.Max(1, patch.Phrase.TotalWords) : 1
-            };
+            // 1.153.0: update the patch-owned shape so a scan allocates no new rectangles.
+            var shape = patch.Shape;
+            shape.ColliderId = patch.ColliderId;
+            shape.Centre = ToCore(patch.Position);
+            shape.Right = right;
+            shape.Up = up;
+            shape.Normal = away * -1.0;
+            shape.Width = Mathf.Max(0.05f, patch.PhraseWidth * scale);
+            shape.Height = Mathf.Max(0.05f, Mathf.Max(patch.RowHeight, patch.CapHeight * 1.25f)) *
+                           Mathf.Max(1, patch.PhraseRows) * scale;
+            shape.WordCount = patch.Phrase != null ? Mathf.Max(1, patch.Phrase.TotalWords) : 1;
+            return shape;
         }
 
         private bool Conflicts(ScreenBox box)
@@ -4859,6 +4879,7 @@ namespace LiftoffLyrics
         /// </summary>
         private ScreenBox[] _overlapBoxes = new ScreenBox[32];
         private bool[] _overlapHidden = new bool[32];
+        private ScreenBox[] _trackBoxes = new ScreenBox[32];
 
         /// <summary>
         /// A current-line word that leaves the view or goes behind the camera slides into the
@@ -5696,18 +5717,20 @@ namespace LiftoffLyrics
         {
             var camPos = cam.transform.position;
             var forward = cam.transform.forward;
+            var head = ToCore(camPos);
+            var camRight = ToCore(cam.transform.right);
+            var forwardCore = ToCore(forward);
+            var tricks = TricksMode;
             for (var i = 0; i < _patches.Count; i++)
             {
                 var patch = _patches[i];
-                var to = patch.Position - camPos;
-                var distance = to.magnitude;
-                var head = ToCore(camPos);
-                var camRight = ToCore(cam.transform.right);
-                var forwardCore = ToCore(forward);
                 var pieceRight = patch.Rotation * Vector3.right;
                 var pieceUp = patch.Rotation * Vector3.up;
                 var pieceAway = patch.Rotation * Vector3.forward;
                 var centre = ToCore(patch.TextCentre);
+                var pieceRightCore = ToCore(pieceRight);
+                var pieceUpCore = ToCore(pieceUp);
+                var pieceAwayCore = ToCore(pieceAway);
                 var rootScale = Mathf.Max(0.0001f, patch.RootScale);
                 var halfW = Mathf.Max(0.05f, patch.PhraseWidth) * 0.5f * rootScale;
                 var halfH = Mathf.Max(0.05f, patch.RowHeight * Mathf.Max(1, patch.PhraseRows)) * 0.5f * rootScale;
@@ -5726,29 +5749,35 @@ namespace LiftoffLyrics
                 }
 
                 var nearClear = VrRules.BothEyesClearNearPlane(head, forwardCore, camRight, cam.nearClipPlane,
-                    centre, ToCore(pieceRight), ToCore(pieceUp), ToCore(pieceAway), halfW, halfH,
+                    centre, pieceRightCore, pieceUpCore, pieceAwayCore, halfW, halfH,
                     VrRules.PieceHalfThicknessMetres);
-                var comfort = VrRules.ComfortAlphaForEyes(head, camRight, centre, ToCore(pieceRight),
-                    ToCore(pieceUp), halfW, halfH);
-                if (TricksMode)
+                double comfort;
+                if (tricks)
                 {
                     // 1.143.4: Tricks words placed outside the near zone fade away when the
                     // drone gets close from any direction, including from above or below, so
                     // they never block the flight path and you can do tricks through the spot.
                     // A close backup word arms once the drone has been outside the near zone.
                     var nearPiece = VrRules.NearestEyeDistance(head, camRight, centre,
-                        ToCore(pieceRight), ToCore(pieceUp), halfW, halfH);
+                        pieceRightCore, pieceUpCore, halfW, halfH);
+                    // 1.153.0: one nearest-eye distance serves both the comfort and near fade.
+                    comfort = VrRules.ComfortAlpha(nearPiece);
                     patch.TricksNearFade = TextModes.TricksNearFadeArmed(patch.TricksNearFade, nearPiece);
                     var nearTarget = TextModes.TricksNearTargetAlpha(nearPiece, patch.TricksNearFade);
                     patch.TricksNearShown = (float)TextModes.TricksStepNearAlpha(patch.TricksNearShown,
                         nearTarget, _hitchFrame, _frameSeconds);
                     comfort = TextModes.TricksComfortAlpha(comfort, patch.TricksNearShown);
                 }
-                else if (patch.TricksNearShown != 1f)
+                else
                 {
-                    // 1.143.5: a word seen in Normal mode starts at full near alpha when the
-                    // mode is switched back to Tricks, so it never appears from a stale fade.
-                    patch.TricksNearShown = 1f;
+                    comfort = VrRules.ComfortAlphaForEyes(head, camRight, centre, pieceRightCore,
+                        pieceUpCore, halfW, halfH);
+                    if (patch.TricksNearShown != 1f)
+                    {
+                        // 1.143.5: a word seen in Normal mode starts at full near alpha when the
+                        // mode is switched back to Tricks, so it never appears from a stale fade.
+                        patch.TricksNearShown = 1f;
+                    }
                 }
 
                 patch.SetComfortAlpha((float)(nearClear ? comfort : 0.0));

@@ -30,14 +30,29 @@ namespace LiftoffLyrics.Core
         private readonly List<PlacementCandidate> _candidates = new List<PlacementCandidate>(6);
         private readonly List<SurfaceHitData> _pending = new List<SurfaceHitData>(6);
         private readonly List<SurfaceHitData> _spots = new List<SurfaceHitData>(64);
+        private readonly List<Vec3> _spotPoints = new List<Vec3>(64);
+        private readonly List<int> _spotColliders = new List<int>(64);
         private readonly List<WordCandidate> _valid = new List<WordCandidate>(8);
         private readonly List<WordCandidate> _candidatePool = new List<WordCandidate>(16);
         private int _candidatePoolUsed;
         private WordCandidate _wordScratch = new WordCandidate();
-        private ScanView _sortCam;
-        private readonly Comparison<SurfaceHitData> _spotCompare;
+        private readonly Comparison<int> _spotOrderCompare;
+        private readonly List<int> _spotOrder = new List<int>(64);
+        private readonly List<double> _spotOrderKeys = new List<double>(64);
         private static readonly double[] WordOffsetsX = { -2.0, -1.25, -1.0, 0.0, 1.0, 1.25, 2.0 };
         private static readonly double[] GridOffsetsX = { -2.0, -1.0, 0.0, 1.0, 2.0 };
+        private static readonly double[] RescueXs = { 0.50, 0.35, 0.65, 0.20, 0.80 };
+        private static readonly double[] RescueYs = { 0.42, 0.30, 0.18, 0.54, 0.62 };
+
+        // 1.153.0: reusable scratch for curve fitting and candidate trimming.
+        private readonly List<double> _curveFractions = new List<double>(CurveFractions.Length);
+        private readonly List<double> _curveGaps = new List<double>(CurveFractions.Length);
+        private readonly List<int> _trimOrder = new List<int>(16);
+        private readonly List<SurfaceHitData> _trimHits = new List<SurfaceHitData>(8);
+        private readonly List<PlacementCandidate> _trimCandidates = new List<PlacementCandidate>(8);
+        private ScanView _trimCam;
+        private readonly Comparison<int> _trimWordCompare;
+        private readonly Comparison<int> _trimSurfaceCompare;
         private int _startIndex;
         private int _airSide = 1;
         private bool _wordMode;
@@ -68,12 +83,15 @@ namespace LiftoffLyrics.Core
             // The rescue fan has its own burst so it can still cast all of its rays right
             // after a normal scan spent the main budget in the same frame.
             _rescueBudget = new RayBudget(settings.RaysPerSecond, 48, 0.0);
-            _spotCompare = CompareSpot;
+            _spotOrderCompare = CompareSpotOrder;
+            _trimWordCompare = CompareWordTrim;
+            _trimSurfaceCompare = CompareSurfaceTrim;
         }
 
-        private int CompareSpot(SurfaceHitData a, SurfaceHitData b)
+        private int CompareSpotOrder(int a, int b)
         {
-            return Heuristic(_sortCam, b).CompareTo(Heuristic(_sortCam, a));
+            // 1.153.0: sort light indices by a precomputed key, not big hit structs.
+            return _spotOrderKeys[b].CompareTo(_spotOrderKeys[a]);
         }
 
         /// <summary>Why the last scan painted nothing: none, no surface, behind, hidden, edge, collides, open air.</summary>
@@ -472,12 +490,10 @@ namespace LiftoffLyrics.Core
 
             // The fan across the lower and middle view comes first: the reference look rays
             // point up to 14 degrees above the view centre and can miss buildings at the horizon.
-            double[] xs = { 0.50, 0.35, 0.65, 0.20, 0.80 };
-            double[] ys = { 0.42, 0.30, 0.18, 0.54, 0.62 };
             var stop = false;
-            for (var iy = 0; iy < ys.Length && !stop; iy++)
+            for (var iy = 0; iy < RescueYs.Length && !stop; iy++)
             {
-                for (var ix = 0; ix < xs.Length; ix++)
+                for (var ix = 0; ix < RescueXs.Length; ix++)
                 {
                     if (!_rescueBudget.TryTake(now))
                     {
@@ -485,7 +501,7 @@ namespace LiftoffLyrics.Core
                         break;
                     }
 
-                    VectorHit(cam, world, cam.Ray(xs[ix], ys[iy]), xs[ix], ys[iy], false, taken,
+                    VectorHit(cam, world, cam.Ray(RescueXs[ix], RescueYs[iy]), RescueXs[ix], RescueYs[iy], false, taken,
                         minDistance, rescueMax, margin, minWidth, baseWidth, maxRows, wordHeight,
                         lineSpacing, ref counts);
                 }
@@ -979,6 +995,9 @@ namespace LiftoffLyrics.Core
 
                 hit.FreeWidth = space.Width;
                 hit.FreeHeight = space.Height;
+                hit.FreeMeasured = true;
+                hit.FreeOffsetX = 0.0;
+                hit.FreeOffsetY = 0.0;
                 hit.Width = usableWidth;
                 hit.Rows = rows;
                 hit.Height = blockHeight;
@@ -1023,6 +1042,7 @@ namespace LiftoffLyrics.Core
 
             var workMeasure = word.WorkMeasure;
             var spacing = 0.50;
+            var spacingSq = spacing * spacing;
 
             // 1.84.0: a phrase that follows a previous phrase in view gets its lyric-page
             // row below and nearby close spots first.
@@ -1065,6 +1085,15 @@ namespace LiftoffLyrics.Core
                 }
             }
 
+            // 1.153.0: a light parallel list of spot points and collider ids keeps the
+            // duplicate check from copying the whole large hit struct per comparison.
+            _spotPoints.Clear();
+            _spotColliders.Clear();
+            for (var k = 0; k < spots.Count; k++)
+            {
+                _spotPoints.Add(spots[k].SurfacePoint);
+                _spotColliders.Add(spots[k].ColliderId);
+            }
             for (var b = 0; b < _pending.Count; b++)
             {
                 var baseHit = _pending[b];
@@ -1104,16 +1133,11 @@ namespace LiftoffLyrics.Core
                             spot.SurfacePoint = baseHit.SurfacePoint + baseHit.Right * shiftX +
                                                 baseHit.Up * shiftY;
                             spot.Point = baseHit.Point + baseHit.Right * shiftX + baseHit.Up * shiftY;
+                            spot.FreeOffsetX = baseHit.FreeOffsetX + shiftX;
+                            spot.FreeOffsetY = baseHit.FreeOffsetY + shiftY;
                             var rel = spot.SurfacePoint - cam.Position;
                             spot.Distance = rel.Length;
                             spot.Along = Vec3.Dot(rel, cam.Forward);
-                            if (spot.Distance > 0.001)
-                            {
-                                spot.CapHeight = LetterHeight.At(spot.Distance, baseHeight);
-                                var factor = spot.CapHeight / baseHeight;
-                                spot.RowHeight = baseHit.RowHeight * factor /
-                                                  Math.Max(0.001, baseHit.CapHeight / baseHeight);
-                            }
                         }
 
                         if (spot.Distance < rules.MinDistance || spot.Distance > rules.MaxDistance ||
@@ -1123,10 +1147,11 @@ namespace LiftoffLyrics.Core
                         }
 
                         var duplicate = false;
-                        for (var k = 0; k < spots.Count; k++)
+                        var pointCount = _spotPoints.Count;
+                        for (var k = 0; k < pointCount; k++)
                         {
-                            if (spots[k].ColliderId == spot.ColliderId &&
-                                (spots[k].SurfacePoint - spot.SurfacePoint).Length < spacing)
+                            if (_spotColliders[k] == spot.ColliderId &&
+                                (_spotPoints[k] - spot.SurfacePoint).SqrLength < spacingSq)
                             {
                                 duplicate = true;
                                 break;
@@ -1135,7 +1160,20 @@ namespace LiftoffLyrics.Core
 
                         if (!duplicate)
                         {
+                            if (Math.Abs(shiftX) > 1e-12 || oy != 0)
+                            {
+                                if (spot.Distance > 0.001)
+                                {
+                                    spot.CapHeight = LetterHeight.At(spot.Distance, baseHeight);
+                                    var factor = spot.CapHeight / baseHeight;
+                                    spot.RowHeight = baseHit.RowHeight * factor /
+                                                      Math.Max(0.001, baseHit.CapHeight / baseHeight);
+                                }
+                            }
+
                             spots.Add(spot);
+                            _spotPoints.Add(spot.SurfacePoint);
+                            _spotColliders.Add(spot.ColliderId);
                         }
                     }
                 }
@@ -1149,13 +1187,20 @@ namespace LiftoffLyrics.Core
 
             // Test the spots nearest to eye level and squarest first. All fit spots are
             // scored for this word so the chosen spot is the best of them.
-            _sortCam = cam;
-            spots.Sort(_spotCompare);
+            _spotOrder.Clear();
+            _spotOrderKeys.Clear();
+            for (var si = 0; si < spots.Count; si++)
+            {
+                _spotOrder.Add(si);
+                _spotOrderKeys.Add(Heuristic(cam, spots[si]));
+            }
+            _spotOrder.Sort(_spotOrderCompare);
 
             LastClearanceCandidates = spots.Count;
-            for (var i = 0; i < spots.Count; i++)
+            for (var oi = 0; oi < _spotOrder.Count; oi++)
             {
-                var candidate = WordPlacement.Evaluate(world, cam, spots[i], rules, word, _wordScratch);
+                var spot = spots[_spotOrder[oi]];
+                var candidate = WordPlacement.Evaluate(world, cam, spot, rules, word, _wordScratch);
                 if (!candidate.Valid)
                 {
                     if (reject == "no good spot")
@@ -1163,11 +1208,11 @@ namespace LiftoffLyrics.Core
                         reject = candidate.Reason;
                     }
 
-                    var lostAt = Heuristic(cam, spots[i]);
+                    var lostAt = Heuristic(cam, spot);
                     if (!haveLosing || lostAt > losingHeuristic)
                     {
                         haveLosing = true;
-                        losingSpot = spots[i].SurfacePoint;
+                        losingSpot = spot.SurfacePoint;
                         losingHeuristic = lostAt;
                         losingReason = candidate.Reason;
                     }
@@ -1331,7 +1376,7 @@ namespace LiftoffLyrics.Core
             for (var k = 0; k < spots.Count; k++)
             {
                 if (spots[k].ColliderId == template.ColliderId &&
-                    (spots[k].SurfacePoint - desired).Length < 0.05 && spots[k].AnchorPriority > 0)
+                    (spots[k].SurfacePoint - desired).SqrLength < 0.0025 && spots[k].AnchorPriority > 0)
                 {
                     return;
                 }
@@ -1344,6 +1389,7 @@ namespace LiftoffLyrics.Core
             spot.Along = along;
             spot.AnchorPreferred = true;
             spot.AnchorPriority = priority;
+            spot.FreeMeasured = false;
             spots.Add(spot);
         }
 
@@ -1473,8 +1519,10 @@ namespace LiftoffLyrics.Core
                 return 0.0;
             }
 
-            var fractions = new List<double>(CurveFractions.Length);
-            var gaps = new List<double>(CurveFractions.Length);
+            var fractions = _curveFractions;
+            var gaps = _curveGaps;
+            fractions.Clear();
+            gaps.Clear();
             var tolerance = _settings.CurveFlatness;
 
             for (var i = 0; i < CurveFractions.Length; i++)
@@ -1529,60 +1577,29 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
-            var order = new List<int>(_pending.Count);
+            var order = _trimOrder;
+            order.Clear();
             for (var i = 0; i < _pending.Count; i++)
             {
                 order.Add(i);
             }
 
+            _trimCam = cam;
             if (_wordMode)
             {
                 // 1.81.0: keep a small set of nearby surfaces nearest the view centre.
-                order.Sort(delegate(int a, int b)
-                {
-                    var pa = _pending[a];
-                    var pb = _pending[b];
-                    var angleA = LocalPlacement.ViewAngle(cam, pa.Point);
-                    var angleB = LocalPlacement.ViewAngle(cam, pb.Point);
-                    if (Math.Abs(angleA - angleB) > 1e-6)
-                    {
-                        return angleA.CompareTo(angleB);
-                    }
-
-                    var byDistance = pa.Distance.CompareTo(pb.Distance);
-                    if (byDistance != 0)
-                    {
-                        return byDistance;
-                    }
-
-                    return pb.Score.CompareTo(pa.Score);
-                });
+                order.Sort(_trimWordCompare);
             }
             else
             {
                 // Walls before floors, reference rays before grid rays, then the score.
-                order.Sort(delegate(int a, int b)
-                {
-                    var pa = _pending[a];
-                    var pb = _pending[b];
-                    if (pa.Floor != pb.Floor)
-                    {
-                        return pa.Floor ? 1 : -1;
-                    }
-
-                    var ra = _candidates[a].Reference;
-                    var rb = _candidates[b].Reference;
-                    if (ra != rb)
-                    {
-                        return ra ? -1 : 1;
-                    }
-
-                    return pb.Score.CompareTo(pa.Score);
-                });
+                order.Sort(_trimSurfaceCompare);
             }
 
-            var keptHits = new List<SurfaceHitData>(keep);
-            var keptCandidates = new List<PlacementCandidate>(keep);
+            var keptHits = _trimHits;
+            var keptCandidates = _trimCandidates;
+            keptHits.Clear();
+            keptCandidates.Clear();
             for (var i = 0; i < order.Count && keptHits.Count < keep; i++)
             {
                 var candidate = _pending[order[i]];
@@ -1633,6 +1650,45 @@ namespace LiftoffLyrics.Core
             _pending.AddRange(keptHits);
             _candidates.Clear();
             _candidates.AddRange(keptCandidates);
+        }
+
+        private int CompareWordTrim(int a, int b)
+        {
+            var pa = _pending[a];
+            var pb = _pending[b];
+            var angleA = LocalPlacement.ViewAngle(_trimCam, pa.Point);
+            var angleB = LocalPlacement.ViewAngle(_trimCam, pb.Point);
+            if (Math.Abs(angleA - angleB) > 1e-6)
+            {
+                return angleA.CompareTo(angleB);
+            }
+
+            var byDistance = pa.Distance.CompareTo(pb.Distance);
+            if (byDistance != 0)
+            {
+                return byDistance;
+            }
+
+            return pb.Score.CompareTo(pa.Score);
+        }
+
+        private int CompareSurfaceTrim(int a, int b)
+        {
+            var pa = _pending[a];
+            var pb = _pending[b];
+            if (pa.Floor != pb.Floor)
+            {
+                return pa.Floor ? 1 : -1;
+            }
+
+            var ra = _candidates[a].Reference;
+            var rb = _candidates[b].Reference;
+            if (ra != rb)
+            {
+                return ra ? -1 : 1;
+            }
+
+            return pb.Score.CompareTo(pa.Score);
         }
 
         /// <summary>

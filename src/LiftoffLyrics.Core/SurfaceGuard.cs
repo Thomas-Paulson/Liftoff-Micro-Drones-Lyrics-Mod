@@ -153,26 +153,27 @@ namespace LiftoffLyrics.Core
             var au = Vec3.Normalize(a.Up);
             var br = Vec3.Normalize(b.Right);
             var bu = Vec3.Normalize(b.Up);
-            var ac = Corners(a.Centre, ar, au, a.Width, a.Height);
-            var bc = Corners(b.Centre, br, bu, b.Width, b.Height);
+            // 1.153.0: keep the four corners on the stack, not in a new array per word pair.
+            var ac = new FourCorners(a.Centre, ar, au, a.Width, a.Height);
+            var bc = new FourCorners(b.Centre, br, bu, b.Width, b.Height);
 
             var best = double.MaxValue;
             for (var i = 0; i < 4; i++)
             {
-                var d = PointToRectangle(bc[i], a.Centre, ar, au, a.Width, a.Height);
+                var d = PointToRectangle(bc.At(i), a.Centre, ar, au, a.Width, a.Height);
                 if (d < best) best = d;
-                d = PointToRectangle(ac[i], b.Centre, br, bu, b.Width, b.Height);
+                d = PointToRectangle(ac.At(i), b.Centre, br, bu, b.Width, b.Height);
                 if (d < best) best = d;
             }
 
             for (var i = 0; i < 4; i++)
             {
-                var a0 = ac[i];
-                var a1 = ac[(i + 1) % 4];
+                var a0 = ac.At(i);
+                var a1 = ac.At((i + 1) % 4);
                 for (var j = 0; j < 4; j++)
                 {
-                    var b0 = bc[j];
-                    var b1 = bc[(j + 1) % 4];
+                    var b0 = bc.At(j);
+                    var b1 = bc.At((j + 1) % 4);
                     var d = SegmentGap(a0, a1, b0, b1);
                     if (d < best) best = d;
                 }
@@ -184,7 +185,23 @@ namespace LiftoffLyrics.Core
         /// <summary>True when the two words are separate and keep the required gap (default 0.5 m).</summary>
         public static bool WordsClear(PlacedWordShape a, PlacedWordShape b, double gap = BetweenWordsGapMetres)
         {
-            return WordGap(a, b) >= Math.Max(0.0, gap) - 1e-6;
+            var need = Math.Max(0.0, gap) - 1e-6;
+            // 1.153.0: cheap bound-sphere rejection. Every corner of a rectangle is within
+            // half its width plus height from its centre, so a centre distance larger than
+            // both radii plus the gap proves the pair is clear without the exact 16 edge
+            // gap tests. Nearby pairs still use the exact WordGap.
+            if (a != null && b != null && need > 0.0)
+            {
+                var ra = 0.5 * (Math.Abs(a.Width) + Math.Abs(a.Height));
+                var rb = 0.5 * (Math.Abs(b.Width) + Math.Abs(b.Height));
+                var lower = (a.Centre - b.Centre).Length - ra - rb;
+                if (lower >= need)
+                {
+                    return true;
+                }
+            }
+
+            return WordGap(a, b) >= need;
         }
 
         /// <summary>True when the word is at least <paramref name="gap"/> from every earlier word.</summary>
@@ -227,17 +244,27 @@ namespace LiftoffLyrics.Core
             return Math.Sqrt(dx * dx + dy * dy + z * z);
         }
 
-        private static Vec3[] Corners(Vec3 centre, Vec3 right, Vec3 up, double width, double height)
+        private struct FourCorners
         {
-            var hx = Math.Max(0.0, width * 0.5);
-            var hy = Math.Max(0.0, height * 0.5);
-            return new[]
+            private readonly Vec3 _c0;
+            private readonly Vec3 _c1;
+            private readonly Vec3 _c2;
+            private readonly Vec3 _c3;
+
+            public FourCorners(Vec3 centre, Vec3 right, Vec3 up, double width, double height)
             {
-                centre - right * hx - up * hy,
-                centre + right * hx - up * hy,
-                centre + right * hx + up * hy,
-                centre - right * hx + up * hy
-            };
+                var hx = Math.Max(0.0, width * 0.5);
+                var hy = Math.Max(0.0, height * 0.5);
+                _c0 = centre - right * hx - up * hy;
+                _c1 = centre + right * hx - up * hy;
+                _c2 = centre + right * hx + up * hy;
+                _c3 = centre - right * hx + up * hy;
+            }
+
+            public Vec3 At(int index)
+            {
+                return index == 0 ? _c0 : (index == 1 ? _c1 : (index == 2 ? _c2 : _c3));
+            }
         }
 
         private static double SegmentGap(Vec3 a0, Vec3 a1, Vec3 b0, Vec3 b1)

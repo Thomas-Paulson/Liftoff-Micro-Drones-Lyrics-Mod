@@ -33,6 +33,18 @@ namespace LiftoffLyrics.Core
         private const int SlotColumns = 12;
         private const int SlotRows = 8;
 
+        // 1.153.0: fixed search tables and reusable scratch; a fallback search no longer
+        // allocates arrays, measures, slot lists or a reason string for every tried cell.
+        private static readonly double[] WidthShares = { MaxViewWidthShare, 0.42, 0.26, 0.18 };
+        private static readonly double[] WorldDistances = { NearDistance, 5.0, 3.0, 2.2, 1.2, 0.8 };
+        private static readonly double[] SingleDistance = { NearDistance };
+        private static readonly int[] CentreOrder = BuildCentreOrder();
+
+        [ThreadStatic] private static ScaledWordMeasure _scaledScratch;
+        [ThreadStatic] private static List<LetterSlot> _slotScratch;
+        [ThreadStatic] private static int[] _rightOrderScratch;
+        [ThreadStatic] private static PlacedWordShape _shapeScratch;
+
         /// <summary>1.152.0: Tricks close backup panels in open air, so their rays reach
         /// almost to the panel itself. A wall just in front of a close backup panel must
         /// still block it. Normal keeps the old 0.15 m pullback.</summary>
@@ -46,24 +58,83 @@ namespace LiftoffLyrics.Core
         public static SurfaceHitData NearPlayer(ScanView cam, string word, IWordMeasure measure,
             double baseWordHeight, double lineSpacing, int slot, string reason)
         {
-            return NearPlayerAt(cam, word, measure, baseWordHeight, lineSpacing, slot, reason,
+            var hit = NearPlayerAt(cam, word, measure, baseWordHeight, lineSpacing, slot, reason,
                 MaxViewWidthShare, NearDistance);
+            hit.PickReason = PickReason(hit, measure);
+            return hit;
         }
 
-        private static SurfaceHitData NearPlayerAt(ScanView cam, string word, IWordMeasure measure,
-            double baseWordHeight, double lineSpacing, int slot, string reason, double widthShare,
-            double distanceMetres)
+        private static ScaledWordMeasure ScaledScratch(IWordMeasure measure)
         {
-            var text = string.IsNullOrEmpty(word) ? "?" : word;
+            var scaled = _scaledScratch ?? (_scaledScratch = new ScaledWordMeasure(measure, 1.0));
+            scaled.Set(measure, 1.0);
+            return scaled;
+        }
+
+        private static List<LetterSlot> SlotScratch
+        {
+            get { return _slotScratch ?? (_slotScratch = new List<LetterSlot>(32)); }
+        }
+
+        [ThreadStatic] private static bool _airPanelSlotsPrepared;
+        [ThreadStatic] private static bool _airPanelSlotsReady;
+        [ThreadStatic] private static Vec3[] _panelPoints;
+        [ThreadStatic] private static Vec3[] _panelSurfaces;
+        [ThreadStatic] private static double[] _panelScreenX;
+        [ThreadStatic] private static double[] _panelScreenY;
+        [ThreadStatic] private static double[] _panelScreenZ;
+        [ThreadStatic] private static bool[] _panelProjected;
+
+        private static string PickReason(SurfaceHitData hit, IWordMeasure measure)
+        {
+            return "fallback near player: " + hit.FallbackReason + " at (" +
+                   hit.SurfacePoint.X.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
+                   ", " + hit.SurfacePoint.Y.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
+                   ", " + hit.SurfacePoint.Z.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
+                   "); " + (measure == null ? "no measure" : "cap " +
+                   hit.CapHeight.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        // 1.153.0: panel geometry depends on the word, distance and width share, not on
+        // the cell. Build it once per (distance, share) and reuse it for all 96 cells.
+        private struct AirPanel
+        {
+            public double Distance;
+            public Vec3 Origin;
+            public Vec3 Normal;
+            public Vec3 LiftOffset;
+            public double ViewWidth;
+            public double ViewHeight;
+            public double Width;
+            public double Height;
+            public double CapHeight;
+            public double RowHeight;
+        }
+
+        private struct AirBase
+        {
+            public double Distance;
+            public double Spacing;
+            public double BaseHeight;
+            public double ViewWidth;
+            public double ViewHeight;
+            public double CapNatural;
+            public double WidthNatural;
+            public Vec3 Origin;
+            public Vec3 Normal;
+            public Vec3 LiftOffset;
+        }
+
+        private static AirBase BuildBase(ScanView cam, string text, IWordMeasure measure,
+            double baseWordHeight, double lineSpacing, double distanceMetres)
+        {
             var spacing = lineSpacing > 0.0 ? lineSpacing : 1.15;
             var baseHeight = baseWordHeight > 0.001 ? baseWordHeight : LetterHeight.Reference;
             var distance = distanceMetres > 0.1 ? distanceMetres : NearDistance;
             var viewWidth = 2.0 * distance * Math.Max(0.1, cam.TanHalfHorizontal);
             var viewHeight = 2.0 * distance * Math.Max(0.1, cam.TanHalfVertical);
-            var maxWidth = Math.Max(0.15, viewWidth * widthShare);
-
             var cap = LetterHeight.At(distance, baseHeight);
-            var scaled = measure != null ? new ScaledWordMeasure(measure, 1.0) : null;
+            var scaled = measure != null ? ScaledScratch(measure) : null;
             if (measure != null)
             {
                 var scale = cap / baseHeight;
@@ -79,11 +150,44 @@ namespace LiftoffLyrics.Core
                         cap *= allowedGap / gap;
                     }
                 }
+            }
 
-                var width = RowWidth(text, measure, baseHeight, cap, scaled);
-                if (width > maxWidth && width > 0.001)
+            var normal = cam.Forward * -1.0;
+            var b = new AirBase();
+            b.Distance = distance;
+            b.Spacing = spacing;
+            b.BaseHeight = baseHeight;
+            b.ViewWidth = viewWidth;
+            b.ViewHeight = viewHeight;
+            b.CapNatural = cap;
+            b.WidthNatural = RowWidth(text, measure, baseHeight, cap, scaled);
+            b.Origin = cam.Position + cam.Forward * distance;
+            b.Normal = normal;
+            b.LiftOffset = normal * PiecePlacement.LiftMetres;
+            return b;
+        }
+
+        private static AirPanel BuildPanel(ScanView cam, string text, IWordMeasure measure,
+            double baseWordHeight, double lineSpacing, double widthShare, double distanceMetres)
+        {
+            var b = BuildBase(cam, text, measure, baseWordHeight, lineSpacing, distanceMetres);
+            return BuildPanelFromBase(text, measure, ref b, widthShare);
+        }
+
+        private static AirPanel BuildPanelFromBase(string text, IWordMeasure measure, ref AirBase b,
+            double widthShare)
+        {
+            var maxWidth = Math.Max(0.15, b.ViewWidth * widthShare);
+            var baseHeight = b.BaseHeight;
+            var cap = b.CapNatural;
+            var widthFit = b.WidthNatural;
+            var scaled = measure != null ? ScaledScratch(measure) : null;
+            if (measure != null)
+            {
+                if (widthFit > maxWidth && widthFit > 0.001)
                 {
-                    cap *= maxWidth / width;
+                    cap *= maxWidth / widthFit;
+                    widthFit = RowWidth(text, measure, baseHeight, cap, scaled);
                 }
 
                 // Keep the old 0.03 m minimum only when the panel can still hold the row.
@@ -91,14 +195,28 @@ namespace LiftoffLyrics.Core
                 if (cap < 0.03 && RowWidth(text, measure, baseHeight, 0.03, scaled) <= maxWidth + 1e-9)
                 {
                     cap = 0.03;
+                    widthFit = RowWidth(text, measure, baseHeight, cap, scaled);
                 }
             }
 
-            var wordWidth = RowWidth(text, measure, baseHeight, cap, scaled);
-            wordWidth = Math.Max(0.02, Math.Min(wordWidth, maxWidth));
-            var rowHeight = Math.Max(0.02, cap * spacing);
-            var height = Math.Max(rowHeight, cap * 1.25);
+            var wordWidth = Math.Max(0.02, Math.Min(widthFit, maxWidth));
+            var rowHeight = Math.Max(0.02, cap * b.Spacing);
+            var panel = new AirPanel();
+            panel.Distance = b.Distance;
+            panel.Origin = b.Origin;
+            panel.Normal = b.Normal;
+            panel.LiftOffset = b.LiftOffset;
+            panel.ViewWidth = b.ViewWidth;
+            panel.ViewHeight = b.ViewHeight;
+            panel.Width = wordWidth;
+            panel.Height = Math.Max(rowHeight, cap * 1.25);
+            panel.CapHeight = cap;
+            panel.RowHeight = rowHeight;
+            return panel;
+        }
 
+        private static Vec3 PanelPoint(ScanView cam, ref AirPanel panel, int slot, out Vec3 surfacePoint)
+        {
             // A dense grid over the whole view keeps successive air words apart. Cells are
             // spread across x and y, not crowded in one small patch at the bottom centre.
             var cell = ((slot % SlotCount) + SlotCount) % SlotCount;
@@ -107,35 +225,55 @@ namespace LiftoffLyrics.Core
             var screenX = 0.5 + (column - (SlotColumns - 1) * 0.5) * 0.07;
             // Keep the air slots above the floor line: the lowest row is below eye level only.
             var screenY = 0.36 + row * 0.05;
-            var dx = (screenX - 0.5) * viewWidth;
-            var dy = (screenY - 0.5) * viewHeight;
-            var surfacePoint = cam.Position + cam.Forward * distance + cam.Right * dx + cam.Up * dy;
+            var dx = (screenX - 0.5) * panel.ViewWidth;
+            var dy = (screenY - 0.5) * panel.ViewHeight;
+            surfacePoint = panel.Origin + cam.Right * dx + cam.Up * dy;
+            return surfacePoint + panel.LiftOffset;
+        }
+
+        private static ScreenBox PanelBox(ScanView cam, ref AirPanel panel, double x, double y,
+            double z, bool projected)
+        {
+            // 1.153.0: the air panel is perpendicular to the view and its corners sit at
+            // one depth, so one centre projection gives the same screen box as four.
+            if (!projected || z <= 0.01)
+            {
+                return new ScreenBox();
+            }
+
+            var halfX = panel.Width / (4.0 * z * cam.TanHalfHorizontal);
+            var halfY = panel.Height / (4.0 * z * cam.TanHalfVertical);
+            return ScreenBox.FromCorners(x - halfX, y - halfY, x + halfX, y + halfY);
+        }
+
+        private static SurfaceHitData PanelHit(ScanView cam, ref AirPanel panel, int slot,
+            Vec3 point, Vec3 surfacePoint, string reason)
+        {
+            var cell = ((slot % SlotCount) + SlotCount) % SlotCount;
 
             // The panel faces the camera. Right and Up are the camera's own axes, so the
             // letters are always upright to the player and never sideways or upside down.
-            var normal = cam.Forward * -1.0;
-            var point = surfacePoint + normal * PiecePlacement.LiftMetres;
-            var hit = new SurfaceHitData
+            return new SurfaceHitData
             {
                 Name = "fallback near player",
                 Kind = "fallback",
                 SurfaceType = SurfaceType.Wall,
                 Point = point,
                 SurfacePoint = surfacePoint,
-                Normal = normal,
+                Normal = panel.Normal,
                 Right = cam.Right,
                 Up = cam.Up,
                 Away = cam.Forward,
-                ColliderId = -900 - ((slot % SlotCount) + SlotCount) % SlotCount,
-                Distance = distance,
-                Along = distance,
+                ColliderId = -900 - cell,
+                Distance = panel.Distance,
+                Along = panel.Distance,
                 Facing = 1.0,
-                Width = wordWidth,
-                Height = height,
-                FreeWidth = wordWidth,
-                FreeHeight = height,
-                CapHeight = cap,
-                RowHeight = rowHeight,
+                Width = panel.Width,
+                Height = panel.Height,
+                FreeWidth = panel.Width,
+                FreeHeight = panel.Height,
+                CapHeight = panel.CapHeight,
+                RowHeight = panel.RowHeight,
                 Rows = 1,
                 Score = 0.0,
                 Clear = 1.0,
@@ -150,13 +288,18 @@ namespace LiftoffLyrics.Core
                 Fallback = true,
                 FallbackReason = string.IsNullOrEmpty(reason) ? "no good spot" : reason
             };
-            hit.PickReason = "fallback near player: " + hit.FallbackReason + " at (" +
-                             surfacePoint.X.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
-                             ", " + surfacePoint.Y.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
-                             ", " + surfacePoint.Z.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
-                             "); " + (measure == null ? "no measure" : "cap " +
-                             cap.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture));
-            return hit;
+        }
+
+        private static SurfaceHitData NearPlayerAt(ScanView cam, string word, IWordMeasure measure,
+            double baseWordHeight, double lineSpacing, int slot, string reason, double widthShare,
+            double distanceMetres)
+        {
+            var text = string.IsNullOrEmpty(word) ? "?" : word;
+            var panel = BuildPanel(cam, text, measure, baseWordHeight, lineSpacing, widthShare,
+                distanceMetres);
+            Vec3 surfacePoint;
+            var point = PanelPoint(cam, ref panel, slot, out surfacePoint);
+            return PanelHit(cam, ref panel, slot, point, surfacePoint, reason);
         }
 
         public static SurfaceHitData NearPlayer(ScanView cam, string word, IWordMeasure measure,
@@ -187,28 +330,83 @@ namespace LiftoffLyrics.Core
             // a nearer air distance is tried too so a wall close ahead cannot hide the word.
             // When a previous piece is given, slots to its right are tried first, but any
             // clear slot still works when the right side is full.
-            var shares = new[] { MaxViewWidthShare, 0.42, 0.26, 0.18 };
+            var shares = WidthShares;
             var distances = distancesOverride != null && distancesOverride.Length > 0
                 ? distancesOverride
-                : (world != null
-                    ? new[] { NearDistance, 5.0, 3.0, 2.2, 1.2, 0.8 }
-                    : new[] { NearDistance });
+                : (world != null ? WorldDistances : SingleDistance);
             var hasPrevious = !previous.IsEmpty;
             // 1.81.0: with no previous word, the free air slot nearest the centre of the
             // view is tried first, then outward. With a previous word, right-of-previous
             // stays the first preference.
-            int[] order = hasPrevious ? BuildRightOrder(previous) : BuildCentreOrder();
+            var order = hasPrevious ? BuildRightOrder(previous) : CentreOrder;
             var start = ((slot % SlotCount) + SlotCount) % SlotCount;
             var prevX = hasPrevious ? (previous.X0 + previous.X1) * 0.5 : 0.0;
             var phases = hasPrevious ? 2 : 1;
+            var text = string.IsNullOrEmpty(word) ? "?" : word;
             for (var phase = 0; phase < phases; phase++)
             {
                 var rightOnly = hasPrevious && phase == 0;
                 for (var d = 0; d < distances.Length; d++)
                 {
+                    var basePanel = BuildBase(cam, text, measure, baseWordHeight, lineSpacing,
+                        distances[d]);
+                    // 1.153.0: the 24 cell points and their screen centres depend on the
+                    // distance only, so prepare them once per distance for every width share.
+                    var geom = new AirPanel
+                    {
+                        Distance = basePanel.Distance,
+                        Origin = basePanel.Origin,
+                        Normal = basePanel.Normal,
+                        LiftOffset = basePanel.LiftOffset,
+                        ViewWidth = basePanel.ViewWidth,
+                        ViewHeight = basePanel.ViewHeight
+                    };
+                    if (_panelPoints == null)
+                    {
+                        _panelPoints = new Vec3[SlotCount];
+                        _panelSurfaces = new Vec3[SlotCount];
+                        _panelScreenX = new double[SlotCount];
+                        _panelScreenY = new double[SlotCount];
+                        _panelScreenZ = new double[SlotCount];
+                        _panelProjected = new bool[SlotCount];
+                    }
+                    for (var c = 0; c < SlotCount; c++)
+                    {
+                        Vec3 sp;
+                        var pt = PanelPoint(cam, ref geom, c, out sp);
+                        _panelPoints[c] = pt;
+                        _panelSurfaces[c] = sp;
+                        double sx, sy, sz;
+                        _panelProjected[c] = cam.Project(pt, out sx, out sy, out sz) && sz > 0.01;
+                        _panelScreenX[c] = sx;
+                        _panelScreenY[c] = sy;
+                        _panelScreenZ[c] = sz;
+                    }
+                    var panelPreviousWidth = -1.0;
                     for (var pass = 0; pass < shares.Length; pass++)
                     {
-                        var lastWidth = -1.0;
+                        var panel = BuildPanelFromBase(text, measure, ref basePanel, shares[pass]);
+                        var lastWidth = pass > 0 ? panelPreviousWidth : -1.0;
+                        panelPreviousWidth = panel.Width;
+                        if (pass > 0 && lastWidth >= 0.0 &&
+                            Math.Abs(panel.Width - lastWidth) < 0.001)
+                        {
+                            continue;
+                        }
+
+                        // 1.153.0: the row layout depends only on this panel, so lay the
+                        // letters out once per distance and width share, not once per cell.
+                        _airPanelSlotsPrepared = measure != null && !string.IsNullOrEmpty(word);
+                        _airPanelSlotsReady = true;
+                        if (_airPanelSlotsPrepared)
+                        {
+                            var panelScaled = ScaledScratch(measure);
+                            panelScaled.Set(measure, panel.CapHeight / Math.Max(0.001, baseWordHeight));
+                            double panelEndX;
+                            _airPanelSlotsReady = LetterRow.Place(word, 0.0, panel.Width, panelScaled,
+                                panel.CapHeight, SlotScratch, out panelEndX) && SlotScratch.Count > 0;
+                        }
+
                         for (var i = 0; i < SlotCount; i++)
                         {
                             var cellIndex = order[(start + i) % SlotCount];
@@ -226,13 +424,22 @@ namespace LiftoffLyrics.Core
                                 }
                             }
 
-                            var candidate = NearPlayerAt(cam, word, measure, baseWordHeight,
-                                lineSpacing, cellIndex, reason, shares[pass], distances[d]);
-                            if (pass > 0 && lastWidth >= 0.0 &&
-                                Math.Abs(candidate.Width - lastWidth) < 0.001)
+                            var point = _panelPoints[cellIndex];
+                            var surfacePoint = _panelSurfaces[cellIndex];
+                            var box = PanelBox(cam, ref panel, _panelScreenX[cellIndex],
+                                _panelScreenY[cellIndex], _panelScreenZ[cellIndex],
+                                _panelProjected[cellIndex]);
+                            if (box.IsEmpty || !ScreenBox.Fits(box, 0.02))
                             {
                                 continue;
                             }
+
+                            if (avoid != null && BoxOverlaps(box, avoid))
+                            {
+                                continue;
+                            }
+
+                            var candidate = PanelHit(cam, ref panel, cellIndex, point, surfacePoint, reason);
 
                             // 1.98.0: an air panel also keeps the phrase centre inside the
                             // 1.5 m band around eye level. Tricks mode passes a wider band so
@@ -249,17 +456,6 @@ namespace LiftoffLyrics.Core
                                 continue;
                             }
 
-                            var box = HitBox(cam, candidate);
-                            if (box.IsEmpty || !ScreenBox.Fits(box, 0.02))
-                            {
-                                continue;
-                            }
-
-                            if (avoid != null && BoxOverlaps(box, avoid))
-                            {
-                                continue;
-                            }
-
                             if (avoidWords != null && avoidWords.Count > 0 &&
                                 !SurfaceGuard.ClearOfWords(ShapeOf(candidate), avoidWords))
                             {
@@ -271,12 +467,9 @@ namespace LiftoffLyrics.Core
                                 continue;
                             }
 
+                            candidate.PickReason = PickReason(candidate, measure);
                             return candidate;
                         }
-
-                        var probeCell = order[start];
-                        lastWidth = NearPlayerAt(cam, word, measure, baseWordHeight, lineSpacing,
-                            probeCell, reason, shares[pass], distances[d]).Width;
                     }
                 }
             }
@@ -341,7 +534,7 @@ namespace LiftoffLyrics.Core
         /// <summary>Slots ordered right of the previous piece first, then the rest.</summary>
         private static int[] BuildRightOrder(ScreenBox previous)
         {
-            var order = new int[SlotCount];
+            var order = _rightOrderScratch ?? (_rightOrderScratch = new int[SlotCount]);
             for (var i = 0; i < SlotCount; i++)
             {
                 order[i] = i;
@@ -440,13 +633,24 @@ namespace LiftoffLyrics.Core
                 return true;
             }
 
-            var scaled = new ScaledWordMeasure(measure, hit.CapHeight / Math.Max(0.001, baseHeight));
-            var slots = new List<LetterSlot>(16);
-            double endX;
-            if (!LetterRow.Place(word, 0.0, hit.Width, scaled, hit.CapHeight, slots, out endX) ||
-                slots.Count == 0)
+            var slots = SlotScratch;
+            if (_airPanelSlotsPrepared)
             {
-                return false;
+                if (!_airPanelSlotsReady)
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                var scaled = ScaledScratch(measure);
+                scaled.Set(measure, hit.CapHeight / Math.Max(0.001, baseHeight));
+                double endX;
+                if (!LetterRow.Place(word, 0.0, hit.Width, scaled, hit.CapHeight, slots, out endX) ||
+                    slots.Count == 0)
+                {
+                    return false;
+                }
             }
 
             return WordPlacement.LetterClearance(world, cam.Position, hit.SurfacePoint, hit.Normal,
@@ -483,16 +687,17 @@ namespace LiftoffLyrics.Core
 
         private static PlacedWordShape ShapeOf(SurfaceHitData hit)
         {
-            return new PlacedWordShape
-            {
-                ColliderId = hit.ColliderId,
-                Centre = hit.Point,
-                Right = hit.Right,
-                Up = hit.Up,
-                Normal = hit.Normal,
-                Width = hit.Width,
-                Height = hit.Height
-            };
+            // 1.153.0: one reusable shape for the clearance test; this is called for
+            // many candidate cells during one fallback search and is only read.
+            var shape = _shapeScratch ?? (_shapeScratch = new PlacedWordShape());
+            shape.ColliderId = hit.ColliderId;
+            shape.Centre = hit.Point;
+            shape.Right = hit.Right;
+            shape.Up = hit.Up;
+            shape.Normal = hit.Normal;
+            shape.Width = hit.Width;
+            shape.Height = hit.Height;
+            return shape;
         }
 
         private static bool BoxOverlaps(ScreenBox box, IList<ScreenBox> avoid)

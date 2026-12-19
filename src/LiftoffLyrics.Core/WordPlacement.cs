@@ -57,9 +57,13 @@ namespace LiftoffLyrics.Core
         internal ScaledWordMeasure FitMeasure;
         internal ScaledWordMeasure WorkMeasure;
         internal List<LetterSlot> SlotScratch;
+        internal List<LetterSlot> SplitLeftScratch;
+        internal List<LetterSlot> SplitRightScratch;
         internal List<double> CurveXsScratch;
         internal List<CurveSample> CurveSamplesScratch;
         internal PlacedWordShape ShapeScratch;
+        internal PlacedWordShape SplitLeftShape;
+        internal PlacedWordShape SplitRightShape;
     }
 
     /// <summary>One letter's own placement score and check results.</summary>
@@ -139,6 +143,7 @@ namespace LiftoffLyrics.Core
         public int WorstLetterIndex = -1;
         public double WorstLetterScore;
         public string WorstLetterReason = string.Empty;
+        internal int SortRank;
 
         internal void Reset(SurfaceHitData surface)
         {
@@ -172,6 +177,7 @@ namespace LiftoffLyrics.Core
             WorstLetterIndex = -1;
             WorstLetterScore = 0.0;
             WorstLetterReason = string.Empty;
+            SortRank = 0;
         }
 
         /// <summary>1.95.0: copy one valid candidate into a pooled candidate object.</summary>
@@ -212,6 +218,7 @@ namespace LiftoffLyrics.Core
             WorstLetterIndex = source.WorstLetterIndex;
             WorstLetterScore = source.WorstLetterScore;
             WorstLetterReason = source.WorstLetterReason;
+            SortRank = source.SortRank;
         }
 
         /// <summary>1.95.0: keep a valid candidate while the scratch candidate is reused.</summary>
@@ -380,10 +387,106 @@ namespace LiftoffLyrics.Core
             var needHeight = Math.Max(surface.RowHeight, surface.CapHeight * 1.25);
             var margin = Math.Max(SurfaceGuard.AroundWordGapMetres,
                 Math.Max(query.MinMargin, surface.CapHeight * query.MarginShare));
+
+            // 1.153.0: with NoShrink the fit must be full size, so the final width, height
+            // and placement point are already known. Reject a spot that is off screen,
+            // overlaps a placed word or leaves less than the word gap before the fit and
+            // the letter rays run. Accepted spots are unchanged; only the work saved on
+            // rejected spots changes.
+            var wholeBoxClear = false;
+            if (query.NoShrink && !query.Anchor.Valid)
+            {
+                var earlyPoint = WallFit.PlacementPoint(surface.SurfacePoint, surface.Normal,
+                    query.Style, surface.CapHeight);
+                var earlyBox = BoxFor(cam, earlyPoint, surface.Right, surface.Up, needWidth,
+                    needHeight);
+                if (earlyBox.IsEmpty || !ScreenBox.Fits(earlyBox, 0.02))
+                {
+                    result.Reason = "edge";
+                    return result;
+                }
+
+                if (OverlapsPlaced(earlyBox, query.PlacedBoxes))
+                {
+                    result.Reason = "overlap";
+                    return result;
+                }
+
+                if (rules.MaxDistance <= LocalPlacement.MaxDistanceMetres + 1e-6 &&
+                    surface.SurfaceType != SurfaceType.Floor &&
+                    Math.Abs(earlyPoint.Y - cam.Position.Y) >
+                    PhrasePagePlacement.ReadableBandMetres + 1e-6)
+                {
+                    result.Reason = "outside eye band";
+                    return result;
+                }
+
+                if (!SurfaceRules.IsUprightForView(cam, earlyPoint, surface.Right, surface.Up,
+                        surface.CapHeight))
+                {
+                    result.Reason = "not upright";
+                    return result;
+                }
+
+                var earlyShape = query.ShapeScratch ?? (query.ShapeScratch = new PlacedWordShape());
+                earlyShape.ColliderId = surface.ColliderId;
+                earlyShape.Centre = earlyPoint;
+                earlyShape.Right = surface.Right;
+                earlyShape.Up = surface.Up;
+                earlyShape.Normal = surface.Normal;
+                earlyShape.Width = needWidth;
+                earlyShape.Height = needHeight;
+                if (!SurfaceGuard.ClearOfWords(earlyShape, query.PlacedWords))
+                {
+                    result.Reason = "word gap";
+                    return result;
+                }
+
+                wholeBoxClear = true;
+            }
+
+            // 1.153.0: a grid spot whose whole rectangle lies inside the wall area already
+            // measured around its base hit keeps the full-size fit without repeating the
+            // same free-space rays. All other spots still call WallFit.Fit.
+            var fitKnown = false;
+            if (query.NoShrink && surface.FreeMeasured && surface.ColliderId > 0 &&
+                !surface.AnchorPreferred && surface.AnchorPriority == 0 &&
+                surface.FreeWidth > 0.001 && surface.FreeHeight > 0.001)
+            {
+                var halfW = Math.Max(0.05, (needWidth + Math.Max(0.0, margin) * 2.0) * 0.5);
+                var halfH = Math.Max(0.05, (needHeight + Math.Max(0.0, margin) * 2.0) * 0.5);
+                if (Math.Abs(surface.FreeOffsetX) + halfW <= surface.FreeWidth * 0.5 + 1e-9 &&
+                    Math.Abs(surface.FreeOffsetY) + halfH <= surface.FreeHeight * 0.5 + 1e-9)
+                {
+                    fitKnown = true;
+                }
+            }
+
             FreeSpace space;
-            var fit = WallFit.Fit(world, surface.SurfacePoint, surface.Normal, surface.Right, surface.Up,
-                surface.ColliderId, needWidth, needHeight, surface.CapHeight, surface.RowHeight,
-                query.Style, margin, out space);
+            WallFitResult fit;
+            if (fitKnown)
+            {
+                space = new FreeSpace { Valid = true, Reason = "wall", Width = surface.FreeWidth,
+                    Height = surface.FreeHeight };
+                fit = new WallFitResult
+                {
+                    Valid = true,
+                    Scale = 1.0,
+                    CapHeight = surface.CapHeight,
+                    RowHeight = surface.RowHeight,
+                    Width = needWidth,
+                    Height = needHeight,
+                    Standoff = WallFit.Standoff(query.Style, surface.CapHeight),
+                    Reason = "fits"
+                };
+            }
+            else
+            {
+                fit = WallFit.Fit(world, surface.SurfacePoint, surface.Normal, surface.Right, surface.Up,
+                    surface.ColliderId, needWidth, needHeight, surface.CapHeight, surface.RowHeight,
+                    query.Style, margin, out space);
+            }
+
             if (!fit.Valid || fit.Scale < WallFit.MinScale - 1e-6 ||
                 (query.NoShrink && fit.Scale < 0.9999))
             {
@@ -534,8 +637,35 @@ namespace LiftoffLyrics.Core
             var eye = Clamp01(1.0 - Math.Abs(placementPoint.Y - cam.Position.Y) /
                                     Math.Max(0.25, query.EyeLevelRange));
 
-            var allClear = LetterClearance(world, cam.Position, surface.SurfacePoint, surface.Normal,
-                surface.Right, surface.Up, width, height, fit.CapHeight, slots);
+            if (result.LetterPool == null)
+            {
+                result.LetterPool = new List<LetterScore>(16);
+            }
+
+            // 1.153.0: score the whole word once. Its visible share is the same probe share
+            // LetterClearance used to measure in a separate pass, so a clear whole word no
+            // longer casts the same letter rays twice. A hidden word clears these letters
+            // before the existing split path runs, so split and rejection results are unchanged.
+            var letters = result.Letters;
+            ScoreLettersInto(world, cam, surface.Normal, surface.Right, surface.Up,
+                surface.ColliderId, surfaceType, surface.SurfacePoint, width, height,
+                fit.CapHeight, slots, query.PlacedBoxes, letters, result.LetterPool,
+                wholeBoxClear);
+            var allClear = 0.0;
+            for (var li = 0; li < letters.Count; li++)
+            {
+                allClear += letters[li].Visibility;
+            }
+
+            if (letters.Count > 0)
+            {
+                allClear /= letters.Count;
+            }
+            else
+            {
+                allClear = 1.0;
+            }
+
             result.Clear = allClear;
             double clearShare = allClear;
             ScreenBox finalBox = box;
@@ -546,6 +676,7 @@ namespace LiftoffLyrics.Core
 
             if (allClear < 0.9999)
             {
+                letters.Clear();
                 if (!query.AllowSplit)
                 {
                     result.Reason = "hidden letter";
@@ -564,8 +695,8 @@ namespace LiftoffLyrics.Core
                     return result;
                 }
 
-                leftSlots = new List<LetterSlot>(16);
-                rightSlots = new List<LetterSlot>(16);
+                leftSlots = query.SplitLeftScratch ?? (query.SplitLeftScratch = new List<LetterSlot>(16));
+                rightSlots = query.SplitRightScratch ?? (query.SplitRightScratch = new List<LetterSlot>(16));
                 double leftEnd, rightEnd;
                 if (!LetterRow.Place(plan.LeftText, 0.0, plan.LeftWidth, fitMeasure, fit.CapHeight,
                         leftSlots, out leftEnd) ||
@@ -602,18 +733,22 @@ namespace LiftoffLyrics.Core
                     return result;
                 }
 
-                var leftShape = new PlacedWordShape
-                {
-                    ColliderId = surface.ColliderId, Centre = leftPoint, Right = surface.Right,
-                    Up = surface.Up, Normal = surface.Normal, Width = plan.LeftWidth,
-                    Height = plan.WordHeight
-                };
-                var rightShape = new PlacedWordShape
-                {
-                    ColliderId = surface.ColliderId, Centre = rightPoint, Right = surface.Right,
-                    Up = surface.Up, Normal = surface.Normal, Width = plan.RightWidth,
-                    Height = plan.WordHeight
-                };
+                var leftShape = query.SplitLeftShape ?? (query.SplitLeftShape = new PlacedWordShape());
+                leftShape.ColliderId = surface.ColliderId;
+                leftShape.Centre = leftPoint;
+                leftShape.Right = surface.Right;
+                leftShape.Up = surface.Up;
+                leftShape.Normal = surface.Normal;
+                leftShape.Width = plan.LeftWidth;
+                leftShape.Height = plan.WordHeight;
+                var rightShape = query.SplitRightShape ?? (query.SplitRightShape = new PlacedWordShape());
+                rightShape.ColliderId = surface.ColliderId;
+                rightShape.Centre = rightPoint;
+                rightShape.Right = surface.Right;
+                rightShape.Up = surface.Up;
+                rightShape.Normal = surface.Normal;
+                rightShape.Width = plan.RightWidth;
+                rightShape.Height = plan.WordHeight;
                 if (!SurfaceGuard.ClearOfWords(leftShape, query.PlacedWords) ||
                     !SurfaceGuard.ClearOfWords(rightShape, query.PlacedWords) ||
                     OverlapsGhost(leftBox, leftShape, query) ||
@@ -644,15 +779,6 @@ namespace LiftoffLyrics.Core
                                      Math.Max(0.001, plan.OriginalWidth));
                 cx = (leftX + rightX) * 0.5;
                 cy = (leftY + rightY) * 0.5;
-            }
-            if (result.LetterPool == null)
-            {
-                result.LetterPool = new List<LetterScore>(16);
-            }
-
-            var letters = result.Letters;
-            if (split)
-            {
                 ScoreLettersInto(world, cam, surface.Normal, surface.Right, surface.Up,
                     surface.ColliderId, surfaceType, splitPlan.LeftCentre, splitPlan.LeftWidth,
                     splitPlan.WordHeight, fit.CapHeight, leftSlots, query.PlacedBoxes,
@@ -661,12 +787,6 @@ namespace LiftoffLyrics.Core
                     surface.ColliderId, surfaceType, splitPlan.RightCentre, splitPlan.RightWidth,
                     splitPlan.WordHeight, fit.CapHeight, rightSlots, query.PlacedBoxes,
                     letters, result.LetterPool);
-            }
-            else
-            {
-                ScoreLettersInto(world, cam, surface.Normal, surface.Right, surface.Up,
-                    surface.ColliderId, surfaceType, surface.SurfacePoint, width, height,
-                    fit.CapHeight, slots, query.PlacedBoxes, letters, result.LetterPool);
             }
 
             LetterScore worst = null;
@@ -799,7 +919,8 @@ namespace LiftoffLyrics.Core
         private static void ScoreLettersInto(IRayWorld world, ScanView cam, Vec3 normal,
             Vec3 right, Vec3 up, int colliderId, SurfaceType surfaceType, Vec3 centre,
             double width, double height, double capHeight, IList<LetterSlot> slots,
-            IList<ScreenBox> placed, List<LetterScore> into, List<LetterScore> pool)
+            IList<ScreenBox> placed, List<LetterScore> into, List<LetterScore> pool,
+            bool wordBoxClear = false)
         {
             if (slots == null)
             {
@@ -844,8 +965,10 @@ namespace LiftoffLyrics.Core
 
                 // Off screen already: no visibility, edge, flat or floor rays are cast.
                 var lBox = BoxFor(cam, lCentre, right, up, slot.Right - slot.Left, capHeight);
+                double centreX, centreY, centreZ;
+                var centreOk = cam.Project(lCentre, out centreX, out centreY, out centreZ);
                 if (lBox.IsEmpty || lBox.X1 < 0.0 || lBox.X0 > 1.0 || lBox.Y1 < 0.0 || lBox.Y0 > 1.0 ||
-                    cam.Project(lCentre, out _, out _, out _) == false)
+                    !centreOk)
                 {
                     letter.OffScreen = true;
                     letter.Visible = false;
@@ -922,10 +1045,20 @@ namespace LiftoffLyrics.Core
                     : 0.0;
                 letter.Flat = letter.OnFlat ? Clamp01(1.0 - worstGap / Math.Max(0.001, flatTol)) : 0.0;
 
-                // 4. Clear of other words, letter box by letter box.
-                var otherBox = BoxFor(cam, lCentre + normal * 0.02, right, up, slot.Right - slot.Left, capHeight);
-                letter.ClearOfOther = !otherBox.IsEmpty && !OverlapsPlaced(otherBox, placed);
-                letter.Other = letter.ClearOfOther ? 1.0 : 0.0;
+                // 4. Clear of other words, letter box by letter box. When the whole word
+                // box already passed the screen overlap check, its letters are inside it.
+                if (wordBoxClear)
+                {
+                    letter.ClearOfOther = true;
+                    letter.Other = 1.0;
+                }
+                else
+                {
+                    var otherBox = BoxFor(cam, lCentre + normal * 0.02, right, up,
+                        slot.Right - slot.Left, capHeight);
+                    letter.ClearOfOther = !otherBox.IsEmpty && !OverlapsPlaced(otherBox, placed);
+                    letter.Other = letter.ClearOfOther ? 1.0 : 0.0;
+                }
 
                 // 5. Clear of the floor line. A floor surface sits on the floor itself.
                 if (surfaceType == SurfaceType.Floor)
@@ -957,12 +1090,11 @@ namespace LiftoffLyrics.Core
                 }
 
                 // View factor keeps the first word near where the eye meets the surface.
-                double vx, vy, vz;
                 var centred = 0.0;
-                if (cam.Project(lCentre, out vx, out vy, out vz))
+                if (centreOk)
                 {
-                    var dx = (vx - 0.5) * 1.6;
-                    var dy = (vy - 0.5) * 1.0;
+                    var dx = (centreX - 0.5) * 1.6;
+                    var dy = (centreY - 0.5) * 1.0;
                     centred = Clamp01(1.0 - Math.Sqrt(dx * dx + dy * dy));
                 }
 
