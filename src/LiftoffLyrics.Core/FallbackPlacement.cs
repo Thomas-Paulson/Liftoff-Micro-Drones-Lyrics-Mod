@@ -63,32 +63,38 @@ namespace LiftoffLyrics.Core
             var maxWidth = Math.Max(0.15, viewWidth * widthShare);
 
             var cap = LetterHeight.At(distance, baseHeight);
+            var scaled = measure != null ? new ScaledWordMeasure(measure, 1.0) : null;
             if (measure != null)
             {
                 var scale = cap / baseHeight;
                 // 1.82.0: a phrase on the air panel keeps its word gap inside the line gap.
+                // Far-air panels scale every size with distance, so the line gap scales too.
                 if (PhrasePlacement.IsPhrase(text))
                 {
                     var gap = Math.Max(0.0, measure.SpaceWidth * scale) +
                               LetterRow.Tracking(cap) * 2.0;
-                    if (gap > PhrasePlacement.MaxWordGapMetres && gap > 1e-9)
+                    var allowedGap = PhrasePlacement.MaxWordGapMetres * scale;
+                    if (gap > allowedGap && gap > 1e-9)
                     {
-                        cap *= PhrasePlacement.MaxWordGapMetres / gap;
-                        scale = cap / baseHeight;
+                        cap *= allowedGap / gap;
                     }
                 }
 
-                var width = measure.Measure(text) * scale;
+                var width = RowWidth(text, measure, baseHeight, cap, scaled);
                 if (width > maxWidth && width > 0.001)
                 {
                     cap *= maxWidth / width;
                 }
+
+                // Keep the old 0.03 m minimum only when the panel can still hold the row.
+                // A very long word must shrink to fit its checked rectangle, not spill past it.
+                if (cap < 0.03 && RowWidth(text, measure, baseHeight, 0.03, scaled) <= maxWidth + 1e-9)
+                {
+                    cap = 0.03;
+                }
             }
 
-            cap = Math.Max(0.03, cap);
-            var wordWidth = measure == null
-                ? Math.Max(0.2, text.Length * cap * 0.5)
-                : measure.Measure(text) * (cap / baseHeight);
+            var wordWidth = RowWidth(text, measure, baseHeight, cap, scaled);
             wordWidth = Math.Max(0.02, Math.Min(wordWidth, maxWidth));
             var rowHeight = Math.Max(0.02, cap * spacing);
             var height = Math.Max(rowHeight, cap * 1.25);
@@ -388,6 +394,23 @@ namespace LiftoffLyrics.Core
             return 0.36 + row * 0.05;
         }
 
+        /// <summary>Width of the drawn row, taking the larger of the text measure and the
+        /// per-letter layout so the panel never clips either the letters or their spaces.</summary>
+        private static double RowWidth(string text, IWordMeasure measure, double baseHeight,
+            double cap, ScaledWordMeasure scaled)
+        {
+            if (measure == null || scaled == null)
+            {
+                return Math.Max(0.2, text.Length * cap * 0.5);
+            }
+
+            var factor = cap / baseHeight;
+            scaled.Set(measure, factor);
+            var measured = measure.Measure(text) * factor;
+            var letters = LetterRow.Measure(text, scaled, cap);
+            return Math.Max(measured, letters);
+        }
+
         private static bool AirClear(IRayWorld world, ScanView cam, SurfaceHitData hit, string word,
             IWordMeasure measure, double baseHeight, double pullback)
         {
@@ -423,7 +446,7 @@ namespace LiftoffLyrics.Core
             if (!LetterRow.Place(word, 0.0, hit.Width, scaled, hit.CapHeight, slots, out endX) ||
                 slots.Count == 0)
             {
-                return true;
+                return false;
             }
 
             return WordPlacement.LetterClearance(world, cam.Position, hit.SurfacePoint, hit.Normal,
