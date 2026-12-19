@@ -45,6 +45,17 @@ namespace LiftoffLyrics.Tests
                           Math.Abs(down - 0.45) < 1e-9,
                 "a hitch holds the fade; a normal frame moves it by at most 0.05 up or down");
 
+            // 1.154.0: the overlap guard fades on the frame clock, in steps and with a hitch hold.
+            var overlapA = SmoothFrameClock.StepFade(1.0, 0.0, false, 1.0 / 60.0, OverlapGuardRules.FadeSeconds);
+            var overlapB = SmoothFrameClock.StepFade(overlapA, 0.0, false, 1.0 / 60.0, OverlapGuardRules.FadeSeconds);
+            var overlapHeld = SmoothFrameClock.StepFade(0.5, 0.0, true, 1.0 / 60.0, OverlapGuardRules.FadeSeconds);
+            var overlapExpected = 1.0 - (1.0 / 60.0) / OverlapGuardRules.FadeSeconds;
+            Program.Check(OverlapGuardRules.FadeSeconds >= 0.10 && OverlapGuardRules.FadeSeconds <= 0.20 &&
+                          Math.Abs(overlapA - overlapExpected) < 1e-9 && overlapB < overlapA &&
+                          overlapA > 0.0 && Math.Abs(overlapHeld - 0.5) < 1e-9,
+                "the overlap guard fades over " + OverlapGuardRules.FadeSeconds.ToString("0.00", inv) +
+                " s, moves by frame time and holds on a hitch frame");
+
             var rates = new[] { 90.0, 72.0, 60.0 };
             var largestFade = 0.0;
             var largestPosition = 0.0;

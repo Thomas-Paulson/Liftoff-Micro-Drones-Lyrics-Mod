@@ -76,7 +76,7 @@ namespace LiftoffLyrics.Core
         {
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             var text = new StringBuilder();
-            text.AppendLine("Liftoff Lyrics 1.153.0 Tricks max-live-words soak");
+            text.AppendLine("Liftoff Lyrics 1.156.0 Tricks max-live-words soak");
             text.AppendLine("Frames: " + Frames + " at " + TricksSoak.FramesPerSecond + " fps, measured " +
                             MeasuredFrames);
             text.AppendLine("Max live words: " + MaxLiveWords + " (pieces " + MaxLive + ", limit " +
@@ -163,6 +163,7 @@ namespace LiftoffLyrics.Core
             public double ComfortAlpha = 1.0;
             public double DistanceAlpha = 1.0;
             public double OverlapAlpha = 1.0;
+            public double OverlapShown = 1.0;
             public bool CollisionOn;
             public string Kind = string.Empty;
             public double Distance;
@@ -190,6 +191,7 @@ namespace LiftoffLyrics.Core
                 ComfortAlpha = 1.0;
                 DistanceAlpha = 1.0;
                 OverlapAlpha = 1.0;
+                OverlapShown = 1.0;
                 CollisionOn = false;
                 Kind = string.Empty;
                 Distance = 0.0;
@@ -562,7 +564,11 @@ namespace LiftoffLyrics.Core
 
                 for (var i = 0; i < count; i++)
                 {
-                    _patches[i].OverlapAlpha = _overlapHidden[i] ? 0.0 : 1.0;
+                    // 1.155.0: fade the overlap guard on the shared frame clock, as the game does.
+                    var target = _overlapHidden[i] ? 0.0 : 1.0;
+                    _patches[i].OverlapShown = SmoothFrameClock.StepFade(_patches[i].OverlapShown, target,
+                        false, _frameSeconds, OverlapGuardRules.FadeSeconds);
+                    _patches[i].OverlapAlpha = _patches[i].OverlapShown;
                 }
             }
 

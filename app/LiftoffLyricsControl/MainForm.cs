@@ -64,6 +64,8 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkHud;
         private CheckBox _chkOcclusion;
         private CheckBox _chkFaces;
+        private CheckBox _chkEmphasis;
+        private CheckBox _chkRecent;
         private CheckBox _chkTricks;
         private CheckBox _chkDebugPanel;
         private CheckBox _chkPlacement;
@@ -314,7 +316,7 @@ namespace LiftoffLyrics.Desktop
             {
                 Text = "Word look",
                 Location = new Point(10, 10),
-                Size = new Size(728, 210)
+                Size = new Size(728, 240)
             };
             page.Controls.Add(look);
 
@@ -374,10 +376,17 @@ namespace LiftoffLyrics.Desktop
                 (decimal)ControlSettings.GlowStrengthMin, (decimal)ControlSettings.GlowStrengthMax,
                 0.05M, (decimal)ControlSettings.GlowStrengthDefault, ControlSettings.GlowStrengthKey);
 
+            _chkEmphasis = MakeCheck(look, "Emphasis colour, gold (default on)", 16, 200, 250, 24,
+                ControlSettings.EmphasisColourKey);
+            _chkEmphasis.Checked = ControlSettings.EmphasisColourDefault;
+            _chkRecent = MakeCheck(look, "Most recent word colour (default off)", 270, 200, 330, 24,
+                ControlSettings.MostRecentColourKey);
+            _chkRecent.Checked = ControlSettings.MostRecentColourDefault;
+
             var size = new GroupBox
             {
                 Text = "Word size",
-                Location = new Point(10, 232),
+                Location = new Point(10, 262),
                 Size = new Size(728, 112)
             };
             page.Controls.Add(size);
@@ -950,6 +959,8 @@ namespace LiftoffLyrics.Desktop
                 SetNumber(_numFade, status.FadeOut);
                 _chkPlate.Checked = status.Plate;
                 _chkShadow.Checked = status.Shadow;
+                _chkEmphasis.Checked = status.EmphasisColour;
+                _chkRecent.Checked = status.MostRecentColour;
                 _chkHud.Checked = status.HudDocking;
                 _chkOcclusion.Checked = status.OcclusionDocking;
                 _chkFaces.Checked = status.SurfaceFacesPlayer;

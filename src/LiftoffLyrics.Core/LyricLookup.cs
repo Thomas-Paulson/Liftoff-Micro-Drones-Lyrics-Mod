@@ -212,7 +212,8 @@ namespace LiftoffLyrics.Core
             "no lyrics were found on lrclib.net, lrcmux.dev or lyrics.ovh";
 
         public static LyricLookupResult Fetch(string folder, string artist, string title,
-            double trackDuration, string baseUrl, int timeoutMs, DateTime utcNow, bool force)
+            double trackDuration, string baseUrl, int timeoutMs, DateTime utcNow, bool force,
+            string lrcRedBaseUrl = null)
         {
             var result = new LyricLookupResult
             {
@@ -229,6 +230,14 @@ namespace LiftoffLyrics.Core
             var lookupTitle = pairs[0][1];
             result.LookupArtist = lookupArtist;
             result.LookupTitle = lookupTitle;
+            if (timeoutMs <= 0 || timeoutMs > MaxTimeoutMs)
+            {
+                timeoutMs = MaxTimeoutMs;
+            }
+
+            var lrcRedRoot = LrcRedRootFor(baseUrl, lrcRedBaseUrl);
+            var lrcmuxRoot = RootFor(baseUrl, LrcmuxApi.Host);
+            string staleCache = null;
 
             if (!force && !string.IsNullOrEmpty(folder))
             {
@@ -246,7 +255,8 @@ namespace LiftoffLyrics.Core
                             return result;
                         }
                     }
-                    else
+                    else if (LyricCache.HasWordTiming(cached) || LyricCache.IsWordChecked(cached) ||
+                             !LyricCache.IsOnlineHit(cached))
                     {
                         result.Outcome = LyricLookupOutcome.Hit;
                         result.FromCache = true;
@@ -254,7 +264,19 @@ namespace LiftoffLyrics.Core
                         result.Detail = "cached lyrics were used; no network";
                         return result;
                     }
+                    else
+                    {
+                        // An online line-timed hit from an older mod: try once to upgrade it
+                        // to word timing, then remember the answer in the file.
+                        staleCache = cached;
+                    }
                 }
+            }
+
+            if (staleCache != null)
+            {
+                return UpgradeCachedHit(folder, artist, title, pairs, staleCache, trackDuration,
+                    lrcRedRoot, lrcmuxRoot, timeoutMs, result);
             }
 
             var structured = new List<string>(8);
@@ -280,7 +302,6 @@ namespace LiftoffLyrics.Core
             }
 
             var keywords = new List<string>(4);
-            var lrcmuxRoot = RootFor(baseUrl, LrcmuxApi.Host);
             var ovhRoot = RootFor(baseUrl, LyricsOvhApi.Host);
             var lrcmux = new List<string>(4);
             var ovh = new List<string>(3);
@@ -305,6 +326,25 @@ namespace LiftoffLyrics.Core
 
             LyricCandidate chosen = default(LyricCandidate);
             string foundOn = null;
+            string wordDetail = string.Empty;
+            var lrcRedLineOnly = false;
+            if (lrcRedRoot != null)
+            {
+                // Word-timed source first: lrc.red has exact word times for many popular
+                // songs. A miss or a network problem there never stops the older sources.
+                string redDetail;
+                if (TryLrcRedWord(lrcRedRoot, pairs, trackDuration, timeoutMs, out chosen, out redDetail,
+                        out lrcRedLineOnly))
+                {
+                    foundOn = "lrc.red";
+                    wordDetail = redDetail;
+                }
+                else
+                {
+                    chosen = default(LyricCandidate);
+                }
+            }
+
             var sawBadReply = false;
             var badDetail = string.Empty;
             for (var source = 0; source < 4 && foundOn == null; source++)
@@ -367,25 +407,40 @@ namespace LiftoffLyrics.Core
             if (foundOn != null)
             {
                 chosen.Source = foundOn;
-                var wordDetail = string.Empty;
-                if (chosen.Timed)
+                if (wordDetail.Length == 0 && chosen.Timed)
                 {
                     // 1.110.0: a synced hit gets one word-sync upgrade attempt. A miss,
                     // timeout or bad answer keeps the line-synced lyrics already found.
                     LyricCandidate wordChosen;
-                    if (TryWordSync(lrcmuxRoot, chosen, trackDuration, timeoutMs, out wordChosen, out wordDetail))
+                    string syncDetail;
+                    LyricLookupOutcome syncOutcome;
+                    if (TryWordSync(lrcmuxRoot, chosen, pairs, trackDuration, timeoutMs, out wordChosen,
+                            out syncDetail, out syncOutcome))
                     {
                         chosen = wordChosen;
                         foundOn = "lrcmux.dev";
+                        wordDetail = syncDetail;
                     }
                 }
 
                 result.Outcome = LyricLookupOutcome.Hit;
                 result.Reason = "hit";
                 result.Record = chosen;
-                result.Detail = wordDetail.Length > 0
-                    ? wordDetail
-                    : (chosen.Timed ? "synced" : "plain") + " lyrics found on " + foundOn;
+                if (wordDetail.Length > 0)
+                {
+                    result.Detail = wordDetail;
+                }
+                else if (chosen.Timed)
+                {
+                    // Never guess timing: say that only line timing was found.
+                    result.Detail = "synced lyrics found on " + foundOn +
+                                    " (line timing; no word timing found" +
+                                    (lrcRedLineOnly ? "; lrc.red had line timing only" : string.Empty) + ")";
+                }
+                else
+                {
+                    result.Detail = "plain lyrics found on " + foundOn;
+                }
                 if (!string.IsNullOrEmpty(folder))
                 {
                     if (LyricCache.WriteSet(folder, artist, title, chosen, trackDuration))
@@ -518,66 +573,427 @@ namespace LiftoffLyrics.Core
             }
         }
 
-        private static bool TryWordSync(string root, LyricCandidate chosen, double trackDuration,
-            int timeoutMs, out LyricCandidate upgraded, out string detail)
+        /// <summary>The lrc.red root: a test base when given, the real host on a real lookup.</summary>
+        private static string LrcRedRootFor(string baseUrl, string lrcRedBaseUrl)
+        {
+            if (!string.IsNullOrEmpty(lrcRedBaseUrl))
+            {
+                return lrcRedBaseUrl.TrimEnd('/');
+            }
+
+            if (string.IsNullOrEmpty(baseUrl) ||
+                string.Equals(baseUrl.TrimEnd('/'), LrclibApi.Host, StringComparison.OrdinalIgnoreCase))
+            {
+                return LrcRedApi.Host;
+            }
+
+            return null;
+        }
+
+        /// <summary>True when the hit names agree with the reported pair after cleaning.</summary>
+        private static bool NamesFitPairs(string candidateArtist, string candidateTitle, IList<string[]> pairs,
+            bool relaxed)
+        {
+            if (pairs == null)
+            {
+                return false;
+            }
+
+            var candidate = new LyricCandidate { Artist = candidateArtist, Title = candidateTitle };
+            for (var i = 0; i < pairs.Count; i++)
+            {
+                if (NameFits(candidate, pairs[i][0], pairs[i][1], relaxed))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static readonly string[] VersionWords =
+        {
+            "live", "remix", "mix", "acoustic", "demo", "instrumental", "karaoke", "cover",
+            "rehearsal", "bootleg", "acapella", "piano", "orchestral", "lullaby", "8bit"
+        };
+
+        /// <summary>
+        /// True when the candidate title names the same version as the requested title.
+        /// "Wake Me Up (Reggae Mix)" and "Song (Live)" are different recordings from the
+        /// studio song, so their word timing is never used for it even at the same length.
+        /// </summary>
+        private static bool VersionAgrees(string candidateTitle, string requestedTitle)
+        {
+            var candidate = " " + TitleClean.Normalize(TitleClean.Clean(candidateTitle)) + " ";
+            var requested = " " + TitleClean.Normalize(TitleClean.Clean(requestedTitle)) + " ";
+            if (candidate == requested)
+            {
+                return true;
+            }
+
+            for (var i = 0; i < VersionWords.Length; i++)
+            {
+                if (candidate.IndexOf(" " + VersionWords[i] + " ", StringComparison.Ordinal) >= 0 &&
+                    requested.IndexOf(" " + VersionWords[i] + " ", StringComparison.Ordinal) < 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Strict name match plus the same version for an lrc.red search hit.</summary>
+        private static bool HitFitsPairs(string artist, string title, IList<string[]> pairs)
+        {
+            if (pairs == null)
+            {
+                return false;
+            }
+
+            var candidate = new LyricCandidate { Artist = artist, Title = title };
+            for (var i = 0; i < pairs.Count; i++)
+            {
+                if (NameFits(candidate, pairs[i][0], pairs[i][1], false) &&
+                    VersionAgrees(title, pairs[i][1]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Word-timed lookup on lrc.red. The free-text search is matched here: the names
+        /// must agree after cleaning, the hit length must fit the track within 3 s when
+        /// both are known, and the downloaded file must really have enhanced LRC word
+        /// tags. A line-only file or a wrong length is skipped, never used as word timing.
+        /// </summary>
+        private static bool TryLrcRedWord(string root, IList<string[]> pairs, double trackDuration,
+            int timeoutMs, out LyricCandidate chosen, out string detail, out bool lineOnly)
+        {
+            chosen = default(LyricCandidate);
+            detail = string.Empty;
+            lineOnly = false;
+            if (string.IsNullOrEmpty(root) || pairs == null || pairs.Count == 0)
+            {
+                return false;
+            }
+
+            var urls = new List<string>(4);
+            for (var p = 0; p < pairs.Count && urls.Count < 3; p++)
+            {
+                AddUrl(urls, LrcRedApi.SearchUrl(root, pairs[p][0], pairs[p][1]));
+                AddUrl(urls, LrcRedApi.SearchUrlFor(root, string.Empty, TitleClean.Clean(pairs[p][1])));
+            }
+
+            var trackKnown = trackDuration > 1.0;
+            var tried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var u = 0; u < urls.Count; u++)
+            {
+                LyricLookupOutcome outcome;
+                string oneDetail;
+                var body = Get(urls[u], timeoutMs, "lrc.red", out outcome, out oneDetail);
+                if (body == null || !LrclibApi.IsValidAnswer(body))
+                {
+                    continue;
+                }
+
+                var hits = LrcRedApi.ParseSearch(body);
+                var candidates = new List<LrcRedHit>(4);
+                var gaps = new List<double>(4);
+                for (var i = 0; i < hits.Count; i++)
+                {
+                    var hit = hits[i];
+                    if (!HitFitsPairs(hit.Artist, hit.Title, pairs))
+                    {
+                        continue;
+                    }
+
+                    if (trackKnown && (hit.Duration <= 1.0 ||
+                                       !LyricPick.LengthMatches(hit.Duration, trackDuration)))
+                    {
+                        continue;
+                    }
+
+                    var gap = trackKnown && hit.Duration > 1.0 ? Math.Abs(hit.Duration - trackDuration) : 0.0;
+                    var at = candidates.Count;
+                    for (var k = 0; k < candidates.Count; k++)
+                    {
+                        if (gap < gaps[k])
+                        {
+                            at = k;
+                            break;
+                        }
+                    }
+
+                    candidates.Insert(at, hit);
+                    gaps.Insert(at, gap);
+                }
+
+                for (var c = 0; c < candidates.Count && c < 3 && tried.Count < 4; c++)
+                {
+                    var hit = candidates[c];
+                    if (!tried.Add(hit.Isrc))
+                    {
+                        continue;
+                    }
+
+                    var url = LrcRedApi.SongUrl(root, hit.Isrc, ".lrc");
+                    if (url.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    LyricLookupOutcome lrcOutcome;
+                    string lrcDetail;
+                    var lrc = Get(url, timeoutMs, "lrc.red", out lrcOutcome, out lrcDetail);
+                    if (lrc == null)
+                    {
+                        continue;
+                    }
+
+                    if (!LyricFormat.HasWordTags(lrc))
+                    {
+                        if (LooksLikeTimedLrc(lrc))
+                        {
+                            lineOnly = true;
+                        }
+
+                        continue;
+                    }
+
+                    if (!LyricLineFilter.HasRealWords(lrc))
+                    {
+                        continue;
+                    }
+
+                    chosen = new LyricCandidate
+                    {
+                        Id = "lrc.red " + hit.Isrc,
+                        Artist = hit.Artist,
+                        Title = hit.Title,
+                        Duration = hit.Duration > 1.0 ? hit.Duration : trackDuration,
+                        Timed = true,
+                        Text = lrc,
+                        Source = "lrc.red"
+                    };
+                    detail = "word-synced lyrics found on lrc.red (" + hit.Isrc + ")";
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>True when the text has at least one [mm:ss] line timestamp.</summary>
+        private static bool LooksLikeTimedLrc(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return false;
+            }
+
+            for (var i = 0; i < text.Length; i++)
+            {
+                if (text[i] != '[')
+                {
+                    continue;
+                }
+
+                var close = text.IndexOf(']', i + 1);
+                if (close < i + 5 || close - i > 12)
+                {
+                    continue;
+                }
+
+                var content = text.Substring(i + 1, close - i - 1);
+                if (content.IndexOf(':') > 0 && char.IsDigit(content[0]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// One word-timing-only retry for an old cached line-timed hit. A word-timed file
+        /// replaces the cache; otherwise the file is marked as checked so the same song is
+        /// not searched again on every play.
+        /// </summary>
+        private static LyricLookupResult UpgradeCachedHit(string folder, string artist, string title,
+            IList<string[]> pairs, string cachedText, double trackDuration, string lrcRedRoot,
+            string lrcmuxRoot, int timeoutMs, LyricLookupResult result)
+        {
+            var track = trackDuration > 1.0
+                ? trackDuration
+                : LyricCache.HeaderNumber(cachedText, "ll-track");
+            LyricCandidate wordChosen;
+            if (lrcRedRoot != null)
+            {
+                string redDetail;
+                bool redLineOnly;
+                if (TryLrcRedWord(lrcRedRoot, pairs, track, timeoutMs, out wordChosen, out redDetail,
+                        out redLineOnly))
+                {
+                    result.Outcome = LyricLookupOutcome.Hit;
+                    result.FromCache = false;
+                    result.Reason = "hit";
+                    result.Record = wordChosen;
+                    result.Detail = redDetail;
+                    if (LyricCache.WriteSet(folder, artist, title, wordChosen, track))
+                    {
+                        result.CachePath = LyricCache.PathFor(folder, artist, title);
+                    }
+
+                    return result;
+                }
+            }
+
+            var probe = new LyricCandidate
+            {
+                Artist = pairs != null && pairs.Count > 0 ? pairs[0][0] : artist,
+                Title = pairs != null && pairs.Count > 0 ? pairs[0][1] : title,
+                Duration = track,
+                Timed = true
+            };
+            string syncDetail;
+            LyricLookupOutcome syncOutcome;
+            if (TryWordSync(lrcmuxRoot, probe, pairs, track, timeoutMs, out wordChosen, out syncDetail,
+                    out syncOutcome))
+            {
+                result.Outcome = LyricLookupOutcome.Hit;
+                result.FromCache = false;
+                result.Reason = "hit";
+                result.Record = wordChosen;
+                result.Detail = syncDetail;
+                if (LyricCache.WriteSet(folder, artist, title, wordChosen, track))
+                {
+                    result.CachePath = LyricCache.PathFor(folder, artist, title);
+                }
+
+                return result;
+            }
+
+            result.Outcome = LyricLookupOutcome.Hit;
+            result.FromCache = true;
+            result.Reason = "cached hit";
+            if (syncOutcome == LyricLookupOutcome.Timeout || syncOutcome == LyricLookupOutcome.Offline)
+            {
+                // No network: keep the cached words and try the word check again next play.
+                result.Detail = "cached line-timed lyrics used; word timing could not be checked (no network)";
+                return result;
+            }
+
+            LyricCache.MarkWordChecked(folder, artist, title, cachedText, false);
+            result.Detail = "cached line-timed lyrics used; no word timing found";
+            return result;
+        }
+
+        private static bool TryWordSync(string root, LyricCandidate chosen, IList<string[]> pairs,
+            double trackDuration, int timeoutMs, out LyricCandidate upgraded, out string detail,
+            out LyricLookupOutcome outcome)
         {
             upgraded = default(LyricCandidate);
             detail = string.Empty;
-            var url = LrcmuxWordSync.GetUrl(root, chosen.Artist, chosen.Title,
-                trackDuration > 1.0 ? trackDuration : chosen.Duration);
-            if (url.Length == 0)
+            outcome = LyricLookupOutcome.Hit;
+            var urls = new List<string>(3);
+            var duration = trackDuration > 1.0 ? trackDuration : chosen.Duration;
+            AddUrl(urls, LrcmuxWordSync.GetUrl(root, chosen.Artist, chosen.Title, duration));
+            // When the selected record carries an edition label such as "(Remastered
+            // 2011)", also try the cleaned pair names.
+            var noiseArtist = !string.Equals(TitleClean.CleanArtist(chosen.Artist), chosen.Artist,
+                StringComparison.Ordinal);
+            var noiseTitle = !string.Equals(TitleClean.Clean(chosen.Title), chosen.Title, StringComparison.Ordinal);
+            if ((noiseArtist || noiseTitle) && pairs != null)
             {
-                return false;
+                for (var i = 0; i < pairs.Count && urls.Count < 3; i++)
+                {
+                    AddUrl(urls, LrcmuxWordSync.GetUrl(root, pairs[i][0], pairs[i][1], duration));
+                }
+            }
+            var sawUnavailable = false;
+            for (var u = 0; u < urls.Count; u++)
+            {
+                LyricLookupOutcome oneOutcome;
+                string ignored;
+                var body = Get(urls[u], timeoutMs, "lrcmux.dev", out oneOutcome, out ignored);
+                if (body == null)
+                {
+                    if (oneOutcome == LyricLookupOutcome.Timeout || oneOutcome == LyricLookupOutcome.Offline)
+                    {
+                        sawUnavailable = true;
+                        outcome = oneOutcome;
+                        break;
+                    }
+
+                    continue;
+                }
+
+                if (!LrclibApi.IsValidAnswer(body))
+                {
+                    continue;
+                }
+
+                string lrc;
+                bool wordSynced;
+                string provider;
+                string artist;
+                string title;
+                double recordDuration;
+                if (!LrcmuxWordSync.TryParse(body, out lrc, out wordSynced, out provider, out artist,
+                        out title, out recordDuration))
+                {
+                    // A real JSON answer with no timed lines means lrcmux has no word
+                    // timing for this song; another spelling will not change that.
+                    break;
+                }
+
+                if (!wordSynced || string.IsNullOrEmpty(lrc))
+                {
+                    break;
+                }
+
+                var matchArtist = string.IsNullOrEmpty(chosen.Artist) ? artist : chosen.Artist;
+                var matchTitle = string.IsNullOrEmpty(chosen.Title) ? title : chosen.Title;
+                var nameOk = LyricPick.NamesMatch(artist, title, matchArtist, matchTitle) ||
+                             LyricMatch.FuzzyNamesMatch(artist, title, matchArtist, matchTitle) ||
+                             NamesFitPairs(artist, title, pairs, true);
+                if (!nameOk)
+                {
+                    continue;
+                }
+
+                if (trackDuration > 1.0 && recordDuration > 1.0 &&
+                    !LyricPick.LengthMatches(recordDuration, trackDuration))
+                {
+                    continue;
+                }
+
+                upgraded = new LyricCandidate
+                {
+                    Id = "lrcmux word sync" + (string.IsNullOrEmpty(provider) ? string.Empty : " (" + provider + ")"),
+                    Artist = string.IsNullOrEmpty(artist) ? matchArtist : artist,
+                    Title = string.IsNullOrEmpty(title) ? matchTitle : title,
+                    Duration = trackDuration > 1.0 ? trackDuration : recordDuration,
+                    Timed = true,
+                    Text = lrc,
+                    Source = "lrcmux.dev"
+                };
+                detail = "word-synced lyrics found on lrcmux.dev" +
+                         (string.IsNullOrEmpty(provider) ? string.Empty : " (" + provider + ")");
+                outcome = LyricLookupOutcome.Hit;
+                return true;
             }
 
-            LyricLookupOutcome outcome;
-            string ignored;
-            var body = Get(url, timeoutMs, "lrcmux.dev", out outcome, out ignored);
-            if (body == null || !LrclibApi.IsValidAnswer(body))
+            if (!sawUnavailable)
             {
-                return false;
+                outcome = LyricLookupOutcome.Hit;
             }
 
-            string lrc;
-            bool wordSynced;
-            string provider;
-            string artist;
-            string title;
-            double duration;
-            if (!LrcmuxWordSync.TryParse(body, out lrc, out wordSynced, out provider, out artist, out title,
-                    out duration) || !wordSynced || string.IsNullOrEmpty(lrc))
-            {
-                return false;
-            }
-
-            var matchArtist = string.IsNullOrEmpty(chosen.Artist) ? artist : chosen.Artist;
-            var matchTitle = string.IsNullOrEmpty(chosen.Title) ? title : chosen.Title;
-            var nameOk = LyricPick.NamesMatch(artist, title, matchArtist, matchTitle) ||
-                         LyricMatch.FuzzyNamesMatch(artist, title, matchArtist, matchTitle);
-            if (!nameOk)
-            {
-                return false;
-            }
-
-            if (trackDuration > 1.0 && duration > 1.0 &&
-                !LyricPick.LengthMatches(duration, trackDuration))
-            {
-                return false;
-            }
-
-            upgraded = new LyricCandidate
-            {
-                Id = "lrcmux word sync" + (string.IsNullOrEmpty(provider) ? string.Empty : " (" + provider + ")"),
-                Artist = string.IsNullOrEmpty(artist) ? matchArtist : artist,
-                Title = string.IsNullOrEmpty(title) ? matchTitle : title,
-                Duration = trackDuration > 1.0 ? trackDuration : duration,
-                Timed = true,
-                Text = lrc,
-                Source = "lrcmux.dev"
-            };
-            detail = "word-synced lyrics found on lrcmux.dev" +
-                     (string.IsNullOrEmpty(provider) ? string.Empty : " (" + provider + ")");
-            return true;
+            return false;
         }
 
         private static bool NameFitsPairs(LyricCandidate record, IList<string[]> pairs, bool relaxed)
@@ -879,7 +1295,7 @@ namespace LiftoffLyrics.Core
             {
                 request = (HttpWebRequest)WebRequest.Create(url);
                 request.Method = "GET";
-                request.UserAgent = "LiftoffLyrics/1.153.0";
+                request.UserAgent = "LiftoffLyrics/1.156.0";
                 request.Accept = "application/json";
                 request.Timeout = timeoutMs;
                 request.ReadWriteTimeout = timeoutMs;

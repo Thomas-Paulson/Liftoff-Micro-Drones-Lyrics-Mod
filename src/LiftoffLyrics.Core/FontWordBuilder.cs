@@ -970,7 +970,10 @@ namespace LiftoffLyrics.Core
                             for (var layer = 0; layer < layers; layer++)
                             {
                                 var grow = 1.12 + layer * 0.15;
-                                var alpha = (float)Math.Min(1.0, look.CleanGlow * (0.26 / (layer + 1)));
+                                // 1.155.0: glow strength is applied once, by the halo material in
+                                // NeonSign.ApplyColours. Baking it here as well squared the setting
+                                // in font mode (0.5 gave 0.25x glow, 2.0 gave 4x).
+                                var alpha = (float)(0.26 / (layer + 1));
                                 AppendGrown(letterGlow, parts.Silhouette, x, y, letterGlowZ,
                                     scale, grow, new ColorRGBA(1f, 1f, 1f, alpha));
                             }

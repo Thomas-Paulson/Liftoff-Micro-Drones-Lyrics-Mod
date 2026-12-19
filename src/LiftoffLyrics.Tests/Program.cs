@@ -210,6 +210,7 @@ namespace LiftoffLyrics.Tests
             NonWordLinesCheck.Run();
             BugPassCheck.Run();
             LyricFindCheck.Run();
+            WordTimingSearchCheck.Run();
             SourcesMultiCheck.Run();
             PerfBudgetCheck.Run();
             SmoothCostCheck.Run();
@@ -265,6 +266,7 @@ namespace LiftoffLyrics.Tests
             SessionStabilityCheck.Run(AppContext.BaseDirectory);
             QualityCheck.Run(AppContext.BaseDirectory);
             BadInputCheck.Run();
+            EmphasisCheck.Run();
 
             WriteProofs();
 
@@ -3634,6 +3636,18 @@ namespace LiftoffLyrics.Tests
             Near(floor.Up.X, 0.0, 1e-6, "floor: up axis has no sideways tilt");
             Check(floor.Up.Z > 0.5, "floor: up points away along the view");
             Near(floor.Right.X, 1.0, 1e-6, "floor: right axis is the drone's right");
+
+            // 1.154.0: steep look down at the floor. The text stays upright and keeps the same yaw
+            // direction, instead of turning 90 degrees at an early threshold or lying sideways
+            // when the view is straight down.
+            var steepFloor = PlacementMath.Frame(new Vec3(0, 1, 0), new Vec3(0, -0.99, 0.1411), new Vec3(1, 0, 0));
+            Near(steepFloor.Up.X, 0.0, 1e-6, "steep floor: up axis stays along the view yaw, no 90 degree turn");
+            Check(steepFloor.Up.Z > 0.99 && steepFloor.Right.X > 0.99,
+                "steep floor: letters stay upright with the drone's right on the right");
+            var straightDown = PlacementMath.Frame(new Vec3(0, 1, 0), new Vec3(0, -1, 0), new Vec3(1, 0, 0));
+            Near(straightDown.Up.X, 0.0, 1e-6, "straight down floor: up axis follows the camera up, not the camera right");
+            Check(straightDown.Up.Z > 0.99 && straightDown.Right.X > 0.99,
+                "straight down floor: letters stay upright and read left to right");
 
             // Capacity: a big wall is capped by the block width and the row limit.
             var big = PlacementMath.Capacity(6.0, 3.4, 0.25, 0.55, 2.6, 0.23, 3);

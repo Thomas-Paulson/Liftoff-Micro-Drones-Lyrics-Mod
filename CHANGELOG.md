@@ -1,5 +1,26 @@
 # Liftoff Lyrics changelog
 
+## 1.156.0 - 2026-12-19
+- Glow strength now applies once in the font neon path, so a Glow strength of 0.5 gives 0.5x glow and 2.0 gives 2x glow. The default 1.0 look and the F6 styles are unchanged.
+- Glow no longer dims with distance. The distance rule now changes only the halo size, so far words keep full glow and near words keep the same glow as at mid range.
+- Emphasis words give a small neon flourish to the words a song leans on. Gold marks a held or repeated word; warm white marks a word after a pause or with `!` or `?`. A Strong word can use taller letters chosen before placement, and one smooth swell runs once per word. Letters never move after they are placed, HUD words keep their old look, and a line with no good spot still waits.
+- The companion app has two new options beside the style settings. `Emphasis colour` is on by default and uses gold `ffd23a`; turn it off for the old look. `Most recent word colour` is off by default and uses warm white `fff1d0` for the newest word until the next lands. Both are saved in config and a bad value keeps the safe default.
+- The online lyric lookup tries lrc.red first for word-timed lyrics, matches YouTube titles and song lengths better, and uses cache markers for misses.
+- Full offline suite prints `4639 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.0.md` in the zip and `INSTALL_1.155.0.md` kept in the repository as history.
+
+## 1.155.0 - 2026-12-19
+- Neon glow strength now applies once in the font neon path. Before, the strength was baked into the letter glow mesh and multiplied again by the halo material, so a setting of 0.5 gave 0.25x glow and 2.0 gave about 4x; now each setting gives its stated amount. The default 1.0 look and the F6 styles are unchanged.
+- Glow no longer dims with distance. The distance rule now changes only the halo size. Before it also multiplied halo alpha, so far words (15 m and beyond) had 28% less glow and near words had 69% more than at 10 m.
+- Font neon signs no longer create the extra glow copy objects and materials they never draw, up to 7 child objects and 7 materials per sign on High quality. The unused colour loop for those copies is gone too.
+- Fades and light reads do less material work: duplicate core and halo colour writes are removed, the 0.25 s room-light read of live signs is spread over four frames instead of landing on one frame, and setting the same dim value costs nothing.
+- Full offline suite prints `4573 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.155.0.md` in the zip and `INSTALL_1.154.0.md` kept in the repository as history.
+
+## 1.154.0 - 2026-12-19
+- Floor signs stay upright and steady when you look steeply down. Near straight down they keep the same reading direction instead of turning 90 degrees, and when you look straight down they follow the camera up so the letters do not lie sideways.
+- A word hidden by the on-screen overlap guard fades out over 0.12 s on the shared frame clock instead of popping off, and fades back in when the overlap clears. The fade holds on a one-frame hitch like the other fades.
+- Tricks soak now models the same overlap fade as the game, so its timing and collision checks match what is drawn.
+- Full offline suite prints `4572 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.154.0.md` in the zip and `INSTALL_1.153.0.md` kept in the repository as history.
+
 ## 1.153.0 - 2026-12-19
 - Tricks words clear cleanly on pause, when you switch between Normal and Tricks mode or press F6 or change style, and when the song ends. A new song clears the old cached words before the first new word.
 - Tricks signs leave the live sign list when they fade or are cleared, and the spare word pool trims back to the Normal mode cap after Tricks.

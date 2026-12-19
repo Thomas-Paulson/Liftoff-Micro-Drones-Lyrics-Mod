@@ -272,6 +272,73 @@ namespace LiftoffLyrics.Core
         {
             return (content ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         }
+
+        /// <summary>
+        /// True when the text carries enhanced LRC word tags such as &lt;00:12.34&gt;.
+        /// Two tags are needed so one stray formatting angle bracket is not word timing.
+        /// </summary>
+        public static bool HasWordTags(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return false;
+            }
+
+            var tags = 0;
+            for (var i = 0; i + 2 < text.Length; i++)
+            {
+                if (text[i] != '<' || !char.IsDigit(text[i + 1]))
+                {
+                    continue;
+                }
+
+                var close = text.IndexOf('>', i + 1);
+                if (close <= i + 4)
+                {
+                    continue;
+                }
+
+                var content = text.Substring(i + 1, close - i - 1).Trim();
+                if (IsWordTagTime(content))
+                {
+                    tags++;
+                    if (tags >= 2)
+                    {
+                        return true;
+                    }
+
+                    i = close;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsWordTagTime(string content)
+        {
+            // mm:ss.xx, mm:ss.xxx or mm:ss; a timestamp, not a formatting tag like <i>.
+            var colon = content.IndexOf(':');
+            if (colon <= 0 || colon > 3 || colon + 2 >= content.Length)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < content.Length; i++)
+            {
+                var ch = content[i];
+                if (i == colon || ch == '.')
+                {
+                    continue;
+                }
+
+                if (!char.IsDigit(ch))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
     }
 
     /// <summary>LRC: "[mm:ss.xx] words", plus [ti:], [ar:], [al:], [offset:] metadata.</summary>

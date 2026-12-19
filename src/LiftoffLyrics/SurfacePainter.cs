@@ -108,6 +108,7 @@ namespace LiftoffLyrics
         private PhrasePageAnchor _pageAnchor;
         private PaintPatch _pageAnchorPatch;
         private int _colourSerial;
+        private PaintPatch _mostRecentPatch;
         private readonly List<WordGrade> _grades = new List<WordGrade>(4);
         private readonly List<GradeInput> _gradeInputs = new List<GradeInput>(8);
         private readonly List<string> _gradeLines = new List<string>(16);
@@ -149,7 +150,12 @@ namespace LiftoffLyrics
         /// even when the lyric line has exact word times or a small character cap.</summary>
         private CueRules ActiveCues
         {
-            get { return TricksMode ? CueRules.Tricks() : Cues; }
+            get
+            {
+                var rules = TricksMode ? CueRules.Tricks() : Cues;
+                rules.Emphasis = _settings == null || _settings.EmphasisColour.Value;
+                return rules;
+            }
         }
         public DwellRules DwellRules = DwellRules.Defaults();
         private readonly ArrivalMeter _arrivals = new ArrivalMeter(4.0);
@@ -769,6 +775,7 @@ namespace LiftoffLyrics
             _lastPlacedPatch = null;
             _pageAnchor = new PhrasePageAnchor();
             _pageAnchorPatch = null;
+            _mostRecentPatch = null;
             _colourSerial = 0;
             _penSurface = 0;
             _penRow = 0;
@@ -1091,7 +1098,7 @@ namespace LiftoffLyrics
             RevealPatches(songTime);
             for (var i = 0; i < _patches.Count; i++)
             {
-                _patches[i].UpdateColourMotion(songTime);
+                _patches[i].UpdateEmphasis(songTime, _hitchFrame, _frameSeconds);
             }
 
             UpdateDock(cam, now, songTime);
@@ -2251,7 +2258,7 @@ namespace LiftoffLyrics
         /// </summary>
         private bool TryPlaceWholeWord(Camera cam, SurfaceHit hit, WordToken token, string word,
             WordQueue queue, LyricTrack track, double now, double songTime, ref int painted,
-            bool force = false, TextPage predefinedPage = null)
+            bool force = false, TextPage predefinedPage = null, bool heightAlreadyScaled = false)
         {
             var surfaceTemplate = SurfaceScanner.ToCoreHit(hit);
             var eye = ToCore(cam.transform.position);
@@ -2292,16 +2299,27 @@ namespace LiftoffLyrics
             // scan, but a word does not have to go there: when the right side is full or
             // hidden it may take another valid spot instead of being refused as
             // "would break the line order".
-            var hitMeasure = MeasureFor(hit);
-            if (hitMeasure == null)
-            {
-                return false;
-            }
-
             var width = (float)System.Math.Max(0.02, hit.Width);
             var height = (float)System.Math.Max(0.02, hit.Height);
             var cap = Mathf.Max(0.02f, hit.CapHeight);
             var row = Mathf.Max(0.01f, hit.RowHeight);
+            // Strong letters are taller. The choice happens here, before the fit box and the
+            // letter layout are fixed, so a placed letter never has to move later.
+            var emphasis = EmphasisFor(track, token);
+            var heightScale = (float)emphasis.HeightScale;
+            if (!heightAlreadyScaled && heightScale > 1.0001f)
+            {
+                cap *= heightScale;
+                row *= heightScale;
+                height = Mathf.Max(height * heightScale, Mathf.Max(row, cap * 1.25f));
+                width = Mathf.Max(width, width * heightScale);
+            }
+
+            var hitMeasure = MeasureFor(cap);
+            if (hitMeasure == null)
+            {
+                return false;
+            }
             if (hit.ColliderId > 0 && !hit.Fallback &&
                 !SurfaceGuard.SurfaceOffsetClear(ToCore(hit.Point), ToCore(hit.SurfacePoint),
                     ToCore(hit.Normal), _style, cap))
@@ -2625,6 +2643,13 @@ namespace LiftoffLyrics
             WordQueue queue, LyricTrack track, IWordMeasure measure, double now, double songTime,
             ref int painted, ref int duplicates)
         {
+            // A Strong word keeps its taller letters in one piece: never split it across two
+            // fit boxes.
+            if (EmphasisFor(track, token).IsStrong)
+            {
+                return false;
+            }
+
             var eye = ToCore(cam.transform.position);
             if (!SurfaceRules.HitAllowedForView(hit.Kind, ToCore(cam.transform.forward)))
             {
@@ -2878,9 +2903,12 @@ namespace LiftoffLyrics
             LyricTrack track, double now, double songTime, IWordMeasure measure, ref int painted,
             TextPage phrasePage = null, bool farAir = false)
         {
-            var baseHeight = _settings.WordHeight.Value > 0.0001f
+            var normalHeight = _settings.WordHeight.Value > 0.0001f
                 ? _settings.WordHeight.Value
                 : LetterHeight.Reference;
+            var emphasis = EmphasisFor(track, token);
+            var heightScale = (float)emphasis.HeightScale;
+            var baseHeight = heightScale > 1.0001f ? normalHeight * heightScale : normalHeight;
             for (var tryIndex = 0; tryIndex < 4; tryIndex++)
             {
                 var view = ScanView.Make(ToCore(cam.transform.position), ToCore(cam.transform.forward),
@@ -2941,7 +2969,7 @@ namespace LiftoffLyrics
                 }
 
                 if (TryPlaceWholeWord(cam, hit, token, word, queue, track, now, songTime,
-                        ref painted, true, phrasePage))
+                        ref painted, true, phrasePage, true))
                 {
                     _fallbackCount++;
                     // 1.143.2: a Tricks air word is relative to the camera at its own moment.
@@ -3508,7 +3536,17 @@ namespace LiftoffLyrics
                 return false;
             }
 
-            var measure = MeasureFor((float)hit.CapHeight);
+            var cap = (float)hit.CapHeight;
+            var row = hit.RowHeight;
+            var first = EmphasisFor(track, track.BuildWindow(lineIndex, 1)[0]);
+            if (first.IsStrong)
+            {
+                var scale = (float)first.HeightScale;
+                cap *= scale;
+                row *= scale;
+            }
+
+            var measure = MeasureFor(cap);
             if (measure == null)
             {
                 return false;
@@ -3516,11 +3554,11 @@ namespace LiftoffLyrics
 
             var tokens = track.BuildWindow(lineIndex, 1);
             var gap = Math.Max(SurfaceGuard.BetweenWordsGapMetres,
-                Math.Max(ReferencePlacement.WrapGap(hit.CapHeight), hit.Distance * 0.05));
-            var plan = LongLine.Plan(tokens, lineIndex, measure, hit.CapHeight,
-                LineRadiusFor(hit.CapHeight), gap);
+                Math.Max(ReferencePlacement.WrapGap(cap), hit.Distance * 0.05));
+            var plan = LongLine.Plan(tokens, lineIndex, measure, cap,
+                LineRadiusFor(cap), gap);
             width = plan.NeedsBreak ? plan.FirstWidth : plan.TotalWidth;
-            height = Math.Max(hit.RowHeight, hit.CapHeight * 1.25);
+            height = Math.Max(row, cap * 1.25);
             return width > 0.001;
         }
 
@@ -3984,10 +4022,83 @@ namespace LiftoffLyrics
         /// <summary>Push the current text look into every piece already on a wall.</summary>
         public void RefreshTextLook()
         {
+            var emphasisOn = _settings == null || _settings.EmphasisColour.Value;
+            var recentOn = _settings != null && _settings.MostRecentColour.Value;
             for (var i = 0; i < _patches.Count; i++)
             {
-                _patches[i].RefreshTextLook();
+                var patch = _patches[i];
+                if (!emphasisOn)
+                {
+                    patch.ClearEmphasis();
+                }
+
+                if (!recentOn && patch.MostRecent)
+                {
+                    patch.SetMostRecent(false, Color.white);
+                }
+
+                patch.RefreshTextLook();
             }
+
+            if (!recentOn)
+            {
+                _mostRecentPatch = null;
+            }
+        }
+
+        private EmphasisMark EmphasisFor(LyricTrack track, WordToken token)
+        {
+            if (_settings != null && !_settings.EmphasisColour.Value)
+            {
+                return default(EmphasisMark);
+            }
+
+            return Emphasis.For(track).At(token.Line, token.WordInLine);
+        }
+
+        private EmphasisMark EffectiveEmphasis(PhrasePlan phrase, out int localWord)
+        {
+            localWord = -1;
+            if (phrase == null || phrase.Marks == null ||
+                (_settings != null && !_settings.EmphasisColour.Value))
+            {
+                return default(EmphasisMark);
+            }
+
+            var best = default(EmphasisMark);
+            for (var i = 0; i < phrase.Marks.Length; i++)
+            {
+                var mark = phrase.Marks[i];
+                if (!mark.IsEmphasised)
+                {
+                    continue;
+                }
+
+                if (!best.IsEmphasised || mark.Score > best.Score)
+                {
+                    best = mark;
+                    localWord = i;
+                }
+            }
+
+            return best;
+        }
+
+        private void MarkMostRecent(PaintPatch patch)
+        {
+            if (patch == null || _settings == null || !_settings.MostRecentColour.Value)
+            {
+                return;
+            }
+
+            if (_mostRecentPatch != null && !ReferenceEquals(_mostRecentPatch, patch))
+            {
+                _mostRecentPatch.SetMostRecent(false, Color.white);
+            }
+
+            _mostRecentPatch = patch;
+            var recent = Settings.ParseColour(PaletteCheck.MostRecentColour) ?? Color.white;
+            patch.SetMostRecent(true, recent);
         }
 
         private IWordMeasure MeasureFor(SurfaceHit hit)
@@ -4487,10 +4598,17 @@ namespace LiftoffLyrics
             patch.Style = _style;
             patch.StageCosts = _stageCosts;
             var lod = LodFor(hit.Point, hit.CapHeight, hit.Rotation);
+            int emphasisLocalWord;
+            var emphasis = EffectiveEmphasis(phrase, out emphasisLocalWord);
+            var normalColour = ColourFor(_colourSerial++, hit.Normal);
+            var shownColour = emphasis.IsEmphasised
+                ? (Settings.ParseColour(emphasis.ColourHex) ?? normalColour)
+                : normalColour;
             patch.Place(hit.Point, hit.Rotation, scale, fullText,
-                ColourFor(_colourSerial++, hit.Normal), timing, hit.ColliderId, phrase.FirstLine, now,
+                shownColour, timing, hit.ColliderId, phrase.FirstLine, now,
                 hit.CapHeight, phrase, (float)System.Math.Max(0.05, PageWidth(page)),
-                Mathf.Max(1, page.Rows.Count), hit.RowHeight, revealed, fullText.Length, lod);
+                Mathf.Max(1, page.Rows.Count), hit.RowHeight, revealed, fullText.Length, lod,
+                emphasis, emphasisLocalWord, normalColour);
             // 1.143.4: use the same nearest-eye distance to the real piece that the near
             // fade uses. A word placed inside the near zone skips that fade, so it is never
             // invisible when it appears, even when its centre distance is 5 m or more.
@@ -4530,6 +4648,7 @@ namespace LiftoffLyrics
             patch.SetBrightRange(0, 0);
             patch.SetAlpha(0f);
             _patches.Add(patch);
+            MarkMostRecent(patch);
             _arrivals.Add(now);
 
             // This piece counts for the rest of this scan too, so two pieces never double up.
@@ -5073,6 +5192,11 @@ namespace LiftoffLyrics
             // 1.109.0: a word behind the camera or too close starts from a visible screen
             // edge with the HUD scale, so the whole flight is seen.
             patch.PrepareHudMesh();
+            if (ReferenceEquals(_mostRecentPatch, patch))
+            {
+                _mostRecentPatch = null;
+            }
+
             Vector3 startPosition;
             Quaternion startRotation;
             float startScale;
@@ -5814,7 +5938,15 @@ namespace LiftoffLyrics
             for (var i = 0; i < count; i++)
             {
                 var patch = _patches[i];
-                patch.SetOverlapAlpha(patch.Docked ? 1f : (_overlapHidden[i] ? 0f : 1f));
+                var target = patch.Docked ? 1f : (_overlapHidden[i] ? 0f : 1f);
+                // 1.154.0: fade the overlap guard on the shared frame clock, so a hidden word
+                // goes out quietly and a cleared overlap comes back, with no pop and no hitch jump.
+                var shown = patch.Docked
+                    ? 1f
+                    : (float)SmoothFrameClock.StepFade(patch.OverlapShown, target, _hitchFrame,
+                        _frameSeconds, OverlapGuardRules.FadeSeconds);
+                patch.OverlapShown = shown;
+                patch.SetOverlapAlpha(patch.Docked ? 1f : shown);
             }
         }
 
@@ -6008,6 +6140,11 @@ namespace LiftoffLyrics
             if (ReferenceEquals(patch, _lastPlacedPatch))
             {
                 _lastPlacedPatch = null;
+            }
+
+            if (ReferenceEquals(patch, _mostRecentPatch))
+            {
+                _mostRecentPatch = null;
             }
 
             // 1.84.0: a retired phrase cannot anchor the next one.

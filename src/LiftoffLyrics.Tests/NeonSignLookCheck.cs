@@ -256,6 +256,55 @@ namespace LiftoffLyrics.Tests
                                   " ms avg (stated " + profile.CostMs.ToString("0.00") + " ms)");
             }
 
+            // 1.155.0: glow strength applies once (it is no longer baked into the letter glow
+            // alpha and multiplied again by the halo material), and the room-light refresh
+            // is staggered over four slots inside the 0.25 s period.
+            var glowHalf = NeonLookSettings.Default;
+            glowHalf.GlowStrength = 0.5;
+            var glowDouble = NeonLookSettings.Default;
+            glowDouble.GlowStrength = 2.0;
+            var glowBaseWord = FontWordBuilder.BuildVisible(font, "GL", int.MaxValue, WorldStyle.Neon, 0.35,
+                1.15, WordLodLevel.Close, look);
+            var glowHalfWord = FontWordBuilder.BuildVisible(font, "GL", int.MaxValue, WorldStyle.Neon, 0.35,
+                1.15, WordLodLevel.Close, glowHalf);
+            var glowDoubleWord = FontWordBuilder.BuildVisible(font, "GL", int.MaxValue, WorldStyle.Neon, 0.35,
+                1.15, WordLodLevel.Close, glowDouble);
+            int glowVerts = glowBaseWord.LetterGlowMesh.Colours.Count;
+            bool glowOnce = glowVerts > 0 && glowHalfWord.LetterGlowMesh.Colours.Count == glowVerts &&
+                            glowDoubleWord.LetterGlowMesh.Colours.Count == glowVerts;
+            bool layerTwelve = false;
+            bool layerSix = false;
+            for (var i = 0; glowOnce && i < glowVerts; i++)
+            {
+                var baseAlpha = glowBaseWord.LetterGlowMesh.Colours[i].A;
+                if (Math.Abs(baseAlpha - glowHalfWord.LetterGlowMesh.Colours[i].A) > 1e-6 ||
+                    Math.Abs(baseAlpha - glowDoubleWord.LetterGlowMesh.Colours[i].A) > 1e-6)
+                {
+                    glowOnce = false;
+                }
+
+                if (Math.Abs(baseAlpha - 0.26f) < 1e-6) layerTwelve = true;
+                if (Math.Abs(baseAlpha - 0.13f) < 1e-6) layerSix = true;
+            }
+
+            bool phases = NeonGlowPlan.RefreshSeconds == 0.25 &&
+                          NeonGlowPlan.RefreshPhase(0) == 0.0 &&
+                          Math.Abs(NeonGlowPlan.RefreshPhase(1) - 0.0625) < 1e-12 &&
+                          Math.Abs(NeonGlowPlan.RefreshPhase(2) - 0.125) < 1e-12 &&
+                          Math.Abs(NeonGlowPlan.RefreshPhase(3) - 0.1875) < 1e-12 &&
+                          NeonGlowPlan.RefreshPhase(4) == 0.0;
+            var wordBuilderSource = Read(Path.Combine("src", "LiftoffLyrics.Core", "FontWordBuilder.cs"));
+            Program.Check(glowOnce && layerTwelve && layerSix && phases &&
+                          sign.Contains("if (_textureHalo || fontMode)") &&
+                          sign.Contains("NeonGlowPlan.RefreshPhase(_refreshCounter++)") &&
+                          sign.Contains("_nextLight = now + NeonGlowPlan.RefreshSeconds + _refreshPhase") &&
+                          sign.Contains("Mathf.Abs(value - _dim) < 0.001f") &&
+                          !sign.Contains("_glowStrength * _distanceGrow") &&
+                          !sign.Contains("NeonMaterials.ApplyColour(_coreMaterial, core);") &&
+                          wordBuilderSource.Contains("var alpha = (float)(0.26 / (layer + 1));") &&
+                          !wordBuilderSource.Contains("look.CleanGlow * (0.26"),
+                "1.155.0: glow strength applies once, font mode skips unused glow copies, light refresh is staggered, and unchanged dim is skipped");
+
             // Print actual built numbers for the record.
             Console.WriteLine("  neon look built word OO: normal close tris=" + word.Triangles +
                               " (glass " + word.GlassMesh.TriangleCount + ", gas " +

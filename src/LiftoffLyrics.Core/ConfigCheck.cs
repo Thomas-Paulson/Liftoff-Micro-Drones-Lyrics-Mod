@@ -192,6 +192,30 @@ namespace LiftoffLyrics.Core
             return !double.IsNaN(raw) && !double.IsNaN(used) && Math.Abs(raw - used) <= 1e-9;
         }
 
+        /// <summary>
+        /// Read a stored true/false setting safely. Any other text uses the fallback, so a
+        /// bad config value keeps the shipped default (on for emphasis, off for most recent).
+        /// </summary>
+        public static bool ParseBool(string raw, bool fallback)
+        {
+            var text = (raw ?? string.Empty).Trim();
+            if (string.Equals(text, "true", StringComparison.OrdinalIgnoreCase) || text == "1" ||
+                string.Equals(text, "on", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(text, "yes", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (string.Equals(text, "false", StringComparison.OrdinalIgnoreCase) || text == "0" ||
+                string.Equals(text, "off", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(text, "no", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return fallback;
+        }
+
         /// <summary>The shortest stay must be under the longest one.</summary>
         public static void FixDwellPair(ref double shortest, ref double longest, List<string> notes)
         {
@@ -257,6 +281,16 @@ namespace LiftoffLyrics.Core
     public static class PaletteCheck
     {
         public const string DefaultPalette = "ff8a3d,7ee787,79c0ff,ff7b72,f2cc60,e6a0ff";
+
+        /// <summary>Emphasis colour: gold. Kept beside the palette defaults.</summary>
+        public const string EmphasisGold = "ffd23a";
+
+        /// <summary>Emphasis colour: warm white, for pauses, punctuation and caps.</summary>
+        public const string EmphasisWarmWhite = "fff1d0";
+
+        /// <summary>The one chosen colour for the optional most-recent-word colour mode.</summary>
+        public const string MostRecentColour = "fff1d0";
+
         public const int MaxColours = 8;
 
         /// <summary>True when this entry is a colour the palette parser can read.</summary>
