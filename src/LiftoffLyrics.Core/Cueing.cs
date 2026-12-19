@@ -275,6 +275,148 @@ namespace LiftoffLyrics.Core
             return Math.Min(0.25, Math.Max(0.06, paces[paces.Count / 2]));
         }
 
+        /// <summary>
+        /// 1.148.0: enhanced LRC can put one tag before two or more words, for example
+        /// &lt;00:20.11&gt;you were. The words after the first one have no tag of their
+        /// own. Fill each such gap from its leading tag, spread by word weight, and stop
+        /// before the next real tag or the line end. Lines without word tags are untouched.
+        /// </summary>
+        public static void EstimateMissingWordTimes(IList<TimedLine> lines)
+        {
+            if (lines == null)
+            {
+                return;
+            }
+
+            var pace = Pace(lines);
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var line = lines[i];
+                if (line == null || line.WordTimes == null || line.WordTimes.Length == 0)
+                {
+                    continue;
+                }
+
+                var lineEnd = line.End;
+                if (i + 1 < lines.Count && lines[i + 1].Start > line.Start)
+                {
+                    lineEnd = Math.Min(lineEnd, lines[i + 1].Start);
+                }
+
+                FillMissingWordTimes(line, pace, lineEnd);
+            }
+        }
+
+        private static void FillMissingWordTimes(TimedLine line, double pace, double lineEnd)
+        {
+            var times = line.WordTimes;
+            var words = line.Words;
+            if (times == null || times.Length == 0 || words == null)
+            {
+                return;
+            }
+
+            var count = Math.Min(times.Length, words.Length);
+            var anyMissing = false;
+            for (var i = 0; i < count; i++)
+            {
+                if (!IsExactTime(times[i]))
+                {
+                    anyMissing = true;
+                    break;
+                }
+            }
+
+            if (!anyMissing)
+            {
+                return;
+            }
+
+            var index = 0;
+            while (index < count)
+            {
+                if (IsExactTime(times[index]))
+                {
+                    var groupStart = index;
+                    var start = times[groupStart];
+                    var end = groupStart + 1;
+                    while (end < count && !IsExactTime(times[end]))
+                    {
+                        end++;
+                    }
+
+                    if (end > groupStart + 1)
+                    {
+                        var bound = end < count ? times[end] : lineEnd;
+                        FillWordGroup(words, times, count, groupStart, end, start, bound, pace);
+                    }
+
+                    index = end;
+                }
+                else
+                {
+                    var groupStart = index;
+                    var end = groupStart;
+                    while (end < count && !IsExactTime(times[end]))
+                    {
+                        end++;
+                    }
+
+                    var bound = end < count ? times[end] : lineEnd;
+                    FillWordGroup(words, times, count, groupStart, end, line.Start, bound, pace);
+                    index = end;
+                }
+            }
+        }
+
+        private static void FillWordGroup(string[] words, double[] times, int count,
+            int groupStart, int groupEnd, double start, double bound, double pace)
+        {
+            if (groupEnd <= groupStart || !IsExactTime(start))
+            {
+                return;
+            }
+
+            var total = 0.0;
+            for (var i = groupStart; i < groupEnd && i < count; i++)
+            {
+                total += Weight(words[i]);
+            }
+
+            if (total <= 0.0)
+            {
+                return;
+            }
+
+            var available = bound > start ? bound - start : 0.0;
+            var duration = total * pace;
+            if (duration > available)
+            {
+                duration = available;
+            }
+
+            if (duration < 0.0 || double.IsNaN(duration) || double.IsInfinity(duration))
+            {
+                duration = 0.0;
+            }
+
+            var before = 0.0;
+            for (var i = groupStart; i < groupEnd && i < count; i++)
+            {
+                if (!IsExactTime(times[i]))
+                {
+                    times[i] = start + duration * (before / total);
+                }
+
+                before += Weight(words[i]);
+            }
+        }
+
+        private static bool IsExactTime(double value)
+        {
+            return value >= 0.0 && !double.IsNaN(value) && !double.IsInfinity(value);
+        }
+
         /// <summary>Set each line's cue span and cue end from the measured pace.</summary>
         public static void FillSpans(IList<TimedLine> lines)
         {
@@ -345,10 +487,12 @@ namespace LiftoffLyrics.Core
             if (line.WordTimes != null && wordInLine >= 0 && wordInLine < line.WordTimes.Length)
             {
                 var exact = line.WordTimes[wordInLine];
-                if (exact >= 0.0 && !double.IsNaN(exact) && !double.IsInfinity(exact))
+                if (IsExactTime(exact))
                 {
                     return exact;
                 }
+
+                return EstimateWordTime(line, wordInLine);
             }
 
             var total = 0.0;
@@ -366,6 +510,80 @@ namespace LiftoffLyrics.Core
             var span = line.CueSpan > 0.0 ? line.CueSpan : line.Duration;
             var share = total <= 0.0 ? 0.0 : Math.Min(1.0, before / total);
             return line.Start + Math.Max(0.0, span) * share;
+        }
+
+        /// <summary>
+        /// 1.148.0: fallback for a word-timed line that was not filled by Finish. Keep
+        /// the estimate between its leading tag and the next real tag or the line end.
+        /// </summary>
+        private static double EstimateWordTime(TimedLine line, int wordInLine)
+        {
+            var times = line.WordTimes;
+            var words = line.Words;
+            if (times == null || words == null)
+            {
+                return line.Start;
+            }
+
+            var count = Math.Min(times.Length, words.Length);
+            if (wordInLine < 0 || wordInLine >= count)
+            {
+                return line.Start;
+            }
+
+            var anchor = wordInLine - 1;
+            while (anchor >= 0 && !IsExactTime(times[anchor]))
+            {
+                anchor--;
+            }
+
+            var groupStart = anchor >= 0 ? anchor : 0;
+            var start = anchor >= 0 ? times[anchor] : line.Start;
+            var next = wordInLine + 1;
+            while (next < count && !IsExactTime(times[next]))
+            {
+                next++;
+            }
+
+            var groupEnd = next < count ? next : count;
+            var bound = next < count ? times[next] : line.End;
+            var total = 0.0;
+            var all = 0.0;
+            for (var i = 0; i < count; i++)
+            {
+                var weight = Weight(words[i]);
+                all += weight;
+                if (i >= groupStart && i < groupEnd)
+                {
+                    total += weight;
+                }
+            }
+
+            if (total <= 0.0 || all <= 0.0)
+            {
+                return start;
+            }
+
+            var pace = line.CueSpan > 0.0 ? line.CueSpan / all : DefaultPace;
+            var available = bound > start ? bound - start : 0.0;
+            var duration = total * pace;
+            if (duration > available)
+            {
+                duration = available;
+            }
+
+            if (duration < 0.0 || double.IsNaN(duration) || double.IsInfinity(duration))
+            {
+                duration = 0.0;
+            }
+
+            var before = 0.0;
+            for (var i = groupStart; i < wordInLine && i < count; i++)
+            {
+                before += Weight(words[i]);
+            }
+
+            return start + duration * (before / total);
         }
     }
 
