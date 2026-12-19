@@ -1,5 +1,13 @@
 # Liftoff Lyrics changelog
 
+## 1.158.0 - 2026-12-19
+- Round 2, hero detail: every sign style now has small real parts that read close up. `Rooftop` gets hex washers under the board and foot bolts, thicker foot plates and raised weld beads at the leg, foot and mid-rail joints. `Industrial` gets round standoff tube sockets behind the inner tubes, rivets along the backplate edge and rivets on the trim lip. `Marquee` gets a wider base cup under every bulb, bare rusty steel strips along the chipped paint edge of the rim and rim screws. `Bracket` gets a sagging curved cable from the transformer box to the tube, thick glass collars at the tube ends, extra wall plate screws and weld beads at the wall joint.
+- The new parts show at Close distance and the cheaper ones at Mid. Far drops them, so the Far triangle counts stay the same as 1.157.1.
+- The Marquee Close triangle budget is a little higher because of the bulb cups; the Mid and Far budgets are unchanged. Twelve Mid signs (three of each style, `HELLO WORLD`) use 48 132 triangles, under the 80 000 target. The longest test line at Close stays under 20 000 triangles in every style.
+- `Neon` stays unchanged.
+- These changes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `5168 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.158.0.md` in the zip and `INSTALL_1.157.1.md` kept in the repository as history.
+
 ## 1.157.1 - 2026-12-19
 - A live switch of the sign style now leaves no old sign, mesh or glyph behind. Every live sign stops drawing, the cached word meshes of every other style are destroyed, and the sign glyph caches are cleared. The shared textures stay in the one bank, and each sign resets its texture slots when it shows the next word.
 - The current-word highlight now lights the right letters in every word of a sign-object style. Before this fix, the bright layer took the end index of the word range as a count, so every word after the first lit the wrong letters.

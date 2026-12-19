@@ -8,7 +8,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.157.1 offline checks for round 1 "styles in use": every sign style uses the same
+    /// 1.158.0 offline checks for round 1 "styles in use": every sign style uses the same
     /// placement box, letter cells, wrap, bright word range, emphasis and colour paths as
     /// the old look, and a live style switch clears the old words and frees the old-style
     /// meshes and glyphs, so nothing of the old style stays behind.
@@ -27,7 +27,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("sign styles in use 1.157.1: switching, placement, wrap, highlight and colour");
+            Program.Section("sign styles in use 1.158.0: switching, placement, wrap, highlight and colour");
             CheckBrightWordRanges();
             CheckSameBoxEveryStyle();
             CheckPerLetterFitEveryStyle();

@@ -269,6 +269,7 @@ namespace LiftoffLyrics.Tests
             EmphasisCheck.Run();
             SignStyleCheck.Run();
             SignStyleUseCheck.Run();
+            SignStyleDetailCheck.Run();
             BugHunt1563Check.Run();
             BugHunt1564Check.Run();
 

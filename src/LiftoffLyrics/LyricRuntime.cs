@@ -69,7 +69,7 @@ namespace LiftoffLyrics
         private readonly ClosedUiCostMeter _closedUi = new ClosedUiCostMeter();
         private WorldStyle _style = WorldStyle.Led;
 
-        /// <summary>1.157.1: the sign style the live words were built with, to catch a config edit.</summary>
+        /// <summary>1.158.0: the sign style the live words were built with, to catch a config edit.</summary>
         private string _appliedSignStyle = string.Empty;
         private bool _noCameraLogged;
         private bool _ready;
@@ -232,7 +232,7 @@ namespace LiftoffLyrics
             _appliedSignStyle = SignStyles.Name(_settings.SignStyleNow);
             if (_settings.SignStyleName != null)
             {
-                // 1.157.1: an edit of the sign style in the config file or the BepInEx
+                // 1.158.0: an edit of the sign style in the config file or the BepInEx
                 // config manager applies live, the same way sign_style from the companion
                 // app and the F6 word style key do.
                 _settings.SignStyleName.SettingChanged += OnSignStyleSettingChanged;
@@ -7228,7 +7228,7 @@ namespace LiftoffLyrics
                     if (!string.Equals(beforeSignStyle, signStyleName, StringComparison.OrdinalIgnoreCase) ||
                         !string.Equals(_appliedSignStyle, signStyleName, StringComparison.OrdinalIgnoreCase))
                     {
-                        // 1.157.1: setting the config entry raises SettingChanged, which
+                        // 1.158.0: setting the config entry raises SettingChanged, which
                         // applies the change; this call also covers a case where no event
                         // is raised. ApplySignStyleNow runs once per real change.
                         ApplySignStyleNow();
@@ -7981,7 +7981,7 @@ namespace LiftoffLyrics
                          timed.End.ToString("0.00", CultureInfo.InvariantCulture) + " s: \"" + text + "\"");
         }
 
-        /// <summary>1.157.1: the sign style changed in the config; apply it live.</summary>
+        /// <summary>1.158.0: the sign style changed in the config; apply it live.</summary>
         private void OnSignStyleSettingChanged(object sender, EventArgs e)
         {
             try
@@ -7995,7 +7995,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.157.1: apply a new sign style now. Clears every word made with the old style,
+        /// 1.158.0: apply a new sign style now. Clears every word made with the old style,
         /// stops the live signs and frees the old-style meshes and glyphs. Safe to call
         /// twice: the second call sees the style already applied.
         /// </summary>

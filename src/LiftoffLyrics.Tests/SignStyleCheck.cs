@@ -8,7 +8,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.157.1 offline checks for the physical sign object styles: Rooftop, Industrial,
+    /// 1.158.0 offline checks for the physical sign object styles: Rooftop, Industrial,
     /// Marquee and Bracket. Covers geometry built per style and level, bounds inside the
     /// placement box, letter cells that never overlap, no degenerate triangles, normals and
     /// winding that face the right way, generated textures, config and control fallback, the
@@ -32,7 +32,7 @@ namespace LiftoffLyrics.Tests
         {
             Program.Section("sign styles 1.157: rooftop, industrial, marquee and bracket sign objects");
             var report = new StringBuilder();
-            report.AppendLine("Liftoff Lyrics sign style checks (1.157.1)");
+            report.AppendLine("Liftoff Lyrics sign style checks (1.158.0)");
             report.AppendLine("All numbers are offline, from the same Core code the game runs.");
             report.AppendLine();
 

@@ -1712,7 +1712,7 @@ namespace LiftoffLyrics
                 }
             }
 
-            // 1.157.1: the bright layer calls pass an end index (like BuildRange does), so
+            // 1.158.0: the bright layer calls pass an end index (like BuildRange does), so
             // the count must be measured from visibleStart. Before this, the highlight lit
             // the wrong letters in every word after the first of a sign-object style.
             var count = visibleChars == int.MaxValue ? text.Length : visibleChars;
@@ -1803,7 +1803,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.157.1: called when the sign style changes mid song. Every live sign stops
+        /// 1.158.0: called when the sign style changes mid song. Every live sign stops
         /// drawing, cached word meshes of the other styles are destroyed, and the glyph
         /// caches are cleared, so no old-style mesh or glyph stays in memory. The shared
         /// sign textures stay in the bank: every style reuses them, and Show resets the

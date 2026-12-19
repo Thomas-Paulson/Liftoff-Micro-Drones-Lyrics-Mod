@@ -1,4 +1,4 @@
-# Sign styles (1.157.1)
+# Sign styles (1.158.0)
 
 This note describes the four 3D sign styles added beside the current `Neon` look.
 It is a design note for the repository and is not part of the release zip.
@@ -71,12 +71,15 @@ Target: VR on Quest 3 with several lyric words on screen.
   84 to 120 draw calls.
 - Glyph geometry is cached per font, style, letter and level, and shared by every
   word. A word is built once and reused.
-- Triangles at 0.35 m word height (base sign):
-  - `HELLO WORLD` (10 letters): Rooftop 3224 Close / 1484 Far; Industrial 4352
-    Close / 768 Far; Marquee 5891 Mid / 2342 Far; Bracket 5650 Close / 3293 Far.
-  - `Flying through the night` (21 letters): Rooftop 5159 Close / 2270 Far;
-    Industrial 8472 Close / 1806 Far; Bracket 14021 Close / 8036 Far.
-  - Twelve signs at Mid are roughly 40 000 to 60 000 triangles.
+- Triangles at 0.35 m word height (base sign, after the 1.158.0 hero detail):
+  - `HELLO WORLD` (10 letters): Rooftop 4376 Close (Mid 4376) / 1484 Far;
+    Industrial 5900 Close / 3351 Mid / 768 Far; Marquee 11304 Close / 3536 Mid /
+    1317 Far; Bracket 6148 Close / 4781 Mid / 3293 Far.
+  - `Flying through the night` (21 letters): Rooftop 7103 Close / 2270 Far;
+    Industrial 11370 Close / 8055 Mid / 1806 Far; Marquee 17093 Close / 5891 Mid /
+    2342 Far; Bracket 14876 Close / 11408 Mid / 8036 Far.
+  - Twelve Mid signs (three of each style, `HELLO WORLD`) use 48 132 triangles.
+    The longest test line at Close stays under 20 000 triangles in every style.
   - The current Neon font sign is 5960 triangles for `HELLO WORLD` Close and 10512
     for the 21-letter line, so the new styles stay in the same range.
 - LOD: three distance levels (Close, Mid, Far). Far levels use fewer bulb and tube
@@ -85,6 +88,29 @@ Target: VR on Quest 3 with several lyric words on screen.
   placement never change. An adaptive outline walk picks the coarsest curve
   quality that fits the budget, using the whole word so base and bright layers
   match.
+
+## Hero detail (1.158.0)
+
+The small parts that read at arm's length are real closed geometry at Close, and
+the cheaper ones stay at Mid. Far drops all of them, so the Far triangle counts
+did not change from 1.157.1.
+
+- `Rooftop`: hex washers under every board bolt and foot bolt, thicker foot plates
+  (0.032 h tall, 0.205 h deep), and raised weld beads at the leg-to-foot,
+  leg-to-top-rail and mid-rail joints.
+- `Industrial`: round standoff tube sockets behind the inner tube (three per
+  letter), rivets along the top and bottom backplate edges, and rivets on the
+  trim lip.
+- `Marquee`: a wider base cup with a front lip under every bulb at Close, bare
+  rusty steel strips along the chipped paint edge of the rim, and rim screws.
+- `Bracket`: the cable sags in a six-segment curve at Close (four at Mid) instead
+  of two straight pieces, thick glass collars sit at the tube ends at Close, each
+  wall plate has three more screws and a weld bead at the arm joint.
+- `Neon` is unchanged.
+
+The Marquee Close budget is a little higher (1600 + 780 per letter) because of
+the bulb cups; half of that is the base. The Mid and Far budgets are unchanged.
+`SignStyleDetailCheck` proves the detail counts, the Far drop and the budgets.
 
 ## What the offline checks prove
 

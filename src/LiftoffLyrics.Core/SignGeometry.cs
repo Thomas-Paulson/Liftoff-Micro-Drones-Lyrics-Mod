@@ -46,6 +46,18 @@ namespace LiftoffLyrics.Core
         public int BulbRings;
         public int TubeSides;
 
+        // 1.158.0 hero detail counters: the small parts that read at arm's length.
+        public int Washers;
+        public int WeldBeads;
+        public int Sockets;
+        public int Rivets;
+        public int EdgeStrips;
+        public int Screws;
+        public int GlassCollars;
+        public int CableSegments;
+        /// <summary>Deepest cable sag below the straight line between its ends, as a share of cap height.</summary>
+        public double CableSag;
+
         public int TriangleCount(SimpleMesh mesh)
         {
             return mesh != null ? mesh.TriangleCount : 0;
@@ -123,8 +135,10 @@ namespace LiftoffLyrics.Core
                     perLetter = level == WordLodLevel.Close ? 400 : (level == WordLodLevel.Mid ? 330 : 150);
                     break;
                 case SignStyle.Marquee:
-                    baseCost = level == WordLodLevel.Close ? 900 : (level == WordLodLevel.Mid ? 600 : 400);
-                    perLetter = level == WordLodLevel.Close ? 480 : (level == WordLodLevel.Mid ? 260 : 140);
+                    // 1.158.0: Close adds a base cup under every bulb, so the Close budget is
+                    // a little higher. Mid and Far are unchanged.
+                    baseCost = level == WordLodLevel.Close ? 1600 : (level == WordLodLevel.Mid ? 600 : 400);
+                    perLetter = level == WordLodLevel.Close ? 780 : (level == WordLodLevel.Mid ? 260 : 140);
                     break;
                 default:
                     baseCost = level == WordLodLevel.Close ? 700 : (level == WordLodLevel.Mid ? 600 : 500);
@@ -169,6 +183,10 @@ namespace LiftoffLyrics.Core
             public double YMin;
             public double YMax;
             public int Bulbs;
+            public int Washers;
+            public int Sockets;
+            public int Rivets;
+            public int GlassCollars;
         }
 
         public static int CachedGlyphs
@@ -465,6 +483,10 @@ namespace LiftoffLyrics.Core
                         AppendOriented(result.Detail, parts.Detail, originX, originY, 0.0);
                         result.Letters++;
                         result.Bulbs += parts.Bulbs;
+                        result.Washers += parts.Washers;
+                        result.Sockets += parts.Sockets;
+                        result.Rivets += parts.Rivets;
+                        result.GlassCollars += parts.GlassCollars;
                     }
                 }
 
@@ -770,6 +792,15 @@ namespace LiftoffLyrics.Core
                 AppendBolt(parts.Metal, localRight - b, boardTop - b, zBoardFront, r, p);
                 AppendBolt(parts.Metal, localLeft + b, boardBottom + b, zBoardFront, r, p);
                 AppendBolt(parts.Metal, localRight - b, boardBottom + b, zBoardFront, r, p);
+
+                // 1.158.0: a wide hex washer under every board bolt head.
+                var wr = r * 1.55;
+                var wp = p * 0.32;
+                AppendBolt(parts.Metal, localLeft + b, boardTop - b, zBoardFront, wr, wp);
+                AppendBolt(parts.Metal, localRight - b, boardTop - b, zBoardFront, wr, wp);
+                AppendBolt(parts.Metal, localLeft + b, boardBottom + b, zBoardFront, wr, wp);
+                AppendBolt(parts.Metal, localRight - b, boardBottom + b, zBoardFront, wr, wp);
+                parts.Washers += 4;
             }
         }
 
@@ -781,7 +812,10 @@ namespace LiftoffLyrics.Core
             var legWidth = 0.055 * h;
             var legZ0 = 0.065 * h;
             var legZ1 = 0.120 * h;
-            var footTop = 0.022 * h;
+            // 1.158.0: thicker foot plates at Close and Mid (Far keeps the old thin foot).
+            var footTop = (level == WordLodLevel.Far ? 0.022 : 0.032) * h;
+            var footBack = 0.0;
+            var footFront = (level == WordLodLevel.Far ? 0.180 : 0.205) * h;
             var topRailTop = y1 - 0.010 * h;
             var topRailBottom = topRailTop - 0.045 * h;
             var bottomRailBottom = y0 + 0.085 * h;
@@ -810,11 +844,25 @@ namespace LiftoffLyrics.Core
                 var cx = legCentres[i];
                 AppendBox(r.Metal, cx - legWidth * 0.5, cx + legWidth * 0.5, footTop, topRailTop,
                     legZ0, legZ1, ColorRGBA.White);
-                AppendBox(r.Detail, cx - 0.085 * h, cx + 0.085 * h, y0, footTop, 0.0, 0.180 * h,
+                AppendBox(r.Detail, cx - 0.085 * h, cx + 0.085 * h, y0, footTop, footBack, footFront,
                     ColorRGBA.White);
-                AppendBolt(r.Metal, cx - 0.055 * h, y0 + 0.012 * h, 0.180 * h, 0.011 * h, 0.016 * h);
-                AppendBolt(r.Metal, cx + 0.055 * h, y0 + 0.012 * h, 0.180 * h, 0.011 * h, 0.016 * h);
+                AppendBolt(r.Metal, cx - 0.055 * h, y0 + 0.020 * h, footFront, 0.011 * h, 0.018 * h);
+                AppendBolt(r.Metal, cx + 0.055 * h, y0 + 0.020 * h, footFront, 0.011 * h, 0.018 * h);
                 r.Bolts += 2;
+
+                // 1.158.0: hex washers under the foot bolts, and a raised weld bead at the
+                // leg-to-foot and leg-to-top-rail joints (Close and Mid only).
+                if (level != WordLodLevel.Far)
+                {
+                    AppendBolt(r.Metal, cx - 0.055 * h, y0 + 0.020 * h, footFront, 0.018 * h, 0.006 * h);
+                    AppendBolt(r.Metal, cx + 0.055 * h, y0 + 0.020 * h, footFront, 0.018 * h, 0.006 * h);
+                    r.Washers += 2;
+                    AppendWeldBead(r.Metal, cx - legWidth * 0.62, cx + legWidth * 0.62, footTop,
+                        0.012 * h, 0.009 * h, 6);
+                    AppendWeldBead(r.Metal, cx - legWidth * 0.62, cx + legWidth * 0.62, topRailBottom + 0.006 * h,
+                        legZ1 - 0.002 * h, 0.009 * h, 6);
+                    r.WeldBeads += 2;
+                }
 
                 // Gusset plate and bolts at the top rail joint.
                 if (level != WordLodLevel.Far)
@@ -834,6 +882,17 @@ namespace LiftoffLyrics.Core
             AppendBox(r.Metal, x0, x1, bottomRailBottom, bottomRailTop, legZ0, legZ1, ColorRGBA.White);
             AppendBox(r.Metal, x0, x1, midRailBottom, midRailTop, legZ0 + 0.010 * h, legZ0 + 0.040 * h,
                 ColorRGBA.White);
+
+            // 1.158.0: weld beads where the mid rail meets every leg (Close and Mid only).
+            if (level != WordLodLevel.Far)
+            {
+                for (var i = 0; i < legCentres.Length; i++)
+                {
+                    AppendWeldBead(r.Metal, legCentres[i] - legWidth * 0.62, legCentres[i] + legWidth * 0.62,
+                        (midRailBottom + midRailTop) * 0.5, legZ0 + 0.042 * h, 0.008 * h, 6);
+                    r.WeldBeads++;
+                }
+            }
 
             // Lattice braces: an X across every bay, rusty steel square tube. Two z layers keep them apart.
             var braceFrom = bottomRailTop + 0.004 * h;
@@ -932,6 +991,50 @@ namespace LiftoffLyrics.Core
                 AppendBox(parts.Metal, glyphWidth * 0.5 - 0.030 * h, glyphWidth * 0.5 + 0.030 * h,
                     -0.030 * h, 0.010 * h, zTube - 0.020 * h, zTube + 0.020 * h, ColorRGBA.White);
             }
+
+            // 1.158.0: tube sockets. Three round standoff cans behind the inner tube keep it
+            // off the acrylic: bottom, top and right side of the tube path (Close and Mid).
+            if (level != WordLodLevel.Far && tubePath.Count > 0)
+            {
+                double midY = 0.0;
+                var pts = 0;
+                for (var c = 0; c < tubePath.Count; c++)
+                {
+                    for (var p = 0; p < tubePath[c].Count; p++)
+                    {
+                        midY += tubePath[c][p].Y;
+                        pts++;
+                    }
+                }
+
+                midY = pts > 0 ? midY / pts : 0.0;
+                var anchors = new[]
+                {
+                    new PointD(glyphWidth * 0.50, parts.YMin + (parts.YMax - parts.YMin) * 0.16),
+                    new PointD(glyphWidth * 0.50, parts.YMax - (parts.YMax - parts.YMin) * 0.16),
+                    new PointD(glyphWidth * 0.80, midY)
+                };
+                for (var a = 0; a < anchors.Length; a++)
+                {
+                    PointD best;
+                    if (!NearestContourPoint(tubePath, anchors[a].X, anchors[a].Y, glyphWidth, parts.YMin - 0.06 * h, parts.YMax + 0.06 * h, out best))
+                    {
+                        continue;
+                    }
+
+                    AppendTubeSocket(parts.Metal, best.X, best.Y, zAcrylic + 0.001 * h, zTube - 0.012 * h,
+                        0.022 * h, level == WordLodLevel.Close ? 6 : 5);
+                    parts.Sockets++;
+                }
+            }
+
+            // 1.158.0: rivets where the trim lip meets the returns (Close only).
+            if (level == WordLodLevel.Close)
+            {
+                AppendBolt(parts.Metal, 0.032 * h, parts.YMin + 0.045 * h, zLip, 0.010 * h, 0.010 * h);
+                AppendBolt(parts.Metal, glyphWidth - 0.032 * h, parts.YMin + 0.045 * h, zLip, 0.010 * h, 0.010 * h);
+                parts.Rivets += 2;
+            }
         }
 
         private static void BuildIndustrialFrame(SignBuildResult r, double x0, double x1, double y0, double y1,
@@ -987,6 +1090,20 @@ namespace LiftoffLyrics.Core
                 AppendBolt(r.Metal, x0 + inset, y0 + 0.105 * h, backZ1, 0.014 * h, 0.014 * h);
                 AppendBolt(r.Metal, x1 - inset, y0 + 0.105 * h, backZ1, 0.014 * h, 0.014 * h);
                 r.Bolts += 4;
+
+                // 1.158.0: a row of small rivets along the top and bottom edges of the
+                // backplate (Close and Mid; Far keeps the plain edge).
+                var step = level == WordLodLevel.Close ? 0.62 * h : 1.00 * h;
+                var span = (x1 - x0) - 0.240 * h;
+                var count = Math.Max(2, (int)Math.Floor(span / step) + 1);
+                for (var i = 0; i < count; i++)
+                {
+                    var t = count == 1 ? 0.5 : (double)i / (count - 1);
+                    var rx = x0 + 0.120 * h + span * t;
+                    AppendBolt(r.Metal, rx, y1 - 0.028 * h, backZ1, 0.0085 * h, 0.009 * h);
+                    AppendBolt(r.Metal, rx, y0 + 0.094 * h, backZ1, 0.0085 * h, 0.009 * h);
+                    r.Rivets += 2;
+                }
             }
 
             AppendShadowQuad(r.Shadow, x0, y0, x1, y1, 0.0008 * h, 0.14f);
@@ -1034,9 +1151,14 @@ namespace LiftoffLyrics.Core
                         continue;
                     }
 
+                    var withCup = level == WordLodLevel.Close;
                     AppendBulb(parts.Lit, withSocket ? parts.Metal : null, new Point3D(bx, by, zFace), radius,
-                        sides, rings, ColorRGBA.White, withSocket, zFace, 0.016 * h);
+                        sides, rings, ColorRGBA.White, withSocket, zFace, 0.016 * h, withCup);
                     parts.Bulbs++;
+                    if (withCup)
+                    {
+                        parts.Sockets++;
+                    }
                 }
             }
         }
@@ -1064,6 +1186,31 @@ namespace LiftoffLyrics.Core
                 AppendBolt(r.Metal, x1 - s, y0 + s, rimZ1, 0.012 * h, 0.010 * h);
                 AppendBolt(r.Metal, x0 + s, y1 - s, rimZ1, 0.012 * h, 0.010 * h);
                 AppendBolt(r.Metal, x1 - s, y1 - s, rimZ1, 0.012 * h, 0.010 * h);
+                r.Rivets += 4;
+
+                // 1.158.0: chipped paint edge ribbon. Thin bare rusty steel strips run along
+                // the inner edge of the top and bottom rim, where the paint has worn off.
+                var stripH = 0.012 * h;
+                var stripZ0 = MarqueeCanFrontZ * h;
+                var stripZ1 = stripZ0 + 0.004 * h;
+                AppendBox(r.Detail, x0 + rim, x1 - rim, y1 - rim - stripH, y1 - rim, stripZ0, stripZ1,
+                    ColorRGBA.White);
+                AppendBox(r.Detail, x0 + rim, x1 - rim, y0 + rim, y0 + rim + stripH, stripZ0, stripZ1,
+                    ColorRGBA.White);
+                r.EdgeStrips += 2;
+
+                // 1.158.0: rim screws along the top and bottom steel rim.
+                var screwStep = 0.34 * h;
+                var screwSpan = w - 0.260 * h;
+                var screws = Math.Max(2, (int)Math.Floor(screwSpan / screwStep) + 1);
+                for (var i = 0; i < screws; i++)
+                {
+                    var t = screws == 1 ? 0.5 : (double)i / (screws - 1);
+                    var sx = x0 + 0.130 * h + screwSpan * t;
+                    AppendBolt(r.Metal, sx, y1 - rim * 0.5, rimZ1, 0.010 * h, 0.010 * h);
+                    AppendBolt(r.Metal, sx, y0 + rim * 0.5, rimZ1, 0.010 * h, 0.010 * h);
+                    r.Screws += 2;
+                }
             }
 
             // Border bulbs: one row along the top rim and one along the bottom rim.
@@ -1088,13 +1235,18 @@ namespace LiftoffLyrics.Core
                     bx = x0 + (i == 0 ? 0.10 * h : w - 0.10 * h);
                 }
 
+                var withCup = level == WordLodLevel.Close;
                 AppendBulb(r.Lit, withSocket ? r.Metal : null,
-                    new Point3D(bx, y0 + rim * 0.56, rimZ1), bulbRadius, sides, rings, ColorRGBA.White,
-                    withSocket, rimZ1, 0.018 * h);
+                    new Point3D(bx, y0 + rim * 0.90, rimZ1), bulbRadius, sides, rings, ColorRGBA.White,
+                    withSocket, rimZ1, 0.018 * h, withCup);
                 AppendBulb(r.Lit, withSocket ? r.Metal : null,
-                    new Point3D(bx, y1 - rim * 0.56, rimZ1), bulbRadius, sides, rings, ColorRGBA.White,
-                    withSocket, rimZ1, 0.018 * h);
+                    new Point3D(bx, y1 - rim * 0.90, rimZ1), bulbRadius, sides, rings, ColorRGBA.White,
+                    withSocket, rimZ1, 0.018 * h, withCup);
                 r.Bulbs += 2;
+                if (withCup)
+                {
+                    r.Sockets += 2;
+                }
             }
 
             AppendShadowQuad(r.Shadow, x0, y0, x1, y1, 0.0008 * h, 0.18f);
@@ -1156,6 +1308,16 @@ namespace LiftoffLyrics.Core
 
                     AppendCylinder(parts.Metal, new Point3D(ex, ey, tubeZ - radius * 1.1),
                         new Point3D(ex, ey, tubeZ + radius * 1.3), capRadius, 7, ColorRGBA.White, true, true);
+
+                    // 1.158.0: thick glass collar at each tube end (Close only). It shows the
+                    // glass wall thickness around the end cap.
+                    if (level == WordLodLevel.Close)
+                    {
+                        AppendCylinder(parts.Glass, new Point3D(ex, ey, tubeZ - radius * 0.62),
+                            new Point3D(ex, ey, tubeZ + radius * 0.62), capRadius * 0.92, 7, ColorRGBA.White,
+                            false, true);
+                        parts.GlassCollars++;
+                    }
                 }
             }
         }
@@ -1188,6 +1350,19 @@ namespace LiftoffLyrics.Core
                 AppendBolt(r.Metal, bx - 0.065 * h, y0 + 0.174 * h, 0.022 * h, 0.015 * h, 0.016 * h);
                 AppendBolt(r.Metal, bx + 0.065 * h, y0 + 0.174 * h, 0.022 * h, 0.015 * h, 0.016 * h);
                 r.Bolts += 4;
+
+                // 1.158.0: two extra crew screws on each wall plate, and a raised weld bead
+                // where the arm meets the wall plate (Close and Mid only).
+                if (level != WordLodLevel.Far)
+                {
+                    AppendBolt(r.Metal, bx, y0 + 0.111 * h, 0.022 * h, 0.011 * h, 0.012 * h);
+                    AppendBolt(r.Metal, bx - 0.130 * h, y0 + 0.111 * h, 0.022 * h, 0.009 * h, 0.010 * h);
+                    AppendBolt(r.Metal, bx + 0.130 * h, y0 + 0.111 * h, 0.022 * h, 0.009 * h, 0.010 * h);
+                    r.Rivets += 3;
+                    AppendWeldBead(r.Metal, bx - 0.052 * h, bx + 0.052 * h, armY1 - 0.002 * h,
+                        armZ0 + 0.001 * h, 0.007 * h, 6);
+                    r.WeldBeads++;
+                }
             }
 
             // Tube clips along the arm: small steel saddles on top of the arm.
@@ -1223,13 +1398,42 @@ namespace LiftoffLyrics.Core
                             armZ1 + 0.004 * h, armZ1 + 0.022 * h, ColorRGBA.White);
                     }
 
-                    // Cable: two round segments from the can up toward the first tube electrode.
+                    // Cable: round segments from the can up toward the first tube electrode.
                     var cableZ = armZ1 + 0.016 * h;
                     var cableFrom = new Point3D(canL + 0.060 * h, canY1, cableZ);
                     var cableMid = new Point3D(canL + 0.020 * h, canY1 + 0.045 * h, cableZ);
                     var cableTo = new Point3D(canL - 0.020 * h, canY1 + 0.030 * h, BracketTubeZ * h - 0.020 * h);
-                    AppendCylinder(r.Metal, cableFrom, cableMid, 0.011 * h, 6, ColorRGBA.White, false, false);
-                    AppendCylinder(r.Metal, cableMid, cableTo, 0.011 * h, 6, ColorRGBA.White, false, false);
+                    if (level == WordLodLevel.Far)
+                    {
+                        AppendCylinder(r.Metal, cableFrom, cableMid, 0.011 * h, 6, ColorRGBA.White, false, false);
+                        AppendCylinder(r.Metal, cableMid, cableTo, 0.011 * h, 6, ColorRGBA.White, false, false);
+                        r.CableSegments = 2;
+                    }
+                    else
+                    {
+                        // 1.158.0: the cable sags in a smooth curve between the can and the tube.
+                        // A quadratic curve pulls the middle down below the straight line.
+                        var segments = level == WordLodLevel.Close ? 6 : 4;
+                        var sag = 0.050 * h;
+                        var control = new Point3D((cableFrom.X + cableTo.X) * 0.5 + 0.012 * h,
+                            (cableFrom.Y + cableTo.Y) * 0.5 - sag, cableZ);
+                        var prev = cableFrom;
+                        for (var s = 1; s <= segments; s++)
+                        {
+                            var t = (double)s / segments;
+                            var u = 1.0 - t;
+                            var next = new Point3D(
+                                u * u * cableFrom.X + 2.0 * u * t * control.X + t * t * cableTo.X,
+                                u * u * cableFrom.Y + 2.0 * u * t * control.Y + t * t * cableTo.Y,
+                                u * u * cableFrom.Z + 2.0 * u * t * control.Z + t * t * cableTo.Z);
+                            AppendCylinder(r.Metal, prev, next, 0.011 * h, 6, ColorRGBA.White, false, false);
+                            prev = next;
+                        }
+
+                        r.CableSegments = segments;
+                        // Deepest point of the curve below the straight chord, as a share of h.
+                        r.CableSag = sag * 0.5 / h;
+                    }
                 }
             }
 
@@ -1782,8 +1986,72 @@ namespace LiftoffLyrics.Core
                 ColorRGBA.White, false, true);
         }
 
+        /// <summary>A raised round weld bead along X at height y on the front plane z.</summary>
+        private static void AppendWeldBead(SimpleMesh mesh, double x0, double x1, double y, double z, double radius,
+            int sides)
+        {
+            if (mesh == null || x1 <= x0 || radius <= 0.0 || sides < 3)
+            {
+                return;
+            }
+
+            AppendCylinder(mesh, new Point3D(x0, y, z), new Point3D(x1, y, z), radius, sides, ColorRGBA.White, true, true);
+        }
+
+        /// <summary>A round tube socket can: open at the back, with a visible front lip ring.</summary>
+        private static void AppendTubeSocket(SimpleMesh mesh, double x, double y, double zBack, double zFront,
+            double radius, int sides)
+        {
+            if (mesh == null || radius <= 0.0 || zFront <= zBack)
+            {
+                return;
+            }
+
+            AppendCylinder(mesh, new Point3D(x, y, zBack), new Point3D(x, y, zFront), radius, sides, ColorRGBA.White,
+                false, true);
+        }
+
+        /// <summary>Contour point nearest to (x, y), or null when it is outside the given X and Y range.</summary>
+        private static bool NearestContourPoint(List<List<PointD>> contours, double x, double y, double minX, double minY,
+            double maxY, out PointD best)
+        {
+            best = new PointD(0.0, 0.0);
+            var found = false;
+            var bestD = double.MaxValue;
+            for (var c = 0; c < contours.Count; c++)
+            {
+                var contour = contours[c];
+                if (contour == null)
+                {
+                    continue;
+                }
+
+                for (var p = 0; p < contour.Count; p++)
+                {
+                    var pt = contour[p];
+                    if (pt.X < 0.0 || pt.X > minX || pt.Y < minY || pt.Y > maxY)
+                    {
+                        continue;
+                    }
+
+                    var dx = pt.X - x;
+                    var dy = pt.Y - y;
+                    var d = dx * dx + dy * dy;
+                    if (d < bestD)
+                    {
+                        bestD = d;
+                        best = pt;
+                        found = true;
+                    }
+                }
+            }
+
+            return found;
+        }
+
         private static void AppendBulb(SimpleMesh lit, SimpleMesh socket, Point3D baseCentre, double radius,
-            int sides, int rings, ColorRGBA colour, bool withSocket, double zBase, double socketDepth)
+            int sides, int rings, ColorRGBA colour, bool withSocket, double zBase, double socketDepth,
+            bool withCup = false)
         {
             if (lit == null || radius <= 0.0 || sides < 3 || rings < 1)
             {
@@ -1795,6 +2063,14 @@ namespace LiftoffLyrics.Core
                 AppendCylinder(socket, new Point3D(baseCentre.X, baseCentre.Y, zBase - socketDepth),
                     new Point3D(baseCentre.X, baseCentre.Y, zBase + 0.006 * socketDepth * 15.0),
                     radius * 1.14, sides, ColorRGBA.White, false, false);
+
+                // 1.158.0: a wider base cup under the socket barrel, with a front lip ring.
+                if (withCup)
+                {
+                    AppendCylinder(socket, new Point3D(baseCentre.X, baseCentre.Y, zBase - socketDepth * 1.25),
+                        new Point3D(baseCentre.X, baseCentre.Y, zBase - socketDepth * 0.85), radius * 1.46, sides,
+                        ColorRGBA.White, false, true);
+                }
             }
 
             var start = lit.Positions.Count;
