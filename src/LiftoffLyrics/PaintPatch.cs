@@ -136,6 +136,9 @@ namespace LiftoffLyrics
         /// <summary>1.65.0: the fade alpha shown on the last frame. The target uses real cue time, but this moves at most 0.05 per frame and holds on a hitch frame.</summary>
         public float FadeAlpha;
 
+        /// <summary>1.154.0: shown overlap-guard alpha, stepped toward its target so a hidden word fades instead of popping.</summary>
+        public float OverlapShown = 1f;
+
         private bool _inView = true;
         private float _distanceAlpha = 1f;
         private float _comfortAlpha = 1f;

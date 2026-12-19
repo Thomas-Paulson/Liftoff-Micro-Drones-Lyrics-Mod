@@ -341,6 +341,10 @@ namespace LiftoffLyrics.Tests
                           painter.Contains("!b.Active || b.Docked") &&
                           painter.Contains("patch.SetOverlapAlpha(patch.Docked ? 1f"),
                 "docked words keep their alpha through the near-plane and overlap guards while they fly to the HUD");
+            Program.Check(painter.Contains("SmoothFrameClock.StepFade(patch.OverlapShown, target, _hitchFrame") &&
+                          painter.Contains("OverlapGuardRules.FadeSeconds") &&
+                          patch.Contains("public float OverlapShown = 1f"),
+                "1.154.0: a word hidden by the overlap guard fades over time on the frame clock instead of popping");
 
             // 1.112.0: a chorus phrase that docks while it is still being written shows
             // its full text in its HUD gap, and its bright word keeps pace with the song.
