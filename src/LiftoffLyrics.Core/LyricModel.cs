@@ -75,6 +75,7 @@ namespace LiftoffLyrics.Core
     public sealed class TimedLine
     {
         public int Index;
+        public int SourceOrder;
         public double Start;
         public double End;
 
@@ -230,7 +231,16 @@ namespace LiftoffLyrics.Core
         /// <summary>Sort, drop empty lines, fill words and end times. Safe to call twice.</summary>
         public LyricTrack Finish()
         {
-            Lines.Sort(delegate(TimedLine a, TimedLine b) { return a.Start.CompareTo(b.Start); });
+            for (var i = 0; i < Lines.Count; i++)
+            {
+                Lines[i].SourceOrder = i;
+            }
+
+            Lines.Sort(delegate(TimedLine a, TimedLine b)
+            {
+                var byStart = a.Start.CompareTo(b.Start);
+                return byStart != 0 ? byStart : a.SourceOrder.CompareTo(b.SourceOrder);
+            });
 
             var kept = new List<TimedLine>(Lines.Count);
             for (var i = 0; i < Lines.Count; i++)

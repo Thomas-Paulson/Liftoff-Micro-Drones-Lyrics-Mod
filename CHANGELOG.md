@@ -1,5 +1,15 @@
 # Liftoff Lyrics changelog
 
+## 1.156.4 - 2026-12-19
+- Cross-line old word replacement now allows a word exactly four places old, matching the single-line rule. A word three places old stays protected.
+- A floor hit whose edge falls away near a step keeps the floor kind instead of curved, so a level view still blocks it.
+- When the newest word starts fading or docking, it drops the most-recent colour at once.
+- With the manual clock, a media stop at the track end finishes the last line and ends the song instead of freezing paused. Song end and ResetForNewSong also clear the media-position flag.
+- Lines with the same timestamp keep the lyric file order, so bilingual pairs and equal-time lines stay in order.
+- Tap targets include the first lines cue when several lines share a timestamp.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `4670 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.4.md` in the zip and `INSTALL_1.156.3.md` kept in the repository as history.
+
 ## 1.156.3 - 2026-12-19
 - A bad optional colour value in `status.txt` now uses the safe default (on for emphasis, off for most recent colour) instead of turning emphasis off. An explicit on or off value still reads as before.
 - An online lyric cache file that has cache tags but no real lyric words is ignored and looked up again. A cache miss can replace it, while a lyric file that really has words is still never overwritten.

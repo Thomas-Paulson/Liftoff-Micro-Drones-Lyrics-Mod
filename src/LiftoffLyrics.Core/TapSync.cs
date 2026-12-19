@@ -112,7 +112,7 @@ namespace LiftoffLyrics.Core
                 return 0;
             }
 
-            var index = track.IndexAt(songPosition);
+            var index = track.IndexAtStartOfGroup(songPosition);
             if (index < 0)
             {
                 index = 0;

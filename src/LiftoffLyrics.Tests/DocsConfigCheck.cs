@@ -12,7 +12,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("1.156.3 docs, F2 and config consistency");
+            Program.Section("1.156.4 docs, F2 and config consistency");
             var controls = Norm(Read("docs", "CONTROLS.md"));
             var readme = Norm(Read("README.md"));
             var settingsDoc = Norm(Read("SETTINGS.md"));
@@ -96,7 +96,15 @@ namespace LiftoffLyrics.Tests
                           !troubleshooting.Contains("turn the LED word style back on"),
                 "the runtime key report and the off-style hint use the renamed word style, not LED only");
 
-            Program.Check(changelog.Contains("## 1.156.3 - 2026-12-19") &&
+            Program.Check(changelog.Contains("## 1.156.4 - 2026-12-19") &&
+                          changelog.Contains("Cross-line old word replacement now allows a word exactly four places old") &&
+                          changelog.Contains("keeps the floor kind instead of curved") &&
+                          changelog.Contains("drops the most-recent colour at once") &&
+                          changelog.Contains("media stop at the track end finishes the last line") &&
+                          changelog.Contains("Lines with the same timestamp keep the lyric file order") &&
+                          changelog.Contains("Tap targets include the first lines cue") &&
+                          changelog.Contains("4670 checks, 0 failed.") &&
+                          changelog.Contains("## 1.156.3 - 2026-12-19") &&
                           changelog.Contains("bad optional colour value") &&
                           changelog.Contains("no real lyric words") &&
                           changelog.Contains("custom shader gradient colours") &&
@@ -140,7 +148,7 @@ namespace LiftoffLyrics.Tests
                           changelog.Contains("4566 checks, 0 failed.") &&
                           changelog.Contains("Malformed `.lrc` files") &&
                           changelog.Contains("missing-character box"),
-                "the 1.156.3 changelog covers the fixes and current check count, and the 1.156.2, 1.156.1, 1.156.0 and older entries stay intact");
+                "the 1.156.4 changelog covers the fixes and current check count, and the 1.156.3, 1.156.2, 1.156.1, 1.156.0 and older entries stay intact");
         }
 
         private static string Norm(string text)
