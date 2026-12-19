@@ -210,6 +210,7 @@ namespace LiftoffLyrics.Tests
             NonWordLinesCheck.Run();
             BugPassCheck.Run();
             LyricFindCheck.Run();
+            WordTimingSearchCheck.Run();
             SourcesMultiCheck.Run();
             PerfBudgetCheck.Run();
             SmoothCostCheck.Run();
