@@ -37,6 +37,10 @@ namespace LiftoffLyrics.Core
         /// A wall just in front of a close backup panel must still block it.</summary>
         private const double AirClearPullback = 0.005;
 
+        /// <summary>1.146.0: a Tricks air panel stays within this vertical angle of the
+        /// view centre, so the player does not have to look away from flying to read it.</summary>
+        public const double TricksMaxElevationDegrees = 15.0;
+
         public static SurfaceHitData NearPlayer(ScanView cam, string word, IWordMeasure measure,
             double baseWordHeight, double lineSpacing, int slot, string reason)
         {
@@ -163,7 +167,8 @@ namespace LiftoffLyrics.Core
             IList<ScreenBox> avoid, IList<PlacedWordShape> avoidWords = null,
             IRayWorld world = null, ScreenBox previous = default(ScreenBox),
             double[] distancesOverride = null,
-            double eyeBandMetres = PhrasePagePlacement.ReadableBandMetres)
+            double eyeBandMetres = PhrasePagePlacement.ReadableBandMetres,
+            double maxElevationDegrees = 0.0)
         {
             // Always search the slots, even when nothing is up yet: slot 0 sits near the left
             // edge, so a long word at full width would be cut off there. The search checks
@@ -229,6 +234,12 @@ namespace LiftoffLyrics.Core
                                 continue;
                             }
 
+                            if (maxElevationDegrees > 0.0 &&
+                                ElevationDegrees(cam, candidate.Point) > maxElevationDegrees + 1e-6)
+                            {
+                                continue;
+                            }
+
                             var box = HitBox(cam, candidate);
                             if (box.IsEmpty || !ScreenBox.Fits(box, 0.02))
                             {
@@ -268,6 +279,21 @@ namespace LiftoffLyrics.Core
                 FallbackReason = string.IsNullOrEmpty(reason) ? "no clear air spot" : reason,
                 PickReason = "fallback near player: no clear air spot"
             };
+        }
+
+        /// <summary>1.146.0: angle in degrees between a point and the view axis in the
+        /// vertical plane. Use this to keep Tricks air panels close to the flight view.</summary>
+        public static double ElevationDegrees(ScanView cam, Vec3 point)
+        {
+            var to = point - cam.Position;
+            var forward = Vec3.Dot(to, cam.Forward);
+            if (forward <= 1e-6)
+            {
+                return 90.0;
+            }
+
+            var up = Math.Abs(Vec3.Dot(to, cam.Up));
+            return Math.Atan2(up, forward) * 180.0 / Math.PI;
         }
 
         /// <summary>Slots ordered nearest the centre of the view first, then outward.</summary>

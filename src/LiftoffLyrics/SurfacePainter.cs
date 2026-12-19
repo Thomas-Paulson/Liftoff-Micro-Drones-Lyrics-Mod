@@ -127,6 +127,7 @@ namespace LiftoffLyrics
         private int _frontVersion = -1;
         private int _frontCursor = -1;
         private int _frontLine = -1;
+        private bool _frontTricks;
         private int _frontPhraseCount;
         private string _frontPhraseText = string.Empty;
         private string _frontWord = string.Empty;
@@ -143,6 +144,13 @@ namespace LiftoffLyrics
         private double _nextDiagAt;
         /// <summary>How a line is cut, and how long a piece stays. Set from the config at start.</summary>
         public CueRules Cues = CueRules.Defaults();
+
+        /// <summary>1.146.0: Tricks mode places words in groups of 3 (or 1 at line end),
+        /// even when the lyric line has exact word times or a small character cap.</summary>
+        private CueRules ActiveCues
+        {
+            get { return TricksMode ? CueRules.Tricks() : Cues; }
+        }
         public DwellRules DwellRules = DwellRules.Defaults();
         private readonly ArrivalMeter _arrivals = new ArrivalMeter(4.0);
 
@@ -778,6 +786,7 @@ namespace LiftoffLyrics
             _frontVersion = -1;
             _frontCursor = -1;
             _frontLine = -1;
+            _frontTricks = false;
             _frontPhraseCount = 0;
             _frontPhraseText = string.Empty;
             _frontWord = string.Empty;
@@ -1277,15 +1286,17 @@ namespace LiftoffLyrics
             // 1.95.0: the front phrase only changes when the queue or line changes. Cache its
             // count, text, key and page instead of rebuilding strings and lists on every scan.
             if (!ReferenceEquals(_frontQueue, queue) || _frontVersion != queue.Version ||
-                _frontCursor != queue.Cursor || _frontLine != activeLine)
+                _frontCursor != queue.Cursor || _frontLine != activeLine ||
+                _frontTricks != TricksMode)
             {
                 _frontQueue = queue;
                 _frontVersion = queue.Version;
                 _frontCursor = queue.Cursor;
                 _frontLine = activeLine;
+                _frontTricks = TricksMode;
                 _frontPhraseCount = queue.Remaining > 0 && queue.Cursor >= 0 &&
                                     queue.Cursor < queue.Window.Count
-                    ? PhrasePlacement.CueCount(queue.Window, queue.Cursor, track, Cues)
+                    ? PhrasePlacement.CueCount(queue.Window, queue.Cursor, track, ActiveCues)
                     : 0;
                 _frontPhraseText = _frontPhraseCount > 0
                     ? PhrasePlacement.Text(queue.Window, queue.Cursor, _frontPhraseCount)
@@ -2339,7 +2350,7 @@ namespace LiftoffLyrics
                 return false;
             }
 
-            var phrase = PhrasePlan.Build(queue.Window, page, track, Cues);
+            var phrase = PhrasePlan.Build(queue.Window, page, track, ActiveCues);
             if (phrase.IsEmpty)
             {
                 _placed.Forget(keys);
@@ -2639,7 +2650,7 @@ namespace LiftoffLyrics
             page.Rows.Add(word);
             page.RowWords.Add(1);
             page.RowWidths.Add((float)plan.OriginalWidth);
-            var phrase = PhrasePlan.Build(queue.Window, page, track, Cues);
+            var phrase = PhrasePlan.Build(queue.Window, page, track, ActiveCues);
             if (phrase.IsEmpty)
             {
                 _placed.Forget(keys);
@@ -2827,7 +2838,8 @@ namespace LiftoffLyrics
                     _settings.LineSpacing.Value, tryIndex, "no good spot for " + word, _boxes,
                     _wordShapes, _scanner.WorldFor(cam), default(ScreenBox),
                     farAir ? FallbackPlacement.TricksDistances : null,
-                    farAir ? double.MaxValue : PhrasePagePlacement.ReadableBandMetres);
+                    farAir ? double.MaxValue : PhrasePagePlacement.ReadableBandMetres,
+                    farAir ? FallbackPlacement.TricksMaxElevationDegrees : 0.0);
                 var fallbackReason = string.Empty;
                 if (data.WordValid && !string.IsNullOrEmpty(data.Kind))
                 {
@@ -3347,7 +3359,7 @@ namespace LiftoffLyrics
                 return false;
             }
 
-            var phrase = PhrasePlan.Build(tokens, page, track, Cues);
+            var phrase = PhrasePlan.Build(tokens, page, track, ActiveCues);
             if (phrase.IsEmpty)
             {
                 return false;
@@ -3787,7 +3799,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            var sheet = CueSheet.Build(queue.Window, queue.Cursor, queue.Remaining, track, Cues);
+            var sheet = CueSheet.Build(queue.Window, queue.Cursor, queue.Remaining, track, ActiveCues);
             var drop = 0;
             for (var i = 0; i < sheet.Count; i++)
             {
@@ -4103,7 +4115,7 @@ namespace LiftoffLyrics
                 }
 
                 // Every step of the phrase is a sign of its own, so build each step ahead.
-                var phrase = PhrasePlan.Build(tokens, page, track, Cues);
+                var phrase = PhrasePlan.Build(tokens, page, track, ActiveCues);
                 if (phrase.IsEmpty)
                 {
                     continue;
@@ -4324,7 +4336,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            var phrase = PhrasePlan.Build(queue.Window, page, track, Cues);
+            var phrase = PhrasePlan.Build(queue.Window, page, track, ActiveCues);
             if (phrase.IsEmpty)
             {
                 return;

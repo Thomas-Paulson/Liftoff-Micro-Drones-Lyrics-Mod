@@ -11,6 +11,7 @@ namespace LiftoffLyrics.Tests
     /// and below, collision follows the drawn word, and the near fade is eased per frame.
     /// 1.144.0 adds close backup wall clearance, real-view floor gating and no Tricks HUD dock.
     /// 1.145.0 adds Tricks replacement across earlier lines with the 3-word rule and good spot.
+    /// 1.146.0 proves the Tricks rules and keeps air words in 3-word groups, readable and in view.
     /// </summary>
     internal static class TricksCheck
     {
@@ -333,6 +334,179 @@ namespace LiftoffLyrics.Tests
                           replaceBlock.Contains("IsOldEnoughAcrossLines(currentToken.Line, currentToken.WordInLine") &&
                           replaceBlock.Contains("if (newBox.IsEmpty || !ScreenBox.Fits(newBox, 0.02))"),
                 "Tricks mode can replace an older air or wall word only after the 3-word rule and the good-spot check");
+
+            // 1.146.0: Tricks mode groups words in threes for the air, or one at line end.
+            // The character cap and exact word times do not cut a group into two, and a
+            // word-timed group still lights each word at its own exact time.
+            var tricksCues = CueRules.Tricks();
+            var normalCues = CueRules.Defaults();
+            var groupTrack = LyricFormat.Parse(
+                "[00:10.00]we can burn brighter\n" +
+                "[00:14.00]one two three four five six\n" +
+                "[00:20.00]<00:20.00>hold <00:20.40>the <00:20.80>line <00:21.20>steady\n",
+                "tricks-groups.lrc", 3.4).Finish();
+            var groupTokens = groupTrack.BuildWindow(0, 3);
+            var line0Words = groupTrack.Lines[0].Words.Length;
+            var line2Start = groupTrack.Lines[0].Words.Length + groupTrack.Lines[1].Words.Length;
+            var firstCount = PhrasePlacement.CueCount(groupTokens, 0, groupTrack, tricksCues);
+            var firstText = PhrasePlacement.Text(groupTokens, 0, firstCount);
+            Program.Check(tricksCues.MaxWords == 3 && tricksCues.MaxChars == int.MaxValue &&
+                          tricksCues.GroupWordTimedLines && !normalCues.GroupWordTimedLines &&
+                          firstCount == 3 && firstText == "we can burn" &&
+                          PhrasePlacement.CueCount(groupTokens, line0Words - 1, groupTrack, tricksCues) == 1 &&
+                          PhrasePlacement.CueCount(groupTokens, line0Words, groupTrack, tricksCues) == 3 &&
+                          PhrasePlacement.CueCount(groupTokens, line2Start, groupTrack, tricksCues) == 3 &&
+                          PhrasePlacement.CueCount(groupTokens, line2Start, groupTrack, normalCues) == 1,
+                "Tricks mode groups words in threes or one at line end, even past the character cap and exact word times");
+            var groupSheet = CueSheet.Build(groupTokens, 0, groupTokens.Count, groupTrack, tricksCues);
+            var groupSizes = new List<string>();
+            var groupPrevious = 0;
+            for (var g = 0; g < groupSheet.Bounds.Count; g++)
+            {
+                groupSizes.Add((groupSheet.Bounds[g] - groupPrevious).ToString());
+                groupPrevious = groupSheet.Bounds[g];
+            }
+
+            var line2Page = PhrasePlacement.Page(groupTokens, line2Start, 3);
+            var line2Phrase = PhrasePlan.Build(groupTokens, line2Page, groupTrack, tricksCues);
+            Program.Check(string.Join(",", groupSizes) == "3,1,3,3,3,1" &&
+                          Math.Abs(groupSheet.Times[0] - 10.0) < 0.001 &&
+                          groupSheet.Times[1] > groupSheet.Times[0] + 0.001 &&
+                          line2Phrase.WordTimes.Length == 3 &&
+                          Math.Abs(line2Phrase.WordTimes[0] - 20.0) < 0.001 &&
+                          Math.Abs(line2Phrase.WordTimes[1] - 20.4) < 0.001 &&
+                          Math.Abs(line2Phrase.WordTimes[2] - 20.8) < 0.001 &&
+                          line2Phrase.Cues.Times.Count == 1 &&
+                          Math.Abs(line2Phrase.Cues.Times[0] - 20.0) < 0.001,
+                "a Tricks 3-word group appears at its first word time and keeps every exact word highlight time");
+            Program.Check(painter.Contains("private CueRules ActiveCues") &&
+                          painter.Contains("CueRules.Tricks()") &&
+                          painter.Contains("PhrasePlacement.CueCount(queue.Window, queue.Cursor, track, ActiveCues)") &&
+                          painter.Contains("_frontTricks != TricksMode") &&
+                          !painter.Contains("PhrasePlacement.CueCount(queue.Window, queue.Cursor, track, Cues)") &&
+                          !painter.Contains("PhrasePlan.Build(queue.Window, page, track, Cues)"),
+                "Tricks mode uses its 3-word cue rules for the front phrase cache, fallbacks and replacements");
+
+            // The same lyric word line is never placed twice while its piece is live.
+            var ledger = new PlacedCues();
+            var liveKeys = PlacedCues.Keys(groupTokens, 0, 3);
+            Program.Check(ledger.TryPlace(liveKeys) && !ledger.TryPlace(liveKeys) &&
+                          ledger.Holds(liveKeys[0]) && ledger.Count == 3 &&
+                          painter.Contains("if (KeysLive(keys) || !_placed.TryPlace(keys))") &&
+                          painter.Contains("private bool KeysLive(long[] keys)"),
+                "a live Tricks word line cannot be placed a second time while its keys are held");
+            ledger.Forget(liveKeys);
+            Program.Check(ledger.TryPlace(liveKeys),
+                "a Tricks word line may be placed again only after its piece retires");
+
+            // Two live words never overlap in space, and the next air slot stays clear.
+            var airView = ScanView.Make(new Vec3(0.0, 1.5, 0.0), new Vec3(0.0, 0.0, 1.0),
+                new Vec3(0.0, 1.0, 0.0), 60.0, 16.0 / 9.0);
+            var airHit = FallbackPlacement.NearPlayer(airView, "never a frown", measure, 0.35, 1.15, 0,
+                "air test", new List<ScreenBox>(), new List<PlacedWordShape>());
+            var airShape = new PlacedWordShape
+            {
+                Centre = airHit.Point, Right = airHit.Right, Up = airHit.Up, Normal = airHit.Normal,
+                Width = airHit.Width, Height = airHit.Height
+            };
+            var secondAir = FallbackPlacement.NearPlayer(airView, "never a frown", measure, 0.35, 1.15, 0,
+                "overlap test", new List<ScreenBox>(), new List<PlacedWordShape> { airShape });
+            var secondShape = new PlacedWordShape
+            {
+                Centre = secondAir.Point, Right = secondAir.Right, Up = secondAir.Up, Normal = secondAir.Normal,
+                Width = secondAir.Width, Height = secondAir.Height
+            };
+            Program.Check(airHit.WordValid && secondAir.WordValid &&
+                          !SurfaceGuard.WordsClear(airShape, airShape) &&
+                          SurfaceGuard.ClearOfWords(secondShape, new List<PlacedWordShape> { airShape }) &&
+                          (secondAir.Point - airHit.Point).Length > 0.01 &&
+                          fallbackSource.Contains("if (avoid != null && BoxOverlaps(box, avoid))") &&
+                          fallbackSource.Contains("!SurfaceGuard.ClearOfWords(ShapeOf(candidate), avoidWords)") &&
+                          painter.Contains("!Conflicts(box)") &&
+                          painter.Contains("SurfaceGuard.ClearOfWords(candidateShape, _wordShapes)"),
+                "Tricks words never overlap another live word on screen or in space, and the next air slot stays clear");
+
+            // Each word faces the player, stays upright and stays put once placed.
+            Program.Check(airHit.WordValid && airHit.Kind == "fallback" &&
+                          Math.Abs(Vec3.Dot(airHit.Right, airView.Right) - 1.0) < 1e-9 &&
+                          Math.Abs(Vec3.Dot(airHit.Up, airView.Up) - 1.0) < 1e-9 &&
+                          Math.Abs(Vec3.Dot(airHit.Normal, airView.Forward) + 1.0) < 1e-9 &&
+                          Math.Abs(Vec3.Dot(airHit.Right, airHit.Up)) < 1e-9,
+                "a Tricks air word faces the player and uses the camera's upright right and up axes");
+            var billboardStart = painter.IndexOf("private void UpdateBillboard(", StringComparison.Ordinal);
+            var billboardEnd = painter.IndexOf("The current ranked spots", billboardStart, StringComparison.Ordinal);
+            var billboardBlock = billboardStart >= 0 && billboardEnd > billboardStart
+                ? painter.Substring(billboardStart, billboardEnd - billboardStart)
+                : string.Empty;
+            var invalidStart = painter.IndexOf("private void FadeInvalidLines(", StringComparison.Ordinal);
+            var invalidEnd = painter.IndexOf("private void FadeLineOut(", invalidStart, StringComparison.Ordinal);
+            var invalidBlock = invalidStart >= 0 && invalidEnd > invalidStart
+                ? painter.Substring(invalidStart, invalidEnd - invalidStart)
+                : string.Empty;
+            Program.Check(billboardBlock.Contains("if (TricksMode)") &&
+                          billboardBlock.Contains("return;") &&
+                          invalidBlock.Contains("if (cam == null || TricksMode)") &&
+                          dockBlock.Contains("if (TricksMode)"),
+                "Tricks words never turn, follow the drone or move after placement");
+
+            // The word being sung and the last three words are never replaced.
+            Program.Check(WordReplacementRules.HoldsSungWord(10.0, 10.0, 11.0) &&
+                          !WordReplacementRules.HoldsSungWord(11.0, 10.0, 11.0) &&
+                          WordReplacementRules.IsProtected(true, true, false, false, false, false,
+                              false, false, true) &&
+                          replaceBlock.Contains("WordReplacementRules.HoldsSungWord(songTime, cue, nextCue)") &&
+                          replaceBlock.Contains("WordReplacementRules.IsProtected(patch.Active") &&
+                          replaceBlock.Contains("if (protectedWord)"),
+                "the word being sung is always protected from Tricks replacement");
+
+            // Readability: a Tricks word stays up for 10 s, keeps a readable size at its
+            // placement, fits its panel, and stays inside 15 degrees of the flight view.
+            Program.Check(TextModes.TricksHoldSeconds >= 10.0 &&
+                          painter.Contains("FadeStart = wordShowAt + TextModes.TricksHoldSeconds") &&
+                          painter.Contains("HideAt = wordShowAt + TextModes.TricksHoldSeconds + Mathf.Max(0.01f, fade)"),
+                "a Tricks word keeps its place on screen for 10 s before its own fade");
+            var readableDistances = new[] { 30.0, 24.0, 18.0, 14.0, 10.0, 8.0, 5.0, 3.0, 2.2, 1.2, 0.8 };
+            var readableOk = true;
+            for (var r = 0; r < readableDistances.Length; r++)
+            {
+                var metres = readableDistances[r];
+                var readableHit = FallbackPlacement.NearPlayer(airView, "we can burn", measure, 0.35, 1.15, 0,
+                    "readable", new List<ScreenBox>(), new List<PlacedWordShape>(), null, default(ScreenBox),
+                    new[] { metres }, double.MaxValue, FallbackPlacement.TricksMaxElevationDegrees);
+                if (!readableHit.WordValid || readableHit.CapHeight < 0.03 || readableHit.Width <= 0.02 ||
+                    readableHit.Height <= 0.02 || readableHit.CapHeight / metres < 0.04 ||
+                    FallbackPlacement.ElevationDegrees(airView, readableHit.Point) >
+                    FallbackPlacement.TricksMaxElevationDegrees + 1e-6)
+                {
+                    readableOk = false;
+                }
+
+                var readableLayout = PhrasePlacement.Layout(groupTokens, 0, 3,
+                    new ScaledWordMeasure(measure, readableHit.CapHeight / (float)0.35),
+                    readableHit.CapHeight, readableHit.RowHeight);
+                if (readableLayout.Width > readableHit.Width + 0.001)
+                {
+                    readableOk = false;
+                }
+            }
+
+            Program.Check(readableOk,
+                "a Tricks word at every air distance keeps a readable size, fits its panel and stays inside the flight view band");
+            var wideView = ScanView.Make(new Vec3(0.0, 1.5, 0.0), new Vec3(0.0, 0.0, 1.0),
+                new Vec3(0.0, 1.0, 0.0), 120.0, 16.0 / 9.0);
+            var highPoint = wideView.Position + wideView.Forward * 30.0 +
+                            wideView.Up * (30.0 * wideView.TanHalfVertical * 0.42);
+            var wideHit = FallbackPlacement.NearPlayer(wideView, "we can burn", measure, 0.35, 1.15, 0,
+                "wide view", new List<ScreenBox>(), new List<PlacedWordShape>(), null, default(ScreenBox),
+                new[] { 30.0 }, double.MaxValue, FallbackPlacement.TricksMaxElevationDegrees);
+            Program.Check(wideHit.WordValid &&
+                          FallbackPlacement.ElevationDegrees(wideView, wideHit.Point) <=
+                          FallbackPlacement.TricksMaxElevationDegrees + 1e-6 &&
+                          FallbackPlacement.ElevationDegrees(wideView, highPoint) >
+                          FallbackPlacement.TricksMaxElevationDegrees &&
+                          painter.Contains("farAir ? FallbackPlacement.TricksMaxElevationDegrees : 0.0") &&
+                          fallbackSource.Contains("ElevationDegrees(cam, candidate.Point) > maxElevationDegrees + 1e-6"),
+                "a wide view still finds a Tricks air slot inside 15 degrees, while the high slot is refused");
         }
 
         private static string Norm(string text)

@@ -13,6 +13,11 @@ namespace LiftoffLyrics.Core
         /// <summary>Most characters in one cue, spaces counted.</summary>
         public int MaxChars;
 
+        /// <summary>1.146.0: true to keep groups of MaxWords even when a line has exact
+        /// per-word times. Tricks mode uses this so its words go up in threes and still
+        /// light each word at its own time.</summary>
+        public bool GroupWordTimedLines;
+
         public static CueRules Defaults()
         {
             var rules = new CueRules();
@@ -27,6 +32,17 @@ namespace LiftoffLyrics.Core
             var rules = new CueRules();
             rules.MaxWords = Math.Max(1, Math.Min(6, maxWords));
             rules.MaxChars = Math.Max(1, maxChars);
+            return rules;
+        }
+
+        /// <summary>1.146.0: Tricks mode groups words in threes for the air, or one at line
+        /// end. The character cap does not cut a three-word group into two words; the air
+        /// panel shrinks the letters to fit the whole group instead.</summary>
+        public static CueRules Tricks()
+        {
+            var rules = Defaults();
+            rules.MaxChars = int.MaxValue;
+            rules.GroupWordTimedLines = true;
             return rules;
         }
     }
@@ -81,7 +97,9 @@ namespace LiftoffLyrics.Core
                 var chars = 0;
                 // 1.142.0: a line with exact per-word start times is placed one word per cue,
                 // so every word appears at its own time and word timing wins over cue grouping.
-                var lineWords = HasExactWordTimes(track, line) ? 1 : maxWords;
+                // 1.146.0: Tricks mode keeps its groups of 3 and still highlights each word
+                // at its own exact time, so GroupWordTimedLines skips the one-word split.
+                var lineWords = !rules.GroupWordTimedLines && HasExactWordTimes(track, line) ? 1 : maxWords;
                 // 1.125.0: the character cap always applies. A cue keeps at least one word,
                 // so a long single word is never dropped or left empty.
                 while (i < last && words[i].Line == line && i - cueStart < lineWords)
