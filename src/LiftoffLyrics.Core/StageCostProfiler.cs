@@ -530,26 +530,23 @@ namespace LiftoffLyrics.Core
     }
 
     /// <summary>
-    /// Level of detail may only change while a word is fading, so the simpler mesh
-    /// never appears as a visible pop on a fully shown word.
+    /// Level of detail may only change while a word is almost hidden, so the swap never
+    /// shows as a visible pop in size, brightness or alpha. A piece marked fading can still
+    /// be fully drawn at the start of its fade, so the shown alpha decides, not the flag.
     /// </summary>
     public static class WordLodFade
     {
-        public const double FadeAlphaLimit = 0.999;
+        /// <summary>1.142.0: highest shown alpha that lets the mesh level change.</summary>
+        public const double SwitchAlphaLimit = 0.05;
 
         public static bool CanSwitch(double visibleAlpha, bool fading)
         {
-            if (fading)
-            {
-                return true;
-            }
-
             if (double.IsNaN(visibleAlpha))
             {
                 return false;
             }
 
-            return visibleAlpha < FadeAlphaLimit;
+            return visibleAlpha <= SwitchAlphaLimit;
         }
     }
 

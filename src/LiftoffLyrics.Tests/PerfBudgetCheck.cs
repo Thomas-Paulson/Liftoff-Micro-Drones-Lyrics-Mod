@@ -139,9 +139,15 @@ namespace LiftoffLyrics.Tests
                           WordLod.Choose(30.0, 0.02, WordLodLevel.Close) == WordLodLevel.Far,
                 "far words use the mid or flat mesh with fewer curve segments");
             Program.Check(!WordLodFade.CanSwitch(1.0, false) &&
-                          WordLodFade.CanSwitch(0.5, false) &&
-                          WordLodFade.CanSwitch(1.0, true),
-                "LOD switching is hidden: refused when fully shown, allowed during a fade");
+                          !WordLodFade.CanSwitch(0.5, false) &&
+                          !WordLodFade.CanSwitch(0.051, false) &&
+                          !WordLodFade.CanSwitch(1.0, true) &&
+                          !WordLodFade.CanSwitch(0.051, true) &&
+                          !WordLodFade.CanSwitch(double.NaN, false) &&
+                          WordLodFade.CanSwitch(0.05, false) &&
+                          WordLodFade.CanSwitch(0.03, true) &&
+                          WordLodFade.SwitchAlphaLimit == 0.05,
+                "LOD switching is hidden: refused while the word is still visible, even when fading, and allowed only at 5% alpha or less");
 
             // 5. One mesh build per frame; extra due words are deferred.
             var meshBudget = new WordMeshBuildBudget();
