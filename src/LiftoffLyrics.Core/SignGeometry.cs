@@ -181,7 +181,11 @@ namespace LiftoffLyrics.Core
         public const double PaintedRimZ = 0.180;
         public const double PaintedFaceZ = 0.126;
         public const double PaintedChamferInset = 0.014;
-        public const double PaintedRimInset = 0.038;
+        // 1.161.0: the painted shell is the glyph contour offset OUTWARD by this share of the
+        // letter height, like the curve offset in the reference model (the reference letter S
+        // is offset 0.035 m on a 0.770 m letter, which is 0.0455 h). The white plastic face is
+        // the original glyph contour, not a shrunk copy.
+        public const double PaintedRimOffsetShare = 0.045;
 
         // 1.160.0 distance read: Marquee bulb sizes as a share of cap height. The front-row
         // bulbs are bigger (was 0.027 and 0.026) so the lit bulbs carry the letter shapes from
@@ -1378,11 +1382,13 @@ namespace LiftoffLyrics.Core
         // ------------------------------------------------------------------ style 5: painted letter
 
         /// <summary>
-        /// 1.159.0 Painted: one thick extruded metal letter, like the user's Blender reference.
-        /// The painted steel shell (WornBlue chipped blue paint) is the outer wall, a small
-        /// chamfer, a flat raised rim and the inner rim wall. The inset face is clean off-white
-        /// plastic in the Lit mesh, so colour and emphasis tint it. Proportions are shares of
-        /// the letter height: depth 0.18, rim inset 0.038, face recess 0.054, chamfer 0.014.
+        /// 1.159.0 Painted, 1.161.0 outward rim: one thick extruded metal letter, like the
+        /// user's Blender reference. The painted shell (WornBlue chipped blue paint) is the
+        /// glyph contour offset OUTWARD by PaintedRimOffsetShare, with a small chamfer, a flat
+        /// raised rim and the inner rim wall. The clean off-white plastic face is the ORIGINAL
+        /// glyph contour, recessed below the rim, in the Lit mesh so colour and emphasis tint
+        /// it. Proportions are shares of the letter height: depth 0.18, shell offset 0.045,
+        /// face recess 0.054, chamfer 0.014.
         /// </summary>
         private static void BuildPaintedGlyph(GlyphParts parts, List<List<PointD>> contours, double glyphWidth,
             double h, WordLodLevel level)
@@ -1392,25 +1398,70 @@ namespace LiftoffLyrics.Core
             var zWallTop = PaintedWallTopZ * lh;
             var zRim = PaintedRimZ * lh;
             var zFace = PaintedFaceZ * lh;
-            var rim = PaintedRimInset * lh;
+            var offset = PaintedRimOffsetShare * lh;
             var chamfer = PaintedChamferInset * lh;
 
-            var face = InsetContours(contours, rim);
-            if (face.Count != contours.Count)
+            // 1.161.0: the painted shell is the glyph grown outward and the plastic face is the
+            // original glyph, the same way the reference model offsets the curve, extrudes the
+            // offset shape to the full height and extrudes the original letter a little less.
+            // Keep the grown shell inside the shared placement box vertically: tall ascenders
+            // and descenders have less room above and below the letter, so their rim steps down.
+            var baseline = BaselineOffset(SignStyle.Painted, h);
+            var room = Math.Min(h - (baseline + parts.YMax), baseline + parts.YMin);
+            var shell = OffsetContoursOutward(contours, offset);
+            for (var attempt = 0; attempt < 4 && shell != null; attempt++)
+            {
+                var lo = double.MaxValue;
+                var hi = double.MinValue;
+                for (var c = 0; c < shell.Count; c++)
+                {
+                    var sc = shell[c];
+                    if (sc == null)
+                    {
+                        continue;
+                    }
+
+                    for (var i = 0; i < sc.Count; i++)
+                    {
+                        if (sc[i].Y < lo) lo = sc[i].Y;
+                        if (sc[i].Y > hi) hi = sc[i].Y;
+                    }
+                }
+
+                var overshoot = Math.Max(hi - parts.YMax, parts.YMin - lo);
+                if (overshoot <= room + 1e-9 || overshoot <= 1e-9)
+                {
+                    break;
+                }
+
+                if (room <= 1e-6)
+                {
+                    offset = 0.0;
+                    shell = OffsetContoursOutward(contours, 0.0);
+                    break;
+                }
+
+                offset *= (room / overshoot) * 0.97;
+                shell = OffsetContoursOutward(contours, offset);
+            }
+
+            if (shell == null || shell.Count != contours.Count)
             {
                 return;
             }
 
             // Closed back face of the extrusion, on the wall side, facing the wall.
-            AppendGlyphBack(parts.Paint, contours, zBack, ColorRGBA.White);
+            AppendGlyphBack(parts.Paint, shell, zBack, ColorRGBA.White);
 
             if (level == WordLodLevel.Far)
             {
-                // Far: outer wall, flat rim ring and the inset face at rim height. Still a
+                // Far: outer wall, flat rim ring and the plastic face at rim height. Still a
                 // closed solid, with the coarsest outline the budget allows.
-                AppendGlyphReturns(parts.Paint, contours, zRim, zBack, ColorRGBA.White);
-                AppendRing(parts.Paint, contours, face, zRim, ColorRGBA.White);
-                AppendGlyphFront(parts.Lit, face, zRim, ColorRGBA.White);
+                AppendGlyphReturns(parts.Paint, shell, zRim, zBack, ColorRGBA.White);
+                AppendZipperRing(parts.Paint, shell, contours, zRim, ColorRGBA.White);
+                AppendGlyphFront(parts.Lit, contours, zRim, ColorRGBA.White);
+                StripDegenerate(parts.Paint);
+                StripDegenerate(parts.Lit);
                 return;
             }
 
@@ -1418,28 +1469,42 @@ namespace LiftoffLyrics.Core
             if (level == WordLodLevel.Mid)
             {
                 // Mid: no chamfer; one outer wall run from the back to rim height.
-                AppendGlyphReturns(parts.Paint, contours, zRim, zBack, ColorRGBA.White);
-                rimOuter = contours;
+                AppendGlyphReturns(parts.Paint, shell, zRim, zBack, ColorRGBA.White);
+                rimOuter = shell;
             }
             else
             {
-                // Close: outer wall to the chamfer start, then a small outward-and-up chamfer
-                // up to the raised rim.
-                AppendGlyphReturns(parts.Paint, contours, zWallTop, zBack, ColorRGBA.White);
-                var bevel = InsetContours(contours, chamfer);
-                rimOuter = bevel.Count == contours.Count ? bevel : contours;
-                if (bevel.Count == contours.Count)
+                // Close: outer wall to the chamfer start, then a small inward-and-up chamfer
+                // from the shell edge up to the raised rim.
+                AppendGlyphReturns(parts.Paint, shell, zWallTop, zBack, ColorRGBA.White);
+                List<List<PointD>> bevel = null;
+                var tryChamfer = chamfer;
+                for (var attempt = 0; attempt < 5; attempt++)
                 {
-                    AppendInsetBevel(parts.Paint, contours, bevel, zWallTop, zRim, ColorRGBA.White);
+                    var candidate = RawInsetContours(shell, tryChamfer);
+                    if (candidate != null && candidate.Count == shell.Count && IsValidOffset(shell, candidate, false))
+                    {
+                        bevel = candidate;
+                        break;
+                    }
+
+                    tryChamfer *= 0.6;
+                }
+
+                rimOuter = bevel != null ? bevel : shell;
+                if (bevel != null)
+                {
+                    AppendInsetBevel(parts.Paint, shell, bevel, zWallTop, zRim, ColorRGBA.White);
                 }
             }
 
-            // Flat painted rim, then the inner rim wall that drops down to the plastic face.
-            AppendRing(parts.Paint, rimOuter, face, zRim, ColorRGBA.White);
-            AppendGlyphReturnsReverse(parts.Paint, face, zRim, zFace, ColorRGBA.White);
+            // Flat painted rim from the shell edge inward to the original letter, then the
+            // inner rim wall that drops down to the plastic face.
+            AppendZipperRing(parts.Paint, rimOuter, contours, zRim, ColorRGBA.White);
+            AppendGlyphReturnsReverse(parts.Paint, contours, zRim, zFace, ColorRGBA.White);
 
-            // Smooth off-white plastic face, recessed inside the painted rim.
-            AppendGlyphFront(parts.Lit, face, zFace, ColorRGBA.White);
+            // Smooth off-white plastic face: the original letter outline, recessed below the rim.
+            AppendGlyphFront(parts.Lit, contours, zFace, ColorRGBA.White);
             StripDegenerate(parts.Paint);
             StripDegenerate(parts.Lit);
         }
@@ -1547,8 +1612,21 @@ namespace LiftoffLyrics.Core
 
                 for (var t = 0; t + 2 < poly.Triangles.Count; t += 3)
                 {
-                    mesh.AddTriangle(baseIndex + poly.Triangles[t], baseIndex + poly.Triangles[t + 2],
-                        baseIndex + poly.Triangles[t + 1]);
+                    var i0 = poly.Triangles[t];
+                    var i1 = poly.Triangles[t + 1];
+                    var i2 = poly.Triangles[t + 2];
+                    var pa = poly.Vertices[i0];
+                    var pb = poly.Vertices[i1];
+                    var pc = poly.Vertices[i2];
+                    var crossZ = (pb.X - pa.X) * (pc.Y - pa.Y) - (pb.Y - pa.Y) * (pc.X - pa.X);
+                    if (crossZ > 0.0)
+                    {
+                        var swap = i1;
+                        i1 = i2;
+                        i2 = swap;
+                    }
+
+                    mesh.AddTriangle(baseIndex + i0, baseIndex + i1, baseIndex + i2);
                 }
             }
         }
@@ -1697,8 +1775,21 @@ namespace LiftoffLyrics.Core
 
                 for (var t = 0; t + 2 < poly.Triangles.Count; t += 3)
                 {
-                    mesh.AddTriangle(baseIndex + poly.Triangles[t], baseIndex + poly.Triangles[t + 1],
-                        baseIndex + poly.Triangles[t + 2]);
+                    var i0 = poly.Triangles[t];
+                    var i1 = poly.Triangles[t + 1];
+                    var i2 = poly.Triangles[t + 2];
+                    var pa = poly.Vertices[i0];
+                    var pb = poly.Vertices[i1];
+                    var pc = poly.Vertices[i2];
+                    var crossZ = (pb.X - pa.X) * (pc.Y - pa.Y) - (pb.Y - pa.Y) * (pc.X - pa.X);
+                    if (crossZ < 0.0)
+                    {
+                        var swap = i1;
+                        i1 = i2;
+                        i2 = swap;
+                    }
+
+                    mesh.AddTriangle(baseIndex + i0, baseIndex + i1, baseIndex + i2);
                 }
             }
         }
@@ -1820,6 +1911,101 @@ namespace LiftoffLyrics.Core
             }
         }
 
+        /// <summary>
+        /// 1.161.0: flat painted rim band between the outer contour (whose point count can change
+        /// after loop cleanup) and the inner glyph contour. Both loops run the same way round;
+        /// a zipper walk by arc length joins them with real triangles that all face the player,
+        /// so a rim never twists and never turns a triangle face down.
+        /// </summary>
+        private static void AppendZipperRing(SimpleMesh mesh, List<List<PointD>> outer, List<List<PointD>> inner,
+            double z, ColorRGBA colour)
+        {
+            for (var c = 0; c < outer.Count && c < inner.Count; c++)
+            {
+                var o = outer[c];
+                var n = inner[c];
+                if (o == null || n == null || o.Count < 3 || n.Count < 3)
+                {
+                    continue;
+                }
+
+                var on = o.Count;
+                var nn = n.Count;
+                var oT = ArcFractions(o);
+                var nT = ArcFractions(n);
+                var normal = new Point3D(0, 0, 1);
+                var i = 0;
+                var j = 0;
+                while (i < on || j < nn)
+                {
+                    bool advanceOuter;
+                    if (i >= on)
+                    {
+                        advanceOuter = false;
+                    }
+                    else if (j >= nn)
+                    {
+                        advanceOuter = true;
+                    }
+                    else
+                    {
+                        var to = i + 1 < on ? oT[i + 1] : 1.0;
+                        var tn = j + 1 < nn ? nT[j + 1] : 1.0;
+                        advanceOuter = to <= tn;
+                    }
+
+                    if (advanceOuter)
+                    {
+                        var a = o[i % on];
+                        var b = o[(i + 1) % on];
+                        var cc2 = n[j % nn];
+                        AddFlatTriZ(mesh, new Point3D(a.X, a.Y, z), new Point3D(b.X, b.Y, z),
+                            new Point3D(cc2.X, cc2.Y, z), normal, colour);
+                        i++;
+                    }
+                    else
+                    {
+                        var a = o[i % on];
+                        var b = n[j % nn];
+                        var cc2 = n[(j + 1) % nn];
+                        AddFlatTriZ(mesh, new Point3D(a.X, a.Y, z), new Point3D(b.X, b.Y, z),
+                            new Point3D(cc2.X, cc2.Y, z), normal, colour);
+                        j++;
+                    }
+                }
+            }
+        }
+
+        /// <summary>Normalised arc-length fraction of every vertex of a closed contour.</summary>
+        private static double[] ArcFractions(List<PointD> contour)
+        {
+            var count = contour.Count;
+            var result = new double[count];
+            var total = 0.0;
+            for (var i = 0; i < count; i++)
+            {
+                var a = contour[i];
+                var b = contour[(i + 1) % count];
+                total += Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
+            }
+
+            if (total <= 1e-12)
+            {
+                return result;
+            }
+
+            var acc = 0.0;
+            for (var i = 0; i < count; i++)
+            {
+                result[i] = acc / total;
+                var a = contour[i];
+                var b = contour[(i + 1) % count];
+                acc += Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
+            }
+
+            return result;
+        }
+
         private static void AppendRing(SimpleMesh mesh, List<List<PointD>> outer, List<List<PointD>> inner,
             double z, ColorRGBA colour)
         {
@@ -1846,21 +2032,29 @@ namespace LiftoffLyrics.Core
         private static void AddQuadZ(SimpleMesh mesh, Point3D a, Point3D b, Point3D c, Point3D d,
             Point3D normal, ColorRGBA colour)
         {
-            double crossZ = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
-            if (crossZ < 0.0)
+            // 1.161.0: add the two flat triangles one at a time and orient each to the wanted
+            // normal, so a rim quad with uneven corners never turns a triangle face down.
+            AddFlatTriZ(mesh, a, b, c, normal, colour);
+            AddFlatTriZ(mesh, a, c, d, normal, colour);
+        }
+
+        private static void AddFlatTriZ(SimpleMesh mesh, Point3D a, Point3D b, Point3D c,
+            Point3D normal, ColorRGBA colour)
+        {
+            var crossZ = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+            var want = normal.Z >= 0.0 ? 1.0 : -1.0;
+            if (crossZ * want < 0.0)
             {
                 var temp = b;
-                b = d;
-                d = temp;
+                b = c;
+                c = temp;
             }
 
             var start = mesh.Positions.Count;
             mesh.Add(new Point3D(a.X, a.Y, a.Z), normal, new PointD(a.X / Tile, a.Y / Tile), colour);
             mesh.Add(new Point3D(b.X, b.Y, b.Z), normal, new PointD(b.X / Tile, b.Y / Tile), colour);
             mesh.Add(new Point3D(c.X, c.Y, c.Z), normal, new PointD(c.X / Tile, c.Y / Tile), colour);
-            mesh.Add(new Point3D(d.X, d.Y, d.Z), normal, new PointD(d.X / Tile, d.Y / Tile), colour);
             mesh.AddTriangle(start, start + 1, start + 2);
-            mesh.AddTriangle(start, start + 2, start + 3);
         }
 
         /// <summary>Sign of the outer contour winding: +1 for counter-clockwise, -1 for clockwise.</summary>
@@ -1918,63 +2112,538 @@ namespace LiftoffLyrics.Core
                     continue;
                 }
 
-                var n = contour.Count;
-                double minEdge = double.MaxValue;
-                for (var i = 0; i < n; i++)
-                {
-                    var a = contour[i];
-                    var b = contour[(i + 1) % n];
-                    var len = Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
-                    if (len > 1e-9 && len < minEdge) minEdge = len;
-                }
-
-                var d = minEdge == double.MaxValue ? 0.0 : Math.Min(amount, minEdge * 0.32);
-                var inset = new List<PointD>(n);
-                for (var i = 0; i < n; i++)
-                {
-                    var cur = contour[i];
-                    var prev = contour[(i + n - 1) % n];
-                    var next = contour[(i + 1) % n];
-                    var ax = cur.X - prev.X;
-                    var ay = cur.Y - prev.Y;
-                    var bx = next.X - cur.X;
-                    var by = next.Y - cur.Y;
-                    var al = Math.Sqrt(ax * ax + ay * ay);
-                    var bl = Math.Sqrt(bx * bx + by * by);
-                    double inx = 0.0;
-                    double iny = 0.0;
-                    if (al > 1e-12)
-                    {
-                        inx += -ay / al;
-                        iny += ax / al;
-                    }
-
-                    if (bl > 1e-12)
-                    {
-                        inx += -by / bl;
-                        iny += bx / bl;
-                    }
-
-                    var il = Math.Sqrt(inx * inx + iny * iny);
-                    if (il < 1e-12)
-                    {
-                        inset.Add(new PointD(cur.X, cur.Y));
-                        continue;
-                    }
-
-                    inx /= il;
-                    iny /= il;
-                    var ux = al > 1e-12 ? -ay / al : -by / bl;
-                    var uy = al > 1e-12 ? ax / al : bx / bl;
-                    var cosHalf = Math.Max(0.45, inx * ux + iny * uy);
-                    var miter = Math.Min(1.65, 1.0 / cosHalf);
-                    inset.Add(new PointD(cur.X + s * inx * d * miter, cur.Y + s * iny * d * miter));
-                }
-
-                result.Add(inset);
+                result.Add(OffsetOneContour(contour, s, amount));
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// 1.161.0 Painted chamfer: inward offset of every contour by a fixed amount, with a
+        /// miter limit and no clamp to the shortest edge, so the bevel keeps its real width on
+        /// every glyph. The shared inset clamps to the shortest edge, which nearly removes the
+        /// chamfer on letters that get tiny edges from the outward offset.
+        /// </summary>
+        private static List<List<PointD>> RawInsetContours(List<List<PointD>> contours, double amount)
+        {
+            var result = new List<List<PointD>>(contours != null ? contours.Count : 0);
+            if (contours == null)
+            {
+                return result;
+            }
+
+            var s = OuterSign(contours);
+            for (var c = 0; c < contours.Count; c++)
+            {
+                var contour = contours[c];
+                if (contour == null || contour.Count < 3)
+                {
+                    result.Add(contour == null ? null : new List<PointD>(contour));
+                    continue;
+                }
+
+                result.Add(OffsetOneContourRaw(contour, s, amount));
+            }
+
+            return result;
+        }
+
+        private static List<PointD> OffsetOneContourRaw(List<PointD> contour, int s, double amount)
+        {
+            var n = contour.Count;
+            var inset = new List<PointD>(n);
+            for (var i = 0; i < n; i++)
+            {
+                var cur = contour[i];
+                var prev = contour[(i + n - 1) % n];
+                var next = contour[(i + 1) % n];
+                var ax = cur.X - prev.X;
+                var ay = cur.Y - prev.Y;
+                var bx = next.X - cur.X;
+                var by = next.Y - cur.Y;
+                var al = Math.Sqrt(ax * ax + ay * ay);
+                var bl = Math.Sqrt(bx * bx + by * by);
+                double inx = 0.0;
+                double iny = 0.0;
+                if (al > 1e-12)
+                {
+                    inx += -ay / al;
+                    iny += ax / al;
+                }
+
+                if (bl > 1e-12)
+                {
+                    inx += -by / bl;
+                    iny += bx / bl;
+                }
+
+                var il = Math.Sqrt(inx * inx + iny * iny);
+                if (il < 1e-12)
+                {
+                    inset.Add(new PointD(cur.X, cur.Y));
+                    continue;
+                }
+
+                inx /= il;
+                iny /= il;
+                var ux = al > 1e-12 ? -ay / al : -by / bl;
+                var uy = al > 1e-12 ? ax / al : bx / bl;
+                var cosHalf = Math.Max(0.45, inx * ux + iny * uy);
+                var miter = Math.Min(1.65, 1.0 / cosHalf);
+                inset.Add(new PointD(cur.X + s * inx * amount * miter, cur.Y + s * iny * amount * miter));
+            }
+
+            return inset;
+        }
+
+        /// <summary>Move the edges of one contour along the global material side s by the given amount.</summary>
+        private static List<PointD> OffsetOneContour(List<PointD> contour, int s, double amount)
+        {
+            var n = contour.Count;
+            double minEdge = double.MaxValue;
+            for (var i = 0; i < n; i++)
+            {
+                var a = contour[i];
+                var b = contour[(i + 1) % n];
+                var len = Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
+                if (len > 1e-9 && len < minEdge) minEdge = len;
+            }
+
+            var d = minEdge == double.MaxValue ? 0.0 : Math.Min(amount, minEdge * 0.32);
+            var inset = new List<PointD>(n);
+            for (var i = 0; i < n; i++)
+            {
+                var cur = contour[i];
+                var prev = contour[(i + n - 1) % n];
+                var next = contour[(i + 1) % n];
+                var ax = cur.X - prev.X;
+                var ay = cur.Y - prev.Y;
+                var bx = next.X - cur.X;
+                var by = next.Y - cur.Y;
+                var al = Math.Sqrt(ax * ax + ay * ay);
+                var bl = Math.Sqrt(bx * bx + by * by);
+                double inx = 0.0;
+                double iny = 0.0;
+                if (al > 1e-12)
+                {
+                    inx += -ay / al;
+                    iny += ax / al;
+                }
+
+                if (bl > 1e-12)
+                {
+                    inx += -by / bl;
+                    iny += bx / bl;
+                }
+
+                var il = Math.Sqrt(inx * inx + iny * iny);
+                if (il < 1e-12)
+                {
+                    inset.Add(new PointD(cur.X, cur.Y));
+                    continue;
+                }
+
+                inx /= il;
+                iny /= il;
+                var ux = al > 1e-12 ? -ay / al : -by / bl;
+                var uy = al > 1e-12 ? ax / al : bx / bl;
+                var cosHalf = Math.Max(0.45, inx * ux + iny * uy);
+                var miter = Math.Min(1.65, 1.0 / cosHalf);
+                inset.Add(new PointD(cur.X + s * inx * d * miter, cur.Y + s * iny * d * miter));
+            }
+
+            return inset;
+        }
+
+        /// <summary>
+        /// 1.161.0: grow the glyph contours outward by the given amount, like the curve offset
+        /// in the reference model, so the painted shell is a rim around the original letter.
+        /// Tries the full amount first and steps down when a thin gap or a small hole would
+        /// close, when a contour would cross itself or another contour, or when the outline
+        /// would stop growing. Falls back to the original contours only if no safe offset
+        /// exists for that glyph.
+        /// </summary>
+        public static List<List<PointD>> OffsetContoursOutward(List<List<PointD>> contours, double amount)
+        {
+            if (contours == null || contours.Count == 0)
+            {
+                return null;
+            }
+
+            if (amount <= 0.0)
+            {
+                return CopyContours(contours);
+            }
+
+            var outerSign = OuterSign(contours);
+            double[] fractions = { 1.0, 0.85, 0.7, 0.55, 0.4, 0.3, 0.2, 0.1 };
+            for (var f = 0; f < fractions.Length; f++)
+            {
+                var candidate = new List<List<PointD>>(contours.Count);
+                var usable = true;
+                for (var c = 0; c < contours.Count; c++)
+                {
+                    var o = contours[c];
+                    if (o == null || o.Count < 3)
+                    {
+                        usable = false;
+                        break;
+                    }
+
+                    var ao = PolygonArea(o);
+                    var contourSign = Math.Sign(ao);
+                    var isOuter = contourSign == outerSign;
+                    var d = amount * fractions[f];
+                    if (!isOuter)
+                    {
+                        // Holes keep a real opening: shrink a hole by at most a share of its
+                        // inradius so the rim lip inside the hole never closes it.
+                        var perim = 0.0;
+                        for (var i = 0; i < o.Count; i++)
+                        {
+                            var a = o[i];
+                            var b = o[(i + 1) % o.Count];
+                            perim += Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
+                        }
+
+                        var inradius = perim > 1e-12 ? 2.0 * Math.Abs(ao) / perim : 0.0;
+                        d = Math.Min(d, inradius * 0.30);
+                    }
+
+                    var r = OffsetOneContour(o, outerSign, -d);
+                    var cleaned = RemoveOffsetLoops(r, contourSign);
+                    if (cleaned == null || cleaned.Count < 3 || Math.Sign(PolygonArea(cleaned)) != contourSign ||
+                        (isOuter && Math.Abs(PolygonArea(cleaned)) <= Math.Abs(ao) * (1.0 + 1e-5)))
+                    {
+                        if (isOuter)
+                        {
+                            // A grown outer outline must stay a simple closed contour.
+                            usable = false;
+                            break;
+                        }
+
+                        // A hole that would close or cross itself keeps its original outline, so
+                        // the rim overhangs it by the full offset instead of closing the hole.
+                        candidate.Add(new List<PointD>(o));
+                        continue;
+                    }
+
+                    // Start the cleaned shell contour at the point nearest the first glyph
+                    // vertex, so the rim zipper pairs nearby points and never spans the letter.
+                    candidate.Add(RotateToNearest(cleaned, o[0]));
+                }
+
+                if (usable && IsValidOffset(contours, candidate, true))
+                {
+                    return candidate;
+                }
+            }
+
+            return CopyContours(contours);
+        }
+
+        /// <summary>
+        /// 1.161.0: removes the small loops that a raw offset makes where a narrow notch or gap
+        /// closes. Finds two edges that cross, splits the contour at the crossing point into two
+        /// loops and keeps the loop that keeps the contour winding (large enough); repeats.
+        /// Returns the cleaned simple contour, or null if it cannot be cleaned.
+        /// </summary>
+        private static List<PointD> RemoveOffsetLoops(List<PointD> poly, int sign)
+        {
+            var points = new List<PointD>(poly);
+            for (var pass = 0; pass < 64; pass++)
+            {
+                var count = points.Count;
+                if (count < 3)
+                {
+                    return null;
+                }
+
+                var found = false;
+                var ci = 0;
+                var cj = 0;
+                var hit = new PointD(0.0, 0.0);
+                for (var i = 0; i < count && !found; i++)
+                {
+                    var a = points[i];
+                    var b = points[(i + 1) % count];
+                    for (var j = i + 2; j < count; j++)
+                    {
+                        if (i == 0 && j == count - 1)
+                        {
+                            continue;
+                        }
+
+                        var c = points[j];
+                        var d = points[(j + 1) % count];
+                        if (CrossPoint(a, b, c, d, out hit))
+                        {
+                            ci = i;
+                            cj = j;
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!found)
+                {
+                    return points;
+                }
+
+                var loopA = new List<PointD> { hit };
+                for (var k = ci + 1; k <= cj; k++)
+                {
+                    loopA.Add(points[k]);
+                }
+
+                var loopB = new List<PointD> { hit };
+                for (var k = cj + 1; k < count; k++)
+                {
+                    loopB.Add(points[k]);
+                }
+
+                for (var k = 0; k <= ci; k++)
+                {
+                    loopB.Add(points[k]);
+                }
+
+                if (loopA.Count < 3 && loopB.Count < 3)
+                {
+                    return null;
+                }
+
+                if (loopA.Count < 3)
+                {
+                    points = loopB;
+                    continue;
+                }
+
+                if (loopB.Count < 3)
+                {
+                    points = loopA;
+                    continue;
+                }
+
+                var areaA = PolygonArea(loopA);
+                var areaB = PolygonArea(loopB);
+                var signA = Math.Sign(areaA);
+                var signB = Math.Sign(areaB);
+                bool keepA;
+                if (signA == sign && signB != sign)
+                {
+                    keepA = true;
+                }
+                else if (signA != sign && signB == sign)
+                {
+                    keepA = false;
+                }
+                else if (signA != sign && signB != sign)
+                {
+                    return null;
+                }
+                else
+                {
+                    keepA = Math.Abs(areaA) >= Math.Abs(areaB);
+                }
+
+                points = keepA ? loopA : loopB;
+            }
+
+            return null;
+        }
+
+        /// <summary>Crossing point of two segments when they cross strictly inside both.</summary>
+        private static bool CrossPoint(PointD a, PointD b, PointD c, PointD d, out PointD hit)
+        {
+            hit = new PointD(0.0, 0.0);
+            var abx = b.X - a.X;
+            var aby = b.Y - a.Y;
+            var cdx = d.X - c.X;
+            var cdy = d.Y - c.Y;
+            var den = abx * cdy - aby * cdx;
+            if (Math.Abs(den) < 1e-14)
+            {
+                return false;
+            }
+
+            var acx = c.X - a.X;
+            var acy = c.Y - a.Y;
+            var t = (acx * cdy - acy * cdx) / den;
+            var u = (acx * aby - acy * abx) / den;
+            if (t <= 1e-7 || t >= 1.0 - 1e-7 || u <= 1e-7 || u >= 1.0 - 1e-7)
+            {
+                return false;
+            }
+
+            hit = new PointD(a.X + abx * t, a.Y + aby * t);
+            return true;
+        }
+
+        /// <summary>1.161.0: rotate a closed contour so it starts at the point nearest a start point.</summary>
+        private static List<PointD> RotateToNearest(List<PointD> contour, PointD start)
+        {
+            var count = contour.Count;
+            if (count < 3)
+            {
+                return contour;
+            }
+
+            var best = 0;
+            var bestD = double.MaxValue;
+            for (var i = 0; i < count; i++)
+            {
+                var dx = contour[i].X - start.X;
+                var dy = contour[i].Y - start.Y;
+                var d = dx * dx + dy * dy;
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = i;
+                }
+            }
+
+            if (best == 0)
+            {
+                return contour;
+            }
+
+            var rotated = new List<PointD>(count);
+            for (var i = 0; i < count; i++)
+            {
+                rotated.Add(contour[(best + i) % count]);
+            }
+
+            return rotated;
+        }
+
+        private static List<List<PointD>> CopyContours(List<List<PointD>> contours)
+        {
+            var copy = new List<List<PointD>>(contours.Count);
+            for (var c = 0; c < contours.Count; c++)
+            {
+                copy.Add(contours[c] == null ? null : new List<PointD>(contours[c]));
+            }
+
+            return copy;
+        }
+
+        /// <summary>True when crossing segments cross strictly inside both of them.</summary>
+        private static bool StrictCross(PointD a, PointD b, PointD c, PointD d)
+        {
+            var abx = b.X - a.X;
+            var aby = b.Y - a.Y;
+            var cdx = d.X - c.X;
+            var cdy = d.Y - c.Y;
+            var den = abx * cdy - aby * cdx;
+            if (Math.Abs(den) < 1e-14)
+            {
+                return false;
+            }
+
+            var acx = c.X - a.X;
+            var acy = c.Y - a.Y;
+            var t = (acx * cdy - acy * cdx) / den;
+            var u = (acx * aby - acy * abx) / den;
+            return t > 1e-7 && t < 1.0 - 1e-7 && u > 1e-7 && u < 1.0 - 1e-7;
+        }
+
+        /// <summary>
+        /// Checks an offset contour set before it is used: same contours and point counts, same
+        /// winding, outer contours grow (or shrink a little for a chamfer), holes shrink without
+        /// closing (or grow a little for a chamfer), no zero edges and no crossing segments.
+        /// </summary>
+        private static bool IsValidOffset(List<List<PointD>> original, List<List<PointD>> candidate, bool expanding)
+        {
+            if (original == null || candidate == null || original.Count == 0 || original.Count != candidate.Count)
+            {
+                return false;
+            }
+
+            var outerSign = OuterSign(original);
+            for (var c = 0; c < original.Count; c++)
+            {
+                var o = original[c];
+                var n = candidate[c];
+                if (o == null || n == null || o.Count < 3 || n.Count < 3)
+                {
+                    return false;
+                }
+
+                var ao = PolygonArea(o);
+                var an = PolygonArea(n);
+                if (Math.Sign(ao) != Math.Sign(an) || Math.Abs(an) < 1e-12)
+                {
+                    return false;
+                }
+
+                var outer = Math.Sign(ao) == outerSign;
+                if (expanding)
+                {
+                    if (outer)
+                    {
+                        if (Math.Abs(an) <= Math.Abs(ao) * (1.0 + 1e-5))
+                        {
+                            return false;
+                        }
+                    }
+                    else if (Math.Abs(an) > Math.Abs(ao) * (1.0 + 1e-9) || Math.Abs(an) < Math.Abs(ao) * 0.20)
+                    {
+                        return false;
+                    }
+                }
+                else
+                {
+                    if (outer)
+                    {
+                        if (Math.Abs(an) >= Math.Abs(ao) || Math.Abs(an) < Math.Abs(ao) * 0.5)
+                        {
+                            return false;
+                        }
+                    }
+                    else if (Math.Abs(an) <= Math.Abs(ao) || Math.Abs(an) > Math.Abs(ao) * 3.0)
+                    {
+                        return false;
+                    }
+                }
+
+                for (var i = 0; i < n.Count; i++)
+                {
+                    var a = n[i];
+                    var b = n[(i + 1) % n.Count];
+                    if (Math.Abs(b.X - a.X) + Math.Abs(b.Y - a.Y) < 1e-9)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            for (var c1 = 0; c1 < candidate.Count; c1++)
+            {
+                var p1 = candidate[c1];
+                for (var c2 = c1; c2 < candidate.Count; c2++)
+                {
+                    var p2 = candidate[c2];
+                    for (var i = 0; i < p1.Count; i++)
+                    {
+                        var jStart = c1 == c2 ? i + 1 : 0;
+                        for (var j = jStart; j < p2.Count; j++)
+                        {
+                            if (c1 == c2 && (j == i + 1 || (i == 0 && j == p1.Count - 1)))
+                            {
+                                continue;
+                            }
+
+                            if (StrictCross(p1[i], p1[(i + 1) % p1.Count], p2[j], p2[(j + 1) % p2.Count]))
+                            {
+                                return false;
+                            }
+                        }
+                    }
+                }
+            }
+
+            return true;
         }
 
         // ------------------------------------------------------------------ box, beam, cylinder, bulb

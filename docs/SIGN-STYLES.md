@@ -1,4 +1,4 @@
-# Sign styles (1.160.0)
+# Sign styles (1.161.0)
 
 This note describes the five 3D sign styles added beside the current `Neon` look.
 It is a design note for the repository and is not part of the release zip.
@@ -33,7 +33,8 @@ from the real geometry and texture code by `tools/SignRender` and
   the old look and the new physical set.
 - `Painted` (1.159.0) is one thick extruded metal letter, taken from Thomas's
   Blender reference letter: weathered blue paint on the shell, a raised painted
-  rim and an inset off-white plastic face. See its own section below.
+  rim around the original letter and an off-white plastic face inside it (1.161.0).
+  See its own section below.
 - `Neon` stays as it is today, as the default and the fallback.
 
 ## How each one is built
@@ -54,7 +55,7 @@ the letter faces or tubes of the active style.
 | `Industrial` | Backplate 0.035-0.065h; deep letter returns to 0.285h; trim lip at 0.302h; dark acrylic face at 0.272h; inner lit tube at 0.305h with standoff cans; shadow | Metal, Rust, Acrylic, Face |
 | `Marquee` | Metal can side walls 0.020-0.140h; painted rim at 0.170h; inner board at 0.160h; three rows of bulbs with sockets in each letter cell; shadow | Paint, Rust, Steel, Face |
 | `Bracket` | Wall arm 0.060-0.115h; clips; transformer box and cable; thick glass tube at 0.220h with electrode caps; gas core tube inside; glow halo behind | Steel, Paint, Rust, Acrylic, Face |
-| `Painted` | Closed back face at 0.010h; outer wall to 0.156h; chamfer to raised rim at 0.180h; flat rim (inset 0.014-0.038h) at 0.180h; inner rim wall down to the inset plastic face at 0.126h | WornBlue, Face |
+| `Painted` | Closed back face at 0.010h; glyph outline offset outward 0.045h for the painted shell; outer wall to 0.156h; chamfer 0.014h to raised rim at 0.180h; flat rim from the offset outline inward to the original letter at 0.180h; inner rim wall down to the original letter as the plastic face at 0.126h | WornBlue, Face |
 
 Textures are generated in code at startup (128x128 RGBA32, deterministic seed, no
 downloads, no baked lighting into textures). Six textures in total: Steel, Paint,
@@ -84,9 +85,9 @@ Target: VR on Quest 3 with several lyric words on screen.
   - `Flying through the night` (21 letters): Rooftop 7103 Close / 2270 Far;
     Industrial 11370 Close / 8055 Mid / 1806 Far; Marquee 17093 Close / 5891 Mid /
     2342 Far; Bracket 14876 Close / 11408 Mid / 8036 Far.
-  - Painted: `HELLO WORLD` (10 letters) 3110 Close / 2712 Mid / 1260 Far;
-    `Flying through the night` (21 letters) 7560 Close / 4468 Mid / 3336 Far.
-  - Fifteen Mid signs (three of each physical style, `HELLO WORLD`) use 56 268
+  - Painted: `HELLO WORLD` (10 letters) 3378 Close / 2700 Mid / 1248 Far;
+    `Flying through the night` (21 letters) 9078 Close / 4400 Mid / 3268 Far.
+  - Fifteen Mid signs (three of each physical style, `HELLO WORLD`) use 56 256
     triangles, under the 80 000 target. The longest test line at Close stays under
     20 000 triangles in every style.
   - The current Neon font sign is 5960 triangles for `HELLO WORLD` Close and 10512
@@ -121,27 +122,39 @@ The Marquee Close budget is a little higher (1600 + 780 per letter) because of
 the bulb cups; half of that is the base. The Mid and Far budgets are unchanged.
 `SignStyleDetailCheck` proves the detail counts, the Far drop and the budgets.
 
-## Painted letter (1.159.0)
+## Painted letter (1.159.0, outward rim 1.161.0)
 
-Built from the proportions of the Blender reference `text prev.obj` (letter S,
-height 0.770, depth 0.139 = 0.18 h, raised rim, face dropped 0.042 = 0.055 h
-below the rim, rim inset about 0.038 h). One thick extruded letter per glyph:
+Built with Thomas's method from the Blender reference `text prev.obj` (letter S,
+height 0.770, painted shell width 0.456, white face width 0.386, depth 0.139 =
+0.18 h, raised rim, face dropped 0.042 = 0.055 h below the rim): take the glyph,
+offset the curve outward, extrude the offset shape to the full height, then
+extrude the original letter a little less and give the inner face its second
+material. One thick extruded letter per glyph:
 
 - Painted shell (`Paint` mesh, `WornBlue` texture): closed back face at 0.010 h,
-  vertical outer side walls to 0.156 h, a small chamfer up to the raised flat rim
-  at 0.180 h, the rim itself, then the inner rim wall that drops down to the face
-  at 0.126 h. All walls are real ring geometry with outward, up and inward normals.
-- Plastic face (`Lit` mesh, shared `Face` texture): one flat inset face at 0.126 h,
-  inset 0.038 h from the outline on every side, facing the player. It takes the
-  lyric colour, emphasis and most recent colour.
+  the glyph contour offset outward by 0.045 h (clamped down only when the
+  shared placement box or a tight gap needs it), vertical outer side walls to
+  0.156 h, a small chamfer of 0.014 h up to the raised flat rim at 0.180 h, the
+  flat rim from the offset outline inward to the original letter, then the inner
+  rim wall that drops down to the face at 0.126 h. All walls are real ring
+  geometry with outward, up and inward normals. Holes shrink by at most a share
+  of their inradius so they stay open; narrow notches and loops are cleaned so
+  no contour crosses itself.
+- Plastic face (`Lit` mesh, shared `Face` texture): the ORIGINAL glyph outline as
+  one flat face at 0.126 h, facing the player, so the letter keeps its real
+  shape and the painted rim shows around every side. It takes the lyric colour,
+  emphasis and most recent colour.
 - Levels: Close keeps the chamfer, rim and inner rim wall; Mid skips the chamfer
-  and keeps the rim and inner wall; Far is a closed wall with a flat rim ring and
-  the inset face at rim height. The adaptive outline walk picks the coarsest
-  curve that fits the word budget, the same way as the other styles.
+  and keeps the rim and inner wall; Far is a closed wall at the offset outline,
+  a flat rim ring and the original face at rim height. The adaptive outline walk
+  picks the coarsest curve that fits the word budget, the same way as the other
+  styles.
 
 `SignStylePaintedCheck` proves the depth profile, the closed back, the rim, the
-chamfer drop at Mid, the flat Far, the recessed face in the lit mesh, the WornBlue
-texture content, the placement box, the budgets and the style switch isolation.
+chamfer width on every glyph, the chamfer drop at Mid, the flat Far, the
+original face in the lit mesh, the outward rim for all 74 testable glyphs
+(letters, digits and punctuation, holes open, no crossings, inside the box), the
+WornBlue texture content, the budgets and the style switch isolation.
 
 ## What the offline checks prove
 
@@ -178,8 +191,8 @@ The offline numbers below come from `SignStyleDistanceCheck` and `testout/sign-s
 - Far readability and detail drop, all styles: the 1.158.0 hero parts are absent at Far
   (counters zero), the frame or shell spans at least 95 % of the word width, and the lit
   front area per letter stays above the threshold in the check. Far triangle counts did
-  not grow: Rooftop 1484, Industrial 768, Marquee 1317, Bracket 3293, Painted 1260 for
-  `HELLO WORLD`; long line 2270, 1806, 2342, 8036, 3336.
+  not grow: Rooftop 1484, Industrial 768, Marquee 1317, Bracket 3293, Painted 1248 for
+  `HELLO WORLD`; long line 2270, 1806, 2342, 8036, 3268.
 - No pop: Close, Mid and Far give the same width, box and letter cells for every style
   and test letter. The largest visible depth change between levels is 0.7 % of the cap
   height (Industrial); the other styles change by 0.9 % or less.

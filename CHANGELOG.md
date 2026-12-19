@@ -1,5 +1,13 @@
 # Liftoff Lyrics changelog
 
+## 1.161.0 - 2026-12-19
+- `Painted` now follows Thomas's Blender model for every letter. The painted metal shell is the letter shape offset outward by 0.045 of the letter height (the curve offset), extruded to the full height with a small chamfer and a raised flat rim. The clean off-white plastic face is the original letter shape, not a shrunk copy, and sits recessed below the rim, so the painted rim shows around every letter. The face takes the lyric colour and emphasis.
+- The outward offset is checked for every glyph in the font (74 letters, digits and punctuation at Close and Far): the face keeps the original letter outline, the painted shell is wider on every side and bigger in area, holes stay open, nothing is flipped and nothing leaves the box. Holes, narrow letters and notches step the offset down where a tight gap would close, so no letter crosses itself.
+- The chamfer keeps its real width on every letter at Close, including letters with tiny outline edges after the offset. It is dropped at Mid; Far keeps the shell wall, the flat rim ring and the original face.
+- Painted triangle counts: `HELLO WORLD` 3378 Close / 2700 Mid / 1248 Far; `Flying through the night` 9078 Close / 4400 Mid / 3268 Far. Every other style and `Neon` are unchanged.
+- These changes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `5364 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.161.0.md` in the zip and `INSTALL_1.160.0.md` kept in the repository as history.
+
 ## 1.160.0 - 2026-12-19
 - Round 3, distance read: every sign style still reads from across the map.
 - `Neon` tube depth: the bright gas core is wider (0.60 to 0.70 of the glass radius) and sits nearer the front of the glass (0.22 to 0.24 of the radius), so a 45 degree view shows the tube as a round tube with real depth, not a flat painted line. The core stays inside the faceted glass at every side count. From the side the gas front reaches 0.85 to 0.94 of the radius (was 0.74 to 0.82). The Close triangle count did not change: 5960 for `HELLO WORLD` and 10512 for the long line.
