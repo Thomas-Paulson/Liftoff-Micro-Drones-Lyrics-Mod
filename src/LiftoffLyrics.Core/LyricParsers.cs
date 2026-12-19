@@ -1007,7 +1007,7 @@ namespace LiftoffLyrics.Core
     {
         public static LyricTrack Parse(string content, double lineSeconds)
         {
-            if (lineSeconds <= 0.2)
+            if (double.IsNaN(lineSeconds) || double.IsInfinity(lineSeconds) || lineSeconds <= 0.2)
             {
                 lineSeconds = 3.4;
             }

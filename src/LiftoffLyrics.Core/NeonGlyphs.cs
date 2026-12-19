@@ -120,6 +120,15 @@ namespace LiftoffLyrics.Core
             var width = 0.0;
             for (var i = 0; i < text.Length; i++)
             {
+                var length = CharacterLength(text, i);
+                if (length == 2)
+                {
+                    // One emoji or other surrogate pair is one unknown gap, not two.
+                    width += SpaceWidth * 0.6;
+                    i++;
+                    continue;
+                }
+
                 var code = char.ToUpperInvariant(text[i]);
                 if (code == '\n' || code == '\r')
                 {
@@ -141,22 +150,48 @@ namespace LiftoffLyrics.Core
                 return string.Empty;
             }
 
-            var missing = new List<char>();
+            var missing = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             for (var i = 0; i < text.Length; i++)
             {
+                var length = CharacterLength(text, i);
+                if (length == 2)
+                {
+                    var pair = text.Substring(i, 2);
+                    if (seen.Add(pair))
+                    {
+                        missing.Add(pair);
+                    }
+
+                    i++;
+                    continue;
+                }
+
                 var code = char.ToUpperInvariant(text[i]);
                 if (code == ' ' || code == '\n' || code == '\r' || code == '\t')
                 {
                     continue;
                 }
 
-                if (!_glyphs.ContainsKey(code) && !missing.Contains(code))
+                if (!_glyphs.ContainsKey(code) && seen.Add(code.ToString()))
                 {
-                    missing.Add(code);
+                    missing.Add(code.ToString());
                 }
             }
 
-            return new string(missing.ToArray());
+            return string.Concat(missing.ToArray());
+        }
+
+        /// <summary>Length of one text element: two for a valid surrogate pair, otherwise one.</summary>
+        public static int CharacterLength(string text, int index)
+        {
+            if (text == null || index < 0 || index >= text.Length)
+            {
+                return 1;
+            }
+
+            return char.IsHighSurrogate(text[index]) && index + 1 < text.Length &&
+                   char.IsLowSurrogate(text[index + 1]) ? 2 : 1;
         }
 
         public static NeonGlyphSet Load(string path)
@@ -166,7 +201,17 @@ namespace LiftoffLyrics.Core
                 return null;
             }
 
-            var set = Parse(File.ReadAllText(path));
+            string text;
+            try
+            {
+                text = File.ReadAllText(path);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+
+            var set = Parse(text);
             set.Source = path;
             return set.Count > 0 ? set : null;
         }
@@ -220,9 +265,10 @@ namespace LiftoffLyrics.Core
                 }
 
                 double width;
-                if (!double.TryParse(head[1], NumberStyles.Float, CultureInfo.InvariantCulture, out width))
+                if (!double.TryParse(head[1], NumberStyles.Float, CultureInfo.InvariantCulture, out width) ||
+                    double.IsNaN(width) || double.IsInfinity(width) || width < 0.0 || width > 1000.0)
                 {
-                    set._problems.Add("line " + (lineIndex + 1) + ": width is not a number");
+                    set._problems.Add("line " + (lineIndex + 1) + ": width is not a usable number");
                     continue;
                 }
 
@@ -360,7 +406,8 @@ namespace LiftoffLyrics.Core
 
         private static bool TryNumber(string[] tokens, int index, out double value)
         {
-            return double.TryParse(tokens[index], NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+            return double.TryParse(tokens[index], NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
+                   !double.IsNaN(value) && !double.IsInfinity(value) && Math.Abs(value) <= 10000.0;
         }
     }
 

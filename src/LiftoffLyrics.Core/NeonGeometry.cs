@@ -96,6 +96,14 @@ namespace LiftoffLyrics.Core
 
                 for (var i = 0; i < row.Length; i++)
                 {
+                    if (NeonGlyphSet.CharacterLength(row, i) == 2)
+                    {
+                        x += set.SpaceWidth * 0.6 * plan.CapHeight;
+                        character += 2;
+                        i++;
+                        continue;
+                    }
+
                     var code = char.ToUpperInvariant(row[i]);
                     if (code == ' ')
                     {

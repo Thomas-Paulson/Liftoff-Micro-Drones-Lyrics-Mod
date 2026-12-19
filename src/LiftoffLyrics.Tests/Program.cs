@@ -253,6 +253,7 @@ namespace LiftoffLyrics.Tests
             NeonSignLookCheck.Run();
             SessionStabilityCheck.Run(AppContext.BaseDirectory);
             QualityCheck.Run(AppContext.BaseDirectory);
+            BadInputCheck.Run();
 
             WriteProofs();
 

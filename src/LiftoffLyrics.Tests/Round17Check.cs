@@ -149,7 +149,7 @@ namespace LiftoffLyrics.Tests
                      entries.Contains("3, then 3, then 1") &&
                      testing.Contains("# Liftoff Lyrics 1.153.0 - Windows test sheet") &&
                      testing.Contains("Expected offline result for 1.153.0") &&
-                     testing.Contains("4523 checks, 0 failed.") &&
+                     testing.Contains("4564 checks, 0 failed.") &&
                      testing.Contains("4356 checks, 0 failed.") &&
                      releaseAt > 0 && releaseAt < firstSection &&
                      firstTestAt > lastSectionAt && lastSectionAt > 0 &&

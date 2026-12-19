@@ -694,7 +694,7 @@ namespace LiftoffLyrics
         private readonly NeonMeshCache _meshes = new NeonMeshCache();
         private readonly NeonLightProbe _light = new NeonLightProbe();
         private readonly List<NeonSign> _signs = new List<NeonSign>(16);
-        private readonly HashSet<char> _reported = new HashSet<char>();
+        private readonly HashSet<string> _reported = new HashSet<string>();
         private readonly NeonMeasure _measure;
         private Texture2D _haloTexture;
         private bool _textureHalo;
@@ -1375,10 +1375,14 @@ namespace LiftoffLyrics
                 var missing = _set.MissingCharacters(text);
                 for (var i = 0; i < missing.Length; i++)
                 {
-                    if (_reported.Add(missing[i]))
+                    var length = NeonGlyphSet.CharacterLength(missing, i);
+                    var symbol = missing.Substring(i, length);
+                    if (_reported.Add(symbol))
                     {
-                        _log.Info("Neon: no tube shape for '" + missing[i] + "', so it is left as a gap.");
+                        _log.Info("Neon: no tube shape for '" + symbol + "', so it is left as a gap.");
                     }
+
+                    i += length - 1;
                 }
 
                 return _meshes.Get(text, _set, capHeight, _settings.LineSpacing.Value, TubeRatio, hang,
@@ -1395,10 +1399,14 @@ namespace LiftoffLyrics
                 var missingLed = _set.MissingCharacters(text);
                 for (var i = 0; i < missingLed.Length; i++)
                 {
-                    if (_reported.Add(missingLed[i]))
+                    var length = NeonGlyphSet.CharacterLength(missingLed, i);
+                    var symbol = missingLed.Substring(i, length);
+                    if (_reported.Add(symbol))
                     {
-                        _log.Info("Signs: no shape for '" + missingLed[i] + "', so it is left as a gap.");
+                        _log.Info("Signs: no shape for '" + symbol + "', so it is left as a gap.");
                     }
+
+                    i += length - 1;
                 }
 
                 return _meshes.GetLed(text, _set, capHeight, _settings.LineSpacing.Value, hang);

@@ -251,8 +251,8 @@ namespace LiftoffLyrics.Core
                 return width;
             }
 
-            var glyph = GetGlyph(code);
-            if (glyph.Contours.Count == 0)
+            GlyphOutline glyph;
+            if (!TryGetGlyph(code, out glyph))
             {
                 width = UnitsPerEm > 0 ? UnitsPerEm * 0.35 : 350.0;
             }
@@ -263,6 +263,29 @@ namespace LiftoffLyrics.Core
 
             _advances[code] = width;
             return width;
+        }
+
+        /// <summary>
+        /// True only for a real outline glyph. A code point missing from the font, or one
+        /// that maps to the .notdef box, is left as a gap and never drawn as a box.
+        /// </summary>
+        public bool TryGetGlyph(int codePoint, out GlyphOutline outline)
+        {
+            outline = null;
+            int index;
+            if (!Cmap.TryGetValue(codePoint, out index) || index <= 0 || index >= NumGlyphs)
+            {
+                return false;
+            }
+
+            var glyph = GetGlyphByIndex(index);
+            if (glyph == null || glyph.Contours.Count == 0)
+            {
+                return false;
+            }
+
+            outline = glyph;
+            return true;
         }
 
         public GlyphOutline GetGlyph(int codePoint)
