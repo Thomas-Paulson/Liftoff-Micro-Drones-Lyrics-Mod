@@ -4522,14 +4522,14 @@ namespace LiftoffLyrics
             // 1.143.4: use the same nearest-eye distance to the real piece that the near
             // fade uses. A word placed inside the near zone skips that fade, so it is never
             // invisible when it appears, even when its centre distance is 5 m or more.
-            var placementNear = hit.Distance;
+            double placementNear = hit.Distance;
             if (_frameCamera != null)
             {
                 var placementScale = Mathf.Max(0.0001f, patch.RootScale);
                 var placementHalfW = Mathf.Max(0.05f, patch.PhraseWidth) * 0.5f * placementScale;
                 var placementHalfH = Mathf.Max(0.05f, patch.RowHeight *
                                                   Mathf.Max(1, patch.PhraseRows)) * 0.5f * placementScale;
-                placementNear = (float)VrRules.NearestEyeDistance(ToCore(_frameCamera.transform.position),
+                placementNear = VrRules.NearestEyeDistance(ToCore(_frameCamera.transform.position),
                     ToCore(_frameCamera.transform.right), ToCore(patch.TextCentre),
                     ToCore(patch.Rotation * Vector3.right), ToCore(patch.Rotation * Vector3.up),
                     placementHalfW, placementHalfH);

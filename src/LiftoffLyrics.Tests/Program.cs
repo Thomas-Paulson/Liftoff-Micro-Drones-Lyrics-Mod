@@ -80,6 +80,7 @@ namespace LiftoffLyrics.Tests
         {
             Directory.CreateDirectory(_outDir);
 
+            BuildCheck.Run();
             TestLrc();
             TestSrt();
             TestFormatDetect();
