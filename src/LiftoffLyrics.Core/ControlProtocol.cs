@@ -389,12 +389,10 @@ namespace LiftoffLyrics.Core
             parsed.Mode = Value(map, "mode");
             parsed.SurfaceFacesPlayer = Bool(map, "surface_faces_player");
             // Optional additive keys: an older status file without them uses the defaults.
-            parsed.EmphasisColour = map.ContainsKey("emphasis_colour")
-                ? Bool(map, "emphasis_colour")
-                : ControlSettings.EmphasisColourDefault;
-            parsed.MostRecentColour = map.ContainsKey("most_recent_colour")
-                ? Bool(map, "most_recent_colour")
-                : ControlSettings.MostRecentColourDefault;
+            parsed.EmphasisColour = BoolOr(map, "emphasis_colour",
+                ControlSettings.EmphasisColourDefault);
+            parsed.MostRecentColour = BoolOr(map, "most_recent_colour",
+                ControlSettings.MostRecentColourDefault);
             status = parsed;
             return true;
         }
@@ -583,6 +581,19 @@ namespace LiftoffLyrics.Core
             var value = Value(map, key);
             return string.Equals(value, "on", StringComparison.OrdinalIgnoreCase) || value == "1" ||
                    string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>A missing or unreadable optional bool uses its safe default.</summary>
+        private static bool BoolOr(Dictionary<string, string> map, string key, bool fallback)
+        {
+            string raw;
+            if (!map.TryGetValue(key, out raw))
+            {
+                return fallback;
+            }
+
+            bool value;
+            return ControlSettings.TryParseBool(raw, out value) ? value : fallback;
         }
     }
 
