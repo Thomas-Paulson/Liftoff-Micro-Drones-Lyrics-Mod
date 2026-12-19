@@ -138,7 +138,7 @@ line on the `Numpad 5` panel. Then check `LyricOffsets.txt` next to the plugin.
 No signs show on the walls. The `Numpad 5` panel may say `the level words are off`,
 `all words are off for the cost meter`, `the style is Off`, or
 `No game camera found yet. Words are painted from the drone camera, so they will start once you fly.`.
-The hint may say `LED words are off`.
+The hint may say `word style is off`.
 
 **Check first:** Press `Numpad 5` and check whether the level words are on.
 Then press `Numpad 1` to turn the level words on or off.
@@ -169,7 +169,7 @@ Then press `Numpad 1` to turn the level words on or off.
 6. Press `Numpad 3` to check gate words separately. Gate words are the words
    between the gates. They are not the wall words.
 7. If the log says `No game camera found yet.`, load a level and start flying.
-   If it says `the style is Off`, turn the LED word style back on with
+   If it says `the style is Off`, turn the word style back on with
    `Numpad 4` or `F6` and check the log.
 8. For a monitor test only, press `Numpad *` to cycle the flat view through
    walls, gates and off. It switches off in VR.

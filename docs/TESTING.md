@@ -2,7 +2,7 @@
 
 Run this checklist once on Windows against `LiftoffLyrics-1.153.0.zip`. Start with the **Release check** list below. It takes about 20 minutes on the real game. The numbered sections after it keep the older detailed checks and history.
 
-**Expected offline result for 1.153.0:** the offline suite prints `4472 checks, 0 failed.`
+**Expected offline result for 1.153.0:** the offline suite prints `4523 checks, 0 failed.`
 
 Install first: unzip, run `INSTALL.bat` (or copy `BepInEx`), keep your `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs` and `control` folders, then start the game.
 
@@ -189,7 +189,7 @@ Do these in order on the real game. It takes about 20 minutes. Brackets name the
 - [ ] **Setup (clean PC):** unzip `LiftoffLyrics-1.117.0.zip` into an empty folder and confirm `unity-shader`, `TEST-SHEET.md`, `READY_TO_TEST.md`, `REPORT.md`, `USAGE.md` and developer docs are absent. Run `INSTALL.bat` on a clean game folder with BepInEx 5.4. Run `Verify.bat` and check every line is PASS. Start the game and follow only the README Quick start.
 - [ ] **Look for:** the zip has 30 entries and only player files; the installer copies `START-HERE.txt`, `README.md`, `SETTINGS.md`, `QUICKSTART.md` and the current docs; the game shows lyrics on a song with a lyric file and the sample `example.lrc` appears only when Music/lyrics are empty. Play a long-intro song and press `F3`; the app button reads `Save offset for this recording` and the aligned status reads `Aligned first line to now; saved for this recording.` Hover the app after load; the hint still reads `Length differs; align if line one is off.` Make `LyricOffsets.txt` read-only, press Numpad 7 or 9, and confirm `could not save the offset` appears.
 - [ ] **Pass:** the fresh-player flow works from unzip to first lyrics, long intro and uninstall. `UNINSTALL.bat` restores the clean state, or with a manual copy explains what folder to delete. `UNINSTALL.bat` shows a clear FAIL and does not close silently if PowerShell fails.
-- [ ] **Docs check:** `README.md` Quick start, `QUICKSTART.md`, `SETTINGS.md`, `START-HERE.txt`, `INSTALL.txt`, `docs/CONTROLS.md`, `docs/TROUBLESHOOTING.md`, `docs/EXTRA-BEGINNING-SYNC.md` and `docs/source-routes.md` agree on keys, config path, LED-only style and per-recording offsets.
+- [ ] **Docs check:** `README.md` Quick start, `QUICKSTART.md`, `SETTINGS.md`, `START-HERE.txt`, `INSTALL.txt`, `docs/CONTROLS.md`, `docs/TROUBLESHOOTING.md`, `docs/EXTRA-BEGINNING-SYNC.md` and `docs/source-routes.md` agree on keys, config path, word styles, distance limits and per-recording offsets.
 
 ## 28. Bug hunt fixes (1.118.0)
 **Offline:** `BugHuntCheck` proves all 15 findings with one check each: watcher invariant numbers and comma parsing, late-duration offset re-read, full lookup queue retry, LRC NaN/Infinity guards, now-playing and clock non-finite guards, partial bad offsets/songs files kept on disk, late-duration automatic choice re-check, wrong-length manual track clear, tighter online title match, 400-entry cap eviction note, backward clock poll reset, 600 s nudge clamp hint, stale command ignore and `_done` prune, invariant log numbers and lone surrogate handling. The full suite prints `4211 checks, 0 failed.`
