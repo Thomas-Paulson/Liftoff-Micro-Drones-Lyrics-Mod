@@ -58,10 +58,13 @@ namespace LiftoffLyrics.Desktop
         private NumericUpDown _numDistance;
         private NumericUpDown _numFade;
         private ComboBox _cmbLookQuality;
+        private ComboBox _cmbStyle;
         private CheckBox _chkPlate;
         private CheckBox _chkShadow;
         private CheckBox _chkHud;
         private CheckBox _chkOcclusion;
+        private CheckBox _chkFaces;
+        private CheckBox _chkTricks;
         private CheckBox _chkDebugPanel;
         private CheckBox _chkPlacement;
         private CheckBox _chkGhost;
@@ -309,13 +312,31 @@ namespace LiftoffLyrics.Desktop
 
             var look = new GroupBox
             {
-                Text = "LED look",
+                Text = "Word look",
                 Location = new Point(10, 10),
                 Size = new Size(728, 210)
             };
             page.Controls.Add(look);
 
-            MakeLabel(look, "Style: LED (only style)", 16, 24, 300, 20, false);
+            MakeLabel(look, "Word style (default LED):", 16, 24, 240, 20, false);
+            _cmbStyle = new ComboBox
+            {
+                Location = new Point(270, 20),
+                Size = new Size(140, 24),
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+            _cmbStyle.Items.AddRange(ControlSettings.StyleNames);
+            _cmbStyle.SelectedItem = ControlSettings.StyleDefault;
+            _cmbStyle.SelectedIndexChanged += (sender, args) =>
+            {
+                if (_updating || !_connected || _cmbStyle.SelectedItem == null)
+                {
+                    return;
+                }
+
+                SendSet(ControlSettings.StyleKey, _cmbStyle.SelectedItem.ToString());
+            };
+            Register(look, _cmbStyle);
             MakeLabel(look, "Look quality (default Normal):", 16, 58, 240, 20, false);
             _cmbLookQuality = new ComboBox
             {
@@ -403,9 +424,9 @@ namespace LiftoffLyrics.Desktop
 
             var hud = new GroupBox
             {
-                Text = "HUD",
+                Text = "HUD and word behaviour",
                 Location = new Point(10, 214),
-                Size = new Size(728, 120)
+                Size = new Size(728, 196)
             };
             page.Controls.Add(hud);
 
@@ -415,6 +436,25 @@ namespace LiftoffLyrics.Desktop
             _chkOcclusion = MakeCheck(hud, "Occlusion docking over 35% hidden (default on)", 16, 62,
                 500, 24, ControlSettings.OcclusionDockingKey);
             _chkOcclusion.Checked = true;
+            _chkFaces = MakeCheck(hud, "Surface words face the player (default off)", 16, 96,
+                500, 24, ControlSettings.SurfaceFacesKey);
+            _chkTricks = new CheckBox
+            {
+                Text = "Tricks mode: fixed words, collision, no HUD, 10 s (default off)",
+                Location = new Point(16, 130),
+                Size = new Size(680, 24),
+                UseVisualStyleBackColor = true
+            };
+            _chkTricks.CheckedChanged += (sender, args) =>
+            {
+                if (_updating || !_connected)
+                {
+                    return;
+                }
+
+                SendSet(ControlSettings.ModeKey, _chkTricks.Checked ? "Tricks" : "Normal");
+            };
+            Register(hud, _chkTricks);
         }
 
         private void BuildDebugTab(TabControl tabs)
@@ -901,6 +941,7 @@ namespace LiftoffLyrics.Desktop
             try
             {
                 SetChoice(_cmbLookQuality, status.LookQuality);
+                SetStyleChoice(_cmbStyle, status.Style);
                 SetNumber(_numTube, status.TubeThickness);
                 SetNumber(_numGlow, status.GlowStrength);
                 SetNumber(_numWordHeight, status.WordHeight);
@@ -911,6 +952,10 @@ namespace LiftoffLyrics.Desktop
                 _chkShadow.Checked = status.Shadow;
                 _chkHud.Checked = status.HudDocking;
                 _chkOcclusion.Checked = status.OcclusionDocking;
+                _chkFaces.Checked = status.SurfaceFacesPlayer;
+                string modeName;
+                _chkTricks.Checked = ControlSettings.TryParseMode(status.Mode, out modeName) &&
+                                     modeName == "Tricks";
                 _chkDebugPanel.Checked = status.DebugPanel;
                 _chkPlacement.Checked = status.PlacementOverlay;
                 _chkGhost.Checked = status.GhostLine;
@@ -970,6 +1015,26 @@ namespace LiftoffLyrics.Desktop
             if (!ControlSettings.TryParseLookQuality(value, out canonical))
             {
                 canonical = ControlSettings.LookQualityDefault;
+            }
+
+            var index = box.Items.IndexOf(canonical);
+            if (index >= 0 && box.SelectedIndex != index)
+            {
+                box.SelectedIndex = index;
+            }
+        }
+
+        private void SetStyleChoice(ComboBox box, string value)
+        {
+            if (box.Focused)
+            {
+                return;
+            }
+
+            string canonical;
+            if (!ControlSettings.TryParseStyle(value, out canonical))
+            {
+                canonical = ControlSettings.StyleDefault;
             }
 
             var index = box.Items.IndexOf(canonical);

@@ -1,0 +1,643 @@
+# AMLL TTML DB word-timed lyrics: English-letter titles only (639 songs)
+# Source: https://github.com/amll-dev/amll-ttml-db (CC0). Full DB: 3,105 unique songs in 3,518 index entries.
+# The .lrc file in the DB is line-synced; use .ttml / .eslrc / .yrc / .qrc / .lys and convert to enhanced LRC.
+# Format: Artist - Title | folder/id
+space x - 0321 | am-lyrics/1755693571
+Logic & Alessia Cara & Khalid - 1-800-273-8255 | am-lyrics/1440892161
+Sabrina Carpenter - 15 Minutes | ncm-lyrics/2674876888
+elijah woods - 24/7, 365 | ncm-lyrics/2064960966
+Terror Jr - 3 Strikes | am-lyrics/1155839748
+AGA - 3AM | ncm-lyrics/487594483
+Lukas Graham - 7 Years | qq-lyrics/000IvjwO1NYczE
+Ed Sheeran - A Little More | am-lyrics/1831339767
+Hugh Jackman & Michelle Williams & Ziv Zaifman - A Million Dreams | am-lyrics/1299856905
+Christina Perri - A thousand years | qq-lyrics/103072469
+Leslie Odom Jr. & Lin-Manuel Miranda & Original Broadway Cast of Hamilton - A Winter's Ball | am-lyrics/1025212457
+Daveed Diggs & Leslie Odom Jr. & Lin-Manuel Miranda & Okieriete Onaodowan - Aaron Burr, Sir | am-lyrics/1025212410
+Lady Gaga - Abracadabra | ncm-lyrics/2671547903
+Frank Ocean - Acura Integurl | ncm-lyrics/27638528
+Dream & PmBata - Adrenaline | qq-lyrics/000jlRLD30atjp
+Far Out & Ally Thorn - Adventure (feat. Ally Thorn) | am-lyrics/1806750925
+Mr.Kitty - After Dark | qq-lyrics/107089718
+The Weeknd - After Hours | am-lyrics/1499378615
+Poppin'Party - After the rain, with you | am-lyrics/1792338151
+Taylor Swift - Afterglow | am-lyrics/1468058705
+GLN & Mark Vox - Ain't Perfect | ncm-lyrics/1472921335
+Christopher Jackson & Daveed Diggs & Leslie Odom Jr. & Lin-Manuel Miranda & Okieriete Onaodowan & Original Broadway Cast of Hamilton & Phillipa Soo - Alexander Hamilton | am-lyrics/1025212395
+ClariS - ALIVE | ncm-lyrics/1958384591
+MARTA - All About Us | am-lyrics/1294621506
+Alan Walker & Noah Cyrus & Digital Farm Animals & Juliander - All Falls Down | am-lyrics/1300172874
+Andrew Lloyd Webber & Emmy Rossum & Patrick Wilson - All I Ask Of You | am-lyrics/1440904768
+Andrew Lloyd Webber & Emmy Rossum & Gerard Butler & Patrick Wilson - All I Ask Of You (Reprise) | am-lyrics/1440904771
+Mariah Carey - All I Want For Christmas Is You (LP Version) | am-lyrics/1306397178
+Taylor Swift - All Of The Girls You Loved Before | am-lyrics/1676967259
+Sam Tsui & Casey Breves & Kurt Hugo Schneider - All Time Low | am-lyrics/1181417396
+Taylor Swift - All Too Well (10 Minute Version) [Taylor's Version] [From The Vault] | am-lyrics/1590368894
+Kendrick Lamar - Alright | ncm-lyrics/31010336
+Beyond - Amani | am-lyrics/1464503952
+Ren Zotto - Amplify | am-lyrics/1653925698
+Troye Sivan - Angel Baby | qq-lyrics/002nFBGV2a9jY9
+STARSET - Antigravity | am-lyrics/1445308398
+Pure 100% & Cenji & Juu - Apollo | ncm-lyrics/1298673410
+Lady Gaga - Applause | ncm-lyrics/27977949
+Shinedown - Asking for It | am-lyrics/1025208843
+Ren Zotto - Atmosphere | am-lyrics/1776770917
+Ed Sheeran - Azizam | am-lyrics/1803412611
+Justin Bieber & Ludacris - Baby | am-lyrics/1440661545
+EXO - Baby, Don't Cry | am-lyrics/980274698
+Ari Abdul - BABYDOLL (Speed) | ncm-lyrics/1932769322
+Olivia Rodrigo - ballad of a homeschooled girl | ncm-lyrics/2080217971
+Central Cee/Lil baby - BAND4BAND | ncm-lyrics/2159278708
+Adam Levine & K'naan - Bang Bang | am-lyrics/1443622656
+Skrillex & Sirah - Bangarang | ncm-lyrics/21606436
+The Weeknd - Baptized In Fear | am-lyrics/1793654357
+IVE - Be Alright | am-lyrics/1824398910
+Ella Langley - Be Her | qq-lyrics/001dDBEZ4ZhcFB
+Darin - Be What You Wanna Be | am-lyrics/575895737
+Maroon 5 & Megan Thee Stallion - Beautiful Mistakes | am-lyrics/1556706156
+Eminem & Sia - Beautiful Pain | am-lyrics/1440863223
+Justin Bieber & Nicki Minaj - Beauty And A Beat | am-lyrics/1440650961
+Logic - Beggin' | qq-lyrics/001jYTy732JSqA
+Taylor Swift - Bejeweled | qq-lyrics/004Zfrtl1603PR
+Lin-Manuel Miranda & Phillipa Soo - Best of Wives and Best of Women | am-lyrics/1025212506
+Walk off the Earth & D Smoke - Bet On Me | am-lyrics/1611232493
+Arman Cekin & Faydee & Karra - Better Days | am-lyrics/1573415045
+Mili - Between Two Worlds | am-lyrics/1671239363
+Above & Beyond & Justine Suissa - Bigger Than All Of Us | am-lyrics/1862238585
+Billie Eilish - BIRDS OF A FEATHER | ncm-lyrics/2154850334
+G-DRAGON&JENNIE - Black | ncm-lyrics/27676680
+AViVA - Blame It On The Kids | qq-lyrics/002YrrfE3oESn4
+Arika - blan_ | am-lyrics/1736079446
+Taylor Swift - Blank Space | qq-lyrics/003VHaBb0wCHop
+The Weeknd - Blinding Lights | am-lyrics/1488408568
+Lady Gaga - Bloody Mary | am-lyrics/1440824272
+Dabin & Dia Frampton - Bloom | am-lyrics/1701386346
+Troye Sivan - Bloom | ncm-lyrics/556204150
+Porter Robinson - Blossom (Live) | ncm-lyrics/1864859262
+Ariana DeBose & Ephraim Sykes & Lin-Manuel Miranda & Original Broadway Cast of Hamilton & Sasha Hutchings - Blow Us All Away | am-lyrics/1025212494
+Ren Zotto - Blue Sugar | am-lyrics/1637086697
+Evil Neuro & Vedal & monii & pb - BOOM | qq-lyrics/002a120y2ByhZD
+Vedal & Evil Neuro & pb & monii - BOOM | qq-lyrics/002a120y2ByhZD
+Deep Side - Booty Music | qq-lyrics/001gip3A1SpQc2
+NOMA - Brain Power | ncm-lyrics/1837577022
+MitiS & RBBTS & Seven Lions - Break The Silence | am-lyrics/1806767099
+Tommee Profitt & Fleurie - Breathe | am-lyrics/1454818839
+MYTH & ROID & MYTH & ROID - Brilliant Bright | am-lyrics/1561309943
+Empty old City - Buffer (English Ver.) | qq-lyrics/004CMMbL0rElE8
+NceS - Burn | ncm-lyrics/1395338963
+Phillipa Soo - Burn | am-lyrics/1025212493
+hanji - Burn Me Down | ncm-lyrics/2051980983
+Sabrina Carpenter - Busy Woman | ncm-lyrics/2674876884
+Eplor - By My Side | ncm-lyrics/2036612764
+Kirara Magic & Kitsui Akira - By the Seaside (feat. Kitsui Akira) | am-lyrics/1761090574
+RAYE & Jonas Blue - By Your Side | am-lyrics/1445031072
+Lovestoned - Bye Bye Bye | ncm-lyrics/4164331
+Wu-Tang Clan - C.R.E.A.M. (Cash Rules Everything Around Me) | ncm-lyrics/20714339
+Christopher Jackson & Daveed Diggs & Lin-Manuel Miranda & Okieriete Onaodowan - Cabinet Battle #1 | am-lyrics/1025212475
+Christopher Jackson & Daveed Diggs & Lin-Manuel Miranda & Okieriete Onaodowan - Cabinet Battle #2 | am-lyrics/1025212483
+The Mamas & the Papas - California Dreaming | am-lyrics/1440796325
+Carly Rae Jepsen & Josh Ramsay & Tavish Crowe - Call Me Maybe | am-lyrics/1444320162
+The Weeknd - Call Out My Name | am-lyrics/1552373733
+BoyWithUke - Can You Feel It? | ncm-lyrics/2154219716
+Taylor Swift - CANCELLED! | ncm-lyrics/2744403423
+STARSET - Carnivore | am-lyrics/1445308393
+Fuzzi Kittenz - Carry You Home(feat.Maruja Retana&RUI) | ncm-lyrics/445154186
+Ren Zotto - Casket | am-lyrics/1701969863
+Ed Sheeran - Celestial | am-lyrics/1641565456
+mehro - chance with you | ncm-lyrics/1496587664
+Billie Eilish - CHIHIRO | am-lyrics/1739659141
+Neuro-sama & Vedal & ODDEEO - Chinatown Blues | qq-lyrics/000CVYgJ42Z7Fi
+Karma Wears White Ties & GUMI & ODDEEO - Chinatown Blues (feat. Vocaloid Gumi) | am-lyrics/1299733346
+S.H.E - Chinese Language | am-lyrics/456173957
+Empty old City - Chronicle A (English Ver.) | am-lyrics/1724562523
+Nicki Minaj - Chun-Li | ncm-lyrics/551970438
+Tino Coury - Circles | ncm-lyrics/1357677527
+Anyma & Janus Rasmussen & Delhia de France - Claire | am-lyrics/1699809302
+The Chainsmokers & Halsey - Closer | am-lyrics/1136768508
+beabadoobee - Coffee | am-lyrics/1435258133
+ATLUS Sound Team & Lotus Juice - Color Your Night | ncm-lyrics/2123807718
+Andrew Holmes & Neuro Sama & pb - Colorful Array | qq-lyrics/002gms4n2lLtiI
+Neuro-sama - Colorful Array | am-lyrics/1862970766
+Halsey - Colors | ncm-lyrics/34144937
+Taylor Swift - Come Back...Be Here (Taylor's Version) | am-lyrics/1590368747
+Mili - Compass | am-lyrics/1721318457
+Dimitri Vegas & Like Mike & David Guetta & Kiiara - Complicated | am-lyrics/1259855373
+Aurora Sky & Unseen Skies - Constellation | ncm-lyrics/2611991967
+Alex Goot & Kurt Hugo Schneider & Against the Current - Counting Stars | am-lyrics/1729193336
+OneRepublic - Counting Stars | am-lyrics/1440862803
+Taylor Swift - Cruel Summer | am-lyrics/1468058171
+Taylor Swift - Cruel Summer (Live from TS The Eras Tour) | am-lyrics/1712547499
+The Weeknd - Cry For Me | am-lyrics/1793654350
+FIFTY FIFTY - Cupid (Twin Ver.) | ncm-lyrics/2025227743
+Steam Phunk & Lucy Neville - Curtain Call | am-lyrics/1494135022
+Rina Sawayama - Cyber Stockholm Syndrome | am-lyrics/1489412342
+Hanser & HOYO-MiX - Cyberangel | am-lyrics/1472345207
+HOYO-MiX - Da Capo | ncm-lyrics/2026565329
+Aaron Smith / Luvli / Krono - Dancin (Krono Remix) | ncm-lyrics/439121233
+Pastel Ghost - Dark Beach | am-lyrics/1765232514
+Crywolf - DATURA [paroxysm] | am-lyrics/1650683078
+AURORA - Daydreamer | am-lyrics/1457182009
+Leslie Odom Jr. & Lin-Manuel Miranda - Dear Theodosia | am-lyrics/1025212472
+Harry Callaghan - Defective | ncm-lyrics/32548270
+Taylor Swift - Delicate | am-lyrics/1440934254
+XG - DEPENDS | am-lyrics/6820577562
+Lady Gaga & Bruno Mars - Die With A Smile | ncm-lyrics/2617944302
+Amaranthe - Digital World | am-lyrics/1660523256
+RIOT - Disorder (Rebirth) | am-lyrics/1483853737
+ODESZA & Kelsey Bulkin - Divide (feat. Kelsey Bulkin) | am-lyrics/1240362915
+Usher & Pitbull - DJ Got Us Fallin' In Love | am-lyrics/529020329
+Ashley Levy & The Blah Blah Blahs & Tomas Costanza & Viv Parker & Xander Rushie - Do It Better | am-lyrics/1594217680
+Porter Robinson - do-re-mi-fa-so-la-ti-do | ncm-lyrics/1839140775
+Yeasayer & Chris Keating & Ira Wolf Tuton & Anand Wilder & Cale Parks - Don't Come Close | am-lyrics/1655231270
+Katrina Stone - Don't Fall in Love with Me | ncm-lyrics/2129912520
+STARSET - Down With The Fallen | am-lyrics/1445308177
+RIOT - Down With Your Love | am-lyrics/1543987564
+HALIENE - Dream in Color | am-lyrics/1395991236
+Delacey - Dream It Possible | qq-lyrics/004OU61t2MDxaO
+JEReka - Dream of firefly | ncm-lyrics/2125666677
+Olivia Rodrigo - drivers license | ncm-lyrics/1846473650
+Olivia Rodrigo - drop dead | qq-lyrics/0019pnwy4MlXc0
+Doel Sumbang - Duriat | am-lyrics/1749516207
+Adele - Easy On Me | ncm-lyrics/1887190390
+Qing Madi & VALORANT - EGO | am-lyrics/1817014475
+S.H.E - Electric Shock | am-lyrics/483679002
+Taylor Swift - Elizabeth Taylor | qq-lyrics/000UrL7I1nDJLi
+Taylor Swift - Enchanted | am-lyrics/1440494024
+Taylor Swift & Ed Sheeran & Future - End Game | ncm-lyrics/1888806193
+RUNN & Steve Aoki & Yellow Claw - End Like This (Arknights Soundtrack) | am-lyrics/1711710280
+OR3O - Endless (feat. Kuraiinu) | ncm-lyrics/1831828910
+Cecilia Gault & TheFatRat - Escaping Gravity | am-lyrics/1696075567
+Sabrina Carpenter - Espresso | ncm-lyrics/2144901835
+Enna Alouette - ETHYRIA | am-lyrics/1663476213
+Avril Lavigne - Everybody Hurts | am-lyrics/532458101
+anoravt & Versutus - Everything Goes On | ncm-lyrics/2119025210
+S.H.E - Excuse | am-lyrics/456173964
+Tate McRae - exes | qq-lyrics/000PLVk02SiwKY
+Bon Iver & Taylor Swift - exile | am-lyrics/1524793900
+Taylor Swift / Bon Iver - exile | am-lyrics/1524793900
+Alan Walker - Faded | am-lyrics/1196294581
+YonKaGor - Fallacy | qq-lyrics/004V37Dc0HTlf1
+Nurko & Roniit - Falling Again | am-lyrics/1368827270
+Wild Cards & James Delaney - Falling Down | am-lyrics/1300401142
+Groove Coverage - Far Away From Home | ncm-lyrics/4083399
+Lin-Manuel Miranda & Original Broadway Cast of Hamilton & Thayne Jasperson - Farmer Refuted | am-lyrics/1025212449
+Darren Korb - Fated Glory | spotify-lyrics/4eYZZXjfrpf5S2fGDkYhN7
+Taylor Swift - Father Figure | qq-lyrics/003OUHVR2nz22i
+Nemy - Feel The Pull | am-lyrics/1838532888
+Andrew McMahon in the Wilderness & Claudius Mittendorfer & Danel Omelio & Derek Fuhrmann & Gregg Wattenberg & John Alicastro & John Sinclair & Jordan Miller & Michael Lauri & Mike Adubato & Pete Lyman & Robopop - Fire Escape | am-lyrics/1440941317
+A*Teens - Firefly | ncm-lyrics/2605141971
+Conrad Sewell & Kygo - Firestone | am-lyrics/1091453645
+K-391,Kel - FLAAKLYPA | ncm-lyrics/2156409450
+Tobu - Floating | ncm-lyrics/515796150
+TheFatRat & Anjulie - Fly Away | qq-lyrics/002zjltX3y60xe
+Mili - Fly, My Wings | am-lyrics/1693942472
+KIRA - FOCUS | am-lyrics/1791495637
+MitiS & Rico & Miella - Follow You | ncm-lyrics/1835265185
+Taylor Swift & Post Malone - Fortnight | am-lyrics/1736268216
+Awich - Frontiers | am-lyrics/1783489424
+Zedd & Jasmine Thompson - Funny | am-lyrics/1742838162
+Frank Ocean - Futura Free | ncm-lyrics/426194897
+Ed Sheeran - Galway Girl | am-lyrics/1193701436
+PSY - Gangnam Style | am-lyrics/1445144527
+The Weeknd - Gasoline | am-lyrics/1603171529
+Tipe-X - Genit (Remastered 2024) | ncm-lyrics/276386644
+Sia & Diplo & Labrinth & LSD - Genius | am-lyrics/1455271210
+Ave Mujica - Georgette Me, Georgette You | am-lyrics/1783598946
+Sheppard - Geronimo | ncm-lyrics/28466041
+Porter Robinson - Get Your Wish | ncm-lyrics/1416893385
+Taylor Swift - Getaway Car | am-lyrics/1440934262
+Kanye West / PARTYNEXTDOOR - Ghost Town | ncm-lyrics/570350028
+Kanye West & PARTYNEXTDOOR - Ghost Town | ncm-lyrics/570350028
+OneRepublic - Give Me Something (for Arknights Endfield) | am-lyrics/1855699209
+Harry Callaghan - Glados Is to Blame | ncm-lyrics/32548277
+King CAAN & Elysa - Go Again (feat. ELYSA) | ncm-lyrics/1952112969
+Ethyria - God sees all | am-lyrics/1588209741
+Frank Ocean - Godspeed | ncm-lyrics/426194896
+JVKE - golden hour | ncm-lyrics/1958557540
+Coldplay/Ayra Starr - GOOD FEELiNGS | am-lyrics/1751728813
+Chappell Roan - Good Luck, Babe! | ncm-lyrics/2142607685
+S.H.E - Goodbye Cambridge | am-lyrics/551327856
+Lady Gaga - Government Hooker | am-lyrics/1440857430
+Alex Brightman & Andrew Underberg & Hazbin Hotel & Jessica Vosk & Sam Haft - Gravity | ncm-lyrics/2753456325
+Christopher Jackson & Daveed Diggs & Leslie Odom Jr. & Original Broadway Cast of Hamilton - Guns and Ships | am-lyrics/1025212468
+Blumengarten & KITSCHKRIEG & KitschKrieg & Skepta - Gut Genug (with Skepta & Blumengarten) | am-lyrics/6797919981
+The Script & will.i.am - Hall of Fame | am-lyrics/550978589
+STARSET - Halo | am-lyrics/1445308392
+Shawn Wasabi & Chevy - HALO HALO (feat. Chevy) | ncm-lyrics/1451259448
+JENNIE & Dua Lipa - Handlebars | qq-lyrics/563233973
+Camila Cabello & Young Thug & Adam Feeney - Havana | am-lyrics/1321217032
+JPEGMAFIA - HAZARD DUTY PAY! | ncm-lyrics/2049604884
+SERA - Head Held High | ncm-lyrics/2010486821
+YOASOBI - HEART BEAT | ncm-lyrics/2108833053
+Cloudier - Heartbeat | qq-lyrics/255254621
+Afgan & Isyana Sarasvati & Rendy Pandugo - Heaven | am-lyrics/1459483360
+Linkin Park - Heavy Is the Crown | ncm-lyrics/2629484268
+FUZI & MAAS - Hello Dust Town | am-lyrics/1485186745
+Original Broadway Cast of Hamilton & Phillipa Soo - Helpless | am-lyrics/1025212458
+JVKE & Annika Wells - her (feat. Annika Wells) | am-lyrics/1852433754
+Mili - Hero | am-lyrics/1772066485
+Juice WRLD & SEEZYN - Hide | ncm-lyrics/1333335582
+TheFatRat & RIELL - Hiding In The Blue | am-lyrics/1758829562
+Panic! At The Disco - High Hopes | am-lyrics/1361152303
+ODESZA & Naomi Wild - Higher Ground (Reprise) | qq-lyrics/0021nXN72vxQYP
+Christopher Jackson & Lin-Manuel Miranda & Original Broadway Cast of Hamilton - History Has Its Eyes on You | am-lyrics/1025212469
+HOYO-MiX - Hopak of Cape and Wave | am-lyrics/1845855113
+Vally.exe & SoundCirclet - Hopes, Dreams, Wings | qq-lyrics/000B0gll2zLZPN
+Chappell Roan - HOT TO GO! | ncm-lyrics/2084277911
+Eagles - Hotel California | am-lyrics/635770202
+Ren & CHINCHILLA - How to Be Me | ncm-lyrics/1971153578
+Taylor Swift - How You Get The Girl | ncm-lyrics/29572507
+Far Out & GEN.KLOUD - HUMANS (Far Out Remix) | ncm-lyrics/1399866982
+BUNT. & Cameron Lister & Caroline Pennell & Chris Gehringer & Court Clement & HON & Levent Gueltekin & Mikaela Mohlin & Nicolas Crispin & SMBDY & Tom Martin & Tony Hoffer - Hurricane | am-lyrics/1561236888
+BUNT. & HON & SMBDY - Hurricane | ncm-lyrics/1836011652
+Lin-Manuel Miranda & Original Broadway Cast of Hamilton - Hurricane | am-lyrics/1025212491
+The Weeknd & OPN & MIKE DEAN & Nathan Salon & Tommy Rush & Abel "The Weeknd" Tesfaye & Sage Skolfield & Skin Kamiyama & Daheala & Playboi Carti - Hurry Up Tomorrow | am-lyrics/1793654656
+Qrion & Josie Man - Hush My Heart | ncm-lyrics/2635785354
+Era - Hymne | ncm-lyrics/1300647
+Beyond - I Am Angry | am-lyrics/201575272
+Taylor Swift - I Can Do It With a Broken Heart | am-lyrics/1736268405
+The Weeknd - I Can't Fucking Sing | am-lyrics/1795692223
+Taylor Swift - I Knew You Were Trouble | qq-lyrics/002UQcup2VNwVV
+Jonathan Groff - I Know Him | am-lyrics/1025212486
+Camila Cabello & Shawn Mendes - I Know What You Did Last Summer | am-lyrics/1440849850
+OneRepublic - I Lived | ncm-lyrics/26060066
+Taylor Swift - I Look in People's Windows | ncm-lyrics/2147408177
+The Walters - I Love You So | am-lyrics/1591338975
+Carly Rae Jepsen - I Really Like You | am-lyrics/1527323328
+Rosa Walton & Hallie Coggins - I Really Want to Stay At Your House | am-lyrics/1541001553
+Mike Posner & SeeB - I Took A Pill In Ibiza (SeeB Remix) | am-lyrics/1443285650
+EKKSTACY - i walk this earth all by myself | am-lyrics/1552806370
+Nightwish - I Want My Tears Back | am-lyrics/1460466204
+American Authors - I'm Born To Run | am-lyrics/1440844949
+Petit Rabbit's - Ice Cream Fantasia | am-lyrics/1804649277
+YOASOBI - Idol | ncm-lyrics/2048982668
+The Band Perry - If I Die Young | am-lyrics/1445741593
+Harry Callaghan - If I Were a Core | ncm-lyrics/32548279
+Athletics - III | am-lyrics/853411964
+Will Stetson - Imitation | am-lyrics/1824909655
+Ariana Grande - imperfect for you (live version) | am-lyrics/1771038462
+Ave Mujica - Imprisoned XII | am-lyrics/1807241970
+Autodidactic Studios & Diana Garnett & Lappy & Jon Babb & pftq & Waterflame - In Another Story | am-lyrics/1834726233
+Favours! - In Dance | ncm-lyrics/2079576319
+Mili & KIHOW - In Hell We Live,Lament (feat. KIHOW) | ncm-lyrics/1900488879
+Famba & Eric Lumiere & Raven & Kreyn - In My Head (Raven & Kreyn Remix) | ncm-lyrics/1452607506
+fromis_9 - In the Mirror | ncm-lyrics/2053132933
+Professor Green - In The Shadow Of The Sun | qq-lyrics/7406582
+Sub Urban & Bella Poarch - INFERNO | ncm-lyrics/1868239192
+Jaymes Young - Infinity | am-lyrics/1227451772
+JVKE & John Michael Howell & ZVC - infinity beyond | am-lyrics/6796620084
+Craig David - Insomnia | am-lyrics/1209606737
+Poppin'Party - Introduction | am-lyrics/1644883139
+Linkin Park - Iridescent | am-lyrics/590434078
+Mili - Iron Lotus | am-lyrics/1590634602
+Teyana Taylor - issues/hold on | ncm-lyrics/574917969
+STARSET - It Has Begun | am-lyrics/1445308395
+YonKaGor - It's Normal | qq-lyrics/0041NYj90S6gd3
+Lin-Manuel Miranda & Original Broadway Cast of Hamilton & Phillipa Soo & Renee Elise Goldsberry - It's Quiet Uptown | am-lyrics/1025212503
+Frank Ocean - Ivy | ncm-lyrics/426194882
+Olivia Rodrigo - jealousy, jealousy | ncm-lyrics/1846473655
+Hayden James/Boy Matthews - Just Friends | ncm-lyrics/1397248051
+Hayden James & Boy Matthews - Just Friends | am-lyrics/1399545837
+P!nk & Nate Ruess - Just Give Me A Reason (feat. Nate Ruess) | am-lyrics/545728467
+Kizuna AI & KizunaAI - kamone | qq-lyrics/563073352
+Ave Mujica - KiLLKiSS | am-lyrics/1783599226
+Tinashe - Know Better | qq-lyrics/001B0wWs3GfREp
+Midnight Generation - La La La | qq-lyrics/397453070
+Hearts & Colors - LA On A Saturday Night (Acoustic) | am-lyrics/1441713195
+VALORANT & templuv & 347aidan - Last Shot | ncm-lyrics/2734602338
+fripSide - late in autumn | ncm-lyrics/725698
+Lexi & Vau Boy - Lavender Leaf | qq-lyrics/001jL1V22qrSzO
+Andrew Lloyd Webber & Minnie Driver - Learn To Be Lonely | am-lyrics/1440904790
+Bruno Mars & Anderson Paak & Silk Sonic - Leave The Door Open | ncm-lyrics/1824927085
+LIONE - Leave This Place | ncm-lyrics/437605808
+Napking - Legenda Birjon | am-lyrics/1692802013
+Radiohead - Let Down (Remastered) | ncm-lyrics/454811602
+Dua Lipa - Levitating | qq-lyrics/003XxeuF4YvaAC
+Neuro Sama & monii & Johny R & Ari & pb & monii & Vedal - LIFE | qq-lyrics/001E6xrD0RH8Jf
+YonKaGor - Linger in the Rain | am-lyrics/1782943766
+The Cab - Lock Me Up | am-lyrics/1442805484
+Imagine Dragons - Lonely | am-lyrics/1574210890
+Porter Robinson - Look at the sky | am-lyrics/1550626760
+Sabrina Carpenter - Looking at Me | qq-lyrics/001CmHpn1oCe2R
+Hedley - Lose Control | am-lyrics/1443287999
+Doja Cat & Don Toliver & Don Toliver/Doja Cat - Lose My Mind (feat. Doja Cat) | am-lyrics/1821963325
+Embody & Claire Ridgely - Lost & Found | ncm-lyrics/1907712555
+Damian Kulash, Jr. & Dave Fridmann & OK GO & Timothy Nordwind - Love | am-lyrics/1794619547
+Ellie Goulding - Love Me Like You Do | am-lyrics/1440845808
+Taylor Swift - Love Story | am-lyrics/1552791427
+Taylor Swift - Love Story (Taylor's Version) | am-lyrics/1552791427
+Eminem & Rihanna - Love The Way You Lie | ncm-lyrics/1297841
+Billie Eilish&Khalid - lovely | ncm-lyrics/552448704
+Billie Eilish & Khalid - lovely | am-lyrics/1579365895
+S.H.E - Loving You | am-lyrics/456258151
+Nujabes - Luv (Sic) | ncm-lyrics/39324826
+Sabrina Carpenter - Manchild | qq-lyrics/003hMuue3kBgwM
+AJR - Maybe Man | qq-lyrics/449380325
+Laura Brehm & TheFatRat - MAYDAY | am-lyrics/1357417009
+Rixton - Me and My Broken Heart | am-lyrics/1443257264
+Brendon Urie & Taylor Swift - ME! | am-lyrics/1468058706
+Taylor Swift & Brendon Urie - ME! (feat. Brendon Urie of Panic! At The Disco) | ncm-lyrics/1361348080
+Christopher Jackson & Leslie Odom Jr. & Lin-Manuel Miranda & Original Broadway Cast of Hamilton - Meet Me Inside | am-lyrics/1025212466
+nonoc - Memento | am-lyrics/1523975120
+Fahmi Aziz - Memori Berkasih | ncm-lyrics/6873459263
+Within Temptation - Memories | am-lyrics/1553280570
+YonKaGor - Memory Merge | qq-lyrics/0009x4CZ2ZVCvR
+Via Vallen - Meraih Bintang | am-lyrics/1738069830
+Cage The Elephant - Mess Around | am-lyrics/1051876263
+Anthony Gonzalez & Cameron Lister & Dave Cooley & Graham Hope & James King & Justin Meldal-Johnsen & Mike Schuppan & Todd Burke & Tony Hoffer - Midnight City | am-lyrics/1023176751
+G-Girls - Milk & Honey | am-lyrics/1211774114
+SABAI & Hoang & Claire Ridgely - Million Days | ncm-lyrics/1417055605
+Claire Ridgely & Hoang & SABAI - Million Days (Acoustic) | am-lyrics/1558295369
+Kuraiinu - Mind Brand | ncm-lyrics/1445204125
+ILLENIUM & Phoebe Ryan - Mine (Illenium Remix) | am-lyrics/1788214329
+Porter Robinson - Mirror | ncm-lyrics/1839137993
+Justin Timberlake - Mirrors | am-lyrics/1441493608
+High Dive Heart & Corey Maison - Misfit | am-lyrics/1114040722
+PROFF & Diana Miro - Momentum (Extended Mix) | ncm-lyrics/2674798117
+Laura Brehm & TheFatRat - Monody | am-lyrics/1719630635
+Katie Sky - Monsters | ncm-lyrics/28481189
+24kGoldn & iann dior - Mood | am-lyrics/1584016415
+Quiana - Moon Without the Stars | am-lyrics/1125284673
+Darren Korb - Moonlight Guide Us | spotify-lyrics/1VNcCgNmDNADzfUuk3quCC
+Maroon 5 & Christina Aguilera - Moves Like Jagger | ncm-lyrics/21253966
+Syence & LUX - Mr Emotional | qq-lyrics/234905614
+Porter Robinson & Sarah Midori Perry & Gus Lobban - Musician | ncm-lyrics/1839140774
+Porter Robinson - Musician, Pt. 2 (Live) | ncm-lyrics/1864857548
+STARSET - My Demons | am-lyrics/1445308396
+Westlife - My Love | qq-lyrics/001cuorY1VFcP1
+Daveed Diggs & Leslie Odom Jr. & Lin-Manuel Miranda & Okieriete Onaodowan & Original Broadway Cast of Hamilton - My Shot | am-lyrics/1025212411
+Billie Eilish - my strange addiction | ncm-lyrics/1355147937
+NURKO & Cherney & Elle Vee - Naked Soul | am-lyrics/1588285890
+Smith & Thell - Nangilima | ncm-lyrics/1813007393
+Kim Petras - Need For Speed | am-lyrics/1891480495
+Evil Neuro - Neurotoxi | qq-lyrics/000A9LvZ12cPlx
+Cozi Zuehlsdorff & Vicetone - Nevada | am-lyrics/1449662834
+Ari & Evil Neuro & Johnny R & Neuro Sama & Vedal987 & monii & pb - NEVER | am-lyrics/85813508
+Neuro Sama & Evil Neuro & pb & monii & Johnny R & Ari & Vedal987 - NEVER | am-lyrics/85813508
+Loren Allred - Never Enough | qq-lyrics/002nlCWv0f1206
+Rick Astley - Never Gonna Give You Up | am-lyrics/1559885421
+YOASOBI - New me | am-lyrics/1778233191
+Clara La San - News | qq-lyrics/004PYWNW24Kscg
+BoyWithUke - Nightmare | ncm-lyrics/2088128883
+BUNT. & Georgia Ku - Nights Like That | am-lyrics/1528402708
+Rapeter - NO HOOK FREESTYLE Pt.3 | ncm-lyrics/1962349055
+Rapeter - NO HOOK FREESTYLE Pt.4 | ncm-lyrics/2677400220
+AURORA & HOYO-MiX - Nod-Krai | am-lyrics/1845853973
+Parry Gripp - Nom Nom Nom Nom Nom Nom Nom | qq-lyrics/240511255
+Christopher Jackson & Leslie Odom Jr. & Lin-Manuel Miranda & Original Broadway Cast of Hamilton & Phillipa Soo & Renee Elise Goldsberry - Non-Stop | am-lyrics/1025212473
+Sabrina Carpenter - Nonsense | qq-lyrics/004KM1A03NOQfV
+BoyWithUke - Nosedive | ncm-lyrics/2025104504
+Rapeter - NOT GOOD | ncm-lyrics/2677396501
+jet2 - Nothing Beats A Jet2 Holiday | qq-lyrics/001MxfHo2eu0ZY
+null - null | ncm-lyrics/2119798548
+Linkin Park - Numb | am-lyrics/528437514
+Lola Blanc & TheFatRat - Oblivion | am-lyrics/1444848768
+Olivia Rodrigo - obsessed | ncm-lyrics/2137798862
+The Weeknd - Often | ncm-lyrics/34077703
+Alan Walker & Sabrina Carpenter & Farruko - On My Way | ncm-lyrics/2011072415
+Christopher Jackson & Lin-Manuel Miranda & Original Broadway Cast of Hamilton - One Last Time | am-lyrics/1025212485
+The Clovers - One Mint Julep (Single Version) | ncm-lyrics/36947818
+The Weeknd & JENNIE & Lily-Rose Depp - One Of The Girls | ncm-lyrics/2058139099
+Morfonica - One step at a time | am-lyrics/1640443589
+S.H.E - Only Lonely | am-lyrics/456150310
+fripSide - Only My Railgun | ncm-lyrics/725692
+Taylor Swift - Opalite | qq-lyrics/001lrZVq2j0WBm
+The Weeknd - Open Hearts | am-lyrics/1793702845
+Bea Miller - Open Your Eyes (Deep Blue Songspell) | qq-lyrics/001Js5Xu0EAawx
+The Weeknd - Opening Night | am-lyrics/1793654631
+MISTERK&89DX - Oppai!(prod.lil waifu) | ncm-lyrics/1486774524
+Taylor Swift - Out Of The Woods | qq-lyrics/004HHgQe2G9eab
+Taylor Swift - Out Of The Woods (Taylor's Version) | qq-lyrics/002oPThR0izI52
+Calvin Harris, The Weeknd - Over Now | ncm-lyrics/1474297980
+RIOT - Overkill | am-lyrics/1483853754
+Doja Cat - Paint The Town Red | am-lyrics/1699831061
+AWOLNATION - Panoramic View | am-lyrics/1733887330
+Dabin & Claire Ridgely - Part-Time Lover | am-lyrics/1701095257
+HOYO-MiX & Faouzia - Passing Memories | am-lyrics/1770285039
+Neuro-sama & Queenpb & ODDEEO - Pattern Recognition | qq-lyrics/004AaWHn3WWZfV
+Justin Bieber/Daniel Caesar/Giveon - Peaches | ncm-lyrics/1830419924
+S.H.E - Persian Cat | am-lyrics/456150301
+Will Stetson - phony | am-lyrics/1614323337
+ChiliChill - Pink Flavor | am-lyrics/1666000996
+NIJISANJI EN & Ren Zotto & Doppio Dropscythe - Play Back | am-lyrics/1745702845
+HOYO-MiX - Polumnia Omnia | am-lyrics/1682601119
+Little Mix - Power | am-lyrics/1309176954
+JVKE - pretty | qq-lyrics/000tl5YJ3GN5aW
+HOYO-MiX - Prismatic Proverbs | am-lyrics/1783693551
+BoyWithUke - Problematic | ncm-lyrics/2088126614
+AViVA - PSYCHO | am-lyrics/1867300645
+Loren Gray - Queen | qq-lyrics/002ogAG40bHyVZ
+m.o.v.e - Rage Your Dream | am-lyrics/1688972622
+Sub Focus & Dimension - Ready To Fly | am-lyrics/1647406346
+FrogMonster - Remember Our Summer | ncm-lyrics/1384450197
+S.H.E - Remember to Forget | am-lyrics/468953687
+Shawn Hook & Vanessa Hudgens - Reminding Me | am-lyrics/1442275675
+Vivienne - Rendezvous | ncm-lyrics/526904558
+Chester Young & Rave Republic & Kris Kiss - Repeat | qq-lyrics/379731119
+CaptainSparklez & TryHardNinja - Revenge | am-lyrics/1615278520
+Leslie Odom Jr. & Lin-Manuel Miranda & Original Broadway Cast of Hamilton - Right Hand Man | am-lyrics/1025212456
+Poppin'Party - RiNG A BELL | am-lyrics/1687437127
+S.H.E - Ring Ring Ring | am-lyrics/572453063
+Cassie Wei & HOYO-MiX - Ripples of Past Reverie | am-lyrics/1850406763
+HOYO-MiX - Ripples of Past Reverie (Chinese Harmonic Accompaniment) | am-lyrics/1850406850
+S.H.E - Riverside Park | am-lyrics/468831370
+Darren Korb - Rock and a Hard Place | spotify-lyrics/7gL3jOhvuy0BSFqoKnAniq
+Adele - Rolling in the Deep | am-lyrics/403037877
+Ctymax & NceS - Rubbish Sorting | qq-lyrics/253228926
+Kate Bush - Running Up That Hill (A Deal with God) | ncm-lyrics/1960494062
+AURORA - Running with the Wolves | ncm-lyrics/31517309
+Will Stetson - Sacabambaspis | am-lyrics/1697957967
+Mili - SAIKAI | am-lyrics/1866507194
+MarieMarie & TheFatRat - Salt Is My Sugar (TheFatRat Remix) | ncm-lyrics/555974256
+Original Broadway Cast of Hamilton & Renee Elise Goldsberry - Satisfied | am-lyrics/1025212459
+RUQOA - Say | ncm-lyrics/1961712184
+ODESZA & Zyra - Say My Name | am-lyrics/1040142851
+Jasmine Cephas-Jones & Leslie Odom Jr. & Lin-Manuel Miranda & Original Broadway Cast of Hamilton & Sydney James Harcourt - Say No to This | am-lyrics/1025212477
+Ellis & Malarkey & Tom Westy - Say The Word | ncm-lyrics/560186054
+S.H.E - Say You Love Me | am-lyrics/456173971
+Leslie Odom Jr. & Lin-Manuel Miranda & Phillipa Soo - Schuyler Defeated | am-lyrics/1025212482
+Little Mix & Jason Derulo - Secret Love Song (feat. Jason Derulo) | ncm-lyrics/36308293
+Wiz Khalifa & Charlie Puth - See You Again | ncm-lyrics/30953009
+Wiz Khalifa & Charlie Puth - See You Again (feat. Charlie Puth) | am-lyrics/966411602
+Metro Boomin & Coi Leray - Self Love | ncm-lyrics/2052349052
+Justin Timberlake - Selfish | am-lyrics/1727024908
+Midnight Kids & Matthew Koma - Serious | am-lyrics/1440673619
+Nevve & Aero Chord - Shadows | am-lyrics/1394267284
+Ed Sheeran - Shape of You | ncm-lyrics/1320331036
+Porter Robinson & Madeon - Shelter | ncm-lyrics/425280053
+Porter Robinson - Shelter (Live) | ncm-lyrics/1864857545
+The C90's - Shine A Light (Flight Facilities Remix) | am-lyrics/1675762517
+Ed Sheeran - Shivers | am-lyrics/1581087034
+ChiliChill - Show Slay Show | qq-lyrics/499742128
+Kry.exe - Sigma | ncm-lyrics/1445713338
+Quiet Disorder & Anderson - Silence Before The Storm | qq-lyrics/002IvZy61GPhPm
+Anna blue - Silent Scream | ncm-lyrics/567384165
+Gene Kelly - Singin' In The Rain | am-lyrics/1455420758
+Tyrone Wells - Sink Or Swim | am-lyrics/1443715411
+The Chain Gang of 1974 - Sleepwalking | am-lyrics/781132901
+Olivia Rodrigo - so american | qq-lyrics/001cbUWz4BUuhM
+Olivia Dean - So Easy (To Fall In Love) | qq-lyrics/001CBYlH04Ts4D
+BlankCh3ck & Nathaniel Davis - Soft Lips | am-lyrics/1786517883
+Hawk Nelson & Jon Steingard - Sold Out | am-lyrics/1545532388
+Frank Ocean - Solo | ncm-lyrics/426194885
+OneRepublic - Someday | am-lyrics/1502298679
+Porter Robinson - Something Comforting | ncm-lyrics/1427889071
+Coldplay & The Chainsmokers - Something Just Like This | ncm-lyrics/1458664808
+STYLE FIVE - SPLASH FREE | spotify-lyrics/1s5NxPAmKw8IxkSoZLfhgF
+HOYO-MiX - Springtime in a Mirror | am-lyrics/1783693554
+Eminem & Dido - Stan | am-lyrics/1453737736
+Two Steps From Hell & Thomas Bergersen - Star Sky | am-lyrics/983826752
+Lil Nas X - STAR WALKIN' | am-lyrics/1642613664
+Daft Punk & The Weeknd - Starboy | am-lyrics/1440871420
+Liella! - START!! True dreams | am-lyrics/1575885565
+Poppin'Party - START!! True dreams | am-lyrics/1855844414
+Shinedown - State of My Head | am-lyrics/1025208965
+Justin Bieber & The Kid LAROI - STAY | am-lyrics/1574378625
+Original Broadway Cast of Hamilton - Stay Alive | am-lyrics/1025212462
+Lin-Manuel Miranda & Original Broadway Cast of Hamilton & Phillipa Soo - Stay Alive (Reprise) | am-lyrics/1025212502
+Lisa Miskovsky - Still Alive | qq-lyrics/001Zk7fV4N4vCW
+KLYDIX - Still Here | ncm-lyrics/3371631113
+Travis Scott - STOP TRYING TO BE GOD | ncm-lyrics/1298432430
+Tinashe & Little Dragon - Stuck With Me | am-lyrics/1363300714
+MYTH & ROID - STYX HELIX | am-lyrics/1112374651
+Lil Wayne & Wiz Khalifa & Imagine Dragons - Sucker for Pain (with Logic, Ty Dolla $ign & X Ambassadors) | am-lyrics/1125281480
+Maroon 5 - Sugar | ncm-lyrics/29019227
+Sabrina Carpenter - Sugar Talking | am-lyrics/1819861160
+Mili - Summoning 101 | ncm-lyrics/554245889
+Post Malone & Swae Lee - Sunflower | am-lyrics/1445949267
+OneRepublic - Sunshine | am-lyrics/1593729073
+S.H.E - Super Star | am-lyrics/483679007
+Yuri - Surreal | ncm-lyrics/2715867318
+Mark Ronson & RAYE - Suzanne | am-lyrics/1815302824
+Lin-Manuel Miranda & Phillipa Soo & Renee Elise Goldsberry - Take a Break | am-lyrics/1025212476
+Lyn Lapid - take me as I am | am-lyrics/1797221528
+John Denver - Take Me Home Country Roads | ncm-lyrics/1425756836
+Montell Fish - Talk 2 Me | ncm-lyrics/1966096147
+Sabrina Carpenter - Tears | qq-lyrics/000U8Snz1XCTbU
+Olivia Rodrigo - teenage dream | ncm-lyrics/2080217973
+STARSET - Telescope | am-lyrics/1445308394
+Jon Rua & Leslie Odom Jr. & Lin-Manuel Miranda & Original Broadway Cast of Hamilton - Ten Duel Commandments | am-lyrics/1025210938
+Chris Stapleton - Tennessee Whiskey | am-lyrics/1440827492
+Lorde - Tennis Court | am-lyrics/1444273473
+Gosxx - Thalassa | ncm-lyrics/2753704482
+Ariana Grande - thank u, next | am-lyrics/1450330686
+Olly Murs - That girl | am-lyrics/1146530489
+Lin-Manuel Miranda & Phillipa Soo - That Would Be Enough | am-lyrics/1025212467
+Bruno Mars - That's What I Like | am-lyrics/1161504043
+Taylor Swift & Keith Urban - That's When (Taylor's Version) (From The Vault) | ncm-lyrics/1832428134
+Original Broadway Cast of Hamilton - The Adams Administration | am-lyrics/1025212487
+Kyle Justin - The Angry Video Game Nerd Theme Song (Bear McCreary Remix) | qq-lyrics/004bnVYx3hghfJ
+AJR & Jack Met - The Big Goodbye | am-lyrics/1824542305
+Noah Floersch - The Bird Song | qq-lyrics/003mcgZE2s7teg
+Taylor Swift - The Bolter | am-lyrics/1742058287
+Morfonica - The Circle Of Butterflies | am-lyrics/1645070685
+Della - The Crying Solo | ncm-lyrics/461046384
+Daveed Diggs & Leslie Odom Jr. & Lin-Manuel Miranda & Okieriete Onaodowan & Original Broadway Cast of Hamilton - The Election of 1800 | am-lyrics/1025212504
+Linkin Park - The Emptiness Machine | ncm-lyrics/2623733551
+Taylor Swift - The Fate of Ophelia | qq-lyrics/000U8YCy22e6ns
+Blood Orange & The Durutti Column & Tariq Al-Sabir & Caroline Polachek & Daniel Caesar - The Field | ncm-lyrics/2717781096
+MARLOE. - The Future Is Now | am-lyrics/1446469444
+Hugh Jackman & Keala Settle & Zac Efron & The Greatest Showman Ensemble & Zendaya - The Greatest Show | am-lyrics/1299856904
+HOYO-MiX - The Long Way Home | am-lyrics/1842050116
+Andrew Lloyd Webber & Gerard Butler & Emmy Rossum - The Mirror (Angel Of Music) | am-lyrics/1440904757
+RIOT - The Mob | am-lyrics/1388041869
+Andrew Lloyd Webber & Gerard Butler - The Music Of The Night | am-lyrics/1440904761
+Avicii & Nicholas Furlong - The Nights | ncm-lyrics/29771146
+Lorien - The Paradox | am-lyrics/1829928838
+Gerard Butler & Emmy Rossum & Andrew Lloyd Webber - The Phantom Of the Opera | am-lyrics/1440904760
+Iris & LynH - The Promised Land (feat. LynH) | qq-lyrics/004HVY1I2XhHD3
+Original Broadway Cast of Hamilton - The Reynolds Pamphlet | am-lyrics/1025212492
+Daveed Diggs & Leslie Odom Jr. & Lin-Manuel Miranda & Okieriete Onaodowan & Original Broadway Cast of Hamilton - The Room Where It Happens | am-lyrics/1025212481
+Jasmine Cephas-Jones & Leslie Odom Jr. & Original Broadway Cast of Hamilton & Phillipa Soo & Renee Elise Goldsberry - The Schuyler Sisters | am-lyrics/1025212413
+TheFatRat & Maisy Kay - The Storm | am-lyrics/1751920528
+Daveed Diggs & Lin-Manuel Miranda & Okieriete Onaodowan & Original Broadway Cast of Hamilton - The Story of Tonight | am-lyrics/1025212412
+Daveed Diggs & Leslie Odom Jr. & Lin-Manuel Miranda & Okieriete Onaodowan - The Story of Tonight (Reprise) | am-lyrics/1025212460
+Ariana Grande & Mac Miller - The Way | am-lyrics/1440861225
+Leslie Odom Jr. & Lin-Manuel Miranda & Original Broadway Cast of Hamilton - The World Was Wide Enough | am-lyrics/1025212507
+Pigeon John - They Don't Make Em Like Me | qq-lyrics/0001wLkM3vQHE3
+Abby Cates & Cody Fry & Chad Copelin - Things You Said | am-lyrics/1692622465
+Andrew Lloyd Webber & Patrick Wilson & Emmy Rossum - Think of Me | am-lyrics/1440904751
+Jimmie Allen & Noah Cyrus - This is Us | am-lyrics/1497381781
+Simple Plan & Brian Howes - This Song Saved My Life | am-lyrics/539918577
+Mili - Through Patches of Violet | am-lyrics/1745712153
+SG Lewis & Clairo - Throwaway | am-lyrics/1467301753
+Imagine Dragons - Thunder | qq-lyrics/312590472
+VALORANT / Grabbitz / bbno$ - Ticking Away | am-lyrics/1697911021
+VALORANT & Grabbitz & bbno$ - Ticking Away | am-lyrics/1697911021
+ReoNa & SawanoHiroyuki[nZk] - time | am-lyrics/1546060061
+Darren Korb - Time Belongs to Us | spotify-lyrics/08e7ycoVGSc6hHqAFsYfeV
+Darren Korb - Time Belongs to Us (Crossroads Mix) | spotify-lyrics/59NBcchmsxaHpticoOC1qu
+HOYO-MiX - To the End of All Wars | am-lyrics/1783695626
+Poppin'Party - Tomorrow's Door | am-lyrics/1792337889
+Bruno Mars - Too Good to Say Goodbye | am-lyrics/1161504066
+Jawny Sparklez & Jaysic & TBR - Top Of The World | qq-lyrics/327014598
+Lana Del Rey & Quavo - Tough | am-lyrics/1755248638
+T-Chenxi - Travel | ncm-lyrics/2680703474
+Shakira - Try Everything | am-lyrics/1440667007
+The Weeknd - Try Me | am-lyrics/1363310493
+Lynyrd Skynyrd - Tuesday's Gone | ncm-lyrics/21052182
+HOYO-MiX - Tumaini washa moto | am-lyrics/1783695632
+Chace - Tunnel Vision | am-lyrics/1777311952
+T-Pain & Ne-Yo - Turn All the Lights On | am-lyrics/1559298085
+ChouCho - twilight little star | qq-lyrics/001iuiJX1El45P
+CupcakKe - UFO | ncm-lyrics/2756650812
+TheFatRat - Unity | am-lyrics/1719633754
+Aethoro & Moon Jelly - Unravelling | am-lyrics/1669388571
+Cardi B - Up | am-lyrics/1552255281
+Olivia Rodrigo - vampire | ncm-lyrics/2080218767
+HOYO-MiX - Vitas Corrodens Pestis | am-lyrics/1810684611
+Coldplay - Viva La Vida | am-lyrics/1122773680
+Pretty Patterns & Vally.exe - VOIDS (feat. vally.exe) | am-lyrics/1685488814
+Leslie Odom Jr. & Original Broadway Cast of Hamilton - Wait for It | am-lyrics/1025212461
+S.H.E - Waiter | am-lyrics/456152027
+Joakim Lundell - Waiting For | ncm-lyrics/491271737
+Justice & The Weeknd - Wake Me Up | am-lyrics/1795692221
+The Weeknd - Wake Me Up | am-lyrics/1795692221
+Hilda & Don Diablo - Wake Me When It's Quiet | am-lyrics/1527598010
+Lane 8 & Tailor - Wake Up | ncm-lyrics/2630110199
+Ren Zotto - Wanderer | am-lyrics/1676636158
+Porter Robinson & Ninajirachi - WannaCry | ncm-lyrics/3404096928
+Cardi B&Megan Thee Stallion - WAP (feat. Megan Thee Stallion) | ncm-lyrics/1494714125
+Daveed Diggs & Leslie Odom Jr. & Okieriete Onaodowan & Original Broadway Cast of Hamilton - Washington on Your Side | am-lyrics/1025212484
+Nightcore & Strangerboi24 & joseph rodgigo & murkish - Wasted (Murkish Remix) | qq-lyrics/002kDhN20Mefoh
+The Weeknd - Wasted Times | am-lyrics/1363310495
+Tinashe - Watch Me Work | ncm-lyrics/1304347114
+Vicetone & Cozi Zuehlsdorf - Way Back | ncm-lyrics/543987451
+Taylor Swift - We Are Never Ever Getting Back Together | qq-lyrics/0035Wt4C2XxdF9
+Al Jarreau & Billy Joel & Bob Dylan & Bruce Springsteen & Cyndi Lauper & Daryl Hall & Diana Ross & Dionne Warwick & Huey Lewis & James Ingram & Kenny Loggins & Kenny Rogers & Kim Carnes & Lionel Richie & Michael Jackson & Paul Simon & Ray Charles & Steve Perry & Stevie Wonder & Tina Turner & U.S.A. For Africa & Willie Nelson - We Are The World | am-lyrics/41737859
+Charlie Puth & Selena Gomez - We Don't Talk Anymore (feat. Selena Gomez) | am-lyrics/1031416185
+Daveed Diggs & Leslie Odom Jr. & Lin-Manuel Miranda & Okieriete Onaodowan - We Know | am-lyrics/1025212488
+Feint & Laura Brehm - We Won't Be Alone | am-lyrics/1036326765
+Taylor Swift - Welcome To New York | am-lyrics/1445882061
+OneRepublic - West Coast | am-lyrics/1610630470
+Jonathan Groff - What Comes Next? | am-lyrics/1025212471
+Tems - What You Need | am-lyrics/1882510088
+Daveed Diggs & Leslie Odom Jr. & Okieriete Onaodowan & Original Broadway Cast of Hamilton - What'd I Miss | am-lyrics/1025212474
+The ST PHILIPS BOY's Choir - When a Child Is Born | ncm-lyrics/567580803
+Hyper Potions & Slyleaf & Mega Flare - Where We Wanna Be | ncm-lyrics/1376140964
+Frank Ocean - White Ferrari | ncm-lyrics/426194894
+Original Broadway Cast of Hamilton - Who Lives, Who Dies, Who Tells Your Story | am-lyrics/1025212508
+The Weeknd - Wicked Games | am-lyrics/1714908987
+Egzod & Sarah De Warren - Wildfire | am-lyrics/1516939033
+Billie Eilish - WILDFLOWER | qq-lyrics/000yPaeY4WRFCd
+S.H.E - Wings of My Words | am-lyrics/1019846082
+Andrew Lloyd Webber & Emmy Rossum - Wishing You Were Somehow Here Again | am-lyrics/1440904776
+Selena Gomez & Marshmello - Wolves | am-lyrics/1445055017
+Selena Gomez & Marshmello & MOTi - Wolves (MOTi Remix) | qq-lyrics/00375FbL3Q15Bi
+tayori - Wonder | am-lyrics/1824182955
+JVKE - wonder if she loves me | ncm-lyrics/1984537509
+AGA - Wonderful U (Demo Version) | ncm-lyrics/406475394
+HoYoFair & Marcus Perkins Bejarano & Kim Jinhyoung & Cailen Fu & Kevin Schuering & MinJi Kim & Ashley_Chiu - XOXO | qq-lyrics/002WrfQg2s9KTL
+Vivienne - Yearning | ncm-lyrics/1413795919
+Carpenters - Yesterday Once More | qq-lyrics/4840833
+Village People - YMCA | am-lyrics/392890695
+Original Broadway Cast of Hamilton - Yorktown (The World Turned Upside Down) | am-lyrics/1025212470
+Jonathan Groff & Original Broadway Cast of Hamilton - You'll Be Back | am-lyrics/1025212453
+James Blunt - You're Beautiful | am-lyrics/1576426982
+Taylor Swift - You're Losing Me From The Vault | am-lyrics/1718576584
+Avril Lavigne & Simple Plan - Young & Dumb | am-lyrics/1810755792
+Leslie Odom Jr. & Lin-Manuel Miranda & Original Broadway Cast of Hamilton - Your Obedient Servant | am-lyrics/1025212505
+Whisnu Santika & Bravy - Yummy | am-lyrics/1732698728
+Lady Gaga - Zombieboy | am-lyrics/1792667017
+Laura Shigihara - Zombies on Your Lawn | ncm-lyrics/3019706
+Disney & Shakira - Zoo | am-lyrics/1842202784

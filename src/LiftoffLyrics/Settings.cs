@@ -65,6 +65,10 @@ namespace LiftoffLyrics
         public readonly ConfigEntry<float> WordHeight;
         public readonly ConfigEntry<bool> HudDocking;
         public readonly ConfigEntry<bool> HudOcclusionDocking;
+        /// <summary>1.143.0: off by default. Wall words keep the wall angle and never turn.</summary>
+        public readonly ConfigEntry<bool> SurfaceFacesPlayer;
+        /// <summary>1.143.0: Normal or Tricks (fixed words, collision, no HUD, 10 s hold).</summary>
+        public readonly ConfigEntry<string> TextMode;
         public readonly ConfigEntry<int> MaxRowsPerSurface;
         public readonly ConfigEntry<float> LineSpacing;
         public readonly ConfigEntry<float> SurfaceMargin;
@@ -150,6 +154,8 @@ namespace LiftoffLyrics
 
         public readonly ConfigEntry<bool> UseGameFont;
         public readonly ConfigEntry<string> FontName;
+        /// <summary>1.143.0: imported font file for the word styles (.ttf). Empty uses Fonts\ or the shipped font.</summary>
+        public readonly ConfigEntry<string> FontFile;
         public readonly ConfigEntry<float> OsdHeight;
         public readonly ConfigEntry<float> OsdDistance;
         public readonly ConfigEntry<float> OsdOffsetY;
@@ -392,6 +398,21 @@ namespace LiftoffLyrics
                 "On by default. When more than 35% of a word is hidden by world geometry in front " +
                 "of it, the word docks to the HUD with no HUD gaps. Off keeps it in the world unless " +
                 "it leaves the view.");
+            SurfaceFacesPlayer = config.Bind(paint, "Surface text faces the player", false,
+                "Off by default: words on a wall keep the wall angle and never rotate. On: wall " +
+                "words turn to face you, like words in the air. The companion app has this switch.");
+            TextMode = config.Bind(paint, "Text mode (Normal or Tricks)", "Normal",
+                "Normal keeps words following you and docking to the HUD. Tricks: every word " +
+                "stands in the air far ahead with collision, stays fixed in the world, never " +
+                "docks to the HUD, and disappears after 10 s. A word fades away and loses its " +
+                "collision when the drone gets within 4 m, so you can fly tricks through it. " +
+                "The companion app has this switch.");
+            if (!TextModes.TryParse(TextMode.Value, out var cleanMode))
+            {
+                cleanMode = TextModes.Normal;
+            }
+
+            TextMode.Value = cleanMode;
             MaxRowsPerSurface = config.Bind(paint, "Rows per surface", 3,
                 "Most rows of words on one surface.");
             LineSpacing = config.Bind(paint, "Row spacing", 1.15f,
@@ -465,14 +486,18 @@ namespace LiftoffLyrics
                 "keep the whole line even.");
 
             var style = "4 - Look";
-            StartStyle = config.Bind(style, "Word style (LED only)", "LED",
-                "LED is the only word style. It is a flat panel of small lit dots spelling the " +
-                "words, with a frame and brackets or a hanging bar. Older styles were removed; " +
-                "an old saved style is moved to LED.");
-            if (!string.Equals(StartStyle.Value, "LED", StringComparison.OrdinalIgnoreCase))
+            StartStyle = config.Bind(style, "Word style (Neon, Channel, LED, Block or Metal)", "LED",
+                "Word style. LED is a flat panel of small lit dots; Neon is round glass tubes; " +
+                "Channel is deep channel letters; Block is flat block letters; Metal is deep " +
+                "industrial metal 3D letters with heavy steel sides. Off shows no words. Each " +
+                "style uses the outline font; put your own .ttf in the Fonts folder beside the " +
+                "plugin or set Outline font file.");
+            if (!WorldStyles.TryParse(StartStyle.Value, out var cleanStyle))
             {
-                StartStyle.Value = "LED";
+                cleanStyle = WorldStyle.Led;
             }
+
+            StartStyle.Value = WorldStyles.Name(cleanStyle);
             NeonTubeRatio = config.Bind(style, "Neon tube radius (fraction of word height)", 0.030f,
                 "Radius of one glass tube, as a fraction of the capital letter height. 0.030 gives " +
                 "a 10 mm radius on 0.35 m letters. It follows the size preset, so words stay " +
@@ -554,6 +579,10 @@ namespace LiftoffLyrics
             FontName = config.Bind(text, "Windows font name", "Arial Black",
                 "Font used when the game font is missing or not usable. A bold, wide face " +
                 "(Arial Black, Segoe UI Black) looks closest to the painted words in the video.");
+            FontFile = config.Bind(text, "Outline font file", "",
+                "Your own font file for every word style (.ttf). Empty: the first .ttf in the " +
+                "Fonts folder beside the plugin, else ArchivoBlack-Regular.ttf. A file name without " +
+                "a path is looked up beside the plugin and in Fonts.");
             OsdHeight = config.Bind(text, "On-screen text height (m at 0.5 m)", 0.022f,
                 "Height of the on-screen lyrics.");
             OsdDistance = config.Bind(text, "On-screen distance (m)", 0.5f,
@@ -644,8 +673,8 @@ namespace LiftoffLyrics
                 "Default Numpad 7.");
             KeyLater = config.Bind(keys, "Words 100 ms later", KeyCode.Keypad8,
                 "Default Numpad 8.");
-            KeyStyle = config.Bind(keys, "Word style (LED only)", KeyCode.Keypad4,
-                "Default Numpad 4. LED is the only word style; the key keeps LED. Shift with it steps the colour.");
+            KeyStyle = config.Bind(keys, "Word style", KeyCode.Keypad4,
+                "Default Numpad 4. Steps through the word styles. Shift with it steps the colour.");
             KeyForgetOffset = config.Bind(keys, "Forget the timing for this song", KeyCode.Keypad9,
                 "Default Numpad 9.");
             KeyPreset = config.Bind(keys, "Next preset", KeyCode.KeypadDivide,

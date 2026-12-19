@@ -642,25 +642,22 @@ namespace LiftoffLyrics
             _ghostOn = settings.GhostLineOn.Value;
 
             WorldStyle startStyle;
-            WorldStyles.TryParse(settings.StartStyle.Value, out startStyle);
-            _style = WorldStyle.Led;
-            if (startStyle != WorldStyle.Led)
+            if (!WorldStyles.TryParse(settings.StartStyle.Value, out startStyle))
             {
-                SafeLogInfo("Style: LED is the only word style now; the saved " +
-                            (string.IsNullOrEmpty(settings.StartStyle.Value)
-                                ? "empty"
-                                : settings.StartStyle.Value) + " style was moved to LED.");
+                startStyle = WorldStyle.Led;
             }
 
+            // 1.143.0: every saved word style is kept, LED is only the default.
+            _style = startStyle;
             if (!CanShow(_style))
             {
-                SafeLogWarning("No LED sign can be drawn: " +
+                SafeLogWarning("No " + WorldStyles.Name(_style) + " sign can be drawn: " +
                                (_workshop != null ? _workshop.FontProblem : "the sign workshop is missing") +
                                ". Using Off.");
                 _style = WorldStyle.Off;
             }
 
-            _normalStyle = WorldStyle.Led;
+            _normalStyle = _style == WorldStyle.Off ? WorldStyle.Led : _style;
 
             try
             {
@@ -887,8 +884,8 @@ namespace LiftoffLyrics
                 SafeLogInfo("Text: " + textRoute + ". Lyric files: " + libraryFiles +
                             " in " + _settings.LyricsFolderPath);
                 SafeLogInfo("Style: " + WorldStyles.Name(_style) +
-                            ". LED is the only word style; Shift with " + _settings.KeyStyle.Value +
-                            " steps the colour.");
+                            ". " + _settings.KeyStyle.Value + " steps the word style; Shift with it " +
+                            "steps the colour.");
                 if (_settings.KeysMigrated)
                 {
                     SafeLogInfo("Keys: F6 is the word style now, so the 100 ms later nudge moved to F12.");
@@ -4035,7 +4032,7 @@ namespace LiftoffLyrics
                 // Two keys are not settings: Escape closes the menu, and the old style key
                 // still works beside the one the config names.
                 facts.Keys.Add("close the settings menu = Escape");
-                facts.Keys.Add("word style (LED only), old key = " + KeyName(Settings.StyleFallbackKey));
+                facts.Keys.Add("word style, old key = " + KeyName(Settings.StyleFallbackKey));
             });
 
             SafeRead("the log lines", facts, () =>
@@ -5625,18 +5622,36 @@ namespace LiftoffLyrics
 
         private void NextStyle(double now)
         {
-            // LED is the only word style. The style key and F6 keep it, so an old config or
-            // an old per-song look can never bring another look back.
-            var style = CanShow(WorldStyle.Led) ? WorldStyle.Led : WorldStyle.Off;
+            // 1.143.0: the style key steps through every word style that can draw here.
+            var style = WorldStyles.Next(_style);
+            for (var step = 0; step < WorldStyles.Count; step++)
+            {
+                if (style == WorldStyle.Off || CanShow(style))
+                {
+                    break;
+                }
+
+                style = WorldStyles.Next(style);
+            }
+
+            if (!CanShow(style))
+            {
+                style = WorldStyle.Off;
+            }
+
             _style = style;
-            _normalStyle = WorldStyle.Led;
+            if (style != WorldStyle.Off)
+            {
+                _normalStyle = style;
+            }
+
             if (HasSong())
             {
                 SaveSongLook();
             }
             else
             {
-                _settings.StartStyle.Value = "LED";
+                _settings.StartStyle.Value = WorldStyles.Name(style);
             }
 
             if (_painter != null)
@@ -5655,9 +5670,9 @@ namespace LiftoffLyrics
                                 WorldStyles.Name(style);
             }
 
-                            _hintText = "Style: LED";
+            _hintText = "Style: " + WorldStyles.Name(style);
             _hintUntil = now + 1.4;
-            SafeLogInfo("Style: LED is the only word style.");
+            SafeLogInfo("Style: " + WorldStyles.Name(style) + ".");
         }
 
         /// <summary>True when this style can draw with the glyph source that loaded.</summary>
@@ -5674,7 +5689,8 @@ namespace LiftoffLyrics
             }
 
             // Without the outline font only the old Neon and LED stroke paths exist.
-            if (!_workshop.HasFont && (style == WorldStyle.Channel || style == WorldStyle.Block))
+            if (!_workshop.HasFont && (style == WorldStyle.Channel || style == WorldStyle.Block ||
+                                       style == WorldStyle.Metal))
             {
                 return false;
             }
@@ -5791,22 +5807,17 @@ namespace LiftoffLyrics
             }
 
             var colour = Settings.ParseColour(entry.Colour);
-            ApplyLook(WorldStyle.Led, colour);
-            _log.Info("Song look: LED" +
+            ApplyLook(_normalStyle, colour);
+            _log.Info("Song look: " + WorldStyles.Name(_style) +
                          (colour.HasValue ? " in " + entry.Colour : string.Empty) +
-                         ", as you left it; LED is the only style.");
+                         ", as you left it.");
         }
 
         private void ApplyLook(WorldStyle style, Color? colour)
         {
-            if (style != WorldStyle.Led)
-            {
-                style = WorldStyle.Led;
-            }
-
             if (!CanShow(style))
             {
-                SafeLogWarning("The LED look cannot draw here: " +
+                SafeLogWarning("The " + WorldStyles.Name(style) + " look cannot draw here: " +
                                (_workshop != null ? _workshop.FontProblem : "the sign workshop is missing") +
                                ". Using Off.");
                 style = WorldStyle.Off;
@@ -6955,6 +6966,10 @@ namespace LiftoffLyrics
             }
 
             status.LookQuality = NeonLookProfiles.For(look).Name;
+            // 1.143.0: live style, text mode and the wall turn switch for the companion app.
+            status.Style = WorldStyles.Name(_style);
+            status.Mode = TextModes.Label(_settings.TextMode.Value);
+            status.SurfaceFacesPlayer = _settings.SurfaceFacesPlayer.Value;
             status.Plate = _settings.NeonPlate.Value;
             status.Shadow = _settings.NeonShadow.Value;
             status.TubeThickness = _settings.NeonTubeThickness.Value;
@@ -7170,6 +7185,52 @@ namespace LiftoffLyrics
                     _ghostOn = setting.BoolValue;
                     _settings.GhostLineOn.Value = setting.BoolValue;
                     SafeLogInfo("Control: ghost line " + (setting.BoolValue ? "on" : "off") + ".");
+                    return true;
+                case ControlSettings.StyleKey:
+                {
+                    WorldStyle style;
+                    if (!WorldStyles.TryParse(setting.TextValue, out style) ||
+                        (style != WorldStyle.Off && !CanShow(style)))
+                    {
+                        return false;
+                    }
+
+                    ApplyLook(style, null);
+                    if (style != WorldStyle.Off)
+                    {
+                        _normalStyle = style;
+                    }
+
+                    if (HasSong())
+                    {
+                        SaveSongLook();
+                    }
+                    else
+                    {
+                        _settings.StartStyle.Value = WorldStyles.Name(style);
+                    }
+
+                    Changed("Style " + WorldStyles.Name(style));
+                    return true;
+                }
+                case ControlSettings.ModeKey:
+                {
+                    string mode;
+                    if (!TextModes.TryParse(setting.TextValue, out mode))
+                    {
+                        return false;
+                    }
+
+                    _settings.TextMode.Value = mode;
+                    Changed("Mode " + mode);
+                    SafeLogInfo("Control: text mode " + mode + ".");
+                    return true;
+                }
+                case ControlSettings.SurfaceFacesKey:
+                    _settings.SurfaceFacesPlayer.Value = setting.BoolValue;
+                    Changed("Surface faces player " + (setting.BoolValue ? "on" : "off"));
+                    SafeLogInfo("Control: surface text faces player " +
+                                (setting.BoolValue ? "on" : "off") + ".");
                     return true;
                 default:
                     return false;
