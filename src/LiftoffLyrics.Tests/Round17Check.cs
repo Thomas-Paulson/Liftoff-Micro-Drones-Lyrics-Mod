@@ -113,7 +113,9 @@ namespace LiftoffLyrics.Tests
             var changelog153 = changelog.IndexOf("## 1.153.0", StringComparison.Ordinal);
             var changelog154 = changelog.IndexOf("## 1.154.0", StringComparison.Ordinal);
             var changelog155 = changelog.IndexOf("## 1.155.0", StringComparison.Ordinal);
-            var changelog156 = changelog.IndexOf("## 1.157.0", StringComparison.Ordinal);
+            var changelog156 = changelog.IndexOf("## 1.156.2", StringComparison.Ordinal);
+            var changelog157 = changelog.IndexOf("## 1.156.3", StringComparison.Ordinal);
+            var changelog158 = changelog.IndexOf("## 1.157.0", StringComparison.Ordinal);
             var start = changelog.IndexOf("## 1.141.0", StringComparison.Ordinal);
             var end = changelog.IndexOf("## 1.117.0", StringComparison.Ordinal);
             var entries = start >= 0 && end > start ? changelog.Substring(start, end - start) : string.Empty;
@@ -138,8 +140,8 @@ namespace LiftoffLyrics.Tests
             var lastSectionAt = testing.IndexOf("## 29. Round 7 hardening (1.119.0)", StringComparison.Ordinal);
             var firstSection = testing.IndexOf("## 1. Song match", StringComparison.Ordinal);
             var lines = manifest.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-            var ok = orderOk && plain && changelog153 >= 0 && changelog154 >= 0 && changelog155 >= 0 && changelog156 >= 0 &&
-                     changelog155 > changelog156 && changelog154 > changelog155 && changelog153 > changelog154 && start > changelog153 &&
+            var ok = orderOk && plain && changelog153 >= 0 && changelog154 >= 0 && changelog155 >= 0 && changelog156 >= 0 && changelog157 >= 0 &&
+                     changelog156 > changelog157 && changelog155 > changelog156 && changelog154 > changelog155 && changelog153 > changelog154 && start > changelog153 &&
                      entries.Contains("paused regular YouTube tab") &&
                      entries.Contains("John A. Smith") &&
                      entries.Contains("Thomas & Work") &&
@@ -153,7 +155,7 @@ namespace LiftoffLyrics.Tests
                      entries.Contains("3, then 3, then 1") &&
                      testing.Contains("# Liftoff Lyrics 1.157.0 - Windows test sheet") &&
                      testing.Contains("Expected offline result for 1.157.0") &&
-                     testing.Contains("5080 checks, 0 failed.") &&
+                     testing.Contains("5094 checks, 0 failed.") &&
                      testing.Contains("4356 checks, 0 failed.") &&
                      releaseAt > 0 && releaseAt < firstSection &&
                      firstTestAt > lastSectionAt && lastSectionAt > 0 &&

@@ -6,12 +6,21 @@
 - Every style keeps the same placement box, timing, emphasis words, most recent colour and wrap. Emphasis and colour tint the letter faces or tubes as makes sense for that style.
 - The style also works from the control protocol key `sign_style` and the config key `Sign style (Neon, Rooftop, Industrial, Marquee or Bracket)`.
 - Sign geometry uses three distance levels (Close, Mid, Far) with honest budgets, at most 7 mesh parts and 5 shared 128x128 textures per sign, so words stay fast in VR on a Quest 3.
-- Full offline suite prints `5080 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.0.md` in the zip and `INSTALL_1.156.2.md` kept in the repository as history.
+- Full offline suite prints `5094 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.0.md` in the zip and `INSTALL_1.156.3.md`, `INSTALL_1.156.2.md` kept in the repository as history. Also includes all the 1.156.3 bug fixes above the 1.156.2 base.
+
+## 1.156.3 - 2026-12-19
+- A bad optional colour value in `status.txt` now uses the safe default (on for emphasis, off for most recent colour) instead of turning emphasis off. An explicit on or off value still reads as before.
+- An online lyric cache file that has cache tags but no real lyric words is ignored and looked up again. A cache miss can replace it, while a lyric file that really has words is still never overwritten.
+- The custom shader gradient colours are now hex-checked like the line colours. A bad entry falls back to the shipped colour in the same slot, is reported, and is written back as valid hex.
+- With direct media reading off, a stopped `MediaWatcher.ps1` process is started again on the next poll. Shutdown still kills and waits for the helper.
+- Uninstall sorts backup folders by numeric timestamp and suffix, so `-10` is newer than `-2` instead of sorting the names as text.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `4664 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.3.md` in the zip and `INSTALL_1.156.2.md` kept in the repository as history.
 
 ## 1.156.2 - 2026-12-19
 - Turning emphasis colour back on restores the emphasis colour on words that are already placed and still on screen. Turning it off still clears the old gold base and keeps the newest word colour. Letters stay in place and HUD words keep their old look. This fix is checked offline only, not yet viewed in game.
 - Repeated hooks and repeated lines are Accent only. They never give a strong signal or taller letters. The unused `StrongHookScale` value and its dead height branch are removed, and `docs/emphasis-design.md` matches the code and tests.
-- Full offline suite prints `5080 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.2.md` in the zip and `INSTALL_1.156.1.md` kept in the repository as history.
+- Full offline suite prints `4650 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.2.md` in the zip and `INSTALL_1.156.1.md` kept in the repository as history.
 
 ## 1.156.1 - 2026-12-19
 - An lrc.red timeout or offline answer stops the other lrc.red search URLs and falls through to the older lyric sources at once, instead of waiting for each URL to time out.

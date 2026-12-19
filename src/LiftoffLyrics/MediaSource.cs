@@ -295,7 +295,11 @@ namespace LiftoffLyrics
                 _isolation.Run(Parts.Media, now, delegate { direct = _direct.Snapshot(); });
             }
 
-            if (_direct != null && !_direct.Running && now - _startedAt > 1.0)
+            if (_direct == null && _watcher != null && !WatcherRunning && now - _startedAt > 1.0)
+            {
+                _isolation.Run(Parts.Watcher, now, delegate { StartScript("the watcher stopped"); });
+            }
+            else if (_direct != null && !_direct.Running && now - _startedAt > 1.0)
             {
                 var reason = string.IsNullOrEmpty(_direct.Problem) ? "the direct read stopped" : _direct.Problem;
                 _isolation.Run(Parts.Watcher, now, delegate { StartScript(reason); });

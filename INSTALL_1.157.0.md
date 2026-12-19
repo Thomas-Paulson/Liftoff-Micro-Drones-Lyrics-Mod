@@ -1,9 +1,6 @@
-# Liftoff Lyrics 1.157.0 - install and quick try
+﻿# Liftoff Lyrics 1.157.0 - install and quick try
 
 Lyrics are 3D signs fixed in the world around the player, in time with the song.
-
-## Sign styles in 1.157.0
-The default Neon look is unchanged. In the companion app, the new `Sign style (default Neon):` list beside `Word style` adds four physical sign objects: `Rooftop` (steel scaffold sign), `Industrial` (channel letters with trim lip and tube), `Marquee` (vintage bulb sign) and `Bracket` (neon tube on a wall arm). Pick one at a time and switch back to `Neon` at any time. A bad or missing value falls back to `Neon`. The same placement, timing, emphasis, most recent colour and wrap work with every style. `F6` keeps the old look.
 
 ## Install (Windows)
 
@@ -55,10 +52,28 @@ Use these steps to make the release zip from a clean clone.
 - Music sources: YouTube (Chrome), YouTube Music, Spotify and Local file.
 
 ## What changed in 1.157.0
+- Four new physical sign styles join the current Neon look: `Rooftop` is a steel scaffold sign with lattice bracing, legs, feet, rails, letter boards and bolts; `Industrial` is a set of deep channel letters with side walls, a trim lip, backplate, standoffs and a lit tube inside; `Marquee` is a vintage bulb sign with a metal can, painted rim and three rows of bulbs; `Bracket` is a thick glossy glass tube on a wall arm with clips, a transformer box and a cable. Each is real geometry with real depth, thickness, gaps and bevels, and each uses textures generated in code at startup (no downloads).
+- Pick the style in the companion app beside `Word style` with the new `Sign style (default Neon):` list, or set the config key `Sign style (Neon, Rooftop, Industrial, Marquee or Bracket)`, or send `sign_style`. `Neon` stays the default and the current look does not change until Thomas approves. A bad or missing value falls back to `Neon`, and `F6` keeps the old look.
+- Every style keeps the same placement box, timing, emphasis words, most recent colour and wrap. Emphasis and colour tint the letter faces or tubes as makes sense for that style.
+- These sign styles are built on top of the 1.156.3 fixes listed below. These new styles are checked offline only and were not viewed in the Unity game.
+- `INSTALL_1.156.3.md`, `INSTALL_1.156.2.md`, `INSTALL_1.156.1.md`, `INSTALL_1.156.0.md`, `INSTALL_1.155.0.md`, `INSTALL_1.154.0.md`, `INSTALL_1.153.0.md` and `INSTALL_1.148.0.md` stay in the repository as history. See `CHANGELOG.md` for the full list.
+- Full offline suite prints `5094 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.0.md` in the zip.
+
+## What changed in 1.156.3
+- A bad optional colour value in `status.txt` uses the safe default (on for emphasis, off for most recent colour) instead of turning emphasis off. Explicit on or off values still read as before.
+- An online lyric cache file that has cache tags but no real lyric words is ignored and looked up again. A cache miss can replace it, while a lyric file that really has words is still never overwritten.
+- The custom shader gradient colours are hex-checked like the line colours. A bad entry falls back to the shipped colour in the same slot, is reported, and is written back as valid hex.
+- With direct media reading off, a stopped `MediaWatcher.ps1` process is started again on the next poll. Shutdown still kills and waits for the helper.
+- Uninstall sorts backup folders by numeric timestamp and suffix, so `-10` is newer than `-2` instead of sorting names as text.
+- These fixes are checked offline only and were not viewed in the Unity game.
+- `INSTALL_1.156.2.md`, `INSTALL_1.156.1.md`, `INSTALL_1.156.0.md`, `INSTALL_1.155.0.md`, `INSTALL_1.154.0.md`, `INSTALL_1.153.0.md` and `INSTALL_1.148.0.md` stay in the repository as history. See `CHANGELOG.md` for the full list.
+- Full offline suite prints `4664 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.3.md` in the zip.
+
+## What changed in 1.156.2
 - Turning emphasis colour back on restores the emphasis colour on words that are already placed and still on screen. Turning it off clears the old gold base and keeps the newest word colour. Letters stay in place and HUD words keep their old look. This fix is checked offline only, not yet viewed in game.
 - Repeated hooks and repeated lines stay Accent only: they never give a strong signal or taller letters, and the unused `StrongHookScale` path is removed. The design doc, tests and code agree.
 - `INSTALL_1.156.1.md`, `INSTALL_1.156.0.md`, `INSTALL_1.155.0.md`, `INSTALL_1.154.0.md`, `INSTALL_1.153.0.md` and `INSTALL_1.148.0.md` stay in the repository as history. See `CHANGELOG.md` for the full list.
-- Full offline suite prints `4650 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.0.md` in the zip.
+- Full offline suite prints `4650 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.2.md` in the zip.
 
 ## What changed in 1.155.0
 - Neon glow strength now applies once in the font neon path, so a Glow strength of 0.5 gives 0.5x glow and 2.0 gives 2x glow (before they gave 0.25x and about 4x). The default 1.0 look and the F6 styles are unchanged.

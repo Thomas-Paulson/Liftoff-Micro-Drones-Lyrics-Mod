@@ -723,7 +723,8 @@ namespace LiftoffLyrics.Core
                 {
                     var existing = FileResilience.ReadTextWithLatin1Fallback(path);
                     if (existing.State == SafeFileState.Ok &&
-                        !string.IsNullOrEmpty(existing.Text) && !IsMiss(existing.Text))
+                        !string.IsNullOrEmpty(existing.Text) && !IsMiss(existing.Text) &&
+                        (!IsOnlineHit(existing.Text) || LyricLineFilter.HasRealWords(existing.Text)))
                     {
                         return false;
                     }

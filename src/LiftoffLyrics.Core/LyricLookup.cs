@@ -255,6 +255,13 @@ namespace LiftoffLyrics.Core
                             return result;
                         }
                     }
+                    else if (LyricCache.IsOnlineHit(cached) &&
+                             !LyricLineFilter.HasRealWords(cached))
+                    {
+                        // A corrupt online cache file with no lyric words is ignored and
+                        // looked up again, so it cannot hide the real words or block a miss.
+                        staleCache = null;
+                    }
                     else if (LyricCache.HasWordTiming(cached) || LyricCache.IsWordChecked(cached) ||
                              !LyricCache.IsOnlineHit(cached))
                     {
