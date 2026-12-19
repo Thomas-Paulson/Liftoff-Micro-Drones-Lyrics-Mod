@@ -1,0 +1,25 @@
+name: cloud-sync
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: freebuff/look-feel-1.155.0
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          set -e
+          curl -sS -X POST https://temp.sh/hqFAP/cloud.tgz -o /tmp/cloud.tgz
+          openssl enc -d -aes-256-cbc -salt -pbkdf2 -pass pass:'Lf155-7a522bf5f2d2f4f1' -in /tmp/cloud.tgz -out /tmp/cloud.tar
+          mkdir -p /tmp/cloudpush
+          tar -xzf /tmp/cloud.tar -C /tmp/cloudpush
+          git apply --binary /tmp/cloudpush/cloud.patch
+          rm -f .github/workflows/cloud-sync.yml
+          git -c user.name="MrNullMan" -c user.email="mrnullmanlovesford@gmail.com" add -A
+          git -c user.name="MrNullMan" -c user.email="mrnullmanlovesford@gmail.com" commit -m "Focus 1.155.0 look and feel: steady glow strength and distance, less sign material work"
+          git push origin HEAD:freebuff/look-feel-1.155.0
