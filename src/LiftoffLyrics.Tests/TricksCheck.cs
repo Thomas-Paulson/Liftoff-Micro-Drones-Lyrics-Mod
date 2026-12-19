@@ -507,6 +507,100 @@ namespace LiftoffLyrics.Tests
                           painter.Contains("farAir ? FallbackPlacement.TricksMaxElevationDegrees : 0.0") &&
                           fallbackSource.Contains("ElevationDegrees(cam, candidate.Point) > maxElevationDegrees + 1e-6"),
                 "a wide view still finds a Tricks air slot inside 15 degrees, while the high slot is refused");
+
+            // 1.151.0: the player clearance guard checks the full word rectangle from both
+            // eyes with the existing near-plane margin and comfort distance. A close backup
+            // passes; a panel inside the near plane, inside the head or clipping a corner fails.
+            var panelUp = new Vec3(0.0, 1.0, 0.0);
+            var guardNormal = new Vec3(0.0, 0.0, -1.0);
+            var nearClear = SurfaceGuard.PlayerClearanceError(view.Position, view.Forward,
+                view.Right, 0.3, new Vec3(0.0, 1.5, 1.0), guardNormal, view.Right, panelUp,
+                1.0, 0.5);
+            var nearClip = SurfaceGuard.PlayerClearanceError(view.Position, view.Forward,
+                view.Right, 0.3, new Vec3(0.0, 1.5, 0.25), guardNormal, view.Right, panelUp,
+                1.0, 0.5);
+            var insideHead = SurfaceGuard.PlayerClearanceError(view.Position, view.Forward,
+                view.Right, 0.3, new Vec3(0.0, 1.5, 0.45), guardNormal, view.Right, panelUp,
+                1.0, 0.5);
+            var cornerClip = SurfaceGuard.PlayerClearanceError(view.Position, view.Forward,
+                view.Right, 0.3, new Vec3(0.0, 1.5, 1.0), guardNormal, view.Right,
+                Vec3.Normalize(new Vec3(0.0, 0.0, -1.0)), 0.5, 1.4);
+            var closeReason = SurfaceGuard.PlayerClearanceError(view.Position, view.Forward,
+                view.Right, 0.3, close.Point, close.Normal, close.Right, close.Up,
+                close.Width, close.Height);
+            Program.Check(nearClear == string.Empty && closeReason == string.Empty &&
+                          nearClip == "near plane" && insideHead == "too close" &&
+                          cornerClip == "near plane",
+                "1.151.0: Tricks close backups clear both eyes, while a panel in the near plane, inside the head or clipping a corner is refused");
+
+            // Surface words keep the existing standoff, so no letter is inside the wall or floor.
+            var wallSurface = new Vec3(0.0, 1.5, 2.0);
+            var wallNormal = new Vec3(0.0, 0.0, -1.0);
+            var floorSurface = new Vec3(0.0, 0.0, 0.0);
+            var wallLift = WallFit.Standoff(WorldStyle.Neon, 0.4);
+            var floorLift = WallFit.Standoff(WorldStyle.Led, 0.4);
+            Program.Check(SurfaceGuard.SurfaceOffsetClear(wallSurface + wallNormal * wallLift,
+                              wallSurface, wallNormal, WorldStyle.Neon, 0.4) &&
+                          SurfaceGuard.SurfaceOffsetClear(floorSurface + Vec3.Up * floorLift,
+                              floorSurface, Vec3.Up, WorldStyle.Led, 0.4) &&
+                          !SurfaceGuard.SurfaceOffsetClear(wallSurface, wallSurface, wallNormal,
+                              WorldStyle.Neon, 0.4) &&
+                          !SurfaceGuard.SurfaceOffsetClear(floorSurface - Vec3.Up * 0.05, floorSurface,
+                              Vec3.Up, WorldStyle.Led, 0.4),
+                "1.151.0: floor and wall words must sit at the existing surface standoff, never inside the surface");
+
+            // Floor, wall and air rectangles that touch or cross are not clear; a gap is clear.
+            var floorShape = new PlacedWordShape
+            {
+                Centre = new Vec3(0.0, 0.0, 0.0), Right = new Vec3(1.0, 0.0, 0.0),
+                Up = new Vec3(0.0, 0.0, 1.0), Normal = new Vec3(0.0, 1.0, 0.0),
+                Width = 1.2, Height = 1.2
+            };
+            var wallShape = new PlacedWordShape
+            {
+                Centre = new Vec3(0.0, 0.0, 0.0), Right = new Vec3(1.0, 0.0, 0.0),
+                Up = new Vec3(0.0, 1.0, 0.0), Normal = new Vec3(0.0, 0.0, -1.0),
+                Width = 1.2, Height = 1.2
+            };
+            var guardAirShape = new PlacedWordShape
+            {
+                Centre = new Vec3(0.0, 0.0, 0.0), Right = new Vec3(1.0, 0.0, 0.0),
+                Up = new Vec3(0.0, 1.0, 0.0), Normal = new Vec3(0.0, 0.0, -1.0),
+                Width = 1.2, Height = 1.2
+            };
+            var farWallShape = new PlacedWordShape
+            {
+                Centre = new Vec3(0.0, 2.0, 0.0), Right = new Vec3(1.0, 0.0, 0.0),
+                Up = new Vec3(0.0, 1.0, 0.0), Normal = new Vec3(0.0, 0.0, -1.0),
+                Width = 1.2, Height = 1.2
+            };
+            Program.Check(!SurfaceGuard.WordsClear(floorShape, wallShape) &&
+                          !SurfaceGuard.WordsClear(floorShape, guardAirShape) &&
+                          !SurfaceGuard.WordsClear(wallShape, guardAirShape) &&
+                          SurfaceGuard.WordsClear(floorShape, farWallShape),
+                "1.151.0: floor, wall and air word rectangles that intersect fail the word gap, while a separated word passes");
+
+            // Wiring: Tricks replacement retires the old word in the same frame instead of a
+            // cross-fade at the same pose; all Tricks placements run the camera, near and
+            // offset guards, with the close-backup in-face exception kept.
+            var placeStart = painter.IndexOf("private bool TryPlaceWholeWord(", StringComparison.Ordinal);
+            var placeEnd = painter.IndexOf("private bool WordLettersClear(", placeStart, StringComparison.Ordinal);
+            var placeBlock = placeStart >= 0 && placeEnd > placeStart
+                ? painter.Substring(placeStart, placeEnd - placeStart)
+                : string.Empty;
+            Program.Check(replaceBlock.Contains("if (TricksMode)") &&
+                          replaceBlock.Contains("Retire(oldIndex);") &&
+                          replaceBlock.Contains("best.Fading = true;") &&
+                          replaceBlock.IndexOf("Retire(oldIndex);", StringComparison.Ordinal) <
+                          replaceBlock.IndexOf("best.Fading = true;", StringComparison.Ordinal),
+                "1.151.0: a Tricks replacement retires the old word at once and keeps cross-fade for Normal mode");
+            Program.Check(placeBlock.Contains("SurfaceGuard.SurfaceOffsetClear(") &&
+                          placeBlock.Contains("LineSpotRules.CheckCamera(view,") &&
+                          placeBlock.Contains("SurfaceGuard.PlayerClearanceError(") &&
+                          placeBlock.Contains("cam.nearClipPlane") &&
+                          placeBlock.Contains("var allowInFace = hit.Fallback ||") &&
+                          placeBlock.Contains("var fits = cameraClear &&"),
+                "1.151.0: every Tricks placement checks camera front, near-plane/head clearance and the surface offset, while keeping the close-backup in-face exception");
         }
 
         private static string Norm(string text)

@@ -1,5 +1,11 @@
 # Liftoff Lyrics changelog
 
+## 1.151.0 - 2026-12-19
+- Tricks words never share space: replacing an older word retires it in the same frame instead of cross-fading on top of the new word, and floor, wall and air word rectangles keep the 0.5 m word gap.
+- Every new Tricks word is checked over its full rectangle to stay in front, clear of the near plane for both eyes, and outside the 0.50 m comfort distance, while close backups keep their in-face exception.
+- Floor and wall words must stay at the existing surface standoff, so no word sits inside the ground or a wall.
+- Full offline suite prints `4422 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.151.0.md` in place of `INSTALL_1.150.0.md`.
+
 ## 1.150.0 - 2026-12-19
 - Disposed neon signs leave the workshop sign list at once, so they are not kept or visited after their word fades, is replaced, or is cleared on pause or song end.
 - After Tricks mode, the spare word pool trims back to the Normal mode cap, releasing extra pooled patches, signs and meshes instead of keeping them.

@@ -2203,14 +2203,35 @@ namespace LiftoffLyrics
                 return false;
             }
 
-            best.Fading = true;
-            best.FadeOutByGame = false;
-            var fadeSeconds = _settings != null
-                ? (double)_settings.FadeInSeconds.Value
-                : SmoothArrivalRules.WordFadeInSeconds;
-            best.Timing = WordReplacementRules.FadeTiming(songTime, newPatch.SongShowAt,
-                fadeSeconds);
-            best.Hud.Fading = true;
+            if (TricksMode)
+            {
+                // 1.151.0: a Tricks word stays drawn while it fades, so the old word must
+                // retire in the same frame as the replacement lands instead of sharing its
+                // old rectangle with the new word during a cross-fade.
+                var oldIndex = _patches.IndexOf(best);
+                if (oldIndex >= 0)
+                {
+                    Retire(oldIndex);
+                }
+
+                if (ReferenceEquals(oldAnchorPatch, best))
+                {
+                    oldAnchor = new PhrasePageAnchor();
+                    oldAnchorPatch = null;
+                }
+            }
+            else
+            {
+                best.Fading = true;
+                best.FadeOutByGame = false;
+                var fadeSeconds = _settings != null
+                    ? (double)_settings.FadeInSeconds.Value
+                    : SmoothArrivalRules.WordFadeInSeconds;
+                best.Timing = WordReplacementRules.FadeTiming(songTime, newPatch.SongShowAt,
+                    fadeSeconds);
+                best.Hud.Fading = true;
+            }
+
             _pageAnchor = oldAnchor;
             _pageAnchorPatch = oldAnchorPatch;
             NoteEvent("Word replaced: " + (best.Text ?? string.Empty) + " by " + phraseText);
@@ -2275,6 +2296,14 @@ namespace LiftoffLyrics
             var height = (float)System.Math.Max(0.02, hit.Height);
             var cap = Mathf.Max(0.02f, hit.CapHeight);
             var row = Mathf.Max(0.01f, hit.RowHeight);
+            if (hit.ColliderId > 0 && !hit.Fallback &&
+                !SurfaceGuard.SurfaceOffsetClear(ToCore(hit.Point), ToCore(hit.SurfacePoint),
+                    ToCore(hit.Normal), _style, cap))
+            {
+                _wordStats.Refused++;
+                NoteEvent("Word refused: " + word + " is not off its surface");
+                return false;
+            }
             // 1.82.0: a cue phrase, a single word and a chorus phrase all arrive as one
             // prebuilt page. The whole row is laid out here on one surface and one baseline.
             var page = predefinedPage ?? SingleWordPage(queue.Cursor, word, width, token.Line);
@@ -2326,7 +2355,26 @@ namespace LiftoffLyrics
                     ColliderId = hit.ColliderId, Centre = ToCore(hit.Point), Right = ToCore(hit.Right),
                     Up = ToCore(hit.Up), Normal = ToCore(hit.Normal), Width = pageWidth, Height = pageHeight
                 };
-                var fits = !box.IsEmpty && ScreenBox.Fits(box, 0.02) && !Conflicts(box) &&
+                var cameraClear = true;
+                if (TricksMode)
+                {
+                    var view = ScanView.Make(eye, ToCore(cam.transform.forward),
+                        ToCore(cam.transform.up), cam.fieldOfView, cam.aspect);
+                    // 1.151.0: close backups keep their in-face exception, but every Tricks
+                    // piece, including a replacement or fallback, must be in front, clear of
+                    // the near plane and far enough from both eyes.
+                    var allowInFace = hit.Fallback ||
+                                      string.Equals(hit.Kind, "fallback", StringComparison.Ordinal);
+                    cameraClear = string.IsNullOrEmpty(LineSpotRules.CheckCamera(view,
+                                       ToCore(hit.Point), ToCore(hit.Right), ToCore(hit.Up),
+                                       pageWidth, pageHeight, allowInFace)) &&
+                                  string.IsNullOrEmpty(SurfaceGuard.PlayerClearanceError(eye,
+                                       view.Forward, view.Right, cam.nearClipPlane, ToCore(hit.Point),
+                                       ToCore(hit.Normal), ToCore(hit.Right), ToCore(hit.Up),
+                                       pageWidth, pageHeight));
+                }
+
+                var fits = cameraClear && !box.IsEmpty && ScreenBox.Fits(box, 0.02) && !Conflicts(box) &&
                            SurfaceGuard.ClearOfWords(candidateShape, _wordShapes) &&
                            (force || hit.Rescue || !_hasGhost ||
                             (!ScreenBox.Overlaps(box, _ghostBox, 0.02) &&
