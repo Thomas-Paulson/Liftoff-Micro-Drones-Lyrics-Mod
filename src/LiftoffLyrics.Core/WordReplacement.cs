@@ -54,7 +54,7 @@ namespace LiftoffLyrics.Core
             }
 
             var between = oldLineWordCount - 1 - oldLast + currentWordInLine;
-            return between > MinWordsBetween;
+            return between >= MinWordsBetween;
         }
 
         /// <summary>
