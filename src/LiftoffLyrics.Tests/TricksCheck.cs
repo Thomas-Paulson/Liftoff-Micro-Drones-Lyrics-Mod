@@ -1,0 +1,145 @@
+using System;
+using System.IO;
+using LiftoffLyrics.Core;
+
+namespace LiftoffLyrics.Tests
+{
+    /// <summary>
+    /// 1.143.4 Tricks placement and visibility checks: far air spots stay first, a word
+    /// placed inside the near zone skips the near fade, the near fade works from above and
+    /// below, and collision follows the drawn word.
+    /// </summary>
+    internal static class TricksCheck
+    {
+        public static void Run()
+        {
+            Program.Section("Tricks: far air spots first, near fade in 3D, collision follows drawing");
+
+            // Far air spots first: 30 m down to 5 m, then close backups only.
+            var distances = FallbackPlacement.TricksDistances;
+            var farFirst = distances.Length >= 7 &&
+                           distances[0] == 30.0 && distances[1] == 24.0 && distances[2] == 18.0 &&
+                           distances[3] == 14.0 && distances[4] == 10.0 && distances[5] == 8.0 &&
+                           distances[6] == 5.0;
+            for (var i = 7; i < distances.Length; i++)
+            {
+                farFirst = farFirst && distances[i] < 5.0 && distances[i] > 0.0;
+            }
+
+            Program.Check(farFirst,
+                "Tricks air spots keep the 30 m to 5 m spots first, then the close backups");
+
+            // Near fade limits.
+            Program.Near(TextModes.TricksNearAlpha(4.0), 1.0, 1e-9, "Tricks near alpha is 1 at 4 m");
+            Program.Near(TextModes.TricksNearAlpha(3.25), 0.5, 1e-9,
+                "Tricks near alpha is 0.5 halfway at 3.25 m");
+            Program.Near(TextModes.TricksNearAlpha(2.5), 0.0, 1e-9, "Tricks near alpha is 0 at 2.5 m");
+            Program.Check(TextModes.TricksNearAlpha(0.0) == 0.0 &&
+                          TextModes.TricksNearAlpha(double.NaN) == 0.0,
+                "Tricks near alpha is 0 at zero and invalid distance");
+
+            // A word placed inside the near zone skips the fade. A far word uses it.
+            Program.Check(!TextModes.TricksNearFadeForPlacement(3.0) &&
+                          !TextModes.TricksNearFadeForPlacement(2.2) &&
+                          !TextModes.TricksNearFadeForPlacement(0.8) &&
+                          !TextModes.TricksNearFadeForPlacement(double.NaN),
+                "a Tricks word placed inside the near fade zone skips the near fade");
+            Program.Check(TextModes.TricksNearFadeForPlacement(4.0) &&
+                          TextModes.TricksNearFadeForPlacement(5.0) &&
+                          TextModes.TricksNearFadeForPlacement(30.0),
+                "a Tricks word placed at 4 m or more uses the near fade");
+            Program.Check(!TextModes.TricksNearFadeArmed(false, 3.0) &&
+                          TextModes.TricksNearFadeArmed(false, 4.0) &&
+                          TextModes.TricksNearFadeArmed(true, 1.0),
+                "a close backup word arms the near fade once the drone has been at 4 m or more");
+
+            // Approach from straight ahead, above and below. The piece is a camera-facing
+            // rectangle at 6 m ahead, 1.4 m wide and 0.8 m high.
+            var forward = new Vec3(0.0, 0.0, 1.0);
+            var camRight = new Vec3(1.0, 0.0, 0.0);
+            var pieceRight = camRight;
+            var pieceUp = new Vec3(0.0, 1.0, 0.0);
+            var centre = new Vec3(0.0, 1.5, 6.0);
+            var halfW = 0.7;
+            var halfH = 0.4;
+            var front = VrRules.NearestEyeDistance(new Vec3(0.0, 1.5, 0.0), camRight, centre,
+                pieceRight, pieceUp, halfW, halfH);
+            var above = VrRules.NearestEyeDistance(new Vec3(0.0, 1.5 + halfH + 2.5, 6.0), camRight,
+                centre, pieceRight, pieceUp, halfW, halfH);
+            var below = VrRules.NearestEyeDistance(new Vec3(0.0, 1.5 - halfH - 2.5, 6.0), camRight,
+                centre, pieceRight, pieceUp, halfW, halfH);
+            var aboveFull = VrRules.NearestEyeDistance(new Vec3(0.0, 1.5 + halfH + 4.0, 6.0), camRight,
+                centre, pieceRight, pieceUp, halfW, halfH);
+            var belowFull = VrRules.NearestEyeDistance(new Vec3(0.0, 1.5 - halfH - 4.0, 6.0), camRight,
+                centre, pieceRight, pieceUp, halfW, halfH);
+            Program.Near(front, 6.0, 1e-6, "straight-on nearest eye distance is the 6 m depth");
+            Program.Near(above, 2.5, 1e-6, "from 2.5 m above the top edge the nearest eye distance is 2.5 m");
+            Program.Near(below, 2.5, 1e-6, "from 2.5 m below the bottom edge the nearest eye distance is 2.5 m");
+            Program.Near(aboveFull, 4.0, 1e-6, "from 4 m above the top edge the nearest eye distance is 4 m");
+            Program.Near(belowFull, 4.0, 1e-6, "from 4 m below the bottom edge the nearest eye distance is 4 m");
+
+            Program.Check(TextModes.TricksNearAlpha(front) >= 1.0 - 1e-9 &&
+                          TextModes.TricksNearAlpha(above) <= 1e-9 &&
+                          TextModes.TricksNearAlpha(below) <= 1e-9 &&
+                          TextModes.TricksNearAlpha(aboveFull) >= 1.0 - 1e-9 &&
+                          TextModes.TricksNearAlpha(belowFull) >= 1.0 - 1e-9,
+                "the near fade hides a Tricks word when approached from above or below, not only straight on");
+
+            var aboveNear = VrRules.NearestEyeDistance(new Vec3(0.0, 1.5 + halfH + 3.25, 6.0),
+                camRight, centre, pieceRight, pieceUp, halfW, halfH);
+            var belowNear = VrRules.NearestEyeDistance(new Vec3(0.0, 1.5 - halfH - 3.25, 6.0),
+                camRight, centre, pieceRight, pieceUp, halfW, halfH);
+            var aboveDiag = VrRules.NearestEyeDistance(new Vec3(0.0, 1.5 + halfH + 2.0, 6.0 - 2.0),
+                camRight, centre, pieceRight, pieceUp, halfW, halfH);
+            Program.Check(TextModes.TricksNearAlpha(aboveNear) > 0.0 &&
+                          TextModes.TricksNearAlpha(aboveNear) < 1.0 &&
+                          TextModes.TricksNearAlpha(belowNear) > 0.0 &&
+                          TextModes.TricksNearAlpha(belowNear) < 1.0,
+                "above and below approaches fade smoothly between 4 m and 2.5 m");
+            Program.Near(aboveDiag, Math.Sqrt(8.0), 1e-6,
+                "a diagonal approach from above measures the true distance to the word edge");
+            Program.Check(TextModes.TricksComfortAlpha(aboveNear, 1.0, true) ==
+                          TextModes.TricksNearAlpha(aboveNear),
+                "the near fade is used as the visibility alpha when it is lower than comfort");
+            Program.Check(TextModes.TricksComfortAlpha(3.0, 1.0, false) == 1.0 &&
+                          TextModes.TricksComfortAlpha(0.25, 0.0, true) == 0.0,
+                "a close backup word keeps full comfort alpha and comfort can still hide a word");
+
+            // Collision follows the drawn word, not the fade flag.
+            Program.Check(TextModes.TricksCollisionOn(true, false) &&
+                          !TextModes.TricksCollisionOn(true, true) &&
+                          !TextModes.TricksCollisionOn(false, false),
+                "Tricks collision is on exactly while the word is drawn and not a fading ghost");
+
+            // Wiring: placement uses the real nearest-eye distance, visibility arms and
+            // fades from any direction, and collision uses the drawn state.
+            var painter = Norm(Read("src", "LiftoffLyrics", "SurfacePainter.cs"));
+            var patch = Norm(Read("src", "LiftoffLyrics", "PaintPatch.cs"));
+            var placementOk = painter.Contains("TextModes.TricksNearFadeForPlacement(placementNear)") &&
+                              painter.Contains("VrRules.NearestEyeDistance(ToCore(_frameCamera.transform.position)") &&
+                              painter.Contains("patch.SetCollision(TricksMode && patch.ShowsCollision);") &&
+                              !painter.Contains("patch.TricksNearFade = hit.Distance >=") &&
+                              !painter.Contains("patch.SetCollision(true);");
+            Program.Check(placementOk,
+                "Tricks placement measures the real nearest-eye distance and starts a hidden word with collision off");
+
+            var visibleOk = painter.Contains("TextModes.TricksNearFadeArmed(patch.TricksNearFade, nearPiece)") &&
+                            painter.Contains("TextModes.TricksComfortAlpha(nearPiece, comfort, patch.TricksNearFade)") &&
+                            patch.Contains("TextModes.TricksCollisionOn(IsDrawn, FadingGhost)") &&
+                            patch.Contains("_sign != null && _sign.IsShown");
+            Program.Check(visibleOk,
+                "Tricks visibility arms the near fade in 3D and ties collision to the base sign really being drawn");
+        }
+
+        private static string Norm(string text)
+        {
+            return text.Replace("\r\n", "\n").Replace('\r', '\n');
+        }
+
+        private static string Read(params string[] parts)
+        {
+            var path = Path.Combine(parts);
+            return File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+        }
+    }
+}

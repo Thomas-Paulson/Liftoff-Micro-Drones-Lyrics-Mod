@@ -214,12 +214,28 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.143.3: true while the piece is really on screen and not fading, docked or a ghost.
-        /// Tricks collision follows this, so an invisible word never blocks the drone.
+        /// 1.143.4: true while the piece is really drawn: active, in view, root on, visible
+        /// alpha, and the base sign shown. It does not depend on the fade flag, so a drawn
+        /// piece never loses its box while fading out.
+        /// </summary>
+        public bool IsDrawn
+        {
+            get
+            {
+                return Active && _inView && _root != null && _root.activeSelf &&
+                       VisibleAlpha > 0.02f && _writeProgress > 0.01f &&
+                       ((_sign != null && _sign.IsShown) ||
+                        (_brightSign != null && _brightSign.IsShown));
+            }
+        }
+
+        /// <summary>
+        /// 1.143.4: Tricks collision follows the drawn word, so a drawn word always has a
+        /// box and a hidden word never blocks the drone.
         /// </summary>
         public bool ShowsCollision
         {
-            get { return IsShowing && !FadingGhost; }
+            get { return TextModes.TricksCollisionOn(IsDrawn, FadingGhost); }
         }
 
         /// <summary>
