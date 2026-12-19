@@ -97,6 +97,22 @@ namespace LiftoffLyrics.Core
             return between >= MinWordsBetween;
         }
 
+        /// <summary>
+        /// Tricks mode keeps every group of a line-timed line on screen for its hold.
+        /// A later group of the same line must not replace an earlier one. Word-timed
+        /// lines, earlier lines and Normal mode keep their existing replacement rule.
+        /// </summary>
+        public static bool SameLineReplaceAllowed(LyricTrack track, bool tricksMode,
+            int currentLine, int oldLine)
+        {
+            if (!tricksMode || currentLine != oldLine)
+            {
+                return true;
+            }
+
+            return CueSheet.HasExactWordTimes(track, currentLine);
+        }
+
         private static int WordsInLine(LyricTrack track, int line)
         {
             if (track == null || line < 0 || line >= track.Count)
