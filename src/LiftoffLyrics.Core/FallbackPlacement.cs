@@ -16,12 +16,13 @@ namespace LiftoffLyrics.Core
 
         /// <summary>
         /// 1.143.1: Tricks mode air distances, farthest first. The words stand far ahead in
-        /// the air so the player can fly tricks around them, with nearer spots only as a
-        /// backup when a wall or roof blocks the far ones.
+        /// the air so the player can fly tricks around them. 1.143.3: every spot is at least 5 m
+        /// away, outside the Tricks near fade (4 m to 2.5 m). A closer air spot would place a
+        /// word that is already fading or invisible, so the near backup spots are gone.
         /// </summary>
         public static readonly double[] TricksDistances = new double[]
         {
-            30.0, 24.0, 18.0, 14.0, 10.0, 8.0, 5.0, 3.0, 2.2, 1.2, 0.8
+            30.0, 24.0, 18.0, 14.0, 10.0, 8.0, 5.0
         };
 
         /// <summary>Largest share of the view width a fallback word may use.</summary>
