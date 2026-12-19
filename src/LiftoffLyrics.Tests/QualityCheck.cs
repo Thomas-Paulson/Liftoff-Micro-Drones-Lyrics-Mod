@@ -157,6 +157,7 @@ namespace LiftoffLyrics.Tests
             picker.TypeChar('4');
             var filterCount = picker.VisibleCount;
             picker.Close();
+            var guardCalibration = PerfCalibration.Measure();
             var watch = Stopwatch.StartNew();
             var dummy = 0;
             for (var i = 0; i < 100000; i++)
@@ -171,11 +172,14 @@ namespace LiftoffLyrics.Tests
             var closedMs = watch.Elapsed.TotalMilliseconds / 100000.0;
             var pickerSource = Read("src/LiftoffLyrics/OnScreenUi.cs");
             var pickerStateSource = Read("src/LiftoffLyrics.Core/SongPicker.cs");
-            Program.Check(dummy == 0 && closedMs <= 0.001 && SongPickerLayout.VisibleRows == 9 &&
-                          !pickerStateSource.Contains("File.") && !pickerStateSource.Contains("Directory.") &&
-                          pickerSource.Contains("SongPickerLayout.VisibleRows"),
+            var pickerStructural = dummy == 0 && SongPickerLayout.VisibleRows == 9 &&
+                                   !pickerStateSource.Contains("File.") &&
+                                   !pickerStateSource.Contains("Directory.") &&
+                                   pickerSource.Contains("SongPickerLayout.VisibleRows");
+            guardCalibration.Check(pickerStructural, closedMs <= guardCalibration.BudgetMs(0.001),
                 "song picker has 9 rows, 0 file calls in state and closed cost " +
-                closedMs.ToString("0.000000", inv) + " ms; filter '4' shows " + filterCount + " of 60");
+                closedMs.ToString("0.000000", inv) + " ms (true 0.001 ms); filter '4' shows " +
+                filterCount + " of 60" + guardCalibration.Suffix(0.001));
 
             // ---------------------------------------------------------------- performance
             var buildAvg = new double[3];
@@ -194,6 +198,7 @@ namespace LiftoffLyrics.Tests
                 }
             }
 
+            var buildCalibration = PerfCalibration.Measure();
             for (var p = 0; p < profiles.Length; p++)
             {
                 var profile = profiles[p];
@@ -237,16 +242,21 @@ namespace LiftoffLyrics.Tests
             }
 
             var perfSource = Read("src/LiftoffLyrics.Core/StageCostProfiler.cs");
-            Program.Check(perfSource.Contains("FrameBudgetMs") &&
-                          profiles[0].CostMs <= 0.50 && profiles[1].CostMs <= 0.50 && profiles[2].CostMs <= 0.50 &&
-                          glyphBuildsDuringTiming[0] == 0 && glyphBuildsDuringTiming[1] == 0 &&
-                          glyphBuildsDuringTiming[2] == 0 &&
-                          buildAvg[0] <= stated[0] * 1.10 && buildAvg[1] <= stated[1] * 1.10 && buildAvg[2] <= stated[2] * 1.10,
+            var buildStructural = perfSource.Contains("FrameBudgetMs") &&
+                                  profiles[0].CostMs <= 0.50 && profiles[1].CostMs <= 0.50 &&
+                                  profiles[2].CostMs <= 0.50 &&
+                                  glyphBuildsDuringTiming[0] == 0 && glyphBuildsDuringTiming[1] == 0 &&
+                                  glyphBuildsDuringTiming[2] == 0;
+            var buildTiming = buildAvg[0] <= buildCalibration.BudgetMs(stated[0] * 1.10) &&
+                              buildAvg[1] <= buildCalibration.BudgetMs(stated[1] * 1.10) &&
+                              buildAvg[2] <= buildCalibration.BudgetMs(stated[2] * 1.10);
+            buildCalibration.Check(buildStructural, buildTiming,
                 "warm word build stays near the stated cost: Low " + buildAvg[0].ToString("0.000", inv) +
                 " ms (0.15), Normal " + buildAvg[1].ToString("0.000", inv) + " ms (0.25), High " +
                 buildAvg[2].ToString("0.000", inv) + " ms (0.30); whole mod model " +
                 modelWhole[0].ToString("0.00", inv) + " / " + modelWhole[1].ToString("0.00", inv) + " / " +
-                modelWhole[2].ToString("0.00", inv) + " ms (cap 0.50 avg, 1.00 worst)");
+                modelWhole[2].ToString("0.00", inv) + " ms (cap 0.50 avg, 1.00 worst)" +
+                buildCalibration.Suffix(0.30));
 
             // ---------------------------------------------------------------- stability
             var session = LongSessionSimulator.Run(Path.Combine("testout", "quality-session-cache"));

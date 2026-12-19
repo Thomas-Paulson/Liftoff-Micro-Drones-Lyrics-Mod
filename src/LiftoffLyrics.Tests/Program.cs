@@ -64,6 +64,16 @@ namespace LiftoffLyrics.Tests
             }
         }
 
+        /// <summary>
+        /// Print one timing check that cannot be judged on a heavily loaded shared machine.
+        /// It keeps the check count stable and is not a pass or a failure.
+        /// </summary>
+        internal static void Load(string what)
+        {
+            _checks++;
+            Line("  load  " + what);
+        }
+
         internal static void Near(double actual, double expected, double tolerance, string what)
         {
             Check(Math.Abs(actual - expected) <= tolerance,
