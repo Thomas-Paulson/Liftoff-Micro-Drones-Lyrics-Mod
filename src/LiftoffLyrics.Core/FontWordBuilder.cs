@@ -667,7 +667,9 @@ namespace LiftoffLyrics.Core
                     int count;
                     if (!PointCounts.TryGetValue(countKey, out count))
                     {
-                        count = CountPoints(font.GetGlyph(ch).FlattenedContours(flatness));
+                        GlyphOutline counted;
+                        count = font.TryGetGlyph(ch, out counted)
+                            ? CountPoints(counted.FlattenedContours(flatness)) : 0;
                         if (PointCounts.Count > 4096)
                         {
                             PointCounts.Clear();
@@ -790,7 +792,11 @@ namespace LiftoffLyrics.Core
                     continue;
                 }
 
-                points += CountPoints(font.GetGlyph(c).FlattenedContours(flatness));
+                GlyphOutline outlineGlyph;
+                if (font.TryGetGlyph(c, out outlineGlyph))
+                {
+                    points += CountPoints(outlineGlyph.FlattenedContours(flatness));
+                }
             }
 
             if (level == WordLodLevel.Close && (long)points * 8 * sidesClose <= MaxTriangles)
@@ -828,7 +834,11 @@ namespace LiftoffLyrics.Core
                     continue;
                 }
 
-                points += CountPoints(font.GetGlyph(c).FlattenedContours(flatness));
+                GlyphOutline outlineGlyph;
+                if (font.TryGetGlyph(c, out outlineGlyph))
+                {
+                    points += CountPoints(outlineGlyph.FlattenedContours(flatness));
+                }
             }
 
             // Every non-Neon glyph is appended three times: two dark shadow copies and the
@@ -906,9 +916,9 @@ namespace LiftoffLyrics.Core
                     continue;
                 }
 
-                var glyph = font.GetGlyph(c);
+                GlyphOutline glyph;
                 double advance = font.AdvanceUnits(c) * scale;
-                if (glyph.Contours.Count == 0)
+                if (!font.TryGetGlyph(c, out glyph))
                 {
                     xCursor += advance + tracking;
                     continue;

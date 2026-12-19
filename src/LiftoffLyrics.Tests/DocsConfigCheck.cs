@@ -98,7 +98,9 @@ namespace LiftoffLyrics.Tests
             Program.Check(changelog.Contains("Tricks air words fit their per-letter panel") &&
                           changelog.Contains("Tricks worst-case update and placement hot paths reuse buffers") &&
                           changelog.Contains("max-live-words soak checks 24 live words") &&
-                          changelog.Contains("4523 checks, 0 failed."),
+                          changelog.Contains("4564 checks, 0 failed.") &&
+                          changelog.Contains("Malformed `.lrc` files") &&
+                          changelog.Contains("missing-character box"),
                 "the 1.153.0 changelog covers the Tricks readability and performance work and the current check count");
         }
 

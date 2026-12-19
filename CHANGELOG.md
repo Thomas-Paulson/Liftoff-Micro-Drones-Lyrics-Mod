@@ -9,7 +9,10 @@
 - Line-timed `.lrc` songs in Tricks mode show words in groups of three, with a single word at line end, at separate spots and times. Each group has a readable hold, with no stacking, overlap or empty screen while the line is due. Word-timed songs keep their old timing.
 - Tricks air words fit their per-letter panel, very long words shrink to fit, and far air words stay readable.
 - Tricks worst-case update and placement hot paths reuse buffers: the update, fade, window and collision path allocates no bytes after warmup, and a max-live-words soak checks 24 live words.
-- Full offline suite prints `4523 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.153.0.md` in the zip and `INSTALL_1.148.0.md` kept in the repository as history.
+- Malformed `.lrc` files with a BOM, mixed line endings, out-of-order or duplicate tags, broken timestamps, blank lines, a tag at the end, a very long line, non-UTF-8 bytes, accents, emoji or a shared two-word tag never crash or leave a due line without a cue. Very long lines and words are bounded before layout.
+- Missing font and neon glyph characters are quiet gaps and never draw a missing-character box. Malformed neon stroke widths and coordinates are rejected safely, and an emoji is reported as one gap rather than two broken characters.
+- A deleted or rewritten lyric file mid-song keeps the loaded words or clears quietly on the next scan. Empty, truncated, wrong-type and out-of-range config and offset files fall back to defaults the same way other damaged numbers do.
+- Full offline suite prints `4564 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.153.0.md` in the zip and `INSTALL_1.148.0.md` kept in the repository as history.
 
 ## 1.148.0 - 2026-12-19
 - Tricks words fade cleanly when close, from the side and from above; collision turns off when a word hides, so it no longer keeps blocking other words.
