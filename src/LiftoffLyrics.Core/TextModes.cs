@@ -20,6 +20,12 @@ namespace LiftoffLyrics.Core
         public const double TricksNearGoneMetres = 2.5;
 
         /// <summary>
+        /// 1.143.3: a Tricks word placed at or beyond this distance from the eyes gets the
+        /// near fade. A closer backup word skips it, so it is never invisible when it appears.
+        /// </summary>
+        public const double TricksNearFadeMinMetres = 5.0;
+
+        /// <summary>
         /// 1.143.3: Tricks near fade. 1 at 4 m or more, smooth fade to 0 at 2.5 m or less, so the
         /// word and its collision box go away before the drone reaches it and you can fly through.
         /// </summary>
