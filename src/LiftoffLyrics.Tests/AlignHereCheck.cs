@@ -273,7 +273,7 @@ namespace LiftoffLyrics.Tests
                           controls.Contains("Align first line to now") &&
                           controls.Contains("`F3`") &&
                           controls.Contains("How to undo") &&
-                          readme.Contains("Extra-beginning sync") &&
+                          readme.Contains("docs/CONTROLS.md") &&
                           testing.Contains("Extra-beginning sync") &&
                           install.Contains("Extra-beginning sync") &&
                           extra.Contains("Align first line to now") &&
