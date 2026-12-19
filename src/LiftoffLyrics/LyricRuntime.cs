@@ -6980,6 +6980,8 @@ namespace LiftoffLyrics
             status.Style = WorldStyles.Name(_style);
             status.Mode = TextModes.Label(_settings.TextMode.Value);
             status.SurfaceFacesPlayer = _settings.SurfaceFacesPlayer.Value;
+            status.EmphasisColour = _settings.EmphasisColour.Value;
+            status.MostRecentColour = _settings.MostRecentColour.Value;
             status.Plate = _settings.NeonPlate.Value;
             status.Shadow = _settings.NeonShadow.Value;
             status.TubeThickness = _settings.NeonTubeThickness.Value;
@@ -7249,6 +7251,28 @@ namespace LiftoffLyrics
                     Changed("Surface faces player " + (setting.BoolValue ? "on" : "off"));
                     SafeLogInfo("Control: surface text faces player " +
                                 (setting.BoolValue ? "on" : "off") + ".");
+                    return true;
+                case ControlSettings.EmphasisColourKey:
+                    _settings.EmphasisColour.Value = setting.BoolValue;
+                    Changed("Emphasis colour " + (setting.BoolValue ? "on" : "off"));
+                    SafeLogInfo("Control: emphasis colour " +
+                                (setting.BoolValue ? "on" : "off") + ".");
+                    if (_painter != null)
+                    {
+                        _painter.RefreshTextLook();
+                    }
+
+                    return true;
+                case ControlSettings.MostRecentColourKey:
+                    _settings.MostRecentColour.Value = setting.BoolValue;
+                    Changed("Most recent word colour " + (setting.BoolValue ? "on" : "off"));
+                    SafeLogInfo("Control: most recent word colour " +
+                                (setting.BoolValue ? "on" : "off") + ".");
+                    if (_painter != null)
+                    {
+                        _painter.RefreshTextLook();
+                    }
+
                     return true;
                 default:
                     return false;

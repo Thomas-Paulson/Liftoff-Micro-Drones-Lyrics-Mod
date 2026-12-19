@@ -1613,6 +1613,8 @@ namespace LiftoffLyrics.Core
         {
             var list = new List<PhraseCue>();
             var rules = CueRules.Defaults();
+            // This soak models the fixed 3-word cue sheet, not emphasis cue isolation.
+            rules.Emphasis = false;
             for (var line = 0; line < track.Count; line++)
             {
                 var tokens = track.BuildWindow(line, 1);

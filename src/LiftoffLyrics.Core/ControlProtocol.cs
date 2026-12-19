@@ -59,6 +59,9 @@ namespace LiftoffLyrics.Core
         public string Style = string.Empty;
         public string Mode = string.Empty;
         public bool SurfaceFacesPlayer;
+        // 1.153.0 emphasis look: additive optional fields, safe defaults when absent.
+        public bool EmphasisColour = ControlSettings.EmphasisColourDefault;
+        public bool MostRecentColour = ControlSettings.MostRecentColourDefault;
     }
 
     /// <summary>
@@ -296,6 +299,8 @@ namespace LiftoffLyrics.Core
             LineClean(sb, "style", status.Style);
             LineClean(sb, "mode", status.Mode);
             Line(sb, "surface_faces_player", BoolText(status.SurfaceFacesPlayer));
+            Line(sb, "emphasis_colour", BoolText(status.EmphasisColour));
+            Line(sb, "most_recent_colour", BoolText(status.MostRecentColour));
         }
 
         public static bool TryParseStatus(string text, out ControlStatus status, out string problem)
@@ -383,6 +388,13 @@ namespace LiftoffLyrics.Core
             parsed.Style = Value(map, "style");
             parsed.Mode = Value(map, "mode");
             parsed.SurfaceFacesPlayer = Bool(map, "surface_faces_player");
+            // Optional additive keys: an older status file without them uses the defaults.
+            parsed.EmphasisColour = map.ContainsKey("emphasis_colour")
+                ? Bool(map, "emphasis_colour")
+                : ControlSettings.EmphasisColourDefault;
+            parsed.MostRecentColour = map.ContainsKey("most_recent_colour")
+                ? Bool(map, "most_recent_colour")
+                : ControlSettings.MostRecentColourDefault;
             status = parsed;
             return true;
         }
@@ -609,6 +621,8 @@ namespace LiftoffLyrics.Core
         public const string StyleKey = "style";
         public const string ModeKey = "mode";
         public const string SurfaceFacesKey = "surface_faces_player";
+        public const string EmphasisColourKey = "emphasis_colour";
+        public const string MostRecentColourKey = "most_recent_colour";
 
         public const double WordHeightDefault = 0.35;
         public const double WordHeightMin = 0.10;
@@ -637,6 +651,8 @@ namespace LiftoffLyrics.Core
         public static readonly string[] ModeNames = { "Normal", "Tricks" };
         public const string StyleDefault = "LED";
         public const string ModeDefault = "Normal";
+        public const bool EmphasisColourDefault = true;
+        public const bool MostRecentColourDefault = false;
 
         public static bool TryParseStyle(string raw, out string name)
         {
@@ -861,7 +877,9 @@ namespace LiftoffLyrics.Core
                    string.Equals(key, DebugPanelKey, StringComparison.Ordinal) ||
                    string.Equals(key, PlacementOverlayKey, StringComparison.Ordinal) ||
                    string.Equals(key, GhostLineKey, StringComparison.Ordinal) ||
-                   string.Equals(key, SurfaceFacesKey, StringComparison.Ordinal);
+                   string.Equals(key, SurfaceFacesKey, StringComparison.Ordinal) ||
+                   string.Equals(key, EmphasisColourKey, StringComparison.Ordinal) ||
+                   string.Equals(key, MostRecentColourKey, StringComparison.Ordinal);
         }
 
         private static ControlSetting New(string key)
