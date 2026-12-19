@@ -270,6 +270,7 @@ namespace LiftoffLyrics.Tests
             SignStyleCheck.Run();
             SignStyleUseCheck.Run();
             SignStyleDetailCheck.Run();
+            SignStyleDistanceCheck.Run();
             SignStylePaintedCheck.Run();
             BugHunt1563Check.Run();
             BugHunt1564Check.Run();

@@ -25,8 +25,8 @@ VIEWS = [("front", 0.0, 0.0), ("45", 42.0, 16.0)]
 
 # Base colours per style and part. The light and the camera do not change per style.
 PALETTE = {
-    "Neon": {"lit": (255, 138, 61), "glass": (230, 120, 70), "metal": (22, 24, 28),
-             "paint": (40, 42, 46), "detail": (30, 30, 32), "glassAlpha": 0.0},
+    "Neon": {"lit": (255, 138, 61), "glass": (246, 142, 84), "metal": (22, 24, 28),
+             "paint": (40, 42, 46), "detail": (30, 30, 32), "glassAlpha": 0.3},
     "Rooftop": {"lit": (255, 224, 170), "metal": (172, 178, 186), "paint": (36, 98, 68),
                 "detail": (118, 62, 38), "glassAlpha": 0.0},
     "Industrial": {"lit": (255, 236, 196), "metal": (190, 194, 200), "paint": (26, 46, 96),
@@ -294,6 +294,10 @@ def collect_tris(item, textures, yaw, pitch):
             fx, fy, fz = fx / fl, fy / fl, fz / fl
             if part == "lit":
                 shade = 0.94
+            elif part == "glass" and style == "Neon":
+                # The glass shell is lit by the gas inside it: paint it as a warm tube body so
+                # the angle view shows the full round tube, not only the bright core.
+                shade = 0.84
             else:
                 d = abs(fx * LIGHT[0] + fy * LIGHT[1] + fz * LIGHT[2])
                 shade = AMBIENT + DIFFUSE * d

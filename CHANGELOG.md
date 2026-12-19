@@ -1,5 +1,14 @@
 # Liftoff Lyrics changelog
 
+## 1.160.0 - 2026-12-19
+- Round 3, distance read: every sign style still reads from across the map.
+- `Neon` tube depth: the bright gas core is wider (0.60 to 0.70 of the glass radius) and sits nearer the front of the glass (0.22 to 0.24 of the radius), so a 45 degree view shows the tube as a round tube with real depth, not a flat painted line. The core stays inside the faceted glass at every side count. From the side the gas front reaches 0.85 to 0.94 of the radius (was 0.74 to 0.82). The Close triangle count did not change: 5960 for `HELLO WORLD` and 10512 for the long line.
+- `Marquee` front bulbs: the letter bulbs are bigger (radius 0.027 to 0.040 of the cap height, so a bulb is 13 % of the letter height, up from 9 %) and the border bulbs are bigger too (0.026 to 0.038), with a deeper dome (0.95 of the radius). The bulb grid, bulb count and triangle counts are unchanged. Far keeps the full lit bulb rows and drops the sockets, cups, edge strips and screws. Far lit bulb front area for `HELLO WORLD` is 0.079 m2.
+- Every style checked at Far: the hero detail parts from 1.158.0 are gone at Far, the frame, face and lit layer stay and every word still reads. Close, Mid and Far keep the same box, width and letter cells; the largest visible depth change is 0.7 % of the cap height.
+- `Neon`, `Rooftop`, `Industrial`, `Marquee`, `Bracket` and `Painted` all stay. `Neon` is still the default and F6 is unchanged.
+- These changes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `5360 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.160.0.md` in the zip and `INSTALL_1.159.0.md` kept in the repository as history.
+
 ## 1.159.0 - 2026-12-19
 - New sign style `Painted`, taken from Thomas's Blender reference letter: one thick extruded metal letter. The shell is weathered blue paint with off-white primer patches, scratches and rust, with a small chamfer up to a raised flat painted rim. The face is clean off-white plastic, inset inside the rim and recessed below it, and it takes the lyric colour and emphasis. Depths follow the reference: total depth 0.18 letter heights, face recessed 0.054 below the rim, rim inset 0.038.
 - New generated texture `WornBlue` (128 x 128, code only): chipped blue paint, white primer, scratches and brown rust. It is shaded on the painted shell only; the plastic face uses the shared Face texture.

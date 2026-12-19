@@ -1,4 +1,4 @@
-# Sign styles (1.159.0)
+# Sign styles (1.160.0)
 
 This note describes the five 3D sign styles added beside the current `Neon` look.
 It is a design note for the repository and is not part of the release zip.
@@ -156,6 +156,33 @@ texture content, the placement box, the budgets and the style switch isolation.
 - triangle counts stay within budget;
 - textures are generated with real variation and in range;
 - config, control protocol, companion app and runtime wiring.
+
+## Distance read (1.160.0)
+
+The offline numbers below come from `SignStyleDistanceCheck` and `testout/sign-styles.txt`.
+
+- `Neon`: the bright gas core is 0.70 of the glass radius (was 0.60) and sits 0.24 of
+  the radius toward the viewer (was 0.22), still fully inside the faceted glass at 3, 4
+  and 5 sides. From the side the gas front reaches 0.85 to 0.94 of the radius in front
+  of the tube centre (was 0.74 to 0.82) and the gas depth is 1.21 to 1.40 of the radius
+  (was 1.04 to 1.20), so an angle view shows a round tube.
+  The Close triangle count is unchanged: 5960 for `HELLO WORLD`, 10512 for the long line.
+  Far keeps the glass and gas tube with 3 sides (3576 triangles for `HELLO WORLD`).
+- `Marquee`: letter bulb radius is 0.040 of the cap height (was 0.027), border bulb
+  radius 0.038 (was 0.026) and the dome is 0.95 of the radius (was 0.86). A letter bulb
+  is 13 % of the letter height, up from 9 %. The bulb grid, bulb count (205 for
+  `HELLO WORLD`) and all triangle counts are unchanged: Close 11304, Mid 3536, Far 1317.
+  Far keeps every lit bulb and drops the cups, edge strips, screws and corner rivets.
+  Far lit bulb front area for `HELLO WORLD` is 0.079 m2. The bulb tips stand 0.016 m
+  in front of the letter board, so they also read from the side.
+- Far readability and detail drop, all styles: the 1.158.0 hero parts are absent at Far
+  (counters zero), the frame or shell spans at least 95 % of the word width, and the lit
+  front area per letter stays above the threshold in the check. Far triangle counts did
+  not grow: Rooftop 1484, Industrial 768, Marquee 1317, Bracket 3293, Painted 1260 for
+  `HELLO WORLD`; long line 2270, 1806, 2342, 8036, 3336.
+- No pop: Close, Mid and Far give the same width, box and letter cells for every style
+  and test letter. The largest visible depth change between levels is 0.7 % of the cap
+  height (Industrial); the other styles change by 0.9 % or less.
 
 ## What still needs Thomas in game
 

@@ -183,6 +183,13 @@ namespace LiftoffLyrics.Core
         public const double PaintedChamferInset = 0.014;
         public const double PaintedRimInset = 0.038;
 
+        // 1.160.0 distance read: Marquee bulb sizes as a share of cap height. The front-row
+        // bulbs are bigger (was 0.027 and 0.026) so the lit bulbs carry the letter shapes from
+        // about 30 m, and the dome is deeper (was 0.86 of the radius) so they show from the side.
+        public const double MarqueeGlyphBulbRadius = 0.040;
+        public const double MarqueeBorderBulbRadius = 0.038;
+        public const double MarqueeBulbDomeShare = 0.95;
+
         private const int MaxGlyphEntries = 4096;
         private static readonly object Gate = new object();
         private static readonly Dictionary<string, GlyphParts> Glyphs = new Dictionary<string, GlyphParts>(512);
@@ -1164,8 +1171,10 @@ namespace LiftoffLyrics.Core
 
             // Rows of bulbs inside the letter outline, on a regular grid.
             var spacing = 0.092 * h;
-            var radius = 0.027 * h;
-            var margin = radius + 0.011 * h;
+            var radius = MarqueeGlyphBulbRadius * h;
+            // 1.160.0: the margin stays at the old 0.038 h so the bulb grid, the bulb count and
+            // the triangle count do not change; only the bulb size grows.
+            var margin = 0.038 * h;
             var sides = level == WordLodLevel.Close ? 5 : 4;
             var rings = level == WordLodLevel.Close ? 2 : 1;
             var withSocket = level != WordLodLevel.Far;
@@ -1256,7 +1265,7 @@ namespace LiftoffLyrics.Core
 
             // Border bulbs: one row along the top rim and one along the bottom rim.
             var step = 0.150 * h;
-            var bulbRadius = 0.026 * h;
+            var bulbRadius = MarqueeBorderBulbRadius * h;
             var sides = level == WordLodLevel.Close ? 5 : 4;
             var rings = level == WordLodLevel.Close ? 2 : 1;
             var withSocket = level != WordLodLevel.Far;
@@ -1277,11 +1286,13 @@ namespace LiftoffLyrics.Core
                 }
 
                 var withCup = level == WordLodLevel.Close;
+                // 1.160.0: the bulb centre sits a little further in (rim * 1.02, was rim * 0.90) so
+                // the bigger base cup stays inside the rim and the sign box.
                 AppendBulb(r.Lit, withSocket ? r.Metal : null,
-                    new Point3D(bx, y0 + rim * 0.90, rimZ1), bulbRadius, sides, rings, ColorRGBA.White,
+                    new Point3D(bx, y0 + rim * 1.02, rimZ1), bulbRadius, sides, rings, ColorRGBA.White,
                     withSocket, rimZ1, 0.018 * h, withCup);
                 AppendBulb(r.Lit, withSocket ? r.Metal : null,
-                    new Point3D(bx, y1 - rim * 0.90, rimZ1), bulbRadius, sides, rings, ColorRGBA.White,
+                    new Point3D(bx, y1 - rim * 1.02, rimZ1), bulbRadius, sides, rings, ColorRGBA.White,
                     withSocket, rimZ1, 0.018 * h, withCup);
                 r.Bulbs += 2;
                 if (withCup)
@@ -2294,7 +2305,7 @@ namespace LiftoffLyrics.Core
             }
 
             var start = lit.Positions.Count;
-            var dome = radius * 0.86;
+            var dome = radius * MarqueeBulbDomeShare;
             for (var ring = 0; ring < rings; ring++)
             {
                 var theta = (double)ring / rings * (Math.PI * 0.5);
