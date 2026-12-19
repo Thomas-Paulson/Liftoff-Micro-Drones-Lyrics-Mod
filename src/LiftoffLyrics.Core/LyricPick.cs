@@ -84,8 +84,10 @@ namespace LiftoffLyrics.Core
             }
 
             // 1.118.0: a short title inside a different longer title ("Hello" in "Hello Goodbye")
-            // is refused. Only exact titles or label/artist extras are accepted.
-            if (!NameMatch.TitleAgrees(candidateTitle, artist, title))
+            // is refused. Only exact titles or label/artist extras are accepted. Both sides
+            // are cleaned first, so "(Remastered 2011)" and "(Radio Edit)" are labels, not
+            // part of the song name.
+            if (!NameMatch.TitleAgrees(TitleClean.Clean(candidateTitle), artist, TitleClean.Clean(title)))
             {
                 return false;
             }

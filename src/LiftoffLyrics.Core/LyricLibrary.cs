@@ -138,8 +138,10 @@ namespace LiftoffLyrics.Core
         /// </summary>
         public static bool TitleAgrees(string candidateTitle, string artist, string title)
         {
-            var file = Normalize(candidateTitle);
-            var track = Normalize(title);
+            // Clean both sides first: "(Remastered 2011)", "(Radio Edit)" and "(CD Pro
+            // Version)" are edition labels, not part of the song name.
+            var file = Normalize(TitleClean.Clean(candidateTitle));
+            var track = Normalize(TitleClean.Clean(title));
             if (file.Length == 0 || track.Length == 0)
             {
                 return false;
@@ -253,6 +255,26 @@ namespace LiftoffLyrics.Core
             return (" " + haystack + " ").IndexOf(" " + phrase + " ", StringComparison.Ordinal) >= 0;
         }
 
+        /// <summary>"Remastered 2011" and "2022 Remaster" carry a year, which is still a label.</summary>
+        private static bool IsEditionYear(string word)
+        {
+            if (word == null || word.Length != 4)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < word.Length; i++)
+            {
+                if (!char.IsDigit(word[i]))
+                {
+                    return false;
+                }
+            }
+
+            int year;
+            return int.TryParse(word, out year) && year >= 1900 && year <= 2099;
+        }
+
         private static bool SafeExtra(string trackTitle, string fileTitle, string artist)
         {
             var trackWords = trackTitle.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -283,7 +305,7 @@ namespace LiftoffLyrics.Core
                     }
 
                     var word = trackWords[w];
-                    if (AllowedExtra.Contains(word))
+                    if (AllowedExtra.Contains(word) || IsEditionYear(word))
                     {
                         continue;
                     }
