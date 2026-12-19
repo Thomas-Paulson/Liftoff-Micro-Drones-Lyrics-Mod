@@ -605,7 +605,6 @@ namespace LiftoffLyrics.Core
                     inx /= il;
                     iny /= il;
                     // Miter clamp keeps sharp junctions from spiking.
-                    double miter = Math.Min(1.65, 1.0 / Math.Max(0.60, 1.0));
                     double ux = 0.0;
                     double uy = 0.0;
                     if (al > 1e-12)
@@ -620,7 +619,7 @@ namespace LiftoffLyrics.Core
                     }
 
                     double cosHalf = Math.Max(0.45, inx * ux + iny * uy);
-                    miter = Math.Min(1.65, 1.0 / cosHalf);
+                    double miter = Math.Min(1.65, 1.0 / cosHalf);
                     inset.Add(new PointD(cur.X + inx * d * miter, cur.Y + iny * d * miter));
                 }
 
@@ -685,96 +684,6 @@ namespace LiftoffLyrics.Core
                         continue;
                     }
 
-                    double nx = dy / length;
-                    double ny = -dx / length;
-                    int start = mesh.Positions.Count;
-                    mesh.Add(new Point3D(a.X, a.Y, 0), new Point3D(nx, ny, 0), new PointD(0, 0), side);
-                    mesh.Add(new Point3D(b.X, b.Y, 0), new Point3D(nx, ny, 0), new PointD(1, 0), side);
-                    mesh.Add(new Point3D(a.X, a.Y, -depth), new Point3D(nx, ny, 0), new PointD(0, 1), side);
-                    mesh.Add(new Point3D(b.X, b.Y, -depth), new Point3D(nx, ny, 0), new PointD(1, 1), side);
-                    mesh.AddTriangle(start, start + 1, start + 2);
-                    mesh.AddTriangle(start + 2, start + 1, start + 3);
-                }
-            }
-
-            return mesh;
-        }
-
-        private static SimpleMesh BuildBoxLetters(List<List<PointD>> contours, double depth, ColorRGBA colour)
-        {
-            return BuildBoxLetters(contours, depth, colour, colour, colour);
-        }
-
-        private static SimpleMesh BuildBoxLetters(List<List<PointD>> contours, double depth, ColorRGBA face,
-            ColorRGBA back, ColorRGBA side)
-        {
-            var mesh = new SimpleMesh();
-            if (contours == null || contours.Count == 0)
-            {
-                return mesh;
-            }
-
-            depth = Math.Max(0.0001, depth);
-            var tris = OutlineTriangulator.TriangulateGlyph(contours);
-
-            for (int p = 0; p < tris.Count; p++)
-            {
-                var poly = tris[p];
-                int baseIndex = mesh.Positions.Count;
-                for (int v = 0; v < poly.Vertices.Count; v++)
-                {
-                    var point = poly.Vertices[v];
-                    mesh.Add(new Point3D(point.X, point.Y, 0), new Point3D(0, 0, 1),
-                        new PointD(point.X, point.Y), face);
-                }
-
-                for (int t = 0; t < poly.Triangles.Count; t++)
-                {
-                    mesh.Triangles.Add(baseIndex + poly.Triangles[t]);
-                }
-            }
-
-            for (int p = 0; p < tris.Count; p++)
-            {
-                var poly = tris[p];
-                int baseIndex = mesh.Positions.Count;
-                for (int v = 0; v < poly.Vertices.Count; v++)
-                {
-                    var point = poly.Vertices[v];
-                    mesh.Add(new Point3D(point.X, point.Y, -depth), new Point3D(0, 0, -1),
-                        new PointD(point.X, point.Y), back);
-                }
-
-                for (int t = 0; t < poly.Triangles.Count; t += 3)
-                {
-                    mesh.AddTriangle(baseIndex + poly.Triangles[t], baseIndex + poly.Triangles[t + 2],
-                        baseIndex + poly.Triangles[t + 1]);
-                }
-            }
-
-            for (int c = 0; c < contours.Count; c++)
-            {
-                var contour = contours[c];
-                if (contour == null || contour.Count < 2)
-                {
-                    continue;
-                }
-
-                int n = contour.Count;
-                for (int i = 0; i < n; i++)
-                {
-                    var a = contour[i];
-                    var b = contour[(i + 1) % n];
-                    double dx = b.X - a.X;
-                    double dy = b.Y - a.Y;
-                    double length = Math.Sqrt(dx * dx + dy * dy);
-                    if (length < 1e-12)
-                    {
-                        continue;
-                    }
-
-                    // The contour is wound so the right side of the edge points out of the
-                    // filled shape. The same rule gives the wall of a counter the right way.
                     double nx = dy / length;
                     double ny = -dx / length;
                     int start = mesh.Positions.Count;

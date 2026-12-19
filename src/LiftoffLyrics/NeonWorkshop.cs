@@ -1042,7 +1042,7 @@ namespace LiftoffLyrics
         /// <summary>The layer mask a reflection may land on: everything but the ignored raycast layer.</summary>
         public int ReflectionMask
         {
-            get { return ~(1 << 2); }
+            get { return ~(1 << TextModes.CollisionLayer); }
         }
 
         /// <summary>Queue a sign for the line ahead. Bursts are capped, so a song cannot flood it.</summary>
@@ -1100,58 +1100,6 @@ namespace LiftoffLyrics
             }
         }
 
-                /// <summary>Mirror a font mesh from its +Z-toward-viewer layout into the sign's local frame.</summary>
-        private static Mesh FixOrientation(Mesh mesh, float zOffset)
-        {
-            if (mesh == null)
-            {
-                return null;
-            }
-
-            var vertices = mesh.vertices;
-            if (vertices != null && vertices.Length > 0)
-            {
-                for (var i = 0; i < vertices.Length; i++)
-                {
-                    var v = vertices[i];
-                    v.z = zOffset - v.z;
-                    vertices[i] = v;
-                }
-
-                mesh.vertices = vertices;
-            }
-
-            var normals = mesh.normals;
-            if (normals != null && normals.Length > 0)
-            {
-                for (var i = 0; i < normals.Length; i++)
-                {
-                    var n = normals[i];
-                    n.z = -n.z;
-                    normals[i] = n;
-                }
-
-                mesh.normals = normals;
-            }
-
-            // Mirroring flips handedness, so reverse each triangle to keep the front faces visible.
-            var triangles = mesh.triangles;
-            if (triangles != null && triangles.Length >= 3)
-            {
-                for (var i = 0; i + 2 < triangles.Length; i += 3)
-                {
-                    var swap = triangles[i + 1];
-                    triangles[i + 1] = triangles[i + 2];
-                    triangles[i + 2] = swap;
-                }
-
-                mesh.triangles = triangles;
-            }
-
-            mesh.RecalculateBounds();
-            return mesh;
-        }
-
         public static Mesh ToMesh(SimpleMesh data, string name)
         {
             if (data == null || data.Positions.Count == 0)
@@ -1196,7 +1144,7 @@ namespace LiftoffLyrics
         /// <summary>
         /// 1.142.0: build the font mesh already mirrored into the sign's local frame, in one
         /// pass. The old path wrote every array to Unity, read it back, changed it and wrote
-        /// it again. Same vertices, normals, colours and winding as FixOrientation.
+        /// it again. Same vertices, normals, colours and winding as the old two-pass path.
         /// </summary>
         public static Mesh ToOrientedMesh(SimpleMesh data, string name, float zOffset)
         {

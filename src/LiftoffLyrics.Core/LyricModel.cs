@@ -212,7 +212,8 @@ namespace LiftoffLyrics.Core
                 line.Text = (line.Text ?? string.Empty).Trim();
                 if (line.Text.Length > MaxLineCharacters)
                 {
-                    line.Text = line.Text.Substring(0, MaxLineCharacters).TrimEnd();
+                    line.Text = line.Text.Substring(0,
+                        SafeCutLength(line.Text, MaxLineCharacters)).TrimEnd();
                 }
                 if (!LyricLineFilter.HasRealWords(line.Text))
                 {
@@ -224,7 +225,8 @@ namespace LiftoffLyrics.Core
                 {
                     if (line.Words[w].Length > MaxWordCharacters)
                     {
-                        line.Words[w] = line.Words[w].Substring(0, MaxWordCharacters);
+                        line.Words[w] = line.Words[w].Substring(0,
+                            SafeCutLength(line.Words[w], MaxWordCharacters));
                     }
                 }
                 line.WordTimes = AlignWordTimes(line.WordTimes, line.Words.Length);
@@ -283,11 +285,24 @@ namespace LiftoffLyrics.Core
                 {
                     line.WordTimes[i] = line.Start;
                 }
-                else if (time > upper)
+                else if (upper > line.Start && time > upper)
                 {
                     line.WordTimes[i] = upper;
                 }
             }
+        }
+
+        /// <summary>Do not cut between the two halves of a UTF-16 surrogate pair.</summary>
+        private static int SafeCutLength(string text, int max)
+        {
+            var cut = Math.Min(max, text.Length);
+            if (cut > 0 && cut < text.Length && char.IsHighSurrogate(text[cut - 1]) &&
+                char.IsLowSurrogate(text[cut]))
+            {
+                cut--;
+            }
+
+            return cut;
         }
 
         private static double[] AlignWordTimes(double[] raw, int words)
