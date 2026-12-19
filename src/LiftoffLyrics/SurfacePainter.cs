@@ -1457,6 +1457,17 @@ namespace LiftoffLyrics
                 }
             }
 
+            // 1.144.0: floor spots use the real camera direction, not the smoothed scan gaze
+            // or a cached hit, so a floor word never appears while looking level or up.
+            var actualForward = ToCore(cam.transform.forward);
+            for (var i = _hits.Count - 1; i >= 0; i--)
+            {
+                if (!SurfaceRules.HitAllowedForView(_hits[i].Kind, actualForward))
+                {
+                    _hits.RemoveAt(i);
+                }
+            }
+
             RankHitsForPrevious(cam);
             UpdateGrades(cam, queue, track, measure, now);
 
@@ -2190,6 +2201,12 @@ namespace LiftoffLyrics
         {
             var surfaceTemplate = SurfaceScanner.ToCoreHit(hit);
             var eye = ToCore(cam.transform.position);
+            if (!SurfaceRules.HitAllowedForView(hit.Kind, ToCore(cam.transform.forward)))
+            {
+                _wordStats.Refused++;
+                NoteEvent("Word refused: " + word + " floor needs look down");
+                return false;
+            }
             var maxDistance = hit.Rescue
                 ? System.Math.Max(_settings.MaxDistance.Value, SurfaceSearch.RescueReachMetres)
                 : LocalPlacement.Reach(_settings.MaxDistance.Value);
@@ -2528,6 +2545,12 @@ namespace LiftoffLyrics
             ref int painted, ref int duplicates)
         {
             var eye = ToCore(cam.transform.position);
+            if (!SurfaceRules.HitAllowedForView(hit.Kind, ToCore(cam.transform.forward)))
+            {
+                _wordStats.Refused++;
+                NoteEvent("Word refused: " + word + " floor needs look down");
+                return false;
+            }
             var maxDistance = hit.Rescue
                 ? System.Math.Max(_settings.MaxDistance.Value, SurfaceSearch.RescueReachMetres)
                 : LocalPlacement.Reach(_settings.MaxDistance.Value);
@@ -4772,6 +4795,15 @@ namespace LiftoffLyrics
                 return;
             }
 
+            // 1.144.0: Tricks mode has no HUD: never dock a word or move a docked word.
+            if (TricksMode)
+            {
+                _hudItems.Clear();
+                _hudChain.Clear();
+                _dockTargets.Clear();
+                return;
+            }
+
             SyncHudItems();
             ReorderDocked(_currentLine);
             // 1.143.0: Tricks mode never docks a word to the HUD, off screen or hidden.
@@ -4892,7 +4924,7 @@ namespace LiftoffLyrics
         /// </summary>
         private void FillHudGaps(Camera cam, double songTime)
         {
-            if (cam == null || _currentLine < 0)
+            if (cam == null || _currentLine < 0 || TricksMode)
             {
                 return;
             }
