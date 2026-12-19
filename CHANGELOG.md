@@ -1,5 +1,12 @@
 # Liftoff Lyrics changelog
 
+## 1.155.0 - 2026-12-19
+- Neon glow strength now applies once in the font neon path. Before, the strength was baked into the letter glow mesh and multiplied again by the halo material, so a setting of 0.5 gave 0.25x glow and 2.0 gave about 4x; now each setting gives its stated amount. The default 1.0 look and the F6 styles are unchanged.
+- Glow no longer dims with distance. The distance rule now changes only the halo size. Before it also multiplied halo alpha, so far words (15 m and beyond) had 28% less glow and near words had 69% more than at 10 m.
+- Font neon signs no longer create the extra glow copy objects and materials they never draw, up to 7 child objects and 7 materials per sign on High quality. The unused colour loop for those copies is gone too.
+- Fades and light reads do less material work: duplicate core and halo colour writes are removed, the 0.25 s room-light read of live signs is spread over four frames instead of landing on one frame, and setting the same dim value costs nothing.
+- Full offline suite prints `4573 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.155.0.md` in the zip and `INSTALL_1.154.0.md` kept in the repository as history.
+
 ## 1.154.0 - 2026-12-19
 - Floor signs stay upright and steady when you look steeply down. Near straight down they keep the same reading direction instead of turning 90 degrees, and when you look straight down they follow the camera up so the letters do not lie sideways.
 - A word hidden by the on-screen overlap guard fades out over 0.12 s on the shared frame clock instead of popping off, and fades back in when the overlap clears. The fade holds on a one-frame hitch like the other fades.

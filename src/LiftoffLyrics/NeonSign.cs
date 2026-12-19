@@ -66,6 +66,8 @@ namespace LiftoffLyrics
         private readonly float _glowStrength;
         private float _distanceGrow = 1f;
         private bool _disposed;
+        private static int _refreshCounter;
+        private readonly double _refreshPhase;
 
         public NeonSign(Transform parent, string name, NeonShaders shaders, float sceneLightTint,
             int glowLayers, float haloStrength, bool layer = false, bool textureHalo = false,
@@ -79,6 +81,7 @@ namespace LiftoffLyrics
             _shaders = shaders;
             _layer = layer;
             _fontMode = fontMode;
+            _refreshPhase = NeonGlowPlan.RefreshPhase(_refreshCounter++);
             _plateEnabled = look.Plate;
             _shadowEnabled = look.Shadow;
             _glowStrength = (float)look.CleanGlow;
@@ -135,17 +138,26 @@ namespace LiftoffLyrics
             _haloFilter = _haloObject.GetComponent<MeshFilter>();
             _hardwareFilter = _hardwareRenderer.GetComponent<MeshFilter>();
 
-            if (_textureHalo)
+            // Font mode bakes every glow layer into the halo mesh (LetterGlowMesh), so the
+            // extra glow copies below are never given a mesh. Do not create their objects or
+            // materials; on High quality that saved 7 GameObjects and 7 Materials per sign.
+            if (_textureHalo || fontMode)
             {
-                _textureMaterial = NeonMaterials.TextureHalo(shaders.HaloTexture, name + ".halo.texture", haloTexture);
+                _textureMaterial = _textureHalo
+                    ? NeonMaterials.TextureHalo(shaders.HaloTexture, name + ".halo.texture", haloTexture)
+                    : null;
+                if (_textureMaterial != null)
+                {
                 // The dim base's texture draws before the glass. The bright layer's texture
                 // draws at the base glass queue, so distance sorting puts it over the dim glass
                 // and before the bright glass. No texture is ever drawn over a glass layer.
-                _textureMaterial.renderQueue = layer ? 3000 : 2997;
-                _textureFilter = AddPart("haloTexture", out _textureRenderer);
-                _textureRenderer.sharedMaterial = _textureMaterial;
-                _textureRenderer.shadowCastingMode = ShadowCastingMode.Off;
-                _textureRenderer.receiveShadows = false;
+                    _textureMaterial.renderQueue = layer ? 3000 : 2997;
+                    _textureFilter = AddPart("haloTexture", out _textureRenderer);
+                    _textureRenderer.sharedMaterial = _textureMaterial;
+                    _textureRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                    _textureRenderer.receiveShadows = false;
+                }
+
                 _extraGlowFilters = new MeshFilter[0];
                 _extraGlowRenderers = new MeshRenderer[0];
                 _extraGlowMaterials = new Material[0];
@@ -362,7 +374,13 @@ namespace LiftoffLyrics
 
         public void SetDim(float dim)
         {
-            _dim = (float)WordHighlight.ClampDim(dim);
+            var value = (float)WordHighlight.ClampDim(dim);
+            if (Mathf.Abs(value - _dim) < 0.001f)
+            {
+                return;
+            }
+
+            _dim = value;
             ApplyColours();
         }
 
@@ -494,7 +512,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            _nextLight = now + 0.25;
+            _nextLight = now + NeonGlowPlan.RefreshSeconds + _refreshPhase;
             _light = workshop.LightAt(position, normal);
             ApplyColours();
         }
@@ -546,11 +564,9 @@ namespace LiftoffLyrics
             core = Color.Lerp(core, core * lightHue * 1.35f, 0.5f * _tint);
             core *= (float)(_led ? values.DotGain : values.GlassGain);
             core.a = alpha;
-            NeonMaterials.ApplyColour(_coreMaterial, core);
 
             var halo = core * 0.6f;
             halo.a = alpha * (float)values.HaloAlpha;
-            NeonMaterials.ApplyColour(_haloMaterial, halo);
 
             // The dim base of the word highlight, and the bright layer that arrives with the
             // song. The base is one shade lower; the overlay keeps the full colour.
@@ -560,7 +576,10 @@ namespace LiftoffLyrics
             var baseHalo = halo;
             baseHalo.a *= WordHighlight.NeonBaseHalo(dim) * _haloStrength;
             NeonMaterials.ApplyColour(_coreMaterial, baseCore);
-            baseHalo.a *= _glowStrength * _distanceGrow;
+            // 1.155.0: glow strength applies once (it is already baked into the old glow
+            // layer alpha). Distance only changes the halo size; multiplying alpha too made
+            // far words 28% dimmer and near words 69% brighter than the mid-range value.
+            baseHalo.a *= _glowStrength;
             NeonMaterials.ApplyColour(_haloMaterial, baseHalo);
 
             // Outer glass: cool sky reflection tint mixed with the room's light.
