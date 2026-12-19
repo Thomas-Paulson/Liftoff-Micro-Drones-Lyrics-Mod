@@ -33,6 +33,10 @@ namespace LiftoffLyrics.Core
         private const int SlotColumns = 12;
         private const int SlotRows = 8;
 
+        /// <summary>An air panel is in open air, so its rays reach almost to the panel itself.
+        /// A wall just in front of a close backup panel must still block it.</summary>
+        private const double AirClearPullback = 0.005;
+
         public static SurfaceHitData NearPlayer(ScanView cam, string word, IWordMeasure measure,
             double baseWordHeight, double lineSpacing, int slot, string reason)
         {
@@ -372,7 +376,8 @@ namespace LiftoffLyrics.Core
                 }
 
                 RayHit blocker;
-                if (world.Cast(cam.Position, to * (1.0 / length), length - 0.15, out blocker))
+                if (world.Cast(cam.Position, to * (1.0 / length), Math.Max(0.0, length - AirClearPullback),
+                        out blocker))
                 {
                     return false;
                 }
@@ -393,7 +398,7 @@ namespace LiftoffLyrics.Core
             }
 
             return WordPlacement.LetterClearance(world, cam.Position, hit.SurfacePoint, hit.Normal,
-                hit.Right, hit.Up, hit.Width, hit.Height, hit.CapHeight, slots) >= 0.9999;
+                hit.Right, hit.Up, hit.Width, hit.Height, hit.CapHeight, slots, AirClearPullback) >= 0.9999;
         }
 
         private static ScreenBox HitBox(ScanView cam, SurfaceHitData hit)

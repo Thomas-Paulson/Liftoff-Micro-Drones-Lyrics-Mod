@@ -2794,20 +2794,31 @@ namespace LiftoffLyrics
                 var fallbackReason = string.Empty;
                 if (data.WordValid && !string.IsNullOrEmpty(data.Kind))
                 {
+                    // The air panel is a last resort: skip the in-face rule so the close backup
+                    // slots can still show a due word, but keep behind and off-view checks.
                     fallbackReason = LineSpotRules.CheckCamera(view, data.SurfacePoint, data.Right,
-                        data.Up, data.Width, data.Height);
+                        data.Up, data.Width, data.Height, true);
                 }
                 else
                 {
                     fallbackReason = "no clear air spot";
                 }
 
-                if (!data.WordValid || !string.IsNullOrEmpty(fallbackReason))
+                if (!data.WordValid || string.IsNullOrEmpty(data.Kind))
                 {
+                    _wordStats.Refused++;
+                    NoteEvent("Word waits: " + word + " fallback spot is no clear air spot" +
+                              "; no live word retired early");
+                    return false;
+                }
+
+                if (!string.IsNullOrEmpty(fallbackReason))
+                {
+                    // This slot was rejected by the camera check; rotate to the next slot.
                     _wordStats.Refused++;
                     NoteEvent("Word waits: " + word + " fallback spot is " + fallbackReason +
                               "; no live word retired early");
-                    return false;
+                    continue;
                 }
 
                 var hit = SurfaceScanner.ToSurfaceHit(data);
