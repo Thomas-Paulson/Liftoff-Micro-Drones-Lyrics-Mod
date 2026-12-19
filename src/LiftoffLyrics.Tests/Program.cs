@@ -19,6 +19,7 @@ namespace LiftoffLyrics.Tests
     {
         private static int _checks;
         private static int _failures;
+        private static int _skips;
         private static string _section = "-";
         private static readonly StringBuilder Log = new StringBuilder();
         private static string _outDir = "testout";
@@ -40,6 +41,13 @@ namespace LiftoffLyrics.Tests
         {
             Console.WriteLine(text);
             Log.AppendLine(text);
+        }
+
+        /// <summary>Print one environment-dependent check that was skipped because its input is absent.</summary>
+        internal static void Skip(string what)
+        {
+            _skips++;
+            Line("  skip  " + what);
         }
 
         internal static void Check(bool ok, string what)
@@ -243,6 +251,11 @@ namespace LiftoffLyrics.Tests
 
             Line(string.Empty);
             Line("---------------------------------------------");
+            if (_skips > 0)
+            {
+                Line(_skips + " environment checks skipped because their input is not present in this workspace.");
+            }
+
             Line(_checks + " checks, " + _failures + " failed.");
             File.WriteAllText(Path.Combine(_outDir, "test-log.txt"), Log.ToString());
             return _failures == 0 ? 0 : 1;

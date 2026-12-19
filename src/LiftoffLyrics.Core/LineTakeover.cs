@@ -15,6 +15,7 @@ namespace LiftoffLyrics.Core
         public int OverlapFrames;
         public int AcceleratedOldLines;
         public double WorstFrameMs;
+        public double P99FrameMs;
         public double Seconds;
 
         public bool Clean
@@ -63,6 +64,7 @@ namespace LiftoffLyrics.Core
             var overlapFrames = 0;
             var accelerated = 0;
             var worst = 0.0;
+            var samples = new List<double>(frames);
             var spawnInterval = Seconds / Spawns;
 
             for (var frame = 0; frame < frames; frame++)
@@ -149,6 +151,8 @@ namespace LiftoffLyrics.Core
                 {
                     worst = elapsed;
                 }
+
+                samples.Add(elapsed);
             }
 
             result.Frames = frames;
@@ -159,6 +163,23 @@ namespace LiftoffLyrics.Core
             result.OverlapFrames = overlapFrames;
             result.AcceleratedOldLines = accelerated;
             result.WorstFrameMs = worst;
+            if (samples.Count > 0)
+            {
+                samples.Sort();
+                var index = (int)Math.Ceiling(samples.Count * 0.99) - 1;
+                if (index < 0)
+                {
+                    index = 0;
+                }
+
+                if (index >= samples.Count)
+                {
+                    index = samples.Count - 1;
+                }
+
+                result.P99FrameMs = samples[index];
+            }
+
             result.Seconds = Seconds;
             return result;
         }
