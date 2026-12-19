@@ -46,18 +46,38 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.143.4: Tricks visibility alpha from the comfort guard and the near fade. The
-        /// lower of the two wins, so a hidden word has no visible alpha from any direction.
+        /// 1.143.5: the near fade moves over this many seconds, so a hitch or a fast move
+        /// does not snap the alpha from 1 to 0 or from 0 to 1 in one frame. Kept short so
+        /// the fade still hides a fast Tricks word before the drone reaches it.
         /// </summary>
-        public static double TricksComfortAlpha(double nearestEyeMetres, double comfortAlpha, bool nearFade)
-        {
-            if (!nearFade)
-            {
-                return comfortAlpha;
-            }
+        public const double TricksNearFadeSeconds = 0.05;
 
-            var nearAlpha = TricksNearAlpha(nearestEyeMetres);
-            return nearAlpha < comfortAlpha ? nearAlpha : comfortAlpha;
+        /// <summary>
+        /// 1.143.5: target near-fade alpha for the current distance and arm state. A word
+        /// that skips the near fade targets 1, so the comfort guard alone handles it.
+        /// </summary>
+        public static double TricksNearTargetAlpha(double nearestEyeMetres, bool nearFade)
+        {
+            return nearFade ? TricksNearAlpha(nearestEyeMetres) : 1.0;
+        }
+
+        /// <summary>
+        /// 1.143.5: move the shown near-fade alpha toward the target with the shared smooth
+        /// frame clock. A hitch holds the shown alpha, and a normal frame moves at most the
+        /// share of TricksNearFadeSeconds (capped at 1/3 for very low frame rates).
+        /// </summary>
+        public static double TricksStepNearAlpha(double shown, double target, bool hitch, double frameSeconds)
+        {
+            return SmoothFrameClock.StepFade(shown, target, hitch, frameSeconds, TricksNearFadeSeconds);
+        }
+
+        /// <summary>
+        /// 1.143.5: Tricks visibility alpha from the comfort guard and the shown (smoothed)
+        /// near-fade alpha. The lower of the two wins, so a hidden word has no visible alpha.
+        /// </summary>
+        public static double TricksComfortAlpha(double comfortAlpha, double shownNearAlpha)
+        {
+            return shownNearAlpha < comfortAlpha ? shownNearAlpha : comfortAlpha;
         }
 
         /// <summary>

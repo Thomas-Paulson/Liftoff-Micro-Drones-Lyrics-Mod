@@ -5612,7 +5612,16 @@ namespace LiftoffLyrics
                     var nearPiece = VrRules.NearestEyeDistance(head, camRight, centre,
                         ToCore(pieceRight), ToCore(pieceUp), halfW, halfH);
                     patch.TricksNearFade = TextModes.TricksNearFadeArmed(patch.TricksNearFade, nearPiece);
-                    comfort = TextModes.TricksComfortAlpha(nearPiece, comfort, patch.TricksNearFade);
+                    var nearTarget = TextModes.TricksNearTargetAlpha(nearPiece, patch.TricksNearFade);
+                    patch.TricksNearShown = (float)TextModes.TricksStepNearAlpha(patch.TricksNearShown,
+                        nearTarget, _hitchFrame, _frameSeconds);
+                    comfort = TextModes.TricksComfortAlpha(comfort, patch.TricksNearShown);
+                }
+                else if (patch.TricksNearShown != 1f)
+                {
+                    // 1.143.5: a word seen in Normal mode starts at full near alpha when the
+                    // mode is switched back to Tricks, so it never appears from a stale fade.
+                    patch.TricksNearShown = 1f;
                 }
 
                 patch.SetComfortAlpha((float)(nearClear ? comfort : 0.0));

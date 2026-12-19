@@ -5,9 +5,9 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.143.4 Tricks placement and visibility checks: far air spots stay first, a word
-    /// placed inside the near zone skips the near fade, the near fade works from above and
-    /// below, and collision follows the drawn word.
+    /// 1.143.4/1.143.5 Tricks placement and visibility checks: far air spots stay first, a
+    /// word placed inside the near zone skips the near fade, the near fade works from above
+    /// and below, collision follows the drawn word, and the near fade is eased per frame.
     /// </summary>
     internal static class TricksCheck
     {
@@ -98,12 +98,80 @@ namespace LiftoffLyrics.Tests
                 "above and below approaches fade smoothly between 4 m and 2.5 m");
             Program.Near(aboveDiag, Math.Sqrt(8.0), 1e-6,
                 "a diagonal approach from above measures the true distance to the word edge");
-            Program.Check(TextModes.TricksComfortAlpha(aboveNear, 1.0, true) ==
-                          TextModes.TricksNearAlpha(aboveNear),
-                "the near fade is used as the visibility alpha when it is lower than comfort");
-            Program.Check(TextModes.TricksComfortAlpha(3.0, 1.0, false) == 1.0 &&
-                          TextModes.TricksComfortAlpha(0.25, 0.0, true) == 0.0,
-                "a close backup word keeps full comfort alpha and comfort can still hide a word");
+            Program.Check(TextModes.TricksNearTargetAlpha(aboveNear, true) ==
+                          TextModes.TricksNearAlpha(aboveNear) &&
+                          TextModes.TricksNearTargetAlpha(3.0, false) == 1.0 &&
+                          TextModes.TricksComfortAlpha(1.0, TextModes.TricksNearAlpha(aboveNear)) ==
+                          TextModes.TricksNearAlpha(aboveNear) &&
+                          TextModes.TricksComfortAlpha(1.0, 1.0) == 1.0 &&
+                          TextModes.TricksComfortAlpha(0.0, 1.0) == 0.0,
+                "the near fade target and comfort guard combine from any direction, and a close backup keeps full alpha");
+
+            // Near fade smoothing: a hitch holds the shown alpha, a fast move is capped,
+            // and the alpha never jumps from 1 to 0 or 0 to 1 in one frame.
+            Program.Check(TextModes.TricksStepNearAlpha(1.0, 0.0, true, 0.2) == 1.0,
+                "a hitch frame holds the tricks near-fade alpha");
+            Program.Near(TextModes.TricksStepNearAlpha(1.0, 0.0, false, 1.0 / 90.0),
+                1.0 - (1.0 / 90.0) / TextModes.TricksNearFadeSeconds, 1e-9,
+                "a 90 fps frame moves the near-fade alpha by the fade-time step");
+            Program.Near(TextModes.TricksStepNearAlpha(0.0, 1.0, false, 1.0 / 10.0),
+                1.0 / 3.0, 1e-9, "the near-fade step is capped at 1/3 for very low frame rates");
+
+            var shown = 1.0;
+            var maxStep = 0.0;
+            var crossed = false;
+            var wentHidden = false;
+            for (var frame = 0; frame < 120; frame++)
+            {
+                var metres = 4.5 - frame * (40.0 / 30.0);
+                var target = TextModes.TricksNearTargetAlpha(metres, true);
+                var next = TextModes.TricksStepNearAlpha(shown, target, false, 1.0 / 30.0);
+                var delta = Math.Abs(next - shown);
+                if (delta > maxStep)
+                {
+                    maxStep = delta;
+                }
+
+                if (next < 1.0 - 1e-9)
+                {
+                    crossed = true;
+                }
+
+                if (next <= 1e-9)
+                {
+                    wentHidden = true;
+                }
+
+                shown = next;
+            }
+
+            Program.Check(crossed && wentHidden && maxStep <= 1.0 / 3.0 + 1e-9,
+                "a fast 40 m/s approach fades smoothly and reaches hidden without a one-frame jump");
+
+            shown = 0.0;
+            maxStep = 0.0;
+            var cameBack = false;
+            for (var frame = 0; frame < 180; frame++)
+            {
+                var metres = 1.5 + frame * (20.0 / 90.0);
+                var target = TextModes.TricksNearTargetAlpha(metres, true);
+                var next = TextModes.TricksStepNearAlpha(shown, target, false, 1.0 / 90.0);
+                var delta = Math.Abs(next - shown);
+                if (delta > maxStep)
+                {
+                    maxStep = delta;
+                }
+
+                if (next >= 1.0 - 1e-9)
+                {
+                    cameBack = true;
+                }
+
+                shown = next;
+            }
+
+            Program.Check(cameBack && maxStep <= 1.0 / 3.0 + 1e-9,
+                "leaving the near zone fades the word back in smoothly with no one-frame pop");
 
             // Collision follows the drawn word, not the fade flag.
             Program.Check(TextModes.TricksCollisionOn(true, false) &&
@@ -124,11 +192,16 @@ namespace LiftoffLyrics.Tests
                 "Tricks placement measures the real nearest-eye distance and starts a hidden word with collision off");
 
             var visibleOk = painter.Contains("TextModes.TricksNearFadeArmed(patch.TricksNearFade, nearPiece)") &&
-                            painter.Contains("TextModes.TricksComfortAlpha(nearPiece, comfort, patch.TricksNearFade)") &&
+                            painter.Contains("TextModes.TricksNearTargetAlpha(nearPiece, patch.TricksNearFade)") &&
+                            painter.Contains("TextModes.TricksStepNearAlpha(patch.TricksNearShown,") &&
+                            painter.Contains("nearTarget, _hitchFrame, _frameSeconds)") &&
+                            painter.Contains("TextModes.TricksComfortAlpha(comfort, patch.TricksNearShown)") &&
+                            patch.Contains("public float TricksNearShown = 1f;") &&
+                            patch.Contains("TricksNearShown = 1f;") &&
                             patch.Contains("TextModes.TricksCollisionOn(IsDrawn, FadingGhost)") &&
                             patch.Contains("_sign != null && _sign.IsShown");
             Program.Check(visibleOk,
-                "Tricks visibility arms the near fade in 3D and ties collision to the base sign really being drawn");
+                "Tricks visibility eases the near fade with the frame clock and ties collision to the base sign really being drawn");
         }
 
         private static string Norm(string text)
