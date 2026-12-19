@@ -212,6 +212,8 @@ namespace LiftoffLyrics.Tests
             var room = BuildRoom();
             var measure = new FontWordMeasure(font, settings.WordHeight);
             var cueRules = CueRules.Defaults();
+            // The focus flight models the fixed 3-word cue sheet, not emphasis cue isolation.
+            cueRules.Emphasis = false;
             var active = new List<FocusPhrase>();
             var rows = new List<string>();
             var result = new FocusResult();

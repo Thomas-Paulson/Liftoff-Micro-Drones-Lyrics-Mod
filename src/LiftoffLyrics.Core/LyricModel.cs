@@ -97,6 +97,30 @@ namespace LiftoffLyrics.Core
         /// </summary>
         public double[] WordTimes;
 
+        /// <summary>
+        /// One flag per word: true when the start came from an exact tag or word-synced source,
+        /// false when CueTiming.EstimateMissingWordTimes filled it in. Null means the old rule:
+        /// every valid WordTimes entry is treated as exact.
+        /// </summary>
+        public bool[] WordTimesExact;
+
+        /// <summary>True when this word has an exact start time, not an estimated one.</summary>
+        public bool IsWordTimeExact(int word)
+        {
+            if (WordTimes == null || word < 0 || word >= WordTimes.Length)
+            {
+                return false;
+            }
+
+            var time = WordTimes[word];
+            if (time < 0.0 || double.IsNaN(time) || double.IsInfinity(time))
+            {
+                return false;
+            }
+
+            return WordTimesExact == null || word >= WordTimesExact.Length || WordTimesExact[word];
+        }
+
         public double Duration
         {
             get { return Math.Max(0.0, End - Start); }
@@ -129,6 +153,9 @@ namespace LiftoffLyrics.Core
 
         /// <summary>Used when a file has no timings or a line has no end.</summary>
         public double FallbackLineSeconds = 3.4;
+
+        /// <summary>Emphasis marks for this song, analysed once in Finish and cached here.</summary>
+        public EmphasisPlan Emphasis;
 
         /// <summary>Cap for one lyric line, so a malformed giant line cannot slow the game.</summary>
         public const int MaxLineCharacters = 512;
@@ -229,7 +256,10 @@ namespace LiftoffLyrics.Core
                             SafeCutLength(line.Words[w], MaxWordCharacters));
                     }
                 }
-                line.WordTimes = AlignWordTimes(line.WordTimes, line.Words.Length);
+                var rawTimes = line.WordTimes;
+                var rawExact = line.WordTimesExact;
+                line.WordTimes = AlignWordTimes(rawTimes, line.Words.Length);
+                line.WordTimesExact = AlignWordTimesExact(rawExact, rawTimes, line.WordTimes, line.Words.Length);
                 kept.Add(line);
             }
 
@@ -262,6 +292,7 @@ namespace LiftoffLyrics.Core
             CueTiming.FillSpans(kept);
             Lines.Clear();
             Lines.AddRange(kept);
+            Emphasis = LiftoffLyrics.Core.Emphasis.Analyse(this);
             return this;
         }
 
@@ -336,6 +367,26 @@ namespace LiftoffLyrics.Core
             }
 
             return any ? times : null;
+        }
+
+        private static bool[] AlignWordTimesExact(bool[] rawExact, double[] rawTimes, double[] alignedTimes,
+            int words)
+        {
+            if (rawExact == null || rawTimes == null || alignedTimes == null || words <= 0)
+            {
+                return null;
+            }
+
+            var flags = new bool[words];
+            var any = false;
+            for (var i = 0; i < words && i < rawExact.Length && i < alignedTimes.Length; i++)
+            {
+                var exact = rawExact[i] && alignedTimes[i] >= 0.0;
+                flags[i] = exact;
+                any |= exact;
+            }
+
+            return any ? flags : null;
         }
 
         private static double LastExactWordTime(TimedLine line)
