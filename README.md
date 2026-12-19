@@ -657,8 +657,8 @@ only and still needs a real look in the game. Run it once against `LiftoffLyrics
 - Lyrics come from a local `.lrc` file, or from the online services (LRCLIB, lrcmux and lyrics.ovh) when no file fits.
 
 ## Style
-LED is the default word style: shallow boxes with a lit front face. `Numpad 4` or `F6`
-steps through Neon, Channel, LED, Block and Metal; hold Shift with it to step the line colour. Words are built from the outline font,
+LED is the default word style: a flat panel of small lit dots with a frame. `Numpad 4` or `F6`
+steps through Neon, Channel, LED, Block, Metal and Off; hold Shift with it to step the line colour. Words are built from the outline font,
 not from a text mesh, and glyph meshes are cached per character.
 A word is capped at 12000 triangles. A long word is first rebuilt at a lower detail level
 and a coarser curve, so its last letters are not cut off. Counters stay open in every style. A wall word uses Close, Mid or Far detail from
@@ -764,7 +764,7 @@ and F10 self-test cost nothing and are measured on the `Closed UI` line.
 | `Numpad 1` | Words on the level on/off |
 | `Numpad 2` | Remove old on-screen HUD text |
 | `Numpad 3` | Gate words on/off |
-| `Numpad 4` / `F6` | Keep LED (hold Shift: next line colour) |
+| `Numpad 4` / `F6` | Word style: Neon, Channel, LED, Block, Metal, Off (hold Shift: next line colour) |
 | `Numpad 5` | Corner panel |
 | `Numpad 6` | Next lyric set or file; long press fetches fresh lyrics |
 | `Numpad 7` / `Numpad 8` | Words 100 ms earlier / later |
@@ -828,8 +828,8 @@ A network failure shows one status line and the menu stays usable.
 - A word fades in over 0.25 s (`Fade in (s)`) and fades out only when its window ends,
   the next line takes over, or the line is over. It is never hidden for being behind the
   view or left at speed.
-- Words are placed between 1 m and 15 m from the player (`Min distance (m)` default 1 m,
-  `Max distance (m)` default 15 m).
+- A word is placed between `Min distance (m)` (default 1 m, range 1 to 15 m) and
+  `Max distance (m)` (default 200 m, range 1 to 350 m) from the player.
 - A floor spot needs the view aimed at least 30 degrees below level. A level or upward
   view never gets one. Text always stays upright to the player.
 - When no normal spot scores well enough, a due word goes to a marked fallback near the

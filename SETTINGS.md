@@ -14,7 +14,7 @@ One table lists every F key and every numpad key. The default keys are shown.
 | `F3` | Align first line to now | Press once at the first sung line to align line one. With Remember timing per song on, it saves the offset for this audio length; with it off, it applies live only and is not saved. `Numpad 9` undoes it. |
 | `F4` | No default action | Free unless set in section `9 - Keys`. |
 | `F5` | No default action | Free unless set in section `9 - Keys`. |
-| `F6` | Word style | Steps through Neon, Channel, LED, Block and Metal. `Shift+F6` changes the line colour. |
+| `F6` | Word style | Steps through Neon, Channel, LED, Block, Metal and Off. `Shift+F6` changes the line colour. |
 | `F7` | Write the report | Same as `Numpad Enter`. Writes the game-root report and the `logs\report-<song>-<time>.txt` fault report. |
 | `F8` | Song picker | Type to search. `Tab` sorts title, artist or length. `Enter` plays. `Esc` closes. |
 | `F9` | Placement debug overlay (reason box) | Off by default. Shows the nearest word score and the model cell, direction, confidence and why. |
@@ -25,7 +25,7 @@ One table lists every F key and every numpad key. The default keys are shown.
 | `Numpad 1` | Toggle surface paint | Words on the level on or off. On by default. |
 | `Numpad 2` | Remove old on-screen HUD text | Clears old HUD text; words stay on the level. Does not turn on an on-screen overlay. |
 | `Numpad 3` | Toggle midair gates | Words between the gates on or off. |
-| `Numpad 4` | Word style | Steps through Neon, Channel, LED, Block and Metal. `Shift+Numpad 4` changes the line colour. |
+| `Numpad 4` | Word style | Steps through Neon, Channel, LED, Block, Metal and Off. `Shift+Numpad 4` changes the line colour. |
 | `Shift+Numpad 4` | Next line colour | With `Shift+Numpad 4` or `Shift+F6`. |
 | `Numpad 5` | Diagnostic panel | Version, loop, routes, song, cue and FAIL lines. |
 | `Numpad 6` | Next lyric set or file | Long press (0.7 s) or second press (0.8 s) fetches fresh lyrics online. |
@@ -83,7 +83,7 @@ Every setting and its default is in this one table.
 | Max block width (m) | 2 - Placement | 0.5 to 12 | 2.8 |
 | Min block width (m) | 2 - Placement | 0.1 to 3 | 0.55 |
 | Min distance (m) | 2 - Placement | 1 to 15 | 1 |
-| Max distance (m) | 2 - Placement | 20 to 350 | 200 |
+| Max distance (m) | 2 - Placement | 1 to 350 | 200 |
 | HUD docking | 2 - Placement | on or off | true (on) |
 | Occlusion HUD docking (over 35% hidden) | 2 - Placement | on or off | true (on) |
 | Line area radius (m) | 2 - Placement | 1 to 15 | 4 |
@@ -144,7 +144,7 @@ Every setting and its default is in this one table.
 | Song folder | 7 - Lyrics | folder name or full path | Music |
 | Lyrics folder | 7 - Lyrics | folder name or full path | lyrics |
 | Seconds per line for plain .txt | 7 - Lyrics | 0.5 to 15 | 3.4 |
-| Start the media watcher script (fallback) | 7 - Lyrics | on or off | true (on) |
+| Start the media watcher script | 7 - Lyrics | on or off | true (on) |
 | Read the Windows media session directly | 7 - Lyrics | on or off | true (on) |
 | Media poll (s) | 7 - Lyrics | 0.5 to 5 | 0.5 |
 | Remember timing per song | 7 - Lyrics | on or off | true (on) |
@@ -247,9 +247,9 @@ in over `Fade in (s)` (default 0.25 s) and fades out only when its visible windo
 line is over (and a full window or new line needs the room). Each line stays in one area:
 every word of the line is within `Line area radius (m)` (default 4 m) of the first word of
 that line. After a wrap the next word starts at the left on the row below, never above it
-or to the right. A word is placed between `Min distance (m)` and `Max distance (m)` (both
-1 to 15; defaults 1 m and 15 m); if the far limit is set below the near limit, the far
-limit is lifted to the near limit or 15 m.
+or to the right. A word is placed between `Min distance (m)` and `Max distance (m)` (1 to
+15 m and 1 to 350 m; defaults 1 m and 200 m); if the far limit is set below the near
+limit, the far limit is lifted to the near limit or 200 m.
 
 **Curves, clutter and his face.** On a curved surface each letter gets its own frame on
 the local normal; neighbouring letters may tilt at most 10 degrees, the word stays level,

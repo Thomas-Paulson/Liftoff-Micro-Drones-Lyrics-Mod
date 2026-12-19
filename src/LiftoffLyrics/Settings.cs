@@ -8,12 +8,12 @@ using UnityEngine;
 namespace LiftoffLyrics
 {
     /// <summary>
-    /// Every number the mod uses, in BepInEx/config/LiftoffLyrics.cfg.
-    /// Keys are F5..F10 by default; Liftoff does not use them.
+    /// Every number the mod uses, in BepInEx/config/com.freebuff.liftofflyrics.cfg.
+    /// Keys default to the number pad, with F1..F3 and F7..F10 for the main actions.
     /// </summary>
     public sealed class Settings
     {
-        /// <summary>F6 also keeps the only style, LED, even when the saved key is the number pad.</summary>
+        /// <summary>F6 also steps the word style, even when the saved key is another key.</summary>
         public const KeyCode StyleFallbackKey = KeyCode.F6;
 
         private readonly ConfigFile _source;
@@ -231,7 +231,7 @@ namespace LiftoffLyrics
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("this song starts now", KeyStartNow),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("words earlier", KeyEarlier),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("words later", KeyLater),
-                new KeyValuePair<string, ConfigEntry<KeyCode>>("word style (LED only)", KeyStyle),
+                new KeyValuePair<string, ConfigEntry<KeyCode>>("word style", KeyStyle),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("forget the timing", KeyForgetOffset),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("next preset", KeyPreset),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("test view", KeyFlatView),
@@ -594,7 +594,7 @@ namespace LiftoffLyrics
             MidairOnStart = config.Bind(midair, "Midair gates at start", false,
                 "Start with the words standing in the air as gates to fly through.");
             MaxMidairPanels = config.Bind(midair, "Max gates at once", 4,
-                "Keep it between 2 and 6. Older gates are retired when the limit is reached.");
+                "Keep it between 1 and 6. Older gates are retired when the limit is reached.");
             MidairWordHeight = config.Bind(midair, "Word height (m)", 0.55f,
                 "Big words, so they are readable at flying speed. 0.55 m at 9 m reads well.");
             MidairColumnWidth = config.Bind(midair, "Column width (m)", 3.6f,
@@ -719,7 +719,7 @@ namespace LiftoffLyrics
                 "Default Numpad =. Turns every word off, then back on, while the cost meter keeps " +
                 "counting, so one flight gives both numbers in liftofflyrics-report.txt.");
             KeyMenu = config.Bind(keys, "The settings menu", KeyCode.Keypad0,
-                "Default Numpad 0. Nineteen settings with a key each, saved when the menu closes.");
+                "Default Numpad 0. Each setting with a key, saved when the menu closes.");
             KeySongPicker = config.Bind(keys, "The song picker", KeyCode.F8,
                 "Default F8. Opens the song list with title, artist and length. Type to search, " +
                 "Up/Down or the stick scrolls, Enter plays, Tab sorts by title, artist or length, " +

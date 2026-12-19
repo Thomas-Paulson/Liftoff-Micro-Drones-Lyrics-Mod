@@ -7,7 +7,9 @@
 - Normal mode keeps its own fallback rule and 0.15 m air pullback, and a song with a saved look restores its saved style and colour when it starts again.
 - Upgrade path from 1.141.0: a custom `Word style (LED only)` key binding moves to the renamed `Word style` key, and an old max distance under 20 m stays as saved in the control app instead of being clamped to 200 m. A config value of NaN or infinity is written back to its shipped default, so a damaged config keeps loading safely.
 - Line-timed `.lrc` songs in Tricks mode show words in groups of three, with a single word at line end, at separate spots and times. Each group has a readable hold, with no stacking, overlap or empty screen while the line is due. Word-timed songs keep their old timing.
-- Full offline suite prints `4472 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.153.0.md` in the zip and `INSTALL_1.148.0.md` kept in the repository as history.
+- Tricks air words fit their per-letter panel, very long words shrink to fit, and far air words stay readable.
+- Tricks worst-case update and placement hot paths reuse buffers: the update, fade, window and collision path allocates no bytes after warmup, and a max-live-words soak checks 24 live words.
+- Full offline suite prints `4523 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.153.0.md` in the zip and `INSTALL_1.148.0.md` kept in the repository as history.
 
 ## 1.148.0 - 2026-12-19
 - Tricks words fade cleanly when close, from the side and from above; collision turns off when a word hides, so it no longer keeps blocking other words.

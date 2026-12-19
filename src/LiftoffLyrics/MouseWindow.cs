@@ -542,7 +542,7 @@ namespace LiftoffLyrics
 
             GUILayout.Space(8f);
             Section("WORDS");
-            GUILayout.Label("Words appear in the world as 3D LED boards, following the song " +
+            GUILayout.Label("Words appear in the world as 3D signs, following the song " +
                             "playing in the player or browser.", _wrapMuted);
             GUILayout.Space(4f);
             if (GUILayout.Button("Line colour: " + _host.ColourName, _button,
@@ -556,13 +556,7 @@ namespace LiftoffLyrics
         private void DrawLook()
         {
             Section("WORD STYLE");
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("LED", _big, GUILayout.Width(72f));
-            GUILayout.BeginVertical();
-            GUILayout.Label("Only word style", _label);
-            GUILayout.Label("Flat panel of lit dots with a frame.", _muted);
-            GUILayout.EndVertical();
-            GUILayout.EndHorizontal();
+            GUILayout.Label(_host.StyleName, _big);
 
             GUILayout.Space(6f);
             Section("COLOUR & SIZE");
@@ -649,7 +643,7 @@ namespace LiftoffLyrics
                 _settings.MaxVisibleWords.Value = visible;
             }
 
-            var distance = SliderRow("Max search distance", _settings.MaxDistance.Value, 20f, 350f,
+            var distance = SliderRow("Max search distance", _settings.MaxDistance.Value, 1f, 350f,
                 "0", " m");
             if (Mathf.Abs(distance - _settings.MaxDistance.Value) > 1f)
             {
@@ -682,7 +676,7 @@ namespace LiftoffLyrics
 
             Section("SPAWNING");
             GUILayout.Label("New words go to the free spot nearest the centre of your view, " +
-                            "within 15 m. A spot is free again after its word has faded out.", _wrapMuted);
+                            "within the search distance. A spot is free again after its word has faded out.", _wrapMuted);
         }
 
         private void DrawDebug()

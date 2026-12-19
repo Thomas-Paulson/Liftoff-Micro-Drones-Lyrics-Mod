@@ -493,7 +493,7 @@ These are the default keys. You can change them in
 | `F1` | Tap sync. The first press turns it on. Press it on the beat of a line to move the words. Ctrl with F1 forgets the tap shift for this song. |
 | `F2` | Open or close the in-game control window. Esc also closes it. |
 | `F3` | Align the first sung line to now. With `Remember timing per song` on, it saves the offset for this audio length; with it off, it applies live only and is not saved. Press once when the first line starts after an extra intro. Numpad 9 undoes it. |
-| `F6` | Keep the LED word style. LED is the only style. Shift with F6 moves to the next line colour. |
+| `F6` | Step through the word styles: Neon, Channel, LED, Block, Metal and Off. Shift with F6 moves to the next line colour. |
 | `F7` | Write the report files now. Numpad Enter does the same when the self-test screen is closed. |
 | `F8` | Open the song picker. |
 | `F9` | Show or hide the placement debug overlay. It starts off. |
@@ -502,7 +502,7 @@ These are the default keys. You can change them in
 | `Numpad 1` | Turn words on the level on or off. |
 | `Numpad 2` | Remove old on-screen HUD text. The words stay on the level; there is no on-screen overlay. |
 | `Numpad 3` | Turn gate words on or off. |
-| `Numpad 4` | Keep the LED word style. LED is the only style. Shift with Numpad 4 moves to the next line colour. |
+| `Numpad 4` | Step through the word styles: Neon, Channel, LED, Block, Metal and Off. Shift with Numpad 4 moves to the next line colour. |
 | `Numpad 5` | Show or hide the corner panel with the current state and errors. |
 | `Numpad 6` | Go to the next lyric set or file. Hold it for 0.7 s, or press it twice within 0.8 s, to look up fresh lyrics online for this song. |
 | `Numpad 7` | Move the words 100 ms earlier. |
@@ -559,6 +559,7 @@ lyric line and last message.
 
 `Look` tab:
 
+- `Word style` list: Neon, Channel, LED, Block or Metal.
 - `Look quality` list: Low, Normal or High.
 - `Backing plate`, `Shadow and spill`: turn the glass backing plate or wall shadow on or off.
 - `Tube thickness`, `Glow strength`: change the LED look numbers.
@@ -569,6 +570,8 @@ lyric line and last message.
 - Number boxes: `Word height`, `Max visible words`, `Max search distance` and `Fade out`.
 - `HUD docking`: move words to the screen edge when they leave the view.
 - `Occlusion docking over 35% hidden`: move words to the screen edge when more than 35% is hidden.
+- `Surface words face the player`: turn wall words to face you.
+- `Tricks mode`: fixed words with collision, no HUD and a 10 s hold.
 
 `Debug` tab:
 

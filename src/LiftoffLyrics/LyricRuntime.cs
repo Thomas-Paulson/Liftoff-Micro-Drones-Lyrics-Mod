@@ -4021,7 +4021,7 @@ namespace LiftoffLyrics
                     {
                         line += " (Ctrl with it forgets the tap shift)";
                     }
-                    else if (string.Equals(keys[i].Key, "word style (LED only)", StringComparison.Ordinal))
+                    else if (string.Equals(keys[i].Key, "word style", StringComparison.Ordinal))
                     {
                         line += " (Shift with it steps the colour)";
                     }

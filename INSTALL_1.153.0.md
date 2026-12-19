@@ -19,10 +19,10 @@ Lyrics are 3D signs fixed in the world around the player, in time with the song.
 ## Quick try
 
 - Play a song with lyrics. Look near the middle of the screen.
-- F2 opens the settings window; F10 writes the diagnostics report later if needed.
+- F2 opens the in-game control window; F10 opens the placement self-test, and Numpad Enter writes the diagnostics report if needed.
 - F3 aligns the first sung lyric line to now for a song with an extra intro (long intro, spoken intro or video intro); click `Align first line to now` in the control app or the F2 window. Numpad 9 or `Reset to 0.0 s` undoes it.
-- The control app `LiftoffLyricsControl.exe` can start or stop the helper, show
-  status (it shows `Game not running` when the game is closed), and run its
+- The control app `LiftoffLyricsControl.exe` can start or stop listening to the media
+  session, show status (it shows `Game not running` when the game is closed), and run its
   self-test when the game is not running.
 - Music sources: YouTube (Chrome), YouTube Music, Spotify and Local file.
 
@@ -33,6 +33,8 @@ Lyrics are 3D signs fixed in the world around the player, in time with the song.
 - Normal mode keeps its fallback placement, and a song with a saved look restores its saved style and colour.
 - Upgrading from 1.141.0 keeps a custom `Word style (LED only)` key and an old max distance under 20 m. A config value of `NaN` or `infinity` falls back to its shipped default.
 - Line-timed `.lrc` songs in Tricks mode show words in groups of three (one word at line end) at separate spots and times, with a readable hold. Word-timed songs keep their old timing.
+- Tricks air words fit their per-letter panel, very long words shrink to fit, and far air words stay readable.
+- Tricks worst-case update and placement hot paths reuse buffers; the update, fade, window and collision path allocates no bytes after warmup, and a max-live-words soak checks 24 live words.
 - `INSTALL_1.148.0.md` stays in the repository as history. See `CHANGELOG.md` for the full list.
 
 ## Round 29 bug hunt 16 fixes (1.141.0)
