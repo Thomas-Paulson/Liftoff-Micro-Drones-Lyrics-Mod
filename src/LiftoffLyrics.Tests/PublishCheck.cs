@@ -17,19 +17,25 @@ namespace LiftoffLyrics.Tests
         {
             Program.Section("publish readiness (1.117.0)");
 
-            // 1. README first screen: Quick start, accurate sample lyric and uninstall.
+            // 1. README is a short player page: quick start, controls and doc links.
             var readme = Read("README.md");
-            var top = readme.Length > 5200 ? readme.Substring(0, 5200) : readme;
+            var readmeBytes = File.ReadAllBytes("README.md");
             var quickStart = readme.IndexOf("## Quick start", StringComparison.Ordinal);
-            var install = readme.IndexOf("## Install", StringComparison.Ordinal);
-            Program.Check(quickStart >= 0 && install > quickStart &&
-                          Has(top, "# Liftoff Lyrics 1.153.0", "## Quick start",
-                              "INSTALL.bat", "BepInEx 5.4", "F3", "UNINSTALL.bat",
-                              "example.lrc", "only when you have no song files and no lyric files yet",
-                              "delete `<game folder>\\BepInEx\\plugins\\LiftoffLyrics` yourself",
-                              "double-click `BepInEx\\plugins\\LiftoffLyrics\\LiftoffLyricsControl.exe`") &&
-                          !top.Contains("the zip has no songs or lyric files"),
-                "README starts with a crisp Quick start and accurate sample lyric and uninstall steps");
+            var controlsAt = readme.IndexOf("## Controls", StringComparison.Ordinal);
+            var docsAt = readme.IndexOf("## Docs", StringComparison.Ordinal);
+            Program.Check(!(readmeBytes.Length >= 3 && readmeBytes[0] == 0xEF && readmeBytes[1] == 0xBB && readmeBytes[2] == 0xBF) &&
+                          readme.Length < 2000 &&
+                          quickStart >= 0 && controlsAt > quickStart && docsAt > controlsAt &&
+                          Has(readme, "# Liftoff Lyrics 1.153.0",
+                              "Lyrics as 3D neon signs in the world around you, in time with the song",
+                              "Liftoff: Micro Drones", "BepInEx 5.4",
+                              "LiftoffLyrics-1.153.0.zip", "INSTALL.bat",
+                              "Start the game", "LiftoffLyricsControl.exe",
+                              "docs/CONTROLS.md", "docs/TROUBLESHOOTING.md",
+                              "docs/TESTING.md", "CHANGELOG.md") &&
+                          !readme.Contains("SteamVR") && !readme.Contains("Quest 3") &&
+                          !readme.Contains("Round 29") && !readme.Contains("Full offline suite prints"),
+                "README is a short player page with the quick start, controls, doc links and no VR mention, changelog or round history");
 
             // 2. Release manifest: exact 29 entries, all exist, no dev/test junk.
             var manifestPath = "RELEASE-FILES.txt";
@@ -221,7 +227,6 @@ namespace LiftoffLyrics.Tests
                           settingsSource.Contains("With Remember timing per song on, the mod saves the offset for this audio length so line one starts now; with it off, it applies live only and is not saved.") &&
                           !settingsSource.Contains("saved for that song") &&
                           !settingsSource.Contains("saves an offset for this song") &&
-                          Has(readme, "Save offset for this recording", "saved for this recording") &&
                           Has(installDoc, "Save offset for this recording", "could not save the offset"),
                 "app, F2, status, log and error labels say recording and the shorter offset error wording");
 

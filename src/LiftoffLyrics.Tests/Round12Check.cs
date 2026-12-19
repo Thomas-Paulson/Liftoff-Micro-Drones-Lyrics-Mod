@@ -101,7 +101,7 @@ namespace LiftoffLyrics.Tests
             }
 
             var docsOk = noOldDirection &&
-                         readme.Contains("positive offsets") && readme.Contains("move words later") &&
+                         readme.Contains("docs/CONTROLS.md") &&
                          controls.Contains("`[offset:+500]`") && controls.Contains("Numpad 8") &&
                          controls.Contains("move words later") &&
                          setDoc.Contains("Words 100 ms earlier") && setDoc.Contains("Words 100 ms later") &&

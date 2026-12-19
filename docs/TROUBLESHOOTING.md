@@ -103,8 +103,9 @@ line on the `Numpad 5` panel. Then check `LyricOffsets.txt` next to the plugin.
    old positive value now moves words later, opposite of before. The companion
    app shows a one-time notice when an unmarked file loads; saving writes the
    `format 2` marker. The app remembers that it showed this notice in
-   `control\old-timing-notice.txt`. If the `control` folder is not writable, the
-   notice shows once per app run and the app still works without an error.
+   `control\old-timing-notice.txt`; it stays away on later app starts until
+   `LyricOffsets.txt` or `Songs.txt` changes. If the `control` folder is not writable,
+   the notice shows once per app run and the app still works without an error.
    Press `Numpad 9` to clear the old value, then press `F3` at the first sung line (or nudge) to set it again. Values saved by 1.123.0 or newer are already correct.
 2. In the control app, use `-1.0 s`, `-0.1 s`, `+0.1 s` or `+1.0 s`, then press
    `Save offset for this recording`.

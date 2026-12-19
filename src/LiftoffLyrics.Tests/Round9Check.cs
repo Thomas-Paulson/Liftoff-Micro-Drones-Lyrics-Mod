@@ -119,7 +119,7 @@ namespace LiftoffLyrics.Tests
                           !settingsDoc.Contains("Toggle on-screen lyrics | Words in front of your eyes") &&
                           controlsDoc.Contains("Remove old on-screen HUD text") &&
                           !controlsDoc.Contains("Toggle on-screen lyrics (words in front of your eyes).") &&
-                          readme.Contains("| `Numpad 2` | Remove old on-screen HUD text |") &&
+                          readme.Contains("docs/CONTROLS.md") &&
                           settings.Contains("\"No effect. The old on-screen overlay was removed; words show in the world. \"") &&
                           settings.Contains("Removes old on-screen HUD text; words stay in the world.") &&
                           !Read("src", "LiftoffLyrics", "SettingsMenu.cs").Contains("On-screen line") &&

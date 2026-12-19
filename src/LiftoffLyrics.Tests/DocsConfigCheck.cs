@@ -35,25 +35,26 @@ namespace LiftoffLyrics.Tests
                           !quick.Contains("keep the LED style"),
                 "F6 and Numpad 4 docs list every word style and Off, with no LED-only text left");
 
-            var styleOk = readme.Contains("steps through Neon, Channel, LED, Block, Metal and Off") &&
-                          readme.Contains("| `Numpad 4` / `F6` | Word style: Neon, Channel, LED, Block, Metal, Off") &&
-                          !readme.Contains("| `Numpad 4` / `F6` | Keep LED");
+            var styleOk = readme.Contains("docs/CONTROLS.md") &&
+                          readme.Contains("Neon, Channel, LED, Block, Metal") &&
+                          readme.Contains("Off") &&
+                          !readme.Contains("LED is the only style");
             for (var i = 0; i < styleNames.Length; i++)
             {
                 styleOk = styleOk && controls.Contains(styleNames[i]);
             }
 
             Program.Check(styleOk,
-                "README style text and key table list every word style and Off");
+                "README links docs/CONTROLS.md and its short controls list names every word style and Off");
 
             var maxRow = "| Max distance (m) | 2 - Placement | 1 to 350 | 200 |";
             Program.Check(settingsDoc.Contains(maxRow) &&
                           settingsDoc.Contains("defaults 1 m and 200 m") &&
                           settingsDoc.Contains("| Start the media watcher script | 7 - Lyrics | on or off | true (on) |") &&
-                          readme.Contains("`Max distance (m)` (default 200 m, range 1 to 350 m)") &&
+                          readme.Contains("docs/CONTROLS.md") &&
                           !settingsDoc.Contains("| Max distance (m) | 2 - Placement | 20 to 350 | 200 |") &&
                           !settingsDoc.Contains("Start the media watcher script (fallback)"),
-                "SETTINGS and README match the real max distance range and default, and the real watcher key name");
+                "SETTINGS matches the real max distance range and default and the real watcher key name, and README links docs/CONTROLS.md");
 
             Program.Check(settings.Contains("MaxDistance = config.Bind(paint, \"Max distance (m)\", 200f,") &&
                           settings.Contains("MinDistance = config.Bind(paint, \"Min distance (m)\", 1f,") &&
