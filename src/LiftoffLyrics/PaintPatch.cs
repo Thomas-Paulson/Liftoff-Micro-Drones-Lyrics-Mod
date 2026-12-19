@@ -42,6 +42,11 @@ namespace LiftoffLyrics
         public readonly WordLodTracker Lod = new WordLodTracker();
 
         private Color _colour = Color.white;
+        private Color _baseColour = Color.white;
+        private Color _hudColour = Color.white;
+        private EmphasisMark _emphasis;
+        private int _emphasisLocalWord = -1;
+        private float _emphasisShown;
         private Quaternion _rotation = Quaternion.identity;
         private Vector3 _textCentre;
         private float _scale = 1f;
@@ -295,6 +300,23 @@ namespace LiftoffLyrics
             get { return _colour; }
         }
 
+        public Color BaseColour
+        {
+            get { return _baseColour; }
+        }
+
+        public EmphasisMark EmphasisMarkInUse
+        {
+            get { return _emphasis; }
+        }
+
+        public bool MostRecent
+        {
+            get { return _mostRecent; }
+        }
+
+        private bool _mostRecent;
+
         public Quaternion Rotation
         {
             get { return _rotation; }
@@ -339,7 +361,9 @@ namespace LiftoffLyrics
         public void Place(Vector3 anchor, Quaternion rotation, float scale, string text, Color colour,
             PatchTiming timing, int colliderId, int lineIndex, double showAt, float capHeight,
             PhrasePlan phrase, float phraseWidth, int phraseRows, float rowHeight, int revealed,
-            int shownChars, WordLodLevel lod = WordLodLevel.Close)
+            int shownChars, WordLodLevel lod = WordLodLevel.Close,
+            EmphasisMark emphasis = default(EmphasisMark), int emphasisLocalWord = -1,
+            Color? hudColour = null)
         {
             _inView = true;
             _root.SetActive(true);
@@ -361,6 +385,11 @@ namespace LiftoffLyrics
             _scale = scale;
             Store(colour, timing, colliderId, lineIndex, showAt, capHeight, phrase, phraseWidth, phraseRows,
                 rowHeight, revealed, shownChars);
+            _emphasis = emphasis;
+            _emphasisLocalWord = emphasisLocalWord;
+            _emphasisShown = 0f;
+            _mostRecent = false;
+            _hudColour = hudColour ?? colour;
             LodLevel = lod;
             Lod.Reset(lod);
 
@@ -398,6 +427,7 @@ namespace LiftoffLyrics
             int shownChars)
         {
             _colour = colour;
+            _baseColour = colour;
             Timing = timing;
             ColliderId = colliderId;
             LineIndex = lineIndex;
@@ -1011,6 +1041,125 @@ namespace LiftoffLyrics
             SetAlpha(_alpha);
         }
 
+        /// <summary>
+        /// Optional most-recent-word colour. It only changes the colour of the existing signs;
+        /// it never moves the piece and adds no glow.
+        /// </summary>
+        public void SetMostRecent(bool on, Color recentColour)
+        {
+            if (Docked || FadingGhost)
+            {
+                on = false;
+            }
+
+            var target = on ? recentColour : _baseColour;
+            var changed = _mostRecent != on ||
+                          Mathf.Abs(_colour.r - target.r) > 0.001f ||
+                          Mathf.Abs(_colour.g - target.g) > 0.001f ||
+                          Mathf.Abs(_colour.b - target.b) > 0.001f;
+            _mostRecent = on;
+            _colour = target;
+            if (!changed)
+            {
+                return;
+            }
+
+            if (_sign != null && _sign.IsShown)
+            {
+                _sign.SetColour(target);
+            }
+
+            if (_brightSign != null && _brightSign.IsShown)
+            {
+                _brightSign.SetColour(target);
+            }
+        }
+
+        /// <summary>
+        /// HUD words keep today's look: drop emphasis colour, tube mix and swell, and return to
+        /// the normal palette colour. No geometry changes.
+        /// </summary>
+        public void ClearEmphasis()
+        {
+            if (_emphasis.IsEmphasised || _emphasisShown > 0f)
+            {
+                _emphasis = default(EmphasisMark);
+                _emphasisLocalWord = -1;
+                _emphasisShown = 0f;
+                if (_sign != null)
+                {
+                    _sign.SetEmphasis(0f, 0f, 0f);
+                }
+
+                if (_brightSign != null)
+                {
+                    _brightSign.SetEmphasis(0f, 0f, 0f);
+                }
+            }
+
+            if (_mostRecent || _colour != _hudColour)
+            {
+                _mostRecent = false;
+                _colour = _hudColour;
+                if (_sign != null && _sign.IsShown)
+                {
+                    _sign.SetColour(_hudColour);
+                }
+
+                if (_brightSign != null && _brightSign.IsShown)
+                {
+                    _brightSign.SetColour(_hudColour);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Advance the one smooth emphasis swell on the shared frame clock. A hitch holds it.
+        /// Only colours and alpha change here; no mesh is built or moved.
+        /// </summary>
+        public void UpdateEmphasis(double songTime, bool hitch, double frameSeconds)
+        {
+            if (!Active || !_emphasis.IsEmphasised || Docked || FadingGhost)
+            {
+                if (_emphasisShown > 0f && !(_emphasis.IsEmphasised && !Docked && !FadingGhost))
+                {
+                    _emphasisShown = 0f;
+                    if (_sign != null)
+                    {
+                        _sign.SetEmphasis(0f, 0f, 0f);
+                    }
+
+                    if (_brightSign != null)
+                    {
+                        _brightSign.SetEmphasis(0f, 0f, 0f);
+                    }
+                }
+
+                return;
+            }
+
+            var start = Phrase != null && _emphasisLocalWord >= 0 &&
+                        _emphasisLocalWord < Phrase.WordTimes.Length
+                ? Phrase.WordTimes[_emphasisLocalWord]
+                : SongShowAt;
+            var elapsed = songTime - start;
+            var target = EmphasisEffect.SwellAt(_emphasis.Kind, elapsed, _emphasis.HoldSeconds);
+            var shown = SmoothFrameClock.StepFade(_emphasisShown, target, hitch, frameSeconds,
+                EmphasisEffect.RiseSeconds(_emphasis.Kind));
+            _emphasisShown = (float)shown;
+            var gain = (float)EmphasisEffect.Gain(_emphasis.Kind, shown);
+            var white = (float)_emphasis.GasWhiteMix;
+            if (_sign != null)
+            {
+                _sign.SetEmphasis(white, _emphasisShown, gain);
+            }
+
+            if (_brightSign != null)
+            {
+                _brightSign.SetEmphasis(white, _emphasisShown, gain);
+            }
+        }
+
         /// <summary>Make the word flat and whole before it leaves its surface spot.</summary>
         public void PrepareHudMesh()
         {
@@ -1018,6 +1167,8 @@ namespace LiftoffLyrics
             {
                 return;
             }
+
+            ClearEmphasis();
 
             if (Curve != null && Curve.HasCurve)
             {
@@ -1168,6 +1319,10 @@ namespace LiftoffLyrics
 
             Text = string.Empty;
             Phrase = null;
+            _emphasis = default(EmphasisMark);
+            _emphasisLocalWord = -1;
+            _emphasisShown = 0f;
+            _mostRecent = false;
             Revealed = 0;
             ShownChars = 0;
             _baseChars = -1;

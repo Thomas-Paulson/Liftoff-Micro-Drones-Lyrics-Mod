@@ -130,6 +130,13 @@ namespace LiftoffLyrics
         }
         public readonly ConfigEntry<string> NeonGlyphFile;
         public readonly ConfigEntry<string> Palette;
+
+        /// <summary>On by default. Gold, warm white, brighter tubes and one smooth swell on emphasis words.</summary>
+        public readonly ConfigEntry<bool> EmphasisColour;
+
+        /// <summary>Off by default. Only the most recent word takes the chosen colour, until the next lands.</summary>
+        public readonly ConfigEntry<bool> MostRecentColour;
+
         public readonly ConfigEntry<float> OutlineWidth;
         public readonly ConfigEntry<float> SceneLightTint;
 
@@ -523,6 +530,15 @@ namespace LiftoffLyrics
                 "there; no rebuild is needed.");
             Palette = config.Bind(style, "Line colours", "ff8a3d,7ee787,79c0ff,ff7b72,f2cc60,e6a0ff",
                 "Colours used piece by piece, as hex, comma separated. Each new word group takes the next colour.");
+            EmphasisColour = config.Bind(style, "Emphasis colour", true,
+                "On by default. Emphasis words use gold " + PaletteCheck.EmphasisGold +
+                " or warm white " + PaletteCheck.EmphasisWarmWhite + ", a brighter tube and one smooth " +
+                "swell. Strong words may also use taller letters chosen before placement. Off makes " +
+                "emphasis words look the same as every other word. A bad value uses the default, on.");
+            MostRecentColour = config.Bind(style, "Most recent word colour", false,
+                "Off by default. Every word keeps its normal colour except the single most recent word, " +
+                "which uses " + PaletteCheck.MostRecentColour + " until the next word lands. No movement " +
+                "and no extra glow. A bad value uses the default, off.");
             OutlineWidth = config.Bind(style, "Outline width", 0.18f,
                 "Dark outline around the letters, as a fraction of the glyph. 0 turns it off. " +
                 "0.18 gives the painted look; 0.10 is thin, 0.30 is heavy.");

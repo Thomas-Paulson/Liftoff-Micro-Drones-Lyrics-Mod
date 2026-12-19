@@ -18,11 +18,16 @@ namespace LiftoffLyrics.Core
         /// light each word at its own time.</summary>
         public bool GroupWordTimedLines;
 
+        /// <summary>True when an emphasised word gets its own cue so its colour and size stay on
+        /// that word alone. False keeps the old grouping when emphasis is switched off.</summary>
+        public bool Emphasis;
+
         public static CueRules Defaults()
         {
             var rules = new CueRules();
             rules.MaxWords = 3;
             rules.MaxChars = 15;
+            rules.Emphasis = true;
             return rules;
         }
 
@@ -32,6 +37,7 @@ namespace LiftoffLyrics.Core
             var rules = new CueRules();
             rules.MaxWords = Math.Max(1, Math.Min(6, maxWords));
             rules.MaxChars = Math.Max(1, maxChars);
+            rules.Emphasis = true;
             return rules;
         }
 
@@ -100,10 +106,26 @@ namespace LiftoffLyrics.Core
                 // 1.146.0: Tricks mode keeps its groups of 3 and still highlights each word
                 // at its own exact time, so GroupWordTimedLines skips the one-word split.
                 var lineWords = !rules.GroupWordTimedLines && HasExactWordTimes(track, line) ? 1 : maxWords;
+                // An emphasised word is placed alone so its colour and taller letters never
+                // spill onto its neighbours. Switched-off emphasis keeps the old grouping.
+                var startMark = rules.Emphasis
+                    ? Emphasis.For(track).At(line, words[i].WordInLine)
+                    : default(EmphasisMark);
+                if (startMark.IsEmphasised)
+                {
+                    lineWords = 1;
+                }
+
                 // 1.125.0: the character cap always applies. A cue keeps at least one word,
                 // so a long single word is never dropped or left empty.
                 while (i < last && words[i].Line == line && i - cueStart < lineWords)
                 {
+                    if (i > cueStart && rules.Emphasis &&
+                        Emphasis.For(track).At(line, words[i].WordInLine).IsEmphasised)
+                    {
+                        break;
+                    }
+
                     var text = words[i].Text ?? string.Empty;
                     var added = text.Length + (i > cueStart ? 1 : 0);
                     if (i > cueStart && chars + added > maxChars)
@@ -333,6 +355,13 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
+            var exact = new bool[times.Length];
+            for (var i = 0; i < times.Length; i++)
+            {
+                exact[i] = IsExactTime(times[i]);
+            }
+
+            line.WordTimesExact = exact;
             var index = 0;
             while (index < count)
             {
@@ -349,7 +378,7 @@ namespace LiftoffLyrics.Core
                     if (end > groupStart + 1)
                     {
                         var bound = end < count ? times[end] : lineEnd;
-                        FillWordGroup(words, times, count, groupStart, end, start, bound, pace);
+                        FillWordGroup(words, times, exact, count, groupStart, end, start, bound, pace);
                     }
 
                     index = end;
@@ -364,13 +393,19 @@ namespace LiftoffLyrics.Core
                     }
 
                     var bound = end < count ? times[end] : lineEnd;
-                    FillWordGroup(words, times, count, groupStart, end, line.Start, bound, pace);
+                    FillWordGroup(words, times, exact, count, groupStart, end, line.Start, bound, pace);
                     index = end;
                 }
             }
         }
 
         private static void FillWordGroup(string[] words, double[] times, int count,
+            int groupStart, int groupEnd, double start, double bound, double pace)
+        {
+            FillWordGroup(words, times, null, count, groupStart, groupEnd, start, bound, pace);
+        }
+
+        private static void FillWordGroup(string[] words, double[] times, bool[] exact, int count,
             int groupStart, int groupEnd, double start, double bound, double pace)
         {
             if (groupEnd <= groupStart || !IsExactTime(start))
@@ -407,6 +442,10 @@ namespace LiftoffLyrics.Core
                 if (!IsExactTime(times[i]))
                 {
                     times[i] = start + duration * (before / total);
+                    if (exact != null && i < exact.Length)
+                    {
+                        exact[i] = false;
+                    }
                 }
 
                 before += Weight(words[i]);
@@ -632,6 +671,9 @@ namespace LiftoffLyrics.Core
         /// <summary>Song time of each word in the phrase, so each word lights as it is sung.</summary>
         public double[] WordTimes = new double[0];
 
+        /// <summary>Emphasis mark for each word in this phrase, or a default mark.</summary>
+        public EmphasisMark[] Marks = new EmphasisMark[0];
+
         public int TotalWords;
         public int FirstWord;
 
@@ -719,9 +761,13 @@ namespace LiftoffLyrics.Core
             plan.FirstWordInLine = tokens[page.FirstWord].WordInLine;
             plan.Cues = CueSheet.Build(tokens, page.FirstWord, page.WordCount, track, rules);
             plan.WordTimes = new double[words.Length];
+            plan.Marks = new EmphasisMark[words.Length];
+            var emphasis = Emphasis.For(track);
             for (var i = 0; i < words.Length; i++)
             {
+                var token = tokens[page.FirstWord + i];
                 plan.WordTimes[i] = CueSheet.WordTime(tokens, page.FirstWord + i, track);
+                plan.Marks[i] = emphasis.At(token.Line, token.WordInLine);
             }
             plan.FirstLine = page.FirstLine;
             plan.LastLine = page.LastLine;

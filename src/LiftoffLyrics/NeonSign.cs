@@ -65,6 +65,9 @@ namespace LiftoffLyrics
         private readonly bool _shadowEnabled;
         private readonly float _glowStrength;
         private float _distanceGrow = 1f;
+        private float _emphasisWhite;
+        private float _emphasisSwell;
+        private float _emphasisGain;
         private bool _disposed;
         private static int _refreshCounter;
         private readonly double _refreshPhase;
@@ -384,6 +387,35 @@ namespace LiftoffLyrics
             ApplyColours();
         }
 
+        /// <summary>Change the sign colour on the existing materials; no mesh is rebuilt.</summary>
+        public void SetColour(Color colour)
+        {
+            _colour = colour;
+            ApplyColours();
+        }
+
+        /// <summary>
+        /// Emphasis look on the existing gas and halo materials. whiteMix blends the tube
+        /// toward white, swell is 0..1 and gain is the swell brightness share.
+        /// </summary>
+        public void SetEmphasis(float whiteMix, float swell, float gain)
+        {
+            whiteMix = Mathf.Clamp01(whiteMix);
+            swell = Mathf.Clamp01(swell);
+            gain = Mathf.Clamp01(gain);
+            if (Mathf.Abs(whiteMix - _emphasisWhite) < 0.001f &&
+                Mathf.Abs(swell - _emphasisSwell) < 0.001f &&
+                Mathf.Abs(gain - _emphasisGain) < 0.001f)
+            {
+                return;
+            }
+
+            _emphasisWhite = whiteMix;
+            _emphasisSwell = swell;
+            _emphasisGain = gain;
+            ApplyColours();
+        }
+
         /// <summary>The glow grows a little when the viewer comes closer to the sign.</summary>
         public void SetViewDistance(float metres)
         {
@@ -563,6 +595,16 @@ namespace LiftoffLyrics
             var core = _colour * (0.85f + 0.35f * Mathf.Clamp01(luminance));
             core = Color.Lerp(core, core * lightHue * 1.35f, 0.5f * _tint);
             core *= (float)(_led ? values.DotGain : values.GlassGain);
+            if (_emphasisWhite > 0f)
+            {
+                core = Color.Lerp(core, new Color(1f, 1f, 1f, core.a), _emphasisWhite);
+            }
+
+            if (_emphasisSwell > 0f && _emphasisGain > 0f)
+            {
+                core *= 1f + _emphasisGain * _emphasisSwell;
+            }
+
             core.a = alpha;
 
             var halo = core * 0.6f;
