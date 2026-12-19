@@ -1,8 +1,8 @@
-# Liftoff Lyrics 1.141.0 - Windows test sheet
+# Liftoff Lyrics 1.148.0 - Windows test sheet
 
-Run this checklist once on Windows against `LiftoffLyrics-1.141.0.zip`. Start with the **Release check** list below. It takes about 20 minutes on the real game. The numbered sections after it keep the older detailed checks and history.
+Run this checklist once on Windows against `LiftoffLyrics-1.148.0.zip`. Start with the **Release check** list below. It takes about 20 minutes on the real game. The numbered sections after it keep the older detailed checks and history.
 
-**Expected offline result for 1.141.0:** the offline suite prints `4356 checks, 0 failed.`
+**Expected offline result for 1.148.0:** the offline suite prints `4404 checks, 0 failed.`
 
 Install first: unzip, run `INSTALL.bat` (or copy `BepInEx`), keep your `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs` and `control` folders, then start the game.
 
@@ -11,16 +11,16 @@ Install first: unzip, run `INSTALL.bat` (or copy `BepInEx`), keep your `Music`, 
 Reports are in `testout\...` after you run the offline suite on Windows:
 `dotnet src\LiftoffLyrics.Tests\bin\Release\net8.0\LiftoffLyrics.Tests.dll`
 
-## Release check (1.141.0)
+## Release check (1.148.0)
 Do these in order on the real game. It takes about 20 minutes. Brackets name the older sections with more detail.
-- [ ] **1. Install and upgrade (game closed).** Install 1.141.0 over an older build with user files, an old shader bundle and stale docs. Confirm `INSTALL.bat` passes, `Verify.bat` shows all PASS, the backup holds the old files, old leftovers are gone, and `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs`, `control` and BepInEx config stay unchanged. Confirm the end line names `Songs.txt` with the kept files. [28, 29, 36]
+- [ ] **1. Install and upgrade (game closed).** Install 1.148.0 over an older build with user files, an old shader bundle and stale docs. Confirm `INSTALL.bat` passes, `Verify.bat` shows all PASS, the backup holds the old files, old leftovers are gone, and `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs`, `control` and BepInEx config stay unchanged. Confirm the end line names `Songs.txt` with the kept files. [28, 29, 36]
 - [ ] **2. Window and source choice.** With the media session unavailable, pause a regular YouTube tab (no play mark): no words and no lookup. Play it (with the play mark): words start. A pause or stop mark on another music site does not count as playing. Play VLC, foobar2000 or the Spotify app in front while a browser music tab plays behind: the foreground player wins. A news or article tab with `Spotify` or `YouTube` in its title never wins. [30, 35, 38]
 - [ ] **3. Lyrics, formats and matching.** Play messy browser titles and `Hello` / `Hello Goodbye`: the right file wins, never the wrong title. Choose a file with `Numpad 6`, then change song: the new song gets its own words. Non-word lines such as `♪`, `[Chorus]` and `(x2)` are skipped. Enhanced LRC word timing, `[offset:+500]`, SRT and VTT tags show clean words. A timeout or offline lookup retries next play and is not saved as a miss. [1, 6, 14, 15, 16, 18, 31]
 - [ ] **4. Pause, local, end and repeat.** Start with a paused local song or paused browser tab: nothing plays or looks up until you press play. A local song stops at its end and does not start the next song by itself. Pause freezes the words; seek and restart clear old lines; repeat starts clean at 0:00. The last line holds, then fades. A closed or stopped player clears the words within about 1.5 s. [3, 4, 5, 32]
 - [ ] **5. Offsets, align and notice.** `Numpad 8`, `F3` and the app save a positive offset and move words later; `Numpad 7` moves them earlier. For a long intro press `F3` at the first sung line: the first line starts now and saves a positive offset. The app shows the length hint only when lengths differ by over 3 s and no offset is active. Put an unmarked `LyricOffsets.txt` (or `Songs.txt`) with entries in the plugin folder: the app shows the old-timing notice once. Close and reopen the app without saving: the notice stays away. Change the file: the notice shows once again. Save an offset: the marker is written and the notice stops. If `control` is read-only, the app still works, shows the notice once per run, and shows no error. [22, 27, 35, 36, 37, 38]
 - [ ] **6. Cues, HUD, replacement and gates.** A 7-word line shows 3, then 3, then 1 word. Set Words per cue to 4, 5 and 6: the cues match the setting, and the character limit always applies. The HUD shows at most three docked words in lyric order; a 4-6 word cue is not docked as one piece. A docked word slides smoothly from the wall to the centre-left HUD, stays latched, and wraps inside the view. An old last cue from the previous line can be replaced when old and free; the current, docked and HUD words stay protected. Set Words per cue to 6 with midair gates: wide cues split in order and do not stall. Placement stays near eye level with no overlap, and floor words stay upright. [7, 8, 19, 32, 33, 35, 38]
 - [ ] **7. Fade and low fps.** Set Fade out to 0.05 s and Fade in to 0.60 s. Fade-out is short. On a slow scene or low frame rate (about 20, 15, 10 and 5 fps), words fade smoothly, finish, and never freeze or pop. [35, 38]
-- [ ] **8. App, reports, Verify and package.** Run `LiftoffLyricsControl.exe --selftest`: `22 checks, 0 failed.` and exit code 0. Missing status or a bad file shows one short error, not the same error twice. Press `F10` then `Numpad Enter`: `logs\report.txt` has the report fields. Check `Verify.bat` and a clean unzip: 29 entries matching `RELEASE-FILES.txt`, docs say 1.141.0, and no shipped doc names a missing file. [10, 11, 12, 13, 17, 20, 27, 34, 37]
+- [ ] **8. App, reports, Verify and package.** Run `LiftoffLyricsControl.exe --selftest`: `22 checks, 0 failed.` and exit code 0. Missing status or a bad file shows one short error, not the same error twice. Press `F10` then `Numpad Enter`: `logs\report.txt` has the report fields. Check `Verify.bat` and a clean unzip: 29 entries matching `RELEASE-FILES.txt`, docs say 1.148.0, and no shipped doc names a missing file. [10, 11, 12, 13, 17, 20, 27, 34, 37]
 - [ ] **9. Uninstall.** Run `UNINSTALL.bat` on that game folder. The six plugin files, docs and backup folders are gone. `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs`, `control`, the notice memory and BepInEx config stay. The game still starts with BepInEx. [36]
 
 ## 1. Song match with messy browser titles
@@ -402,3 +402,17 @@ Do these in order on the real game. It takes about 20 minutes. Brackets name the
 - [ ] **Docs check:** README, `INSTALL_1.119.0.md`, CHANGELOG and current docs show 1.119.0; zip has 30 entries and matches `RELEASE-FILES.txt`.
 
 If any item fails, send `logs\report.txt`, `BepInEx\LogOutput.log`, the matching `testout\...` report and the step number above.
+
+## First test after the blind cloud rounds
+
+About 10 minutes in Liftoff. These items need the real game and headset; the offline checks cannot prove them.
+
+- [ ] **Tricks near fade, side and above:** play a Tricks song and let a word appear close beside you, then overhead. It fades in cleanly from both angles, with no snap and no early vanish.
+- [ ] **Tricks collision off when hidden:** let a Tricks word pass behind a wall or object. Its collision turns off while hidden so other words can use that space; when it comes back, it still reads cleanly.
+- [ ] **No pop at detail switch:** watch a Tricks word move from far to near. The letter detail changes at one clean moment, with no pop, flicker or change of place.
+- [ ] **Close backup words in front of walls:** stand next to a wall in Tricks and play a line. Close backup words show in front of the wall, not inside it, and stay readable.
+- [ ] **Air words within 15 degrees:** look at the centre of the view in Tricks. Every air word sits within 15 degrees of centre and at a comfortable view height.
+- [ ] **Groups of three:** play a longer Tricks line. The air shows words in groups of three, with a single word only at the line end.
+- [ ] **Replace older words:** play two lines in a row. A new Tricks word can replace an older word when its spot fits; the current word, docked word and protected words stay.
+- [ ] **Floor words only when looking down:** look straight ahead, then look down at the floor in Tricks. Floor words appear only when you look down, and stay upright and readable.
+- [ ] **Shared word tags:** play a word-timed `.lrc` song with shared tags, such as `Creep` with lines like `<mm:ss.xx>two words`. Each word lights at its own time, after its tag and before the next tag or line end.
