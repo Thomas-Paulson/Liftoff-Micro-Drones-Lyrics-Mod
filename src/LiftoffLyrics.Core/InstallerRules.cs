@@ -42,6 +42,49 @@ namespace LiftoffLyrics.Core
             return name;
         }
 
+        /// <summary>
+        /// Newest-first order key for a backup folder name. The suffix is a number, so
+        /// "-10" is newer than "-2"; plain text sorting put "-2" first.
+        /// </summary>
+        public static long BackupSortKey(string folderName)
+        {
+            var name = (folderName ?? string.Empty).Trim().TrimEnd('/', '\\');
+            var slash = name.LastIndexOfAny(new[] { '/', '\\' });
+            if (slash >= 0)
+            {
+                name = name.Substring(slash + 1);
+            }
+
+            if (!name.StartsWith(BackupPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return 0;
+            }
+
+            var parts = name.Substring(BackupPrefix.Length).Split('-');
+            if (parts.Length < 2 || parts.Length > 3 ||
+                parts[0].Length != 8 || parts[1].Length != 6)
+            {
+                return 0;
+            }
+
+            long stamp;
+            if (!long.TryParse(parts[0] + parts[1], NumberStyles.None,
+                    CultureInfo.InvariantCulture, out stamp))
+            {
+                return 0;
+            }
+
+            var suffix = 1;
+            if (parts.Length == 3 &&
+                (!int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out suffix) ||
+                 suffix < 1))
+            {
+                return 0;
+            }
+
+            return stamp * 100000L + suffix;
+        }
+
         public static bool IsProtectedRelativePath(string relative)
         {
             if (string.IsNullOrWhiteSpace(relative))

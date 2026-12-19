@@ -144,6 +144,14 @@ namespace LiftoffLyrics
 
             settings.PaletteColors = Settings.ParsePalette(palette);
 
+            // The custom shader gradient colours are hex too: bad entries fall back to the
+            // shipped colour in that slot, and the config is written back with valid hex.
+            var gradient = PaletteCheck.FixGradient(settings.ShaderGradientColours.Value, notes);
+            if (!string.Equals(gradient, settings.ShaderGradientColours.Value, StringComparison.Ordinal))
+            {
+                settings.ShaderGradientColours.Value = gradient;
+            }
+
             // The song picker memory: a bad song or scroll row falls back safely.
             var cleanSong = SongPickerPrefs.CleanSong(settings.RememberedSong.Value);
             if (!string.Equals(cleanSong, settings.RememberedSong.Value ?? string.Empty, StringComparison.Ordinal))

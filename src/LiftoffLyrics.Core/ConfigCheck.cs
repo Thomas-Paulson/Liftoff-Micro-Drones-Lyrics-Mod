@@ -407,6 +407,63 @@ namespace LiftoffLyrics.Core
             return fixedValue;
         }
 
+        /// <summary>
+        /// The custom shader gradient colours: up to four hex entries, comma separated.
+        /// A missing or bad entry keeps the shipped colour in the same slot, as the shader
+        /// reader already does, and the config is written back with readable hex only.
+        /// </summary>
+        public static string FixGradient(string value, List<string> notes)
+        {
+            var defaults = CustomShaderDefaults.Colours.Split(',');
+            var result = new string[defaults.Length];
+            var parts = (value ?? string.Empty).Split(',');
+            var bad = 0;
+            var extra = 0;
+            for (var i = 0; i < defaults.Length; i++)
+            {
+                var entry = i < parts.Length ? parts[i].Trim() : string.Empty;
+                if (entry.Length > 0 && IsColour(entry))
+                {
+                    result[i] = entry[0] == '#' ? entry.Substring(1) : entry;
+                }
+                else
+                {
+                    if (entry.Length > 0)
+                    {
+                        bad++;
+                    }
+
+                    result[i] = defaults[i];
+                }
+            }
+
+            for (var i = defaults.Length; i < parts.Length; i++)
+            {
+                if (parts[i].Trim().Length > 0)
+                {
+                    extra++;
+                }
+            }
+
+            var fixedValue = string.Join(",", result);
+            if (notes != null)
+            {
+                if (bad > 0)
+                {
+                    notes.Add("Custom shader gradient colours: " + bad +
+                              " entry(ies) were not a colour and the shipped colour was used.");
+                }
+
+                if (extra > 0)
+                {
+                    notes.Add("Custom shader gradient colours: only the first " + defaults.Length +
+                              " colours are used.");
+                }
+            }
+
+            return fixedValue;
+        }
+
         /// <summary>The colours as 0..1 triples, for the report.</summary>
         public static string Describe(string value)
         {
