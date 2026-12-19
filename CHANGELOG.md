@@ -1,5 +1,10 @@
 # Liftoff Lyrics changelog
 
+## 1.156.2 - 2026-12-19
+- Turning emphasis colour back on restores the emphasis colour on words that are already placed and still on screen. Turning it off still clears the old gold base and keeps the newest word colour. Letters stay in place and HUD words keep their old look. This fix is checked offline only, not yet viewed in game.
+- Repeated hooks and repeated lines are Accent only. They never give a strong signal or taller letters. The unused `StrongHookScale` value and its dead height branch are removed, and `docs/emphasis-design.md` matches the code and tests.
+- Full offline suite prints `4650 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.2.md` in the zip and `INSTALL_1.156.1.md` kept in the repository as history.
+
 ## 1.156.1 - 2026-12-19
 - An lrc.red timeout or offline answer stops the other lrc.red search URLs and falls through to the older lyric sources at once, instead of waiting for each URL to time out.
 - A line-timed lyric found while lrc.red timed out keeps no word-check mark, and a timed-out old-cache upgrade is not marked checked either, so the next play tries lrc.red again. A word-timed answer from lrc.red is still cached as word timed.

@@ -217,6 +217,7 @@ namespace LiftoffLyrics.Tests
             var plan = Emphasis.For(track);
             var allAccent = true;
             var kinds = false;
+            var strongFlag = false;
             var linesWithOne = 0;
             for (var l = 0; l < 3; l++)
             {
@@ -231,9 +232,14 @@ namespace LiftoffLyrics.Tests
                     if (mark.IsEmphasised)
                     {
                         if (mark.Tier != EmphasisTier.Accent || mark.IsStrong ||
-                            Math.Abs(mark.HeightScale - 1.0) > 1e-9)
+                            mark.HasStrongSignal || Math.Abs(mark.HeightScale - 1.0) > 1e-9)
                         {
                             allAccent = false;
+                        }
+
+                        if (mark.HasStrongSignal)
+                        {
+                            strongFlag = true;
                         }
 
                         if (mark.Kind == EmphasisKind.RepeatedHook ||
@@ -245,8 +251,8 @@ namespace LiftoffLyrics.Tests
                 }
             }
 
-            Program.Check(linesWithOne == 3 && allAccent && kinds,
-                "a repeated chorus gives one Accent word per line (normal height, gold landing swell) and never Strong");
+            Program.Check(linesWithOne == 3 && allAccent && kinds && !strongFlag,
+                "a repeated chorus gives one Accent word per line (normal height, gold landing swell, no strong signal) and never Strong");
         }
 
         private static void CheckCapsSignalOff()
@@ -400,6 +406,10 @@ namespace LiftoffLyrics.Tests
                           EmphasisEffect.RiseSeconds(EmphasisKind.LongHold) == 0.25 &&
                           EmphasisEffect.RiseSeconds(EmphasisKind.Pause) == 0.12,
                 "hold and repeated hooks/lines swell once; punctuation and caps only change the tube");
+
+            Program.Check(Math.Abs(EmphasisEffect.HeightScale(EmphasisKind.RepeatedHook, EmphasisTier.Strong) - 1.0) < 1e-9 &&
+                          Math.Abs(EmphasisEffect.HeightScale(EmphasisKind.RepeatedLine, EmphasisTier.Strong) - 1.0) < 1e-9,
+                "repeated hooks and repeated lines never get taller letters, so no unused Strong hook scale path remains");
         }
 
         private struct ColorHex
@@ -480,6 +490,8 @@ namespace LiftoffLyrics.Tests
         {
             var painter = Read("src", "LiftoffLyrics", "SurfacePainter.cs");
             var patch = Read("src", "LiftoffLyrics", "PaintPatch.cs");
+            var emphasisSource = Read("src", "LiftoffLyrics.Core", "Emphasis.cs");
+            var designDoc = Read("docs", "emphasis-design.md");
             var neon = Read("src", "LiftoffLyrics", "NeonSign.cs");
             var settings = Read("src", "LiftoffLyrics", "Settings.cs");
             var runtime = Read("src", "LiftoffLyrics", "LyricRuntime.cs");
@@ -550,6 +562,32 @@ namespace LiftoffLyrics.Tests
                           refresh.Contains("MarkMostRecent(_mostRecentPatch);") &&
                           refresh.Contains("!patch.Fading"),
                 "text look refresh keeps the newest word coloured when emphasis colour turns off or recent colour turns on, and clears it when recent colour turns off");
+
+            var restoreStart = patch.IndexOf("public void RestoreEmphasis(", StringComparison.Ordinal);
+            var restoreEnd = patch.IndexOf("public void UpdateEmphasis(", restoreStart, StringComparison.Ordinal);
+            var restore = restoreStart >= 0 && restoreEnd > restoreStart
+                ? patch.Substring(restoreStart, restoreEnd - restoreStart)
+                : string.Empty;
+            Program.Check(restore.Contains("_emphasis = emphasis;") &&
+                          restore.Contains("_emphasisLocalWord = localWord;") &&
+                          restore.Contains("_baseColour = Settings.ParseColour(emphasis.ColourHex) ?? _hudColour;") &&
+                          restore.Contains("if (!_mostRecent)") &&
+                          restore.Contains("_sign.SetColour(_colour);") &&
+                          restore.Contains("_brightSign.SetColour(_colour);") &&
+                          !restore.Contains("Position =") && !restore.Contains("localScale =") &&
+                          refresh.Contains("else if (patch.Active && !patch.Docked && !patch.FadingGhost &&") &&
+                          refresh.Contains("!patch.EmphasisMarkInUse.IsEmphasised") &&
+                          refresh.Contains("patch.RestoreEmphasis(emphasis, emphasisLocalWord);"),
+                "turning emphasis colour back on restores the emphasis colour and base on placed words still on screen without moving letters, and keeps an active swell while the setting stays on");
+
+            Program.Check(!emphasisSource.Contains("StrongHookScale") &&
+                          emphasisSource.Contains("Repeated hooks and lines never set this.") &&
+                          designDoc.Contains("Repeated hooks and repeated lines never give a strong signal.") &&
+                          designDoc.Contains("Repeated hooks and lines stay Accent only.") &&
+                          !designDoc.Contains("or repeated hook):") &&
+                          !designDoc.Contains("Strong can come only from a repeated hook") &&
+                          !designDoc.Contains("letters 20% taller, only where the line itself repeats"),
+                "the design doc and code agree that repeated hooks and lines are Accent only, with no unused StrongHookScale path");
 
             var setStart = neon.IndexOf("public void SetEmphasis(", StringComparison.Ordinal);
             var setEnd = neon.IndexOf("public void SetViewDistance(", setStart, StringComparison.Ordinal);
