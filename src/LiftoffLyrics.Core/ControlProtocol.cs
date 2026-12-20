@@ -48,6 +48,9 @@ namespace LiftoffLyrics.Core
         public bool DebugPanel = ControlSettings.DebugPanelDefault;
         public bool PlacementOverlay = ControlSettings.PlacementOverlayDefault;
         public bool GhostLine = ControlSettings.GhostLineDefault;
+        // 1.156.32 flight toggles: additive optional fields, false when absent.
+        public bool MidairGates;
+        public bool OsdLyrics;
 
         // Optional additive fields. They leave protocol 1 and every existing key unchanged.
         public string LastError = string.Empty;
@@ -70,7 +73,7 @@ namespace LiftoffLyrics.Core
         public double DwellLongest = ControlSettings.DwellLongestDefault;
         // 1.156.25 first-run state: one short additive line for the app.
         public string FirstRunState = string.Empty;
-        // 1.156.31 presets and per-song look: additive optional fields.
+        // 1.156.32 presets and per-song look: additive optional fields.
         public string Palette = string.Empty;
         public double FitBox = ControlSettings.FitBoxDefault;
         public bool HasSavedLook;
@@ -85,7 +88,7 @@ namespace LiftoffLyrics.Core
     public static class ControlProtocol
     {
         public const int ProtocolVersion = 1;
-        public const string AppVersion = "1.156.31";
+        public const string AppVersion = "1.156.32";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
@@ -335,6 +338,17 @@ namespace LiftoffLyrics.Core
             Line(sb, "debug_panel", BoolText(status.DebugPanel));
             Line(sb, "placement_overlay", BoolText(status.PlacementOverlay));
             Line(sb, "ghost_line", BoolText(status.GhostLine));
+            // 1.156.32 flight toggles: emitted when on, absent means off.
+            if (status.MidairGates)
+            {
+                Line(sb, "midair_gates", "on");
+            }
+
+            if (status.OsdLyrics)
+            {
+                Line(sb, "osd_lyrics", "on");
+            }
+
             // Additive optional keys: an older parser ignores them; a new parser accepts
             // an older status file without them.
             LineClean(sb, "last_error", status.LastError);
@@ -464,6 +478,8 @@ namespace LiftoffLyrics.Core
             parsed.PlacementOverlay = BoolOr(map, "placement_overlay",
                 ControlSettings.PlacementOverlayDefault);
             parsed.GhostLine = BoolOr(map, "ghost_line", ControlSettings.GhostLineDefault);
+            parsed.MidairGates = BoolOr(map, "midair_gates", false);
+            parsed.OsdLyrics = BoolOr(map, "osd_lyrics", false);
             parsed.LastError = Value(map, "last_error");
             parsed.StatusMessage = Value(map, "status_message");
             parsed.TimingMode = Value(map, "timing_mode");
@@ -731,6 +747,8 @@ namespace LiftoffLyrics.Core
         public const string DebugPanelKey = "debug_panel";
         public const string PlacementOverlayKey = "placement_overlay";
         public const string GhostLineKey = "ghost_line";
+        public const string MidairGatesKey = "midair_gates";
+        public const string OsdLyricsKey = "osd_lyrics";
         public const string StyleKey = "style";
         public const string ModeKey = "mode";
         public const string SurfaceFacesKey = "surface_faces_player";
@@ -1174,6 +1192,8 @@ namespace LiftoffLyrics.Core
                    string.Equals(key, DebugPanelKey, StringComparison.Ordinal) ||
                    string.Equals(key, PlacementOverlayKey, StringComparison.Ordinal) ||
                    string.Equals(key, GhostLineKey, StringComparison.Ordinal) ||
+                   string.Equals(key, MidairGatesKey, StringComparison.Ordinal) ||
+                   string.Equals(key, OsdLyricsKey, StringComparison.Ordinal) ||
                    string.Equals(key, SurfaceFacesKey, StringComparison.Ordinal) ||
                    string.Equals(key, EmphasisColourKey, StringComparison.Ordinal) ||
                    string.Equals(key, MostRecentColourKey, StringComparison.Ordinal) ||

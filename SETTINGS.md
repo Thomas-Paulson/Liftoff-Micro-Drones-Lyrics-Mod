@@ -23,8 +23,8 @@ One table lists every F key and every numpad key. The default keys are shown.
 | `F12` | No default action | Free unless set in section `9 - Keys`. Old configs with F6 on both style and later move later to F12. |
 | `Numpad 0` | Settings menu | `Numpad 8` next, `Numpad 7` back, `Numpad +` changes the value, `Numpad 9`, `Numpad 0` or `Escape` closes and saves. |
 | `Numpad 1` | Toggle surface paint | Words on the level on or off. On by default. |
-| `Numpad 2` | Remove old on-screen HUD text | Clears old HUD text; words stay on the level. Does not turn on an on-screen overlay. |
-| `Numpad 3` | Toggle midair gates | Words between the gates on or off. |
+| `Numpad 2` | Toggle on-screen lyrics | Shows or hides the current lyric line on screen, inside the safe area and clear of the HUD. |
+| `Numpad 3` | Toggle midair gates | Words between the gates on or off, with no collider in the way. |
 | `Numpad 4` | Word style | Steps through Neon, Channel, LED, Block, Metal and Off. `Shift+Numpad 4` changes the line colour. |
 | `Shift+Numpad 4` | Next line colour | With `Shift+Numpad 4` or `Shift+F6`. |
 | `Numpad 5` | Diagnostic panel | Version, loop, routes, song, cue and FAIL lines. |

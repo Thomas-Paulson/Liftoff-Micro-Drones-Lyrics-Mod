@@ -722,7 +722,7 @@ namespace LiftoffLyrics
             var settings = _settings;
             _paintOn = settings.PaintOnStart.Value;
             // HUD lyric text is removed. Words show only in the world.
-            _osdOn = false;
+            _osdOn = settings.OsdOnStart.Value;
             _midairOn = settings.MidairOnStart.Value;
             _placementDebugOn = settings.PlacementDebugOnStart.Value;
             _ghostOn = settings.GhostLineOn.Value;
@@ -815,8 +815,17 @@ namespace LiftoffLyrics
                 _guard.Note(Parts.Gates, "ready (" + WorldStyles.Name(_style) + ")");
             });
 
-            // HUD text is removed: no camera-attached lyric line is created.
-            _guard.Note(Parts.Osd, "off: HUD text removed; words show in the world");
+            _guard.Run(Parts.Osd, () =>
+            {
+                if (_rig == null)
+                {
+                    throw new InvalidOperationException("no text rig for the on-screen line");
+                }
+
+                _osd = new OsdView(settings, _rig);
+                _osd.SongColour = _songColour;
+                _guard.Note(Parts.Osd, "ready (on-screen lyrics " + (_osdOn ? "on" : "off") + ")");
+            });
 
             try
             {
@@ -2335,11 +2344,38 @@ namespace LiftoffLyrics
 
         private void StepOsd()
         {
-            // HUD lyric text is removed. No on-screen line is shown.
-            if (_osd != null)
+            if (_osd == null || (!_osdOn && !_osd.Enabled && _osd.Root == null))
             {
-                _osd.Enabled = false;
+                return;
             }
+
+            var enabled = _osdOn && !_wordsCut && !_proofRunning;
+            if (!enabled)
+            {
+                if (_osd.Enabled || _osd.Root != null)
+                {
+                    _osd.Enabled = false;
+                    _osd.Destroy();
+                }
+
+                return;
+            }
+
+            if (_cam == null)
+            {
+                if (_osd.Root != null)
+                {
+                    _osd.Enabled = false;
+                    _osd.Destroy();
+                }
+
+                return;
+            }
+
+            _osd.Enabled = true;
+            _osd.Update(_now, _conductor != null ? _conductor.Track : null,
+                _conductor != null ? _conductor.LineIndex : -1,
+                _conductor != null ? _conductor.Time : 0.0, _cam);
         }
 
         /// <summary>
@@ -2585,7 +2621,13 @@ namespace LiftoffLyrics
                 return;
             }
 
-            _midair.Enabled = _midairOn && !_wordsCut && !_proofRunning && WorldStyles.ShowsWords(_style);
+            var on = _midairOn && !_wordsCut && !_proofRunning && WorldStyles.ShowsWords(_style);
+            if (!on && !_midair.Enabled && _midair.ActiveCount == 0)
+            {
+                return;
+            }
+
+            _midair.Enabled = on;
             _midair.Update(_now, _conductor.Time, _cam, _conductor.Track, _conductor.LineIndex);
         }
 
@@ -5281,26 +5323,12 @@ namespace LiftoffLyrics
 
             if (Input.GetKeyDown(_settings.KeyOsd.Value))
             {
-                _osdOn = false;
-                ShowControlError(_settings.KeyOsd.Value, UserMessages.HudTextRemoved);
-                _log.Info("Keys: HUD text removed; words stay in the world.");
+                SetOsdOn(!_osdOn, now);
             }
 
             if (Input.GetKeyDown(_settings.KeyMidair.Value))
             {
-                _midairOn = !_midairOn;
-                if (!_midairOn && _midair != null)
-                {
-                    _midair.Clear();
-                }
-                else if (_midairOn)
-                {
-                    var reason = MidairFailureReason();
-                    if (!string.IsNullOrEmpty(reason))
-                    {
-                        ShowControlError(_settings.KeyMidair.Value, reason);
-                    }
-                }
+                SetMidairOn(!_midairOn, now);
             }
 
             ReadNextFileKey(now);
@@ -6578,6 +6606,74 @@ namespace LiftoffLyrics
             {
                 _midair.SongColour = _songColour;
             }
+
+            if (_osd != null)
+            {
+                _osd.SongColour = _songColour;
+            }
+        }
+
+        /// <summary>Turn the on-screen lyric line on or off at once and save the choice.</summary>
+        private void SetOsdOn(bool on, double now)
+        {
+            _osdOn = on;
+            if (_settings != null)
+            {
+                _settings.OsdOnStart.Value = on;
+            }
+
+            if (!on && _osd != null)
+            {
+                _osd.Enabled = false;
+                _osd.Destroy();
+            }
+
+            SaveConfig();
+            _hintText = on ? "on-screen lyrics on" : "on-screen lyrics off";
+            _hintUntil = now + 1.4;
+            if (_log != null)
+            {
+                _log.Info(on ? "Keys: on-screen lyrics on." : "Keys: on-screen lyrics off.");
+            }
+        }
+
+        /// <summary>
+        /// Turn midair gates on or off at once and save the choice. Turning them off only
+        /// hides the gates; the word queue and line cursor stay where they were.
+        /// </summary>
+        private void SetMidairOn(bool on, double now)
+        {
+            _midairOn = on;
+            if (_settings != null)
+            {
+                _settings.MidairOnStart.Value = on;
+            }
+
+            if (_midair != null)
+            {
+                _midair.Enabled = on;
+                if (!on)
+                {
+                    _midair.HideGates();
+                }
+            }
+
+            SaveConfig();
+            _hintText = on ? "gate words on" : "gate words off";
+            _hintUntil = now + 1.4;
+            if (_log != null)
+            {
+                _log.Info(on ? "Keys: gate words on." : "Keys: gate words off.");
+            }
+
+            if (on)
+            {
+                var reason = MidairFailureReason();
+                if (!string.IsNullOrEmpty(reason))
+                {
+                    ShowControlError(_settings.KeyMidair.Value, reason);
+                }
+            }
         }
 
         /// <summary>Keep this song's whole look, the first time he changes it with it playing.</summary>
@@ -6911,6 +7007,28 @@ namespace LiftoffLyrics
             get { return _panelOn; }
         }
 
+        /// <summary>1.156.32: the live gate switch, for F2 and the app.</summary>
+        public bool WindowMidairOn
+        {
+            get { return _midairOn; }
+        }
+
+        /// <summary>1.156.32: the live on-screen lyric switch, for F2 and the app.</summary>
+        public bool WindowOsdOn
+        {
+            get { return _osdOn; }
+        }
+
+        public void WindowToggleMidair()
+        {
+            SetMidairOn(!_midairOn, _now);
+        }
+
+        public void WindowToggleOsd()
+        {
+            SetOsdOn(!_osdOn, _now);
+        }
+
         public bool WindowPlacementDebugOn
         {
             get { return _placementDebugOn; }
@@ -7116,6 +7234,23 @@ namespace LiftoffLyrics
 
             _normalStyle = resetStyle;
             ApplyLook(resetStyle, null);
+            _osdOn = _settings.OsdOnStart.Value;
+            _midairOn = _settings.MidairOnStart.Value;
+            if (_midair != null)
+            {
+                _midair.Enabled = _midairOn;
+                if (!_midairOn)
+                {
+                    _midair.HideGates();
+                }
+            }
+
+            if (!_osdOn && _osd != null)
+            {
+                _osd.Enabled = false;
+                _osd.Destroy();
+            }
+
             if (_presets != null)
             {
                 PresetKind resetPreset;
@@ -7998,6 +8133,8 @@ namespace LiftoffLyrics
             status.GlowStrength = _settings.NeonGlowStrength.Value;
             status.HudDocking = _settings.HudDocking.Value;
             status.OcclusionDocking = _settings.HudOcclusionDocking.Value;
+            status.MidairGates = _midairOn;
+            status.OsdLyrics = _osdOn;
             status.DebugPanel = _panelOn;
             status.PlacementOverlay = _placementDebugOn;
             status.GhostLine = _ghostOn;
@@ -8203,6 +8340,12 @@ namespace LiftoffLyrics
                     _settings.HudOcclusionDocking.Value = setting.BoolValue;
                     SafeLogInfo("Control: occlusion docking " +
                                 (setting.BoolValue ? "on" : "off") + ".");
+                    return true;
+                case ControlSettings.MidairGatesKey:
+                    SetMidairOn(setting.BoolValue, _now);
+                    return true;
+                case ControlSettings.OsdLyricsKey:
+                    SetOsdOn(setting.BoolValue, _now);
                     return true;
                 case ControlSettings.DebugPanelKey:
                     SetControlPanel(setting.BoolValue);

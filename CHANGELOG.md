@@ -1,3 +1,16 @@
+## 1.156.32 - 2026-12-20
+
+- Extras pass for midair gates (Numpad 3) and on-screen lyrics (Numpad 2). Look, placement rules, timing, styles, cue controls, presets and saved keys are unchanged.
+- Numpad 3 turns gates off at once and hides every gate mesh with no leftover mesh or collider; turning it back on continues from the same word instead of moving or restarting it.
+- Midair gates follow the preset: a preset change updates gate size, distance and spacing for the next gate, and gates already placed stay where they were until the next cue.
+- No gate has a collider. A gate box that touches a wall or doorway frame is skipped, and the words wait for a clear spot ahead.
+- Each gate is built from the next words in line order; when the line changes its gates go at once, so no gate points at a word that has already gone.
+- Numpad 2 turns the on-screen lyric line on again. It shows the same current word as the world text with the same palette, accent, recent-word and dim rules.
+- The on-screen line stays inside the safe margin at every aspect ratio and keeps clear of the centre HUD area. Off destroys the line and leaves nothing on screen.
+- Both toggles are saved, reloaded, reset with the defaults, and shown in F2, the control app, the status and the report.
+- Turning both off leaves no gates, no on-screen objects and no per-frame update work for either.
+- Offline `GateAndOsdPassCheck` covers each rule. Full offline suite prints `4989 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.32.md` in the zip and `INSTALL_1.156.31.md` kept in the repository as history.
+
 ## 1.156.31 - 2026-12-20
 
 - Presets and per-song look pass. Look, placement rules, timing, cue controls and saved keys are unchanged; each song now keeps his whole look.

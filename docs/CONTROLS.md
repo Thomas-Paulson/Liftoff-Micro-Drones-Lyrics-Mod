@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.156.31.
+The current release is 1.156.32.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.156.31.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.156.32.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -194,7 +194,7 @@ If `Verify.bat` fails, send the `FAIL` line, the end lines and `verify.txt`.
 - The fuzzy and loose lookup tiers reject `Hello` vs `Hello Goodbye`; radio-edit, live and typo matches still work.
 - `Verify.bat` passes a missing `lyrics` folder and only notes a failed Desktop copy of `verify.txt`; the file stays in the game folder.
 - Quitting during a lookup no longer waits up to 5.5 s for the network worker.
-- Docs, config text and the settings menu agree that `Numpad 2` removes old HUD text; the old `On-screen lyrics at start` setting has no effect.
+- Round 9 removed the old on-screen overlay wording at that time; 1.156.32 brings the Numpad 2 on-screen lyric toggle back with the safe-area and HUD rules.
 - `Round9Check` adds 7 offline checks; full suite prints `4239 checks, 0 failed.` `LiftoffLyrics-1.121.0.zip` replaces `LiftoffLyrics-1.120.0.zip` and has 30 entries.
 
 ## Round 8 player files (1.120.0)
@@ -500,8 +500,8 @@ These are the default keys. You can change them in
 | `F10` | The placement self-test screen. Opens and writes `logs\report.txt`, shows the current view, and measures again as you turn or move. Press F10 or Esc to close it and clear it. Press Numpad Enter or Enter to save `logs\selftest-<time>.txt` and update `logs\report.txt`. |
 | `Numpad 0` | Open or close the settings menu. |
 | `Numpad 1` | Turn words on the level on or off. |
-| `Numpad 2` | Remove old on-screen HUD text. The words stay on the level; there is no on-screen overlay. |
-| `Numpad 3` | Turn gate words on or off. |
+| `Numpad 2` | Toggle on-screen lyrics. Shows or hides the current lyric line on screen, inside the safe area and clear of the HUD. |
+| `Numpad 3` | Turn gate words on or off, with no collider in the way. |
 | `Numpad 4` | Step through the word styles: Neon, Channel, LED, Block, Metal and Off. Shift with Numpad 4 moves to the next line colour. |
 | `Numpad 5` | Show or hide the corner panel with the current state and errors. |
 | `Numpad 6` | Go to the next lyric set or file. Hold it for 0.7 s, or press it twice within 0.8 s, to look up fresh lyrics online for this song. |
@@ -577,6 +577,8 @@ the one next step) and last message.
 - `Occlusion docking over 35% hidden`: move words to the screen edge when more than 35% is hidden.
 - `Surface words face the player`: turn wall words to face you.
 - `Tricks mode`: fixed words with collision, no HUD and a 10 s hold.
+- `Midair gate words`: the same as Numpad 3. Turning it off hides the gates at once and never restarts the word.
+- `On-screen lyrics`: the same as Numpad 2. Shows or hides the current lyric line clear of the HUD.
 - Bad number box input is refused with a short footer message: letters, weird characters, empty, negative, too big or too precise values are not sent.
 
 `Cues` tab:
