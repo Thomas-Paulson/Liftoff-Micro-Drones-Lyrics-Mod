@@ -68,21 +68,19 @@ namespace LiftoffLyrics.Core
         public const string Endpoint = "https://api.groq.com/openai/v1/chat/completions";
         public const string KeyFolderName = "LiftoffLyrics";
         public const string KeyFileName = "groq.key";
-        public const string EnvironmentKeyName = "Groq_Key";
 
-        /// <summary>Reads Groq_Key first, then the user's %APPDATA% file. Never logs the value.</summary>
+        /// <summary>The test hook for the HTTP call. The app always uses PostJson.</summary>
+        internal delegate bool PostHandler(string url, string key, string body, out string response, out string error);
+
+        internal static PostHandler Post = PostJson;
+
+        /// <summary>Reads only %APPDATA%\LiftoffLyrics\groq.key. Never logs the value.</summary>
         public static string ResolveKey()
         {
-            var env = Environment.GetEnvironmentVariable(EnvironmentKeyName);
-            if (!string.IsNullOrWhiteSpace(env))
-            {
-                return env.Trim();
-            }
-
-            var folder = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            var folder = Environment.GetEnvironmentVariable("APPDATA");
             if (string.IsNullOrWhiteSpace(folder))
             {
-                folder = Environment.GetEnvironmentVariable("APPDATA");
+                folder = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             }
 
             if (string.IsNullOrWhiteSpace(folder))
@@ -402,7 +400,8 @@ namespace LiftoffLyrics.Core
 
             string responseText;
             string error;
-            if (!PostJson(Endpoint, key, BuildRequestBody(source), out responseText, out error))
+            var post = Post ?? PostJson;
+            if (!post(Endpoint, key, BuildRequestBody(source), out responseText, out error))
             {
                 message = "Make AI marks failed: " + SafeError(error) + "; rule-based emphasis is used.";
                 return false;
@@ -670,17 +669,23 @@ namespace LiftoffLyrics.Core
 
         private static bool WriteAiFiles(EmphasisSource source, List<EmphasisEntry> entries, out string error)
         {
+            // The same shared writer builds both files for the mod and the app, so the
+            // text file always matches the JSON file entry for entry.
             error = string.Empty;
-            var jsonPath = string.IsNullOrWhiteSpace(source.LyricPath) ? string.Empty : Path.ChangeExtension(source.LyricPath.Trim(), ".emph.json");
-            var txtPath = string.IsNullOrWhiteSpace(source.LyricPath) ? string.Empty : Path.ChangeExtension(source.LyricPath.Trim(), ".emph.txt");
+            var jsonPath = string.IsNullOrWhiteSpace(source.LyricPath)
+                ? string.Empty
+                : EmphasisExport.JsonPathFor(source.LyricPath);
+            var txtPath = string.IsNullOrWhiteSpace(source.LyricPath)
+                ? string.Empty
+                : EmphasisExport.TxtPathFor(source.LyricPath);
             if (string.IsNullOrEmpty(jsonPath))
             {
                 error = "no lyric path";
                 return false;
             }
 
-            var json = BuildFileJson(source, entries);
-            var txt = BuildFileText(source, entries);
+            var json = EmphasisExport.BuildJson(source.Song, source.Artist, source.Title, "ai", Model, entries);
+            var txt = EmphasisExport.BuildText(source.Song, "ai", entries);
             if (!FileResilience.WriteAtomicShared(jsonPath, json, out error))
             {
                 return false;
@@ -689,90 +694,10 @@ namespace LiftoffLyrics.Core
             return FileResilience.WriteAtomicShared(txtPath, txt, out error);
         }
 
-        private static string BuildFileJson(EmphasisSource source, List<EmphasisEntry> entries)
-        {
-            var sb = new StringBuilder();
-            sb.Append("{\n");
-            sb.Append("  \"version\": 1,\n");
-            sb.Append("  \"source\": \"ai\",\n");
-            sb.Append("  \"model\": ").Append(SimpleJson.Escape(Model)).Append(",\n");
-            sb.Append("  \"song\": ").Append(SimpleJson.Escape(source.Song ?? string.Empty)).Append(",\n");
-            sb.Append("  \"artist\": ").Append(SimpleJson.Escape(source.Artist ?? string.Empty)).Append(",\n");
-            sb.Append("  \"title\": ").Append(SimpleJson.Escape(source.Title ?? string.Empty)).Append(",\n");
-            sb.Append("  \"effects\": [");
-            if (entries != null && entries.Count > 0)
-            {
-                sb.Append('\n');
-                for (var i = 0; i < entries.Count; i++)
-                {
-                    var entry = entries[i];
-                    sb.Append("    {\"line\": ").Append(entry.Line.ToString(CultureInfo.InvariantCulture));
-                    sb.Append(", \"word\": ").Append(entry.Word.ToString(CultureInfo.InvariantCulture));
-                    sb.Append(", \"time\": ").Append(entry.Time.ToString("0.###", CultureInfo.InvariantCulture));
-                    sb.Append(", \"text\": ").Append(SimpleJson.Escape(entry.Text ?? string.Empty));
-                    sb.Append(", \"effect\": ").Append(SimpleJson.Escape(entry.Effect ?? string.Empty));
-                    sb.Append(", \"reason\": ").Append(SimpleJson.Escape(entry.Reason ?? string.Empty));
-                    sb.Append(", \"hue\": ").Append(entry.Hue.ToString(CultureInfo.InvariantCulture));
-                    sb.Append('}');
-                    if (i + 1 < entries.Count)
-                    {
-                        sb.Append(',');
-                    }
-
-                    sb.Append('\n');
-                }
-
-                sb.Append("  ");
-            }
-
-            sb.Append("]\n}\n");
-            return sb.ToString();
-        }
-
-        private static string BuildFileText(EmphasisSource source, List<EmphasisEntry> entries)
-        {
-            var sb = new StringBuilder();
-            sb.Append("Liftoff Lyrics emphasis marks - ").Append(OneLine(source.Song)).Append('\n');
-            sb.Append("source: ai\n");
-            sb.Append("line word  time    effect       hue  word            reason\n");
-            if (entries != null)
-            {
-                for (var i = 0; i < entries.Count; i++)
-                {
-                    var entry = entries[i];
-                    sb.Append(entry.Line.ToString("0", CultureInfo.InvariantCulture)).Append(' ');
-                    sb.Append(entry.Word.ToString("0", CultureInfo.InvariantCulture)).Append("     ");
-                    sb.Append(entry.Time.ToString("0.00", CultureInfo.InvariantCulture)).Append("  ");
-                    sb.Append((entry.Effect ?? string.Empty).PadRight(12)).Append(' ');
-                    sb.Append(PadLeft(entry.Hue.ToString("0", CultureInfo.InvariantCulture), 3)).Append("  ");
-                    sb.Append(PadRight(OneLine(entry.Text), 15)).Append(' ');
-                    sb.Append(OneLine(entry.Reason)).Append('\n');
-                }
-            }
-
-            return sb.ToString();
-        }
-
-        private static string OneLine(string text)
-        {
-            return (text ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ').Trim();
-        }
-
-        private static string PadRight(string text, int width)
-        {
-            text = text ?? string.Empty;
-            return text.Length >= width ? text : text.PadRight(width);
-        }
-
-        private static string PadLeft(string text, int width)
-        {
-            text = text ?? string.Empty;
-            return text.Length >= width ? text : text.PadLeft(width);
-        }
-
         /// <summary>
-        /// Lightweight reader for the app: enhanced LRC word tags, line LRC and plain lines.
-        /// It keeps the numbered word order of the lyric file for the AI request.
+        /// Reader for the app. It follows the mod's LRC rules: time tags, offset tag,
+        /// several timestamps on one line, marker groups, word tags and word order, so a
+        /// line and word index in the app is the same index in the mod.
         /// </summary>
         public static EmphasisSource ParseSource(string lyricPath, string content)
         {
@@ -791,50 +716,82 @@ namespace LiftoffLyrics.Core
 
             source.Song = EmphasisSource.BuildSongName(source.Artist, source.Title, lyricPath);
             var rawLines = (content ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+            var follows = new List<EmphasisSourceLine>();
+            var offsetSeconds = 0.0;
             for (var i = 0; i < rawLines.Length; i++)
             {
-                var raw = rawLines[i].Trim();
+                var raw = rawLines[i].Trim().TrimStart('\uFEFF');
                 if (raw.Length == 0)
                 {
                     continue;
                 }
 
-                var lineStart = 0.0;
+                var starts = new List<double>();
                 var rest = raw;
-                var hasTime = false;
-                while (rest.StartsWith("[", StringComparison.Ordinal))
+                while (rest.Length > 1 && rest[0] == '[')
                 {
                     var close = rest.IndexOf(']');
-                    if (close <= 1)
+                    if (close < 0)
                     {
                         break;
                     }
 
                     var tag = rest.Substring(1, close - 1);
+                    rest = rest.Substring(close + 1).TrimStart();
                     double time;
                     if (TryLrcTime(tag, out time))
                     {
-                        lineStart = time;
-                        hasTime = true;
-                        rest = rest.Substring(close + 1);
+                        starts.Add(time);
                     }
                     else
                     {
-                        break;
+                        offsetSeconds = ReadOffset(tag, offsetSeconds);
                     }
                 }
 
-                if (!hasTime)
+                if (starts.Count == 0)
                 {
                     continue;
                 }
 
-                var line = ParseWordLine(rest, lineStart);
-                if (line.Words.Length > 0 && HasRealWord(line.Words))
+                string[] words;
+                double[] rawTimes;
+                ParseWordTagged(rest, out words, out rawTimes);
+                if (words.Length == 0 || !HasRealWord(words))
                 {
-                    source.Lines.Add(line);
+                    continue;
+                }
+
+                for (var t = 0; t < starts.Count; t++)
+                {
+                    var line = new EmphasisSourceLine { Start = starts[t] + offsetSeconds, Words = words };
+                    line.Times = new double[words.Length];
+                    var delta = starts[t] - starts[0];
+                    for (var w = 0; w < words.Length; w++)
+                    {
+                        var time = rawTimes != null && w < rawTimes.Length ? rawTimes[w] : -1.0;
+                        line.Times[w] = time >= 0.0 ? time + offsetSeconds + delta : -1.0;
+                    }
+
+                    follows.Add(line);
                 }
             }
+
+            // Finish sorts lines by start time and keeps the file order on ties.
+            for (var i = 1; i < follows.Count; i++)
+            {
+                var line = follows[i];
+                var j = i - 1;
+                while (j >= 0 && follows[j].Start > line.Start)
+                {
+                    follows[j + 1] = follows[j];
+                    j--;
+                }
+
+                follows[j + 1] = line;
+            }
+
+            source.Lines.AddRange(follows);
 
             // Give every line an end time from the next line, and fill missing word times
             // by the same syllable share for plain LRC lines.
@@ -868,6 +825,15 @@ namespace LiftoffLyrics.Core
 
                 if (any)
                 {
+                    // A word before the first time tag starts with the line, like the mod.
+                    for (var w = 0; w < line.Times.Length; w++)
+                    {
+                        if (line.Times[w] < 0.0)
+                        {
+                            line.Times[w] = line.Start;
+                        }
+                    }
+
                     continue;
                 }
 
@@ -893,67 +859,129 @@ namespace LiftoffLyrics.Core
             return source;
         }
 
-        private static EmphasisSourceLine ParseWordLine(string text, double lineStart)
+        private static double ReadOffset(string tag, double current)
         {
-            var line = new EmphasisSourceLine { Start = lineStart };
-            var words = new List<string>();
-            var times = new List<double>();
-            var buffer = new StringBuilder();
-            var currentTime = lineStart;
-            var tagged = false;
-            for (var i = 0; i < text.Length; i++)
+            var colon = tag.IndexOf(':');
+            if (colon <= 0 || !string.Equals(tag.Substring(0, colon).Trim(), "offset",
+                    StringComparison.OrdinalIgnoreCase))
             {
-                var c = text[i];
-                if (c == '<')
-                {
-                    var close = text.IndexOf('>', i + 1);
-                    double time;
-                    if (close > i + 1 && TryLrcTime(text.Substring(i + 1, close - i - 1), out time))
-                    {
-                        FlushWords(buffer.ToString(), currentTime, words, times);
-                        buffer.Length = 0;
-                        currentTime = time;
-                        tagged = true;
-                        i = close;
-                        continue;
-                    }
-                }
-
-                buffer.Append(c);
+                return current;
             }
 
-            FlushWords(buffer.ToString(), currentTime, words, times);
-            line.Words = words.ToArray();
-            line.Times = times.ToArray();
-            if (!tagged)
+            double ms;
+            if (double.TryParse(tag.Substring(colon + 1).Trim().TrimStart('+'), NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out ms) &&
+                !double.IsNaN(ms) && !double.IsInfinity(ms) && Math.Abs(ms) <= 3600000.0)
             {
-                for (var i = 0; i < line.Times.Length; i++)
-                {
-                    line.Times[i] = -1.0;
-                }
+                return ms / 1000.0;
             }
 
-            return line;
+            return current;
         }
 
-        private static void FlushWords(string text, double time, List<string> words, List<double> times)
+        /// <summary>Word split and word tags, the same rules as the mod's LRC parser.</summary>
+        private static void ParseWordTagged(string text, out string[] words, out double[] times)
         {
-            if (string.IsNullOrWhiteSpace(text))
+            var wordList = new List<string>();
+            var timeList = new List<double>();
+            var sb = new StringBuilder();
+            var pending = -1.0;
+            var current = -1.0;
+            var inWord = false;
+            var decoded = text ?? string.Empty;
+            for (var i = 0; i < decoded.Length; i++)
             {
-                return;
-            }
+                var ch = decoded[i];
+                char closer;
+                if (ch == '<')
+                {
+                    closer = '>';
+                }
+                else if (ch == '{')
+                {
+                    closer = '}';
+                }
+                else if (ch == '[')
+                {
+                    closer = ']';
+                }
+                else if (ch == '>' || ch == '}' || ch == ']')
+                {
+                    continue;
+                }
+                else if (char.IsWhiteSpace(ch))
+                {
+                    if (sb.Length > 0)
+                    {
+                        wordList.Add(sb.ToString());
+                        timeList.Add(current);
+                        sb.Length = 0;
+                    }
 
-            var split = SplitWords(text.Trim());
-            for (var i = 0; i < split.Length; i++)
-            {
-                if (split[i].Length == 0)
+                    inWord = false;
+                    current = -1.0;
+                    continue;
+                }
+                else
+                {
+                    if (!inWord)
+                    {
+                        inWord = true;
+                        current = pending >= 0.0 ? pending : -1.0;
+                        pending = -1.0;
+                    }
+
+                    sb.Append(ch);
+                    continue;
+                }
+
+                var close = decoded.IndexOf(closer, i + 1);
+                if (close < 0)
                 {
                     continue;
                 }
 
-                words.Add(split[i]);
-                times.Add(time);
+                if (ch == '<')
+                {
+                    var content = decoded.Substring(i + 1, close - i - 1).Trim();
+                    double seconds;
+                    if (TryLrcTime(content, out seconds))
+                    {
+                        if (inWord)
+                        {
+                            if (current < 0.0)
+                            {
+                                current = seconds;
+                            }
+                        }
+                        else
+                        {
+                            pending = seconds;
+                        }
+                    }
+                }
+
+                i = close;
             }
+
+            if (sb.Length > 0)
+            {
+                wordList.Add(sb.ToString());
+                timeList.Add(current);
+            }
+
+            var any = false;
+            for (var i = 0; i < timeList.Count; i++)
+            {
+                if (timeList[i] >= 0.0)
+                {
+                    any = true;
+                    break;
+                }
+            }
+
+            words = wordList.ToArray();
+            times = any ? timeList.ToArray() : null;
         }
 
         private static bool TryLrcTime(string tag, out double seconds)
@@ -989,6 +1017,12 @@ namespace LiftoffLyrics.Core
             for (var i = 0; i < words.Length; i++)
             {
                 var text = words[i] ?? string.Empty;
+                if (text.Length > 2 && text[0] == '(' && text[text.Length - 1] == ')' &&
+                    IsMarkerGroup(text.Substring(1, text.Length - 2)))
+                {
+                    continue;
+                }
+
                 for (var c = 0; c < text.Length; c++)
                 {
                     if (char.IsLetterOrDigit(text[c]))
@@ -999,6 +1033,60 @@ namespace LiftoffLyrics.Core
             }
 
             return false;
+        }
+
+        private static bool IsMarkerGroup(string inner)
+        {
+            if (string.IsNullOrWhiteSpace(inner))
+            {
+                return true;
+            }
+
+            var hasWordChar = false;
+            var digits = new StringBuilder();
+            var split = inner.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            for (var i = 0; i < split.Length; i++)
+            {
+                var lower = split[i].ToLowerInvariant();
+                if (lower == "x" || lower == "repeat" || lower == "instrumental" || lower == "inst" ||
+                    lower == "chorus" || lower == "verse" || lower == "bridge" || lower == "intro" ||
+                    lower == "outro" || lower == "interlude" || lower == "hook" || lower == "refrain" ||
+                    lower == "solo" || lower == "spoken" || lower == "music" || lower == "break" ||
+                    lower == "pre" || lower == "post" || lower == "guitar" || lower == "drum" ||
+                    lower == "end" || lower == "chorus:" || lower == "verse:" || lower == "bridge:" ||
+                    lower == "intro:" || lower == "outro:" || lower == "instrumental:")
+                {
+                    hasWordChar = true;
+                    continue;
+                }
+
+                if (lower == ":" || lower == "-" || lower == "|" || lower == "/" || lower == "x2" ||
+                    lower == "x3" || lower == "x4")
+                {
+                    hasWordChar = true;
+                    continue;
+                }
+
+                var allDigits = true;
+                for (var c = 0; c < lower.Length; c++)
+                {
+                    if (lower[c] < '0' || lower[c] > '9')
+                    {
+                        allDigits = false;
+                        break;
+                    }
+                }
+
+                if (!allDigits)
+                {
+                    return false;
+                }
+
+                hasWordChar = true;
+                digits.Append(lower);
+            }
+
+            return hasWordChar;
         }
 
         private static double WordWeight(string word)

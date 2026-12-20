@@ -8,16 +8,16 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.35: offline checks for named effects, the per-song .emph.json/.emph.txt
+    /// 1.156.36: offline checks for named effects, the per-song .emph.json/.emph.txt
     /// files, safe fallback, AI validation and the app/plugin wiring. No network is used.
     /// </summary>
     internal static class EmphasisFileCheck
     {
         public static void Run()
         {
-            Program.Section("emphasis files (1.156.35): effects, export, validation and fallback");
+            Program.Section("emphasis files (1.156.36): effects, export, validation and fallback");
             var report = new StringBuilder();
-            report.AppendLine("Liftoff Lyrics emphasis file checks 1.156.35");
+            report.AppendLine("Liftoff Lyrics emphasis file checks 1.156.36");
             var root = TempFolder("emph35");
 
             CheckNames();
@@ -27,6 +27,12 @@ namespace LiftoffLyrics.Tests
             CheckWrongAndMissingFiles(root);
             CheckAiValidation(root, report);
             CheckAiPromptAndSafety(root);
+            CheckBadEntriesExtended(root);
+            CheckWordTargeting(root);
+            CheckNoMovementAndSizeSwell();
+            CheckFrameCostNoAllocations(root);
+            CheckExportParityAndZeroMarks(root);
+            CheckKeyAndAiDoublePress(root);
             if (string.Equals(Environment.GetEnvironmentVariable("LiftoffLyricsRealEmphasis"), "1",
                     StringComparison.Ordinal))
             {
@@ -54,20 +60,23 @@ namespace LiftoffLyrics.Tests
                           EmphasisEffects.Names[9] == "size_swell",
                 "the named effect set has all 10 names: accent, strong, glow, dim, colour, pulse, flicker, bright_tube, outline, size_swell");
             var all = true;
-            EmphasisFx parsed = EmphasisFx.None;
             for (var i = 0; i < EmphasisEffects.Names.Length; i++)
             {
                 var expected = (EmphasisFx)(i + 1);
                 EmphasisFx one;
-                all &= EmphasisEffects.TryParse(EmphasisEffects.Names[i].ToUpperInvariant(), out one) && one == expected;
+                all &= EmphasisEffects.TryParse(EmphasisEffects.Names[i], out one) && one == expected;
                 all &= EmphasisEffects.Name(expected) == EmphasisEffects.Names[i];
             }
 
             EmphasisFx bad;
             all &= !EmphasisEffects.TryParse("shake", out bad) && bad == EmphasisFx.None;
             all &= !EmphasisEffects.TryParse("", out bad);
-            all &= EmphasisEffects.TryParse("color", out parsed) && parsed == EmphasisFx.Colour;
-            Program.Check(all, "every effect name parses in any case and writes back to the same name; unknown names are rejected");
+            all &= !EmphasisEffects.TryParse("Glow", out bad) &&
+                   !EmphasisEffects.TryParse("GLOW", out bad) &&
+                   !EmphasisEffects.TryParse("bright tube", out bad) &&
+                   !EmphasisEffects.TryParse(" glow ", out bad) &&
+                   !EmphasisEffects.TryParse("color", out bad);
+            Program.Check(all, "every exact effect name parses and writes back; different case, spaces and unknown names are rejected");
             Program.Check(EmphasisEffects.IsGlueWord("the") && EmphasisEffects.IsGlueWord("And") &&
                           EmphasisEffects.IsGlueWord("to") && !EmphasisEffects.IsGlueWord("golden") &&
                           !EmphasisEffects.IsGlueWord("creep") && !EmphasisEffects.IsGlueWord("feel") &&
@@ -183,15 +192,15 @@ namespace LiftoffLyrics.Tests
             var track = SampleTrack(lyricPath);
             var rules = Emphasis.Analyse(track);
             var json = "{\n  \"version\": 1,\n  \"source\": \"test\",\n  \"effects\": [\n" +
-                       "    {\"line\": 0, \"word\": 2, \"time\": 1.20, \"effect\": \"glow\", \"reason\": \"good entry\", \"hue\": 0},\n" +
-                       "    {\"line\": 99, \"word\": 0, \"time\": 0.0, \"effect\": \"glow\", \"reason\": \"bad line\", \"hue\": 0},\n" +
-                       "    {\"line\": 1, \"word\": 999, \"time\": 0.0, \"effect\": \"glow\", \"reason\": \"bad word\", \"hue\": 0},\n" +
-                       "    {\"line\": 2, \"word\": 0, \"time\": 0.0, \"effect\": \"shake\", \"reason\": \"bad effect\", \"hue\": 0},\n" +
-                       "    {\"line\": 3, \"word\": 1, \"time\": 0.0, \"effect\": \"glow\", \"reason\": \"\", \"hue\": 0},\n" +
-                       "    {\"line\": 4, \"word\": 0, \"time\": 999.0, \"effect\": \"glow\", \"reason\": \"bad time\", \"hue\": 0},\n" +
-                       "    {\"line\": 5, \"word\": 1, \"time\": 0.0, \"effect\": \"glow\", \"reason\": \"bad hue\", \"hue\": 999},\n" +
-                       "    {\"line\": 6, \"word\": 1, \"time\": 0.0, \"effect\": \"glow\", \"reason\": \"first on line 6\", \"hue\": 0},\n" +
-                       "    {\"line\": 6, \"word\": 0, \"time\": 0.0, \"effect\": \"pulse\", \"reason\": \"second on same line\", \"hue\": 0}\n" +
+                       "    {\"line\": 0, \"word\": 2, \"time\": 1.20, \"text\": \"texture\", \"effect\": \"glow\", \"reason\": \"good entry\", \"hue\": 0},\n" +
+                       "    {\"line\": 99, \"word\": 0, \"time\": 0.0, \"text\": \"x\", \"effect\": \"glow\", \"reason\": \"bad line\", \"hue\": 0},\n" +
+                       "    {\"line\": 1, \"word\": 999, \"time\": 0.0, \"text\": \"x\", \"effect\": \"glow\", \"reason\": \"bad word\", \"hue\": 0},\n" +
+                       "    {\"line\": 2, \"word\": 0, \"time\": 0.0, \"text\": \"Throughout\", \"effect\": \"shake\", \"reason\": \"bad effect\", \"hue\": 0},\n" +
+                       "    {\"line\": 3, \"word\": 1, \"time\": 0.0, \"text\": \"a\", \"effect\": \"glow\", \"reason\": \"\", \"hue\": 0},\n" +
+                       "    {\"line\": 4, \"word\": 0, \"time\": 999.0, \"text\": \"Every\", \"effect\": \"glow\", \"reason\": \"bad time\", \"hue\": 0},\n" +
+                       "    {\"line\": 5, \"word\": 1, \"time\": 0.0, \"text\": \"her\", \"effect\": \"glow\", \"reason\": \"bad hue\", \"hue\": 999},\n" +
+                       "    {\"line\": 6, \"word\": 1, \"time\": 0.0, \"text\": \"distant\", \"effect\": \"glow\", \"reason\": \"first on line 6\", \"hue\": 0},\n" +
+                       "    {\"line\": 6, \"word\": 0, \"time\": 0.0, \"text\": \"To\", \"effect\": \"pulse\", \"reason\": \"second on same line\", \"hue\": 0}\n" +
                        "  ]\n}\n";
             File.WriteAllText(EmphasisFile.JsonPathFor(lyricPath), json);
             var read = EmphasisFile.LoadForTrack(track, lyricPath);
@@ -342,27 +351,600 @@ namespace LiftoffLyrics.Tests
                 "the Groq request uses openai/gpt-oss-20b with a strict JSON schema");
             var ai = Read("src", "LiftoffLyrics.Core", "EmphasisAi.cs");
             var form = Read("app", "LiftoffLyricsControl", "MainForm.cs");
-            Program.Check(ai.Contains("Environment.GetEnvironmentVariable(EnvironmentKeyName)") &&
+            Program.Check(ai.Contains("Environment.GetEnvironmentVariable(\"APPDATA\")") &&
                           ai.Contains("KeyFolderName = \"LiftoffLyrics\"") &&
                           ai.Contains("KeyFileName = \"groq.key\"") &&
+                          !ai.Contains("EnvironmentKeyName") && !ai.Contains("Groq_Key") &&
                           !ai.Contains("ApiKey =") && !ai.Contains("File.WriteAllText") &&
                           !ai.Contains("Log(") &&
                           form.Contains("EmphasisAi.MakeMarksFromFile(_lastStatus.LyricPath, out message)"),
-                "key lookup checks Groq_Key then %APPDATA%\\LiftoffLyrics\\groq.key, and no key is written or logged");
+                "key lookup reads only %APPDATA%\\LiftoffLyrics\\groq.key, and no key is written or logged");
             // No cache file may hold a key; cache is the per-song .emph.json itself.
             Program.Check(ai.Contains("IsCachedAiFile(jsonPath)") && ai.Contains("no new call") &&
-                          ai.Contains("source\\\": \\\"ai"),
+                          ai.Contains("EmphasisExport.BuildJson") &&
+                          ai.Contains("\"ai\", Model"),
                 "one Groq call is made per new song and an existing AI file is reused from cache");
         }
 
         /// <summary>
-        /// Optional real run: three word-timed lyric files in testout/real-1.156.35 call
+        /// Optional real run: three word-timed lyric files in testout/real-1.156.36 call
         /// Groq through the same client the companion app uses. Enabled only when
         /// LiftoffLyricsRealEmphasis=1, so the normal offline suite never touches the network.
         /// </summary>
+        private static void CheckBadEntriesExtended(string root)
+        {
+            var lyricPath = Path.Combine(root, "Bad - Extended.lrc");
+            var track = SampleTrack(lyricPath);
+            var rules = Emphasis.Analyse(track);
+            var json = "{\n  \"version\": 1,\n  \"source\": \"test\",\n  \"effects\": [\n" +
+                       "    {\"line\": 0, \"word\": 2, \"time\": 2.40, \"text\": \"texture\", \"effect\": \"glow\", \"reason\": \"good\", \"hue\": 0},\n" +
+                       "    {\"line\": 1, \"word\": 1, \"time\": 31.20, \"text\": \"me\", \"effect\": \"glow\", \"reason\": \"first word\", \"hue\": 0},\n" +
+                       "    {\"line\": 1, \"word\": 1, \"time\": 31.20, \"text\": \"me\", \"effect\": \"pulse\", \"reason\": \"duplicate word\", \"hue\": 0},\n" +
+                       "    {\"line\": 2, \"word\": 0, \"time\": 60.00, \"text\": \"wrong\", \"effect\": \"glow\", \"reason\": \"text mismatch\", \"hue\": 0},\n" +
+                       "    {\"line\": 3, \"word\": 1, \"time\": 91.20, \"text\": \"a\", \"effect\": \"Glow\", \"reason\": \"upper case effect\", \"hue\": 0},\n" +
+                       "    {\"line\": 4, \"word\": 2, \"time\": 122.40, \"text\": \"just\", \"effect\": \"bright tube\", \"reason\": \"space in effect\", \"hue\": 0},\n" +
+                       "    {\"line\": 5, \"word\": 0, \"time\": 150.00, \"text\": \"On\", \"effect\": \"glow\", \"reason\": \"hue text\", \"hue\": \"red\"},\n" +
+                       "    {\"line\": 6, \"word\": 1, \"time\": 181.20, \"text\": \"distant\", \"effect\": \"colour\", \"reason\": \"hue clamp\", \"hue\": 360},\n" +
+                       "    {\"line\": 7, \"word\": 2, \"time\": 212.40, \"text\": \"frown\", \"effect\": \"colour\", \"reason\": \"real hue\", \"hue\": 210}\n" +
+                       "  ]\n}\n";
+            File.WriteAllText(EmphasisFile.JsonPathFor(lyricPath), json);
+            var read = EmphasisFile.LoadForTrack(track, lyricPath);
+            var plan = track.Emphasis;
+            Program.Check(read.Found && read.Valid && read.Rejected == 5 && read.Entries.Count == 4 &&
+                          plan.At(0, 2).Fx == EmphasisFx.Glow && plan.At(1, 1).Fx == EmphasisFx.Glow &&
+                          plan.At(1, 1).Fx != EmphasisFx.Pulse &&
+                          SameMark(plan.At(2, 0), rules.At(2, 0)) &&
+                          SameMark(plan.At(3, 1), rules.At(3, 1)) &&
+                          SameMark(plan.At(4, 2), rules.At(4, 2)) &&
+                          SameMark(plan.At(5, 0), rules.At(5, 0)) &&
+                          plan.At(6, 1).Fx == EmphasisFx.Colour && plan.At(6, 1).Hue == 0 &&
+                          plan.At(7, 2).Fx == EmphasisFx.Colour && plan.At(7, 2).Hue == 210,
+                "duplicate word, text mismatch, effect case/space, hue text and out-of-range entries are skipped with rule fallback; hue 360 clamps to 0");
+
+            // An empty file falls back to rules and keeps the song alive.
+            var emptyPath = Path.Combine(root, "Empty - File.lrc");
+            var emptyTrack = SampleTrack(emptyPath);
+            File.WriteAllText(EmphasisFile.JsonPathFor(emptyPath), string.Empty);
+            var emptyRead = EmphasisFile.LoadForTrack(emptyTrack, emptyPath);
+            Program.Check(emptyRead.Found && !emptyRead.Valid &&
+                          emptyRead.Message.Contains("could not be read") &&
+                          emptyTrack.Emphasis != null && emptyTrack.Emphasis.Source == "rules" &&
+                          SameMark(emptyTrack.Emphasis.At(0, 2), rules.At(0, 2)),
+                "an empty emphasis file falls back to the rule-based plan and the song still loads");
+
+            // Wrong JSON types and a null track or path must never throw or stall.
+            var weirdPath = Path.Combine(root, "Weird - Types.lrc");
+            var weirdTrack = SampleTrack(weirdPath);
+            File.WriteAllText(EmphasisFile.JsonPathFor(weirdPath),
+                "{\"version\":1,\"effects\":[{\"line\":\"0\",\"word\":0,\"text\":\"Golden\",\"effect\":\"glow\",\"reason\":\"x\",\"hue\":0},null,5,[]]}");
+            var weird = EmphasisFile.LoadForTrack(weirdTrack, weirdPath);
+            var nullTrack = EmphasisFile.LoadForTrack(null, weirdPath);
+            var nullPath = EmphasisFile.LoadForTrack(weirdTrack, null);
+            Program.Check(weird.Found && !weird.Valid && weird.Rejected == 4 &&
+                          weirdTrack.Emphasis.Source == "rules" && nullTrack != null && nullPath != null &&
+                          nullPath.Found == false,
+                "wrong entry types, a null track and a null path never throw; the track falls back to rules");
+        }
+
+        private static bool SameMark(EmphasisMark a, EmphasisMark b)
+        {
+            return a.Tier == b.Tier && a.Kind == b.Kind && a.Fx == b.Fx && a.Hue == b.Hue &&
+                   a.Score == b.Score;
+        }
+
+        private static void CheckWordTargeting(string root)
+        {
+            var lyricPath = Path.Combine(root, "Target - Word.lrc");
+            var track = SampleTrack(lyricPath);
+            var entries = new List<EmphasisEntry>
+            {
+                Entry(track, 0, 2, EmphasisFx.Glow, "line zero word two", 0),
+                Entry(track, 1, 4, EmphasisFx.Colour, "line one word four", 120),
+                Entry(track, 5, 1, EmphasisFx.Dim, "line five word one", 0),
+                Entry(track, 9, 19, EmphasisFx.Pulse, "last word", 0)
+            };
+            string error;
+            EmphasisFile.WriteFiles(lyricPath, "Target - Word", "Target", "Word", "test", "", entries, out error);
+            var read = EmphasisFile.LoadForTrack(track, lyricPath);
+            var plan = track.Emphasis;
+            Program.Check(read.Valid &&
+                          plan.At(0, 2).Fx == EmphasisFx.Glow && !plan.At(0, 1).IsEmphasised && !plan.At(0, 3).IsEmphasised &&
+                          plan.At(1, 4).Fx == EmphasisFx.Colour && plan.At(1, 4).Hue == 120 && !plan.At(1, 3).IsEmphasised &&
+                          plan.At(5, 1).Fx == EmphasisFx.Dim && !plan.At(5, 2).IsEmphasised &&
+                          plan.At(9, 19).Fx == EmphasisFx.Pulse && !plan.At(9, 18).IsEmphasised &&
+                          track.Lines[0].Words[2] == "texture" && track.Lines[9].Words[19] == "echo",
+                "line and word indexes point at the intended word on word-timed lyrics and no neighbour word is marked");
+
+            // Line-timed lyrics: the app spreads word times by syllable share, the mod uses
+            // the line start. A valid mark for the intended word must still be accepted.
+            var linePath = Path.Combine(root, "Target - Line.lrc");
+            var lrc = "[00:10.00]Golden brown texture night echo\n" +
+                      "[00:30.00]Lays me down here now\n" +
+                      "[00:50.00]Golden brown again echo\n" +
+                      "[01:10.00]Never a frown echo\n" +
+                      "[01:30.00]Golden brown texture echo\n" +
+                      "[01:50.00]Every time just echo\n" +
+                      "[02:10.00]On her ship echo\n" +
+                      "[02:30.00]Golden brown down echo\n" +
+                      "[02:50.00]Through the ages echo\n" +
+                      "[03:10.00]Golden brown end echo\n";
+            File.WriteAllText(linePath, lrc);
+            var lineTrack = LyricFormat.Parse(lrc, linePath, 3.0).Finish();
+            var source = EmphasisAi.ParseSource(linePath, lrc);
+            var mapsOk = source.Lines.Count == lineTrack.Lines.Count && source.Lines.Count == 10;
+            for (var l = 0; l < source.Lines.Count && mapsOk; l++)
+            {
+                var words = source.Lines[l].Words;
+                mapsOk &= words.Length == lineTrack.Lines[l].Words.Length;
+                for (var w = 0; w < words.Length && mapsOk; w++)
+                {
+                    mapsOk &= words[w] == lineTrack.Lines[l].Words[w];
+                }
+            }
+
+            var content = "{\"marks\":[" +
+                          "{\"line\":0,\"word\":3,\"time\":" + source.Lines[0].Times[3].ToString("0.###", CultureInfo.InvariantCulture) + ",\"effect\":\"colour\",\"reason\":\"line timed hook\",\"hue\":200}," +
+                          "{\"line\":1,\"word\":2,\"time\":" + source.Lines[1].Times[2].ToString("0.###", CultureInfo.InvariantCulture) + ",\"effect\":\"glow\",\"reason\":\"line timed word\",\"hue\":0}" +
+                          "]}";
+            List<EmphasisEntry> lineEntries;
+            int rejected;
+            string problem;
+            var validated = EmphasisAi.ValidateMarks(source, content, out lineEntries, out rejected, out problem);
+            EmphasisFile.WriteFiles(linePath, "Target - Line", "Target", "Line", "ai", "", lineEntries, out error);
+            var fresh = LyricFormat.Parse(lrc, linePath, 3.0).Finish();
+            var lineRead = EmphasisFile.LoadForTrack(fresh, linePath);
+            var linePlan = fresh.Emphasis;
+            Program.Check(mapsOk && validated && lineRead.Valid &&
+                          linePlan.At(0, 3).Fx == EmphasisFx.Colour && linePlan.At(0, 3).Hue == 200 &&
+                          linePlan.At(1, 2).Fx == EmphasisFx.Glow &&
+                          !linePlan.At(0, 2).IsEmphasised && !linePlan.At(1, 1).IsEmphasised &&
+                          fresh.Lines[0].Words[3] == "night" && fresh.Lines[1].Words[2] == "down",
+                "line-timed lyrics keep the same line and word indexes in the app and the mod; copied word times are accepted and land on the intended word");
+
+            // Multi-timestamp lines, offset metadata, marker groups and word tags align.
+            var multiPath = Path.Combine(root, "Target - Multi.lrc");
+            var multiLrc = "[offset:+500]\n" +
+                           "[00:10.00][00:30.00]Golden <00:10.20>brown <00:10.40>texture\n" +
+                           "[00:20.00](Chorus)\n" +
+                           "[00:40.00]Never <00:40.30>a <00:40.50>frown\n";
+            var multiTrack = LyricFormat.Parse(multiLrc, multiPath, 3.0).Finish();
+            var multiSource = EmphasisAi.ParseSource(multiPath, multiLrc);
+            var align = multiTrack.Lines.Count == 3 && multiSource.Lines.Count == multiTrack.Lines.Count;
+            for (var l = 0; l < multiSource.Lines.Count && align; l++)
+            {
+                align &= Math.Abs(multiSource.Lines[l].Start - multiTrack.Lines[l].Start) < 1e-6;
+                align &= multiSource.Lines[l].Words.Length == multiTrack.Lines[l].Words.Length;
+                for (var w = 0; w < multiSource.Lines[l].Words.Length && align; w++)
+                {
+                    align &= multiSource.Lines[l].Words[w] == multiTrack.Lines[l].Words[w];
+                    var mt = multiTrack.Lines[l].WordTimes;
+                    if (mt != null && w < mt.Length)
+                    {
+                        align &= Math.Abs(multiSource.Lines[l].Times[w] - mt[w]) < 1e-6;
+                    }
+                }
+            }
+
+            Program.Check(align,
+                "the app source matches the mod line and word indexes for multi-timestamp lines, offset, marker groups and word tags");
+        }
+
+        private static void CheckNoMovementAndSizeSwell()
+        {
+            var paint = Read("src", "LiftoffLyrics", "PaintPatch.cs");
+            var painter = Read("src", "LiftoffLyrics", "SurfacePainter.cs");
+            var neon = Read("src", "LiftoffLyrics", "NeonSign.cs");
+            var update = Between(paint, "public void UpdateEmphasis(", "/// <summary>Make the word flat");
+            var noMove = update.Length > 0 &&
+                         !update.Contains("Position") && !update.Contains("Rotation") &&
+                         !update.Contains("position") && !update.Contains("rotation") &&
+                         !update.Contains("localScale") && !update.Contains("localPosition") &&
+                         !update.Contains("transform") && !update.Contains("SetPose") &&
+                         !update.Contains("CapHeight") && !update.Contains("Rebuild") &&
+                         update.Contains("SetEmphasisFx(");
+            Program.Check(noMove,
+                "the per-frame effect path changes colour and alpha only; it never touches position, rotation, scale, size or mesh");
+
+            Program.Check(paint.Contains("_textCentre = anchor;") &&
+                          paint.Contains("_fullSignMinY = 0f;") &&
+                          paint.Contains("_fullSignMaxY = CapHeight;") &&
+                          paint.Contains("return _textCentre + _rotation * new Vector3(-_fullSignWidth * 0.5f + offsetX,") &&
+                          paint.Contains("-(_fullSignMinY + _fullSignMaxY) * 0.5f, 0f);"),
+                "SignOrigin centres the glyph on the word's own spot, so a taller size_swell glyph scales around that centre and does not shift the spot");
+
+            var wholeStart = painter.IndexOf("private bool TryPlaceWholeWord", StringComparison.Ordinal);
+            var wholeEnd = painter.IndexOf("private bool TryPlaceSplitWord", wholeStart, StringComparison.Ordinal);
+            var whole = wholeStart >= 0 && wholeEnd > wholeStart
+                ? painter.Substring(wholeStart, wholeEnd - wholeStart)
+                : string.Empty;
+            var heightAt = whole.IndexOf("var heightScale = (float)emphasis.HeightScale", StringComparison.Ordinal);
+            var rowAt = whole.IndexOf("LetterRow.Place(layoutText", StringComparison.Ordinal);
+            var updatePath = Between(paint, "public void UpdateEmphasis(", "/// <summary>Make the word flat");
+            Program.Check(heightAt >= 0 && rowAt > heightAt &&
+                          whole.Contains("cap *= heightScale") &&
+                          !updatePath.Contains("localScale") && !updatePath.Contains("CapHeight") &&
+                          !Between(neon, "public void SetEmphasisFx(", "public void SetViewDistance(").Contains("localScale"),
+                "size_swell height is chosen before placement and measured in the fit box; nothing scales the word after placement");
+
+            var track = SampleTrack(Path.Combine(Path.GetTempPath(), "LiftoffLyricsTests", "size-swell.lrc"));
+            var entry = Entry(track, 0, 2, EmphasisFx.SizeSwell, "big word", 0);
+            var mark = new EmphasisMark { Tier = EmphasisTier.Accent, Fx = EmphasisFx.SizeSwell, Hue = 0, Score = 1 };
+            Program.Check(entry.Fx == EmphasisFx.SizeSwell &&
+                          Math.Abs(mark.HeightScale - EmphasisEffect.SizeSwellScale) < 1e-9 &&
+                          Math.Abs(EmphasisEffect.FxGain(EmphasisFx.SizeSwell, 1.0) - 0.12) < 1e-9 &&
+                          EmphasisEffect.FxGlow(EmphasisFx.SizeSwell, 1.0) == 0.0,
+                "size_swell uses the pre-placement height scale and has no per-frame size or glow change");
+
+            var setFx = Between(neon, "public void SetEmphasisFx(", "public void SetViewDistance(");
+            Program.Check(setFx.Contains("ApplyColours();") &&
+                          !setFx.Contains("new Material") && !setFx.Contains("new Texture") &&
+                          !setFx.Contains("Instantiate") && !setFx.Contains("Rebuild") &&
+                          !setFx.Contains("transform"),
+                "SetEmphasisFx reuses the existing materials and textures and changes no transform");
+        }
+
+        private static void CheckFrameCostNoAllocations(string root)
+        {
+            var paint = Read("src", "LiftoffLyrics", "PaintPatch.cs");
+            var neon = Read("src", "LiftoffLyrics", "NeonSign.cs");
+            var workshop = Read("src", "LiftoffLyrics", "NeonWorkshop.cs");
+            var update = Between(paint, "public void UpdateEmphasis(", "/// <summary>Make the word flat");
+            var guardAt = update.IndexOf("if (!Active || !_emphasis.IsEmphasised || FadingGhost)", StringComparison.Ordinal);
+            var fxAt = update.IndexOf("if (_emphasis.Fx != EmphasisFx.None)", StringComparison.Ordinal);
+            Program.Check(guardAt >= 0 && fxAt > guardAt &&
+                          !update.Contains("ParseColour") && !update.Contains("ColourHex") &&
+                          !update.Contains("new ") && !update.Contains("ToString") &&
+                          !update.Contains("StringBuilder") && update.Contains("_emphasisFxColour"),
+                "an unmarked word returns at the first guard; a marked word parses no colour and allocates no string or object per frame");
+            Program.Check(workshop.Contains("MakeSlotsCallback =") &&
+                          workshop.Contains("Slots.GetValue(material, MakeSlotsCallback)") &&
+                          !workshop.Contains("Slots.GetValue(material, MakeSlots)") &&
+                          !neon.Contains("new Material(") && !neon.Contains("new Texture2D("),
+                "the material colour path caches its callback and creates no material, texture or delegate per frame");
+
+            // Measure pure effect math on this thread: after JIT warm-up it must allocate 0 bytes.
+            var effectsList = (EmphasisFx[])Enum.GetValues(typeof(EmphasisFx));
+            for (var warm = 0; warm < 200; warm++)
+            {
+                for (var i = 0; i < effectsList.Length; i++)
+                {
+                    var fx = effectsList[i];
+                    EmphasisEffect.FxLevel(fx, warm * 0.01, warm);
+                    EmphasisEffect.FxGain(fx, 0.5);
+                    EmphasisEffect.FxGlow(fx, 0.5);
+                    EmphasisEffect.FxDim(fx, 0.5);
+                    EmphasisEffect.FxOutline(fx, 0.5);
+                    EmphasisEffect.FxColourMix(fx, 0.5);
+                }
+            }
+
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 5000; i++)
+            {
+                for (var k = 0; k < effectsList.Length; k++)
+                {
+                    var fx = effectsList[k];
+                    EmphasisEffect.FxLevel(fx, i * 0.01, i);
+                    EmphasisEffect.FxGain(fx, 0.5);
+                    EmphasisEffect.FxGlow(fx, 0.5);
+                    EmphasisEffect.FxDim(fx, 0.5);
+                    EmphasisEffect.FxOutline(fx, 0.5);
+                    EmphasisEffect.FxColourMix(fx, 0.5);
+                }
+            }
+
+            var delta = GC.GetAllocatedBytesForCurrentThread() - before;
+            Program.Check(delta == 0,
+                "5000 frames of all 10 effect calculations allocate 0 bytes  (got " + delta.ToString(CultureInfo.InvariantCulture) + ")");
+
+            var empty = EmphasisPlan.Empty;
+            for (var warm = 0; warm < 200; warm++)
+            {
+                var m = empty.At(0, 0);
+                var used = m.IsEmphasised;
+            }
+
+            var beforeAt = GC.GetAllocatedBytesForCurrentThread();
+            var sum = 0;
+            for (var i = 0; i < 5000; i++)
+            {
+                var m = empty.At(i & 3, i & 7);
+                if (m.IsEmphasised)
+                {
+                    sum++;
+                }
+            }
+
+            var deltaAt = GC.GetAllocatedBytesForCurrentThread() - beforeAt;
+            Program.Check(deltaAt == 0 && sum == 0,
+                "5000 unmarked word lookups allocate 0 bytes and do no emphasis work  (got " + deltaAt.ToString(CultureInfo.InvariantCulture) + ")");
+        }
+
+        private static void CheckExportParityAndZeroMarks(string root)
+        {
+            var lyricPath = Path.Combine(root, "Parity - Song.lrc");
+            var track = SampleTrack(lyricPath);
+            var entries = new List<EmphasisEntry>
+            {
+                Entry(track, 0, 2, EmphasisFx.Glow, "main hook word", 0),
+                Entry(track, 1, 4, EmphasisFx.Colour, "bright colour hook", 210),
+                Entry(track, 2, 0, EmphasisFx.BrightTube, "loud bright tube", 0),
+                Entry(track, 3, 1, EmphasisFx.SizeSwell, "sung long and big", 0),
+                Entry(track, 4, 2, EmphasisFx.Pulse, "beat pulse", 0),
+                Entry(track, 5, 1, EmphasisFx.Flicker, "nervous flicker", 0),
+                Entry(track, 6, 2, EmphasisFx.Outline, "dark outline", 0),
+                Entry(track, 7, 1, EmphasisFx.Dim, "quiet answer", 0),
+                Entry(track, 8, 2, EmphasisFx.Strong, "strong shout", 0),
+                Entry(track, 9, 3, EmphasisFx.Accent, "accent word", 0)
+            };
+            string error;
+            var wrote = EmphasisFile.WriteFiles(lyricPath, "Parity - Song", "Parity", "Song",
+                "test", "", entries, out error);
+            object rootObj;
+            string jsonError;
+            var parsed = SimpleJson.TryParse(File.ReadAllText(EmphasisExport.JsonPathFor(lyricPath)), out rootObj, out jsonError);
+            var map = rootObj as Dictionary<string, object>;
+            object effectsValue;
+            var list = map != null && map.TryGetValue("effects", out effectsValue) ? effectsValue as List<object> : null;
+            var jsonOk = parsed && list != null && list.Count == entries.Count;
+            for (var i = 0; i < entries.Count && jsonOk; i++)
+            {
+                var item = list[i] as Dictionary<string, object>;
+                if (item == null)
+                {
+                    jsonOk = false;
+                    break;
+                }
+
+                jsonOk &= GetInt(item, "line") == entries[i].Line &&
+                          GetInt(item, "word") == entries[i].Word &&
+                          GetString(item, "effect") == entries[i].Effect &&
+                          GetInt(item, "hue") == entries[i].Hue &&
+                          GetString(item, "text") == entries[i].Text &&
+                          GetString(item, "reason") == entries[i].Reason &&
+                          Math.Abs(GetDouble(item, "time") - entries[i].Time) < 0.001;
+            }
+
+            var txtLines = File.ReadAllLines(EmphasisExport.TxtPathFor(lyricPath));
+            var txtOk = wrote && txtLines.Length == 3 + entries.Count;
+            for (var i = 0; i < entries.Count && txtOk; i++)
+            {
+                var row = txtLines[3 + i];
+                var tokens = row.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                if (tokens.Length < 6)
+                {
+                    txtOk = false;
+                    break;
+                }
+
+                var reason = string.Join(" ", tokens, 6, tokens.Length - 6);
+                txtOk &= tokens[0] == entries[i].Line.ToString(CultureInfo.InvariantCulture) &&
+                         tokens[1] == entries[i].Word.ToString(CultureInfo.InvariantCulture) &&
+                         tokens[3] == entries[i].Effect &&
+                         tokens[4] == entries[i].Hue.ToString(CultureInfo.InvariantCulture) &&
+                         tokens[5] == entries[i].Text && reason == entries[i].Reason &&
+                         Math.Abs(double.Parse(tokens[2], CultureInfo.InvariantCulture) - entries[i].Time) <= 0.006;
+            }
+
+            Program.Check(jsonOk && txtOk,
+                "the .emph.txt export matches the .emph.json exactly: same entries, order, effect, hue, word and reason");
+
+            var zeroPath = Path.Combine(root, "Zero - Song.lrc");
+            var zeroTrack = SampleTrack(zeroPath);
+            var zeroWrote = EmphasisFile.WriteFiles(zeroPath, "Zero - Song", "Zero", "Song", "test", "",
+                new List<EmphasisEntry>(), out error);
+            object zeroRoot;
+            var zeroParsed = SimpleJson.TryParse(File.ReadAllText(EmphasisExport.JsonPathFor(zeroPath)), out zeroRoot, out jsonError);
+            var zeroMap = zeroRoot as Dictionary<string, object>;
+            object zeroEffects;
+            var zeroList = zeroMap != null && zeroMap.TryGetValue("effects", out zeroEffects)
+                ? zeroEffects as List<object>
+                : null;
+            var zeroTxt = File.ReadAllLines(EmphasisExport.TxtPathFor(zeroPath));
+            var zeroRead = EmphasisFile.LoadForTrack(zeroTrack, zeroPath);
+            Program.Check(zeroWrote && zeroParsed && zeroList != null && zeroList.Count == 0 &&
+                          zeroTxt.Length == 3 && zeroTxt[0].Contains("Zero - Song") &&
+                          zeroRead.Found && !zeroRead.Valid && zeroRead.Message.Contains("no entries") &&
+                          zeroTrack.Emphasis.Source == "rules",
+                "a song with zero marks writes valid empty JSON and a header-only text file, and loads back with rule-based emphasis");
+
+            var ai = Read("src", "LiftoffLyrics.Core", "EmphasisAi.cs");
+            var export = Read("src", "LiftoffLyrics.Core", "EmphasisExport.cs");
+            var file = Read("src", "LiftoffLyrics.Core", "EmphasisFile.cs");
+            var appProject = Read("app", "LiftoffLyricsControl", "LiftoffLyricsControl.csproj");
+            Program.Check(ai.Contains("EmphasisExport.BuildJson") &&
+                          ai.Contains("EmphasisExport.BuildText") &&
+                          !ai.Contains("Liftoff Lyrics emphasis marks - ") &&
+                          file.Contains("EmphasisExport.BuildJson") &&
+                          export.Contains("Liftoff Lyrics emphasis marks - ") &&
+                          appProject.Contains("EmphasisExport.cs"),
+                "the mod and the app share one JSON/text writer, so the two exports cannot drift apart");
+        }
+
+        private static void CheckKeyAndAiDoublePress(string root)
+        {
+            var oldAppData = Environment.GetEnvironmentVariable("APPDATA");
+            var oldPost = EmphasisAi.Post;
+            var emptyDir = Path.Combine(root, "appdata-empty");
+            var keyDir = Path.Combine(root, "appdata-key");
+            Directory.CreateDirectory(emptyDir);
+            Directory.CreateDirectory(Path.Combine(keyDir, "LiftoffLyrics"));
+            try
+            {
+                Environment.SetEnvironmentVariable("APPDATA", emptyDir);
+                var noKey = EmphasisAi.ResolveKey();
+                File.WriteAllText(Path.Combine(keyDir, "LiftoffLyrics", "groq.key"), "  test-key-123  \n");
+                Environment.SetEnvironmentVariable("APPDATA", keyDir);
+                var withKey = EmphasisAi.ResolveKey();
+                Program.Check(noKey.Length == 0 && withKey == "test-key-123",
+                    "ResolveKey reads only %APPDATA%\\LiftoffLyrics\\groq.key: no key file gives empty, even when another variable is set");
+
+                Environment.SetEnvironmentVariable("APPDATA", emptyDir);
+                var missingPath = Path.Combine(root, "AiNoKey - Song.lrc");
+                File.WriteAllText(missingPath, SampleLrc());
+                string message;
+                var missingOk = EmphasisAi.MakeMarksFromFile(missingPath, out message);
+                Program.Check(!missingOk && message.Contains("No Groq key") &&
+                              message.Contains("%APPDATA%\\LiftoffLyrics") &&
+                              message.IndexOf("test-key-123", StringComparison.Ordinal) < 0 &&
+                              !File.Exists(EmphasisExport.JsonPathFor(missingPath)),
+                    "a missing key gives one clear plain message and no crash, and writes no file");
+
+                // A failed network call leaves an existing marks file untouched byte for byte.
+                var failPath = Path.Combine(root, "AiFail - Song.lrc");
+                File.WriteAllText(failPath, SampleLrc());
+                var failJson = EmphasisExport.JsonPathFor(failPath);
+                var failTxt = EmphasisExport.TxtPathFor(failPath);
+                const string oldJson = "{\n  \"version\": 1,\n  \"source\": \"test\",\n  \"effects\": []\n}\n";
+                const string oldTxt = "keep me\n";
+                File.WriteAllText(failJson, oldJson);
+                File.WriteAllText(failTxt, oldTxt);
+                Environment.SetEnvironmentVariable("APPDATA", keyDir);
+                EmphasisAi.Post = delegate(string url, string key, string body, out string response, out string error)
+                {
+                    response = string.Empty;
+                    error = "HTTP 503";
+                    return false;
+                };
+                var failed = EmphasisAi.MakeMarksFromFile(failPath, out message);
+                Program.Check(!failed && message.Contains("Make AI marks failed") &&
+                              message.Contains("rule-based") &&
+                              message.IndexOf("test-key-123", StringComparison.Ordinal) < 0 &&
+                              File.ReadAllText(failJson) == oldJson && File.ReadAllText(failTxt) == oldTxt,
+                    "a failed network call leaves the existing marks file untouched and the message never names the key");
+
+                // One real save, then the same press again: one call, same valid files.
+                var okPath = Path.Combine(root, "AiOk - Song.lrc");
+                File.WriteAllText(okPath, SampleLrc());
+                var calls = 0;
+                var markJson = "{\"marks\":[{\"line\":0,\"word\":2,\"time\":2.4,\"effect\":\"glow\",\"reason\":\"hook\",\"hue\":0}]}";
+                var responseBody = "{\"choices\":[{\"message\":{\"content\":" + SimpleJson.Escape(markJson) + "}}]}";
+                EmphasisAi.Post = delegate(string url, string key, string body, out string response, out string error)
+                {
+                    calls++;
+                    response = responseBody;
+                    error = string.Empty;
+                    return true;
+                };
+                string firstMessage;
+                string secondMessage;
+                var first = EmphasisAi.MakeMarksFromFile(okPath, out firstMessage);
+                var okJson = EmphasisExport.JsonPathFor(okPath);
+                var okTxt = EmphasisExport.TxtPathFor(okPath);
+                var jsonAfter = File.Exists(okJson) ? File.ReadAllText(okJson) : string.Empty;
+                var txtAfter = File.Exists(okTxt) ? File.ReadAllText(okTxt) : string.Empty;
+                var second = EmphasisAi.MakeMarksFromFile(okPath, out secondMessage);
+                var reloadTrack = LyricFormat.Parse(SampleLrc(), okPath, 3.0).Finish();
+                var reload = EmphasisFile.LoadForTrack(reloadTrack, okPath);
+                Program.Check(first && second && calls == 1 &&
+                              secondMessage.Contains("already saved") &&
+                              reload.Valid && reload.Source == "ai" &&
+                              reloadTrack.Emphasis.At(0, 2).Fx == EmphasisFx.Glow &&
+                              File.ReadAllText(okJson) == jsonAfter && File.ReadAllText(okTxt) == txtAfter &&
+                              jsonAfter.Length > 0 && !jsonAfter.Contains("test-key-123") &&
+                              !txtAfter.Contains("test-key-123") &&
+                              firstMessage.IndexOf("test-key-123", StringComparison.Ordinal) < 0 &&
+                              secondMessage.IndexOf("test-key-123", StringComparison.Ordinal) < 0,
+                    "pressing Make AI marks twice makes one call, does not touch or corrupt the saved file, and never writes the key into the files");
+
+                var gitignore = Read(".gitignore");
+                var release = Read("RELEASE-FILES.txt");
+                Program.Check(gitignore.Contains("*.key") && gitignore.Contains("groq.key") &&
+                              !release.Contains(".key") && !release.Contains("groq.key"),
+                    "*.key and groq.key stay out of git and out of RELEASE-FILES");
+            }
+            finally
+            {
+                EmphasisAi.Post = oldPost;
+                Environment.SetEnvironmentVariable("APPDATA", oldAppData);
+                try
+                {
+                    if (Directory.Exists(keyDir))
+                    {
+                        Directory.Delete(keyDir, true);
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+
+        private static string Between(string text, string start, string end)
+        {
+            var at = text.IndexOf(start, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                return string.Empty;
+            }
+
+            var stop = text.IndexOf(end, at + start.Length, StringComparison.Ordinal);
+            return stop > at ? text.Substring(at, stop - at) : text.Substring(at);
+        }
+
+        private static string GetString(Dictionary<string, object> map, string key)
+        {
+            object value;
+            return map != null && map.TryGetValue(key, out value) ? value as string ?? string.Empty : string.Empty;
+        }
+
+        private static int GetInt(Dictionary<string, object> map, string key)
+        {
+            object value;
+            if (map == null || !map.TryGetValue(key, out value) || !(value is double))
+            {
+                return int.MinValue;
+            }
+
+            return (int)Math.Round((double)value);
+        }
+
+        private static double GetDouble(Dictionary<string, object> map, string key)
+        {
+            object value;
+            if (map == null || !map.TryGetValue(key, out value) || !(value is double))
+            {
+                return double.NaN;
+            }
+
+            return (double)value;
+        }
+
         private static void RunReal(StringBuilder report)
         {
-            var root = Path.Combine("testout", "real-1.156.35");
+            var key = Environment.GetEnvironmentVariable("Groq_Key");
+            var oldAppData = Environment.GetEnvironmentVariable("APPDATA");
+            var tempApp = Path.Combine(Path.GetTempPath(), "LiftoffLyricsTests", "appdata-" + Guid.NewGuid().ToString("N"));
+            if (!string.IsNullOrWhiteSpace(key))
+            {
+                Directory.CreateDirectory(Path.Combine(tempApp, "LiftoffLyrics"));
+                File.WriteAllText(Path.Combine(tempApp, "LiftoffLyrics", "groq.key"), key.Trim());
+                Environment.SetEnvironmentVariable("APPDATA", tempApp);
+            }
+
+            try
+            {
+                RunRealSongs(report, key);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("APPDATA", oldAppData);
+                try
+                {
+                    if (Directory.Exists(tempApp))
+                    {
+                        Directory.Delete(tempApp, true);
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+
+        private static void RunRealSongs(StringBuilder report, string key)
+        {
+            var root = Path.Combine("testout", "real-1.156.36");
             report.AppendLine();
             report.AppendLine("Real Groq run (LiftoffLyricsRealEmphasis=1)");
             if (!Directory.Exists(root))
@@ -411,6 +993,10 @@ namespace LiftoffLyrics.Tests
                               File.Exists(jsonPath) && File.Exists(txtPath),
                     name + ": Groq marks saved, valid and inside the " + cap + "-mark cap (" +
                     entries.Count + " marks)");
+                var noKey = string.IsNullOrEmpty(key) ||
+                            (!File.ReadAllText(jsonPath).Contains(key) &&
+                             !File.ReadAllText(txtPath).Contains(key) && !message.Contains(key));
+                Program.Check(noKey, name + ": the key is not in the exported files or status message");
 
                 var table = new StringBuilder();
                 table.AppendLine("Song: " + name + "  words=" + EmphasisFile.TotalWords(track) +

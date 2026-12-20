@@ -17,7 +17,7 @@ namespace LiftoffLyrics
     {
         public const string PluginGuid = "com.freebuff.liftofflyrics";
         public const string PluginName = "Liftoff Lyrics";
-        public const string PluginVersion = "1.156.35";
+        public const string PluginVersion = "1.156.36";
 
         private LyricRuntime _runtime;
         private GameObject _host;

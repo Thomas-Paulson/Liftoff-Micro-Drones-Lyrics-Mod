@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace LiftoffLyrics.Core
 {
     /// <summary>
-    /// 1.156.35: exact per-scan cache of ray results. A surface scan scores many nearby
+    /// 1.156.36: exact per-scan cache of ray results. A surface scan scores many nearby
     /// spots for the same word, so the same probes repeat against an unchanged world.
     /// The key uses the exact double bits and the stored hit is copied as it was, so the
     /// search sees the same answers in the same order and placements stay identical.

@@ -674,7 +674,7 @@ namespace LiftoffLyrics.Core
             }
         }
 
-        /// <summary>1.156.35: copy a local lyric file to the cache on the background writer.</summary>
+        /// <summary>1.156.36: copy a local lyric file to the cache on the background writer.</summary>
         public static void WriteLocalBackground(string folder, string artist, string title, string path,
             double recordDuration, double trackDuration)
         {

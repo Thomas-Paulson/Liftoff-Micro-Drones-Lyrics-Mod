@@ -10,7 +10,7 @@
     <LangVersion>7.3</LangVersion>
     <AssemblyName>LiftoffLyricsControl</AssemblyName>
     <RootNamespace>LiftoffLyrics.Desktop</RootNamespace>
-    <Version>1.156.35</Version>
+    <Version>1.156.36</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -28,6 +28,7 @@
     <Compile Include="..\..\src\LiftoffLyrics.Core\FileResilience.cs" Link="FileResilience.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\SimpleJson.cs" Link="SimpleJson.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\EmphasisEffects.cs" Link="EmphasisEffects.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\EmphasisExport.cs" Link="EmphasisExport.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\EmphasisAi.cs" Link="EmphasisAi.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlProtocol.cs" Link="ControlProtocol.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppPaths.cs" Link="ControlAppPaths.cs" />

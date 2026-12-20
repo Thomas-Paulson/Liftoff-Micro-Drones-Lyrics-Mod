@@ -47,6 +47,7 @@ namespace LiftoffLyrics
         private Color _baseColour = Color.white;
         private Color _hudColour = Color.white;
         private EmphasisMark _emphasis;
+        private Color _emphasisFxColour = Color.white;
         private int _emphasisLocalWord = -1;
         private float _emphasisShown;
         private Quaternion _rotation = Quaternion.identity;
@@ -396,6 +397,7 @@ namespace LiftoffLyrics
             Store(colour, timing, colliderId, lineIndex, showAt, capHeight, phrase, phraseWidth, phraseRows,
                 rowHeight, revealed, shownChars);
             _emphasis = emphasis;
+            _emphasisFxColour = EmphasisColourFor(emphasis);
             _emphasisLocalWord = emphasisLocalWord;
             _emphasisShown = 0f;
             _mostRecent = false;
@@ -941,6 +943,21 @@ namespace LiftoffLyrics
                 -(_fullSignMinY + _fullSignMaxY) * 0.5f, 0f);
         }
 
+        /// <summary>
+        /// The colour for the named effect path, parsed once when the mark is set. The
+        /// per-frame update reads this field, so it never builds a colour string or parses
+        /// a colour on a frame.
+        /// </summary>
+        private static Color EmphasisColourFor(EmphasisMark emphasis)
+        {
+            if (emphasis.Fx == EmphasisFx.Colour)
+            {
+                return Settings.ParseColour(emphasis.ColourHex) ?? Color.white;
+            }
+
+            return Color.white;
+        }
+
         private float DimLevel
         {
             get { return _settings != null ? _settings.DimLevel : 0.45f; }
@@ -1125,6 +1142,7 @@ namespace LiftoffLyrics
             if (_emphasis.IsEmphasised || _emphasisShown > 0f)
             {
                 _emphasis = default(EmphasisMark);
+                _emphasisFxColour = Color.white;
                 _emphasisLocalWord = -1;
                 _emphasisShown = 0f;
                 _baseColour = _hudColour;
@@ -1167,6 +1185,7 @@ namespace LiftoffLyrics
             }
 
             _emphasis = emphasis;
+            _emphasisFxColour = EmphasisColourFor(emphasis);
             _emphasisLocalWord = localWord;
             _emphasisShown = 0f;
             _baseColour = Settings.ParseColour(emphasis.ColourHex) ?? _hudColour;
@@ -1231,7 +1250,7 @@ namespace LiftoffLyrics
                 var fxGlow = (float)EmphasisEffect.FxGlow(_emphasis.Fx, fxShown);
                 var fxOutline = (float)EmphasisEffect.FxOutline(_emphasis.Fx, fxShown);
                 var fxColourMix = (float)EmphasisEffect.FxColourMix(_emphasis.Fx, fxShown);
-                var fxColour = Settings.ParseColour(_emphasis.ColourHex) ?? Color.white;
+                var fxColour = _emphasisFxColour;
                 if (_sign != null)
                 {
                     _sign.SetEmphasisFx(fxWhite, _emphasisShown, fxGain, fxDim, fxGlow, fxOutline,
@@ -1463,6 +1482,7 @@ namespace LiftoffLyrics
             Text = string.Empty;
             Phrase = null;
             _emphasis = default(EmphasisMark);
+            _emphasisFxColour = Color.white;
             _emphasisLocalWord = -1;
             _emphasisShown = 0f;
             _mostRecent = false;
