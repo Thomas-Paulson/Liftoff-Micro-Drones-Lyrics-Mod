@@ -5,14 +5,14 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.42 extras pass: one offline check for each rule of the midair gates and the
+    /// 1.156.43 extras pass: one offline check for each rule of the midair gates and the
     /// on-screen lyric toggle.
     /// </summary>
     internal static class GateAndOsdPassCheck
     {
         public static void Run()
         {
-            Program.Section("1.156.42 gates and on-screen lyrics pass");
+            Program.Section("1.156.43 gates and on-screen lyrics pass");
             ToggleInstantAndClean();
             PresetFollowsGates();
             GatesNeverBlock();
@@ -45,7 +45,7 @@ namespace LiftoffLyrics.Tests
                           !midair.Contains("AddComponent<BoxCollider>") &&
                           !gate.Contains("AddComponent<MeshCollider>") &&
                           !midair.Contains("AddComponent<MeshCollider>"),
-                "1.156.42: gate on and off hides or shows at once with no leftover mesh or collider and never clears or restarts the word queue");
+                "1.156.43: gate on and off hides or shows at once with no leftover mesh or collider and never clears or restarts the word queue");
         }
 
         private static void PresetFollowsGates()
@@ -76,7 +76,7 @@ namespace LiftoffLyrics.Tests
                           small.GateSpacing != large.GateSpacing &&
                           Math.Abs(smallLayout.PanelWidth - largeLayout.PanelWidth) > 0.01 &&
                           Math.Abs(smallLayout.RowHeight - largeLayout.RowHeight) > 0.01,
-                "1.156.42: a preset change updates gate size, distance and spacing for the next gate while the gates already placed stay where they are");
+                "1.156.43: a preset change updates gate size, distance and spacing for the next gate while the gates already placed stay where they are");
         }
 
         private static void GatesNeverBlock()
@@ -96,7 +96,7 @@ namespace LiftoffLyrics.Tests
                           attempts.Contains("!HasClearSpace(position, rotation, plan)") &&
                           attempts.Contains("continue;") &&
                           attempts.Contains("_queue.Advance(plan.WordCount);"),
-                "1.156.42: no gate has a collider, and a gate box that touches a wall or doorway is skipped instead of blocking the flight or sitting badly");
+                "1.156.43: no gate has a collider, and a gate box that touches a wall or doorway is skipped instead of blocking the flight or sitting badly");
         }
 
         private static void GatesMatchWords()
@@ -114,7 +114,7 @@ namespace LiftoffLyrics.Tests
                           hide.Contains("Retire(i);") &&
                           !hide.Contains("_queue.Advance") &&
                           !hide.Contains("_queue.Reset"),
-                "1.156.42: each gate is built from the next queued words and the old line's gates go when the line changes, so no gate points at a word that has already gone");
+                "1.156.43: each gate is built from the next queued words and the old line's gates go when the line changes, so no gate points at a word that has already gone");
         }
 
         private static void OsdShowsCurrentWord()
@@ -147,7 +147,7 @@ namespace LiftoffLyrics.Tests
                           step.Contains("_osd.Destroy();") &&
                           osd.Contains("ReleaseVisuals();") &&
                           osd.Contains("Object.Destroy(_root);"),
-                "1.156.42: the on-screen line highlights the same current word with the same palette, accent, recent-word and dim rules as the world text, and off destroys every visual");
+                "1.156.43: the on-screen line highlights the same current word with the same palette, accent, recent-word and dim rules as the world text, and off destroys every visual");
         }
 
         private static void OsdSafeAndClearOfHud()
@@ -183,7 +183,7 @@ namespace LiftoffLyrics.Tests
                           osd.Contains("OsdLayout.Fit(") &&
                           osd.Contains("OsdLayout.SafeMarginX") &&
                           osd.Contains("FitLine(_cam);"),
-                "1.156.42: the on-screen line stays inside the safe margin and clear of the centre HUD at every tested aspect ratio and text size");
+                "1.156.43: the on-screen line stays inside the safe margin and clear of the centre HUD at every tested aspect ratio and text size");
         }
 
         private static void TogglesSavedShownAndReset()
@@ -223,7 +223,7 @@ namespace LiftoffLyrics.Tests
                           runtime.Contains("\"level words \" + OnOff(_paintOn) + \", HUD \" +") &&
                           runtime.Contains("OnOff(_osdOn) + \", gate words \" + OnOff(_midairOn)") &&
                           round && offParsedOk,
-                "1.156.42: both toggles save and reload, reset with the defaults, and show correctly in F2, the app, the status and the report");
+                "1.156.43: both toggles save and reload, reset with the defaults, and show correctly in F2, the app, the status and the report");
         }
 
         private static void BothOffCheap()
@@ -245,7 +245,7 @@ namespace LiftoffLyrics.Tests
                           osd.Contains("_rig.Release(_line);") &&
                           osd.Contains("_rig.Release(_lit);") &&
                           osd.Contains("_glow.Release();"),
-                "1.156.42: with gates and on-screen lyrics off there are no gates, no on-screen objects and no per-frame update work for either");
+                "1.156.43: with gates and on-screen lyrics off there are no gates, no on-screen objects and no per-frame update work for either");
         }
 
         private static string Read(params string[] parts)

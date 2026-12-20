@@ -77,7 +77,7 @@ namespace LiftoffLyrics.Core
                 }
             }
 
-            var decomposed = safe.ToString().Normalize(NormalizationForm.FormD);
+            var decomposed = StripLeadingTrackNumber(safe.ToString()).Normalize(NormalizationForm.FormD);
             var sb = new StringBuilder(decomposed.Length);
             var space = true;
             var depth = 0;
@@ -129,6 +129,65 @@ namespace LiftoffLyrics.Core
             }
 
             return sb.ToString().Trim();
+        }
+
+        /// <summary>
+        /// 1.156.43: "01. Song" and "01 - Song" are track-number prefixes, not the title.
+        /// Only a short leading number with a dot, dash, colon, underscore or bracket is
+        /// removed, so titles like "99 Problems" and years like "1999. Song" stay whole.
+        /// </summary>
+        private static string StripLeadingTrackNumber(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return string.Empty;
+            }
+
+            var i = 0;
+            while (i < text.Length && text[i] >= '0' && text[i] <= '9')
+            {
+                i++;
+            }
+
+            if (i == 0 || i > 3)
+            {
+                return text;
+            }
+
+            var j = i;
+            while (j < text.Length && char.IsWhiteSpace(text[j]))
+            {
+                j++;
+            }
+
+            if (j >= text.Length)
+            {
+                return text;
+            }
+
+            var separator = text[j];
+            if (separator != '.' && separator != '-' && separator != ')' && separator != ':' && separator != '_')
+            {
+                return text;
+            }
+
+            var k = j + 1;
+            if (k < text.Length && separator != '.' && !char.IsWhiteSpace(text[k]))
+            {
+                return text;
+            }
+
+            if (k < text.Length && separator == '.' && text[k] >= '0' && text[k] <= '9')
+            {
+                return text;
+            }
+
+            while (k < text.Length && char.IsWhiteSpace(text[k]))
+            {
+                k++;
+            }
+
+            return k < text.Length ? text.Substring(k) : text;
         }
 
         /// <summary>
@@ -206,7 +265,9 @@ namespace LiftoffLyrics.Core
 
             if (a.Length == 0 && trackTitle.Length >= 3 && file.EndsWith(" " + trackTitle, StringComparison.Ordinal))
             {
-                return Make(RankTitleExact, "title at end of file name", fileName);
+                // 1.156.43: a title at the end of a longer file name is a contained
+                // match, so an exact "Song.lrc" wins over "Other Song.lrc" ties.
+                return Make(RankContained, "title at end of file name", fileName);
             }
 
             // A title inside a longer track title is used only when the extra words are
@@ -633,6 +694,13 @@ namespace LiftoffLyrics.Core
                     Array.Sort(paths, StringComparer.OrdinalIgnoreCase);
                     for (var i = 0; i < paths.Length; i++)
                     {
+                        var fileName = Path.GetFileName(paths[i]) ?? string.Empty;
+                        if (fileName.EndsWith(EmphasisFile.TxtSuffix, StringComparison.OrdinalIgnoreCase))
+                        {
+                            // 1.156.43: the human-readable emphasis export is not a lyric file.
+                            continue;
+                        }
+
                         var extension = (Path.GetExtension(paths[i]) ?? string.Empty).ToLowerInvariant();
                         if (extension == ".lrc")
                         {

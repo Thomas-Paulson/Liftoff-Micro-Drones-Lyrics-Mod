@@ -240,7 +240,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.156.42: finish queued log lines, stop the writer thread and join it briefly.
+        /// 1.156.43: finish queued log lines, stop the writer thread and join it briefly.
         /// A later QueueWrite starts a fresh writer, so a reloaded plugin makes no extra thread.
         /// </summary>
         public bool Shutdown(int timeoutMilliseconds)

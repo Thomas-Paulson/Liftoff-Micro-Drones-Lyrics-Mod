@@ -1,3 +1,14 @@
+## 1.156.43 - 2026-12-20
+
+- Bug-fix round only. No new feature, no look change and no change to what you see in the game.
+- Messy-library check: `RoundOneOneFiveSix43Check` builds 2000 songs in nested folders plus all the messy names, duplicate songs, malformed lyric files, a mismatched `.emph.txt` and a fake `.mp3`. It proves each case scans and plays with its own lyric, offset and emphasis.
+- Fixed: nested music folders were invisible. `LocalPlaylists.ScanFolder` and `SongCatalog.ScanFolder` read only the top level of `Music`. Before the fix the 2000-song nested fixture returned 0 songs in 0 ms; after the fix both scans find all 2017 audio-extension files (2000 regular + 16 special + 1 fake). On the check machine the playlist scan took 4 to 18 ms and the catalog scan took 30 to 108 ms across runs. A subfolder that cannot be read is skipped with one plain note and folder links are skipped so a loop cannot hang.
+- Fixed: a leading track number like `01. ` was kept in the match name, so `01. Song (feat. X) [Official].mp3` did not match `Song.lrc`. The track number is now ignored for matching, and a title at the end of a longer file name is a contained match, so the exact `Song.lrc` wins over `Other Song.lrc` ties.
+- Fixed: a `.emph.txt` file beside lyrics was listed as a lyric file. The lyric library now ignores `.emph.txt`; the `.emph.json` still marks only its own song, and a mismatched `.emph.txt` changes nothing.
+- Left alone because they already worked: unicode names and tags, names over 200 characters, spaces, dots and brackets, apostrophes and `%`, no tags, title only, two songs with the same title and artist (offsets kept per length), a duplicate copy in two folders, BOM and no BOM, CRLF and LF, mixed word and line timings, blank lines, a backwards timestamp, a duplicate timestamp, a 450-character line and a non-audio `.mp3`. The fake file stays listed with `--:--`; on play it logs one plain `Music: could not read ...` line and stops without a crash (source-verified; Unity playback was not run headless).
+- The scan does not repeat per frame: it runs once at start and only on an explicit rescan or next-song action; the per-frame step polls at 0.5 s or slower and never scans. 1200 idle frames add 0 scans.
+- Full offline suite prints `5175 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.43.md`; `INSTALL_1.156.42.md` stays as history.
+
 ## 1.156.42 - 2026-12-20
 
 - Handover round only. No new feature, no look change and no change to what you see in the game.
