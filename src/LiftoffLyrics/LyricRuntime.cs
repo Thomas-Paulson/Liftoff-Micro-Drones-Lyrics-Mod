@@ -7207,7 +7207,9 @@ namespace LiftoffLyrics
                         return false;
                     }
 
-                    ApplyLook(style, null);
+                    // 1.156.6: keep the song's saved colour, so a style change from the
+                    // control window does not erase it from Songs.txt.
+                    ApplyLook(style, _songColour);
                     if (style != WorldStyle.Off)
                     {
                         _normalStyle = style;

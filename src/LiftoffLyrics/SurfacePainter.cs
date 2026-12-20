@@ -2008,6 +2008,13 @@ namespace LiftoffLyrics
                     continue;
                 }
 
+                // 1.156.6: a split word is two halves of one word. Never replace just one
+                // half and leave the other half of the old word on screen.
+                if (patch.SplitCount != 0)
+                {
+                    continue;
+                }
+
                 if (!WordReplacementRules.SameLineReplaceAllowed(track, TricksMode,
                         currentToken.Line, patch.LineIndex))
                 {
@@ -2770,10 +2777,13 @@ namespace LiftoffLyrics
             rightPage.RowWords.Add(1);
             rightPage.RowWidths.Add((float)plan.RightWidth);
 
+            var splitColour = ColourFor(_colourSerial++, hit.Normal);
             var leftIndex = _patches.Count;
-            var leftPatch = AddPatch(leftHit, leftPage, PiecePhrase(phrase, plan.LeftText), track, now, songTime);
+            var leftPatch = AddPatch(leftHit, leftPage, PiecePhrase(phrase, plan.LeftText), track, now,
+                songTime, splitColour);
             var rightIndex = _patches.Count;
-            var rightPatch = AddPatch(rightHit, rightPage, PiecePhrase(phrase, plan.RightText), track, now, songTime);
+            var rightPatch = AddPatch(rightHit, rightPage, PiecePhrase(phrase, plan.RightText), track, now,
+                songTime, splitColour);
             if (leftPatch == null || rightPatch == null)
             {
                 if (_patches.Count > rightIndex)
@@ -3194,6 +3204,9 @@ namespace LiftoffLyrics
             var piece = new PhrasePlan();
             piece.Words = new[] { text };
             piece.RowWords = new[] { 1 };
+            // 1.156.6: keep the word's emphasis mark, so an Accent split word keeps its
+            // colour and swell. A Strong word is never split.
+            piece.Marks = source.Marks;
             piece.Cues = source.Cues;
             piece.WordTimes = source.WordTimes != null && source.WordTimes.Length > 0
                 ? new[] { source.WordTimes[0] }
@@ -4585,7 +4598,7 @@ namespace LiftoffLyrics
         /// <param name="now">Game clock, when the words appear.</param>
         /// <param name="dwell">Least time this piece must stay before it may be taken down.</param>
         private PaintPatch AddPatch(SurfaceHit hit, TextPage page, PhrasePlan phrase, LyricTrack track,
-            double now, double songTime)
+            double now, double songTime, Color? fixedColour = null)
         {
             var placeStart = _stageCosts != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
             if (_lineFirstShowAt < 0.0)
@@ -4651,7 +4664,9 @@ namespace LiftoffLyrics
             var lod = LodFor(hit.Point, hit.CapHeight, hit.Rotation);
             int emphasisLocalWord;
             var emphasis = EffectiveEmphasis(phrase, out emphasisLocalWord);
-            var normalColour = ColourFor(_colourSerial++, hit.Normal);
+            // 1.156.6: a split word passes one colour for both halves, so they match and
+            // the palette advances once for the whole word.
+            var normalColour = fixedColour.HasValue ? fixedColour.Value : ColourFor(_colourSerial++, hit.Normal);
             var shownColour = emphasis.IsEmphasised
                 ? (Settings.ParseColour(emphasis.ColourHex) ?? normalColour)
                 : normalColour;
