@@ -14,7 +14,7 @@ namespace LiftoffLyrics.Core
 
     public static class WorldStyles
     {
-        public const string DefaultName = "Neon";
+        public const string DefaultName = "LED";
 
         public static int Count
         {

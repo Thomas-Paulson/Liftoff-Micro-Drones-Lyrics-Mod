@@ -67,7 +67,7 @@ namespace LiftoffLyrics.Core
 
             if (list.Count == 0)
             {
-                list.Add(max);
+                list.Add(min <= max ? min : max);
             }
 
             return list.ToArray();

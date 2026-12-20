@@ -7007,13 +7007,13 @@ namespace LiftoffLyrics
             get { return _panelOn; }
         }
 
-        /// <summary>1.156.32: the live gate switch, for F2 and the app.</summary>
+        /// <summary>1.156.33: the live gate switch, for F2 and the app.</summary>
         public bool WindowMidairOn
         {
             get { return _midairOn; }
         }
 
-        /// <summary>1.156.32: the live on-screen lyric switch, for F2 and the app.</summary>
+        /// <summary>1.156.33: the live on-screen lyric switch, for F2 and the app.</summary>
         public bool WindowOsdOn
         {
             get { return _osdOn; }
@@ -7047,14 +7047,19 @@ namespace LiftoffLyrics
 
         public void WindowToggleDiagnosticLog()
         {
-            var next = !_diagnostic.Active;
-            _diagnostic.Set(next, _now);
+            SetDiagnosticLog(!_diagnostic.Active);
+        }
+
+        /// <summary>1.156.33: F2 and the companion app drive the same short log session.</summary>
+        private void SetDiagnosticLog(bool on)
+        {
+            _diagnostic.Set(on, _now);
             ModLog.Diagnostic = _diagnostic.Active;
             if (_settings != null)
             {
                 try
                 {
-                    _settings.DiagnosticLog.Value = next;
+                    _settings.DiagnosticLog.Value = on;
                 }
                 catch (Exception)
                 {
@@ -8135,6 +8140,7 @@ namespace LiftoffLyrics
             status.OcclusionDocking = _settings.HudOcclusionDocking.Value;
             status.MidairGates = _midairOn;
             status.OsdLyrics = _osdOn;
+            status.DiagnosticLog = _diagnostic.Active;
             status.DebugPanel = _panelOn;
             status.PlacementOverlay = _placementDebugOn;
             status.GhostLine = _ghostOn;
@@ -8346,6 +8352,9 @@ namespace LiftoffLyrics
                     return true;
                 case ControlSettings.OsdLyricsKey:
                     SetOsdOn(setting.BoolValue, _now);
+                    return true;
+                case ControlSettings.DiagnosticLogKey:
+                    SetDiagnosticLog(setting.BoolValue);
                     return true;
                 case ControlSettings.DebugPanelKey:
                     SetControlPanel(setting.BoolValue);

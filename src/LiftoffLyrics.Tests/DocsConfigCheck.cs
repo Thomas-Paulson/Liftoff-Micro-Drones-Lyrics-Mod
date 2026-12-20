@@ -77,12 +77,13 @@ namespace LiftoffLyrics.Tests
 
             Program.Check(form.Contains("\"Word style (default LED):\"") &&
                           form.Contains("Word style (default LED):") &&
-                          form.Contains("\"Surface words face the player (default off)\"") &&
+                                                    !form.Contains("Surface words face the player")
+                          &&
                           form.Contains("\"Tricks mode: fixed words, collision, no HUD, 10 s (default off)\"") &&
                           form.Contains("\"Ghost line (default off)\"") &&
                           form.Contains("\"Max search distance in metres (default 200):\"") &&
                           controls.Contains("`Word style` list: Neon, Channel, LED, Block, Metal or Off.") &&
-                          controls.Contains("`Surface words face the player`") &&
+                          controls.Contains("`Surface words face the player`: legacy no-effect setting kept for old configs.") &&
                           controls.Contains("`Tricks mode`") &&
                           controls.Contains("`Ghost line`") &&
                           controls.Contains("`Max search distance`"),

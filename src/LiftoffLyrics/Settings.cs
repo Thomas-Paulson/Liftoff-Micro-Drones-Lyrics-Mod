@@ -488,8 +488,8 @@ namespace LiftoffLyrics
                 "of it, the word docks to the HUD with no HUD gaps. Off keeps it in the world unless " +
                 "it leaves the view.");
             SurfaceFacesPlayer = config.Bind(paint, "Surface text faces the player", false,
-                "Off by default: words on a wall keep the wall angle and never rotate. On: wall " +
-                "words turn to face you, like words in the air. The companion app has this switch.");
+                "Legacy setting kept for old configs. It has no effect: apart from floor and " +
+                "ceiling words, world words always turn to face you.");
             TextMode = config.Bind(paint, "Text mode (Normal or Tricks)", "Normal",
                 "Normal keeps words following you and docking to the HUD. Tricks: every word " +
                 "stands in the air far ahead with collision, stays fixed in the world, never " +

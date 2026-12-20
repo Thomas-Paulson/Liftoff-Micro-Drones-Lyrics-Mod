@@ -5,7 +5,7 @@ using UnityEngine;
 namespace LiftoffLyrics
 {
     /// <summary>
-    /// The on-screen lyric line in front of the eye. 1.156.32: it shows the same current
+    /// The on-screen lyric line in front of the eye. 1.156.33: it shows the same current
     /// word and the same colour rules as the world text, stays inside the safe margin at
     /// every aspect ratio, and keeps clear of the centre HUD area.
     /// </summary>
