@@ -6,7 +6,7 @@ param(
 )
 
 $ErrorActionPreference = "Continue"
-$expectedVersion = "1.156.16"
+$expectedVersion = "1.156.17"
 $versionFile = Join-Path (Split-Path -Parent $PSScriptRoot) "src\LiftoffLyrics\LiftoffLyrics.csproj"
 if (Test-Path -LiteralPath $versionFile) {
     $versionMatch = [regex]::Match((Get-Content -LiteralPath $versionFile -Raw), '<Version>([0-9]+\.[0-9]+\.[0-9]+)</Version>')

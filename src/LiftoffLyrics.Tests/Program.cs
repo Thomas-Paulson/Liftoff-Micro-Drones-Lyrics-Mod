@@ -281,6 +281,7 @@ namespace LiftoffLyrics.Tests
             InstallUpgradePassCheck.Run();
             VrPassCheck.Run();
             LoadingPassCheck.Run();
+            StyleSwitchPassCheck.Run();
 
             WriteProofs();
 
