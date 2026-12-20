@@ -865,7 +865,7 @@ namespace LiftoffLyrics
             _guard.Run(Parts.Music, () =>
             {
                 var music = new LocalMusic(this, _settings.SongFolderPath, _log);
-                // 1.156.30: the saved music setting decides whether the local song starts at load.
+                // 1.156.31: the saved music setting decides whether the local song starts at load.
                 music.Start(_settings.MusicOnStart.Value);
                 _music = music;
                 if (!music.HasFiles && _library != null && _library.Files.Count == 0)
@@ -1744,7 +1744,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.156.30: each caught frame fault clears the words that step may have touched, so
+        /// 1.156.31: each caught frame fault clears the words that step may have touched, so
         /// no half-built, stuck or forever word is left behind. It never throws.
         /// </summary>
         private void OnIsolationFault(string part)
@@ -1812,7 +1812,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.156.30: a subsystem hit three faults in a row. It is off for the rest of this
+        /// 1.156.31: a subsystem hit three faults in a row. It is off for the rest of this
         /// level; one plain line goes to the log and the Numpad 5 panel opens and stays up.
         /// Nothing is written to disk here.
         /// </summary>
@@ -1939,6 +1939,7 @@ namespace LiftoffLyrics
                 }
 
                 PruneSongPickerMemory(songs);
+                PruneUnusedSongLooks(songs);
             }
 
             if (_songCatalog != null)
@@ -4899,6 +4900,13 @@ namespace LiftoffLyrics
                 _painter != null ? _painter.SplitReport() : "no piece up");
 
             report.Pass("Preset", _presets != null ? _presets.Label : "none");
+            report.Pass("Song look", CurrentSongHasSavedLook()
+                ? "saved for this song"
+                : (HasSong() ? "no saved look; using the start preset" : "no song yet"));
+            report.Pass("Look values", "palette " + (_settings != null ? _settings.ActivePaletteText : "-") +
+                                ", accent colour " + OnOff(_settings != null && _settings.ActiveEmphasis) +
+                                ", recent word colour " + OnOff(_settings != null && _settings.ActiveRecent) +
+                                ", fit box " + ConfigRule.Show(_settings != null ? _settings.ActiveMaxBlockWidth : 0f) + " m");
             report.Pass("Style", WorldStyles.Name(_style));
             report.Pass("Highlight", HighlightReport.Noted
                 ? HighlightReport.Detail
@@ -5368,13 +5376,7 @@ namespace LiftoffLyrics
                 }
 
                 _presets.Next();
-                if (_flat != null)
-                {
-                    _flat.Caption = _presets.Label + " - " + WorldStyles.Name(_style);
-                }
-
-                _hintText = _presets.Label;
-                _hintUntil = now + 1.4;
+                AfterPresetChange(now);
             }
 
             if (Input.GetKeyDown(_settings.KeyStyle.Value) ||
@@ -6058,6 +6060,34 @@ namespace LiftoffLyrics
             }
         }
 
+        /// <summary>
+        /// 1.156.31: a local song file renamed or removed keeps its entry in Songs.txt, but the
+        /// entry is marked unused and is no longer applied to that song key.
+        /// </summary>
+        private void PruneUnusedSongLooks(List<SongInfo> songs)
+        {
+            if (_songs == null || songs == null)
+            {
+                return;
+            }
+
+            var live = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < songs.Count; i++)
+            {
+                var song = songs[i];
+                if (song != null)
+                {
+                    var key = TitleClean.Key(song.Artist, song.Title);
+                    if (key.Length > 0)
+                    {
+                        live.Add(key);
+                    }
+                }
+            }
+
+            _songs.MarkUnusedForMissing(live);
+        }
+
         private void OpenSongPicker()
         {
             if (_songPicker == null)
@@ -6417,7 +6447,7 @@ namespace LiftoffLyrics
         /// <summary>Shift with F6: the next line colour, kept for this song.</summary>
         private void NextColour(double now)
         {
-            var palette = _settings.PaletteColors;
+            var palette = _settings.ActivePaletteColors;
             if (palette == null || palette.Length == 0)
             {
                 ShowErrorNow(UserMessages.Control(HintKeyName(_settings.KeyStyle.Value),
@@ -6448,13 +6478,23 @@ namespace LiftoffLyrics
         {
             if (_songs == null || !HasSong())
             {
+                if (_settings != null)
+                {
+                    _settings.ClearSongLookOverrides();
+                }
+
                 ApplyLook(_normalStyle, null);
                 return;
             }
 
             var entry = _songs.Get(_conductor.Artist, _conductor.Title);
-            if (!entry.HasLook)
+            if (!entry.HasLook || entry.Unused)
             {
+                if (_settings != null)
+                {
+                    _settings.ClearSongLookOverrides();
+                }
+
                 ApplyLook(_normalStyle, null);
                 return;
             }
@@ -6470,7 +6510,23 @@ namespace LiftoffLyrics
                 style = savedStyle;
             }
 
+            if (_settings != null)
+            {
+                _settings.ApplySongLookOverrides(entry.Palette, entry.HasEmphasis, entry.Emphasis,
+                    entry.HasRecent, entry.Recent, entry.HasFitBox, entry.FitBox);
+            }
+
             ApplyLook(style, colour);
+            if (_painter != null)
+            {
+                _painter.RefreshTextLook();
+            }
+
+            if (_midair != null)
+            {
+                _midair.RefreshTextLook();
+            }
+
             _log.Info("Song look: " + WorldStyles.Name(_style) +
                          (colour.HasValue ? " in " + entry.Colour : string.Empty) +
                          ", as you left it.");
@@ -6524,7 +6580,7 @@ namespace LiftoffLyrics
             }
         }
 
-        /// <summary>Keep this song's style and colour, the first time he changes them with it playing.</summary>
+        /// <summary>Keep this song's whole look, the first time he changes it with it playing.</summary>
         private bool SaveSongLook()
         {
             if (_songs == null || !HasSong())
@@ -6532,14 +6588,29 @@ namespace LiftoffLyrics
                 return false;
             }
 
+            var palette = _settings != null ? _settings.ActivePaletteText : string.Empty;
+            var emphasis = _settings != null && _settings.ActiveEmphasis;
+            var recent = _settings != null && _settings.ActiveRecent;
+            var fitBox = _settings != null ? _settings.ActiveMaxBlockWidth : 2.8f;
             _songs.SetLook(_conductor.Artist, _conductor.Title, WorldStyles.Name(_style),
-                _songColour.HasValue ? Settings.HexColour(_songColour.Value) : string.Empty);
+                _songColour.HasValue ? Settings.HexColour(_songColour.Value) : string.Empty,
+                palette, emphasis, recent, fitBox, UseLocalSource());
             return _songs.LastSaveOk;
         }
 
         private bool HasSong()
         {
             return _conductor != null && _conductor.SongKey.Length > 0;
+        }
+
+        private bool CurrentSongHasSavedLook()
+        {
+            if (_songs == null || !HasSong())
+            {
+                return false;
+            }
+
+            return _songs.HasSavedLook(_conductor.Artist, _conductor.Title);
         }
 
         /// <summary>1.139.0: true while Songs.txt still holds a tap shift that a clear must remove.</summary>
@@ -6566,7 +6637,7 @@ namespace LiftoffLyrics
         {
             get
             {
-                var palette = _settings.PaletteColors;
+                var palette = _settings.ActivePaletteColors;
                 if (palette == null || palette.Length == 0)
                 {
                     return "none";
@@ -6615,9 +6686,30 @@ namespace LiftoffLyrics
             }
 
             _presets.Next();
-            if (_flat != null)
+            AfterPresetChange(_now);
+        }
+
+        /// <summary>
+        /// 1.156.31: a preset change shows its name on screen for a moment, saves the song's
+        /// look entry and keeps the preset saved in the config. It never touches timing,
+        /// offset or cue controls.
+        /// </summary>
+        private void AfterPresetChange(double now)
+        {
+            if (_flat != null && _presets != null)
             {
                 _flat.Caption = _presets.Label + " - " + WorldStyles.Name(_style);
+            }
+
+            if (_presets != null)
+            {
+                _hintText = _presets.Label;
+                _hintUntil = now + 1.4;
+            }
+
+            if (HasSong())
+            {
+                SaveSongLook();
             }
 
             SaveConfig();
@@ -6932,6 +7024,60 @@ namespace LiftoffLyrics
             {
                 _painter.RefreshTextLook();
             }
+        }
+
+        /// <summary>1.156.31: accent colour toggled in F2 or the app, kept for this song.</summary>
+        public void WindowEmphasisChanged()
+        {
+            if (_settings != null)
+            {
+                _settings.SetEmphasisOverride(_settings.EmphasisColour.Value);
+            }
+
+            if (HasSong())
+            {
+                SaveSongLook();
+            }
+        }
+
+        /// <summary>1.156.31: recent-word colour toggled in F2 or the app, kept for this song.</summary>
+        public void WindowRecentChanged()
+        {
+            if (_settings != null)
+            {
+                _settings.SetRecentOverride(_settings.MostRecentColour.Value);
+            }
+
+            if (HasSong())
+            {
+                SaveSongLook();
+            }
+        }
+
+        /// <summary>1.156.31: true when the current song has a saved look that still applies.</summary>
+        public bool WindowSongLookSaved
+        {
+            get { return CurrentSongHasSavedLook(); }
+        }
+
+        public string WindowPalette
+        {
+            get { return _settings != null ? _settings.ActivePaletteText : string.Empty; }
+        }
+
+        public bool WindowEmphasis
+        {
+            get { return _settings != null && _settings.ActiveEmphasis; }
+        }
+
+        public bool WindowRecent
+        {
+            get { return _settings != null && _settings.ActiveRecent; }
+        }
+
+        public float WindowFitBox
+        {
+            get { return _settings != null ? _settings.ActiveMaxBlockWidth : 0f; }
         }
 
         /// <summary>F2 and the companion app: every saved key goes back to its default.</summary>
@@ -7417,6 +7563,9 @@ namespace LiftoffLyrics
             if (debug != null)
             {
                 debug.Add("Style: " + StyleName + "   Colour: " + ColourName);
+                debug.Add("Preset: " + PresetName + "   Fit box: " +
+                          (_settings != null ? _settings.ActiveMaxBlockWidth.ToString("0.00", CultureInfo.InvariantCulture) + " m" : "-"));
+                debug.Add("Song look: " + (CurrentSongHasSavedLook() ? "saved for this song" : "no saved look; start preset"));
                 debug.Add("Song: " + SongName + "   " + MusicState);
                 if (_painter != null)
                 {
@@ -7832,6 +7981,12 @@ namespace LiftoffLyrics
             status.SurfaceFacesPlayer = _settings.SurfaceFacesPlayer.Value;
             status.EmphasisColour = _settings.EmphasisColour.Value;
             status.MostRecentColour = _settings.MostRecentColour.Value;
+            // 1.156.31: the live per-song look values and whether this song has its own entry.
+            status.EmphasisColour = _settings.ActiveEmphasis;
+            status.MostRecentColour = _settings.ActiveRecent;
+            status.Palette = _settings.ActivePaletteText;
+            status.FitBox = _settings.ActiveMaxBlockWidth;
+            status.HasSavedLook = CurrentSongHasSavedLook();
             status.RememberTiming = _settings.RememberTiming.Value;
             status.CueWords = _settings.CueWords.Value;
             status.CueChars = _settings.CueChars.Value;
@@ -7970,8 +8125,8 @@ namespace LiftoffLyrics
                     }
 
                     _presets.Apply(kind, true);
+                    AfterPresetChange(_now);
                     Changed("Preset " + Presets.Get(kind).Name);
-                    SaveConfig();
                     return true;
                 }
                 case ControlProtocol.Set:
@@ -8135,6 +8290,12 @@ namespace LiftoffLyrics
                     return true;
                 case ControlSettings.EmphasisColourKey:
                     _settings.EmphasisColour.Value = setting.BoolValue;
+                    _settings.SetEmphasisOverride(setting.BoolValue);
+                    if (HasSong())
+                    {
+                        SaveSongLook();
+                    }
+
                     Changed("Emphasis colour " + (setting.BoolValue ? "on" : "off"));
                     SafeLogInfo("Control: emphasis colour " +
                                 (setting.BoolValue ? "on" : "off") + ".");
@@ -8146,6 +8307,12 @@ namespace LiftoffLyrics
                     return true;
                 case ControlSettings.MostRecentColourKey:
                     _settings.MostRecentColour.Value = setting.BoolValue;
+                    _settings.SetRecentOverride(setting.BoolValue);
+                    if (HasSong())
+                    {
+                        SaveSongLook();
+                    }
+
                     Changed("Most recent word colour " + (setting.BoolValue ? "on" : "off"));
                     SafeLogInfo("Control: most recent word colour " +
                                 (setting.BoolValue ? "on" : "off") + ".");

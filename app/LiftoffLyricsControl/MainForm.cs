@@ -48,6 +48,7 @@ namespace LiftoffLyrics.Desktop
         private Label _lblOffsetHint;
         private Label _lblColour;
         private Label _lblPreset;
+        private Label _lblLookInfo;
         private Label _lblFooter;
         private string _statusErrorText = string.Empty;
         private string _noticeShownSignature = string.Empty;
@@ -327,7 +328,7 @@ namespace LiftoffLyrics.Desktop
             {
                 Text = "Word look",
                 Location = new Point(10, 10),
-                Size = new Size(728, 240)
+                Size = new Size(728, 288)
             };
             page.Controls.Add(look);
 
@@ -393,11 +394,15 @@ namespace LiftoffLyrics.Desktop
             _chkRecent = MakeCheck(look, "Most recent word colour (default off)", 270, 200, 330, 24,
                 ControlSettings.MostRecentColourKey);
             _chkRecent.Checked = ControlSettings.MostRecentColourDefault;
+            _lblLookInfo = MakeLabel(look,
+                "Palette: -   Fit box: -   Song look: no saved look; start preset",
+                16, 232, 696, 20, false);
+            _lblLookInfo.AutoEllipsis = true;
 
             var size = new GroupBox
             {
                 Text = "Word size",
-                Location = new Point(10, 262),
+                Location = new Point(10, 306),
                 Size = new Size(728, 112)
             };
             page.Controls.Add(size);
@@ -953,7 +958,12 @@ namespace LiftoffLyrics.Desktop
             _lblOffset.Text = "Offset: 0.0 s";
             _lblOffsetStatus.Text = "Positive = words later. No song yet.";
             _lblOffsetHint.Text = string.Empty;
-            _lblPreset.Text = "Current word size: Medium 0.35 m";
+            _lblPreset.Text = "Current preset: Medium 0.35 m, fit 2.80 m";
+            if (_lblLookInfo != null)
+            {
+                _lblLookInfo.Text = "Palette: -   Fit box: -   Song look: no saved look; start preset";
+            }
+
             if (_lblDwell != null)
             {
                 _lblDwell.Text = "Word stay: 1.2 - 8.0 s (shortest 0.3 to 3.0, longest 1.0 to 8.0)";
@@ -981,7 +991,12 @@ namespace LiftoffLyrics.Desktop
             _lblOffset.Text = "Offset: 0.0 s";
             _lblOffsetStatus.Text = "Positive = words later. No song yet.";
             _lblOffsetHint.Text = string.Empty;
-            _lblPreset.Text = "Current word size: Medium 0.35 m";
+            _lblPreset.Text = "Current preset: Medium 0.35 m, fit 2.80 m";
+            if (_lblLookInfo != null)
+            {
+                _lblLookInfo.Text = "Palette: -   Fit box: -   Song look: no saved look; start preset";
+            }
+
             if (_lblDwell != null)
             {
                 _lblDwell.Text = "Word stay: 1.2 - 8.0 s (shortest 0.3 to 3.0, longest 1.0 to 8.0)";
@@ -1085,7 +1100,15 @@ namespace LiftoffLyrics.Desktop
                 }
             }
             _lblColour.Text = "Current colour: " + ValueOrDash(status.Colour);
-            _lblPreset.Text = "Current word size: " + ValueOrDash(status.Preset);
+            _lblPreset.Text = "Current preset: " + ValueOrDash(status.Preset) +
+                              ", fit " + status.FitBox.ToString("0.00", _inv) + " m";
+            if (_lblLookInfo != null)
+            {
+                _lblLookInfo.Text = "Palette: " + ValueOrDash(status.Palette) +
+                                    "   Fit box: " + status.FitBox.ToString("0.00", _inv) + " m" +
+                                    "   Song look: " +
+                                    (status.HasSavedLook ? "saved for this song" : "no saved look; start preset");
+            }
 
             if (!wasConnected)
             {

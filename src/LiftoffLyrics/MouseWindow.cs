@@ -730,14 +730,36 @@ namespace LiftoffLyrics
                 _host.Changed("Preset");
             }
 
-            GUILayout.Label("Palette: " + _settings.Palette.Value, _wrapMuted);
-            if (GUILayout.Button("Accent colour, gold: " + OnOff(_settings.EmphasisColour.Value),
-                    _settings.EmphasisColour.Value ? _buttonActive : _button, GUILayout.Height(32f)))
+            GUILayout.Label("Palette: " + (_runtime != null ? _runtime.WindowPalette : _settings.Palette.Value),
+                _wrapMuted);
+            GUILayout.Label("Fit box: " +
+                            Format(_runtime != null ? _runtime.WindowFitBox : _settings.MaxBlockWidth.Value, "0.00") +
+                            " m   Song look: " +
+                            (_runtime != null && _runtime.WindowSongLookSaved
+                                ? "saved for this song"
+                                : "no saved look; start preset"), _wrapMuted);
+            var emphasisOn = _runtime != null ? _runtime.WindowEmphasis : _settings.EmphasisColour.Value;
+            if (GUILayout.Button("Accent colour, gold: " + OnOff(emphasisOn),
+                    emphasisOn ? _buttonActive : _button, GUILayout.Height(32f)))
             {
                 _settings.EmphasisColour.Value = !_settings.EmphasisColour.Value;
                 _host.Changed("Emphasis colour " + OnOff(_settings.EmphasisColour.Value));
                 if (_runtime != null)
                 {
+                    _runtime.WindowEmphasisChanged();
+                    _runtime.WindowRefreshTextLook();
+                }
+            }
+
+            var recentOn = _runtime != null ? _runtime.WindowRecent : _settings.MostRecentColour.Value;
+            if (GUILayout.Button("Recent word colour: " + OnOff(recentOn),
+                    recentOn ? _buttonActive : _button, GUILayout.Height(32f)))
+            {
+                _settings.MostRecentColour.Value = !_settings.MostRecentColour.Value;
+                _host.Changed("Most recent word colour " + OnOff(_settings.MostRecentColour.Value));
+                if (_runtime != null)
+                {
+                    _runtime.WindowRecentChanged();
                     _runtime.WindowRefreshTextLook();
                 }
             }

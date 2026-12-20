@@ -140,7 +140,7 @@ namespace LiftoffLyrics.Core
         /// <summary>1.96.0: an advert or placeholder title ends the words after this hold.</summary>
         public const double HeldEndSeconds = 1.5;
 
-        /// <summary>1.156.30: a source that reports nothing keeps the words moving for this long.</summary>
+        /// <summary>1.156.31: a source that reports nothing keeps the words moving for this long.</summary>
         public const double NoReportEndSeconds = 5.0;
 
         /// <summary>Seconds per line for .txt files with no time stamps.</summary>
@@ -211,7 +211,7 @@ namespace LiftoffLyrics.Core
             get { return _usingMediaPosition; }
         }
 
-        /// <summary>1.156.30: why the words run on our own clock, or empty when live.</summary>
+        /// <summary>1.156.31: why the words run on our own clock, or empty when live.</summary>
         public string PositionNotice
         {
             get { return _positionNotice; }
@@ -334,7 +334,7 @@ namespace LiftoffLyrics.Core
 
             if (string.IsNullOrEmpty(snapshot.Title))
             {
-                // 1.156.30: a source that reports nothing does not freeze the words. Keep
+                // 1.156.31: a source that reports nothing does not freeze the words. Keep
                 // them moving on our own clock from the last good position, with no jump
                 // and no clear, for the short grace, then end the song as before.
                 _holding = false;
@@ -730,7 +730,7 @@ namespace LiftoffLyrics.Core
             }
             catch (Exception)
             {
-                // 1.156.30: a bad lyric file leaves the previous words usable.
+                // 1.156.31: a bad lyric file leaves the previous words usable.
                 _track = previous;
                 try
                 {
@@ -781,7 +781,7 @@ namespace LiftoffLyrics.Core
             }
             catch (Exception)
             {
-                // 1.156.30: a failed lyric load keeps the previous track usable.
+                // 1.156.31: a failed lyric load keeps the previous track usable.
                 _track = previous;
                 try
                 {
@@ -922,7 +922,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.156.30: timing memory was switched off. Use the lyric file timing again
+        /// 1.156.31: timing memory was switched off. Use the lyric file timing again
         /// without deleting any saved offset or tap shift.
         /// </summary>
         public void ClearLiveTimingNow()
@@ -939,7 +939,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.156.30: timing memory was switched on. Bring back the saved timing for the
+        /// 1.156.31: timing memory was switched on. Bring back the saved timing for the
         /// current song from the stores without changing the saved files.
         /// </summary>
         public void ApplySavedTimingNow()
@@ -1236,7 +1236,7 @@ namespace LiftoffLyrics.Core
 
         private void StartSong(string artist, string title, string key, NowPlayingSnapshot snapshot, double unixNow)
         {
-            // 1.156.30: read the song file, saved data and lyric set BEFORE changing the
+            // 1.156.31: read the song file, saved data and lyric set BEFORE changing the
             // current song. If any read or lookup throws, the previous song, track, word
             // queue and clock stay usable and no half-loaded song is left behind.
             var audioLength = OffsetKey.HasLength(snapshot.Duration) ? snapshot.Duration : 0.0;

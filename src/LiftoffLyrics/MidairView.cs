@@ -68,6 +68,20 @@ namespace LiftoffLyrics
         public void Rebuild()
         {
             Clear();
+            ReadLayout();
+        }
+
+        /// <summary>
+        /// 1.156.31: read the new gate numbers after a preset change without clearing the
+        /// gates already on screen. New gates use the new numbers at once.
+        /// </summary>
+        public void RefreshLayout()
+        {
+            ReadLayout();
+        }
+
+        private void ReadLayout()
+        {
             _rowHeight = Mathf.Max(0.05f, _settings.MidairWordHeight.Value * _settings.LineSpacing.Value);
             _layout = GateLayout.Create(_settings.MidairColumnWidth.Value, _settings.MidairGapWidth.Value,
                 _rowHeight, Mathf.Clamp(_settings.MidairRows.Value, 1, 4));
@@ -482,7 +496,7 @@ namespace LiftoffLyrics
 
         private Color ColourFor(int lineIndex)
         {
-            var palette = _settings.PaletteColors;
+            var palette = _settings.ActivePaletteColors;
             var colour = SongColour.HasValue
                 ? SongColour.Value
                 : palette[Mathf.Abs(lineIndex) % palette.Length];
