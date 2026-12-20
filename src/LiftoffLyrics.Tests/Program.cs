@@ -189,6 +189,7 @@ namespace LiftoffLyrics.Tests
             WordLodCheck.Run();
             ReportFileCheck.Run();
             PlacementSelfTestCheck.Run();
+            TestToolsPassCheck.Run();
             DiagnosticsCheck.Run();
             DiagnosticsReportCheck.Run();
             LogReportPassCheck.Run();
@@ -7166,8 +7167,9 @@ namespace LiftoffLyrics.Tests
                 ReportValue = "liftofflyrics-report.txt and liftofflyrics-state.json"
             };
             var passLines = ProofReport.BuildLines(passFacts);
-            Check(passLines.Length == 9 && ProofReport.LineCount == 9,
-                "the proof has exactly nine PASS or FAIL lines (six existing plus three frame lines)");
+            Check(passLines.Length == 10 && ProofReport.LineCount == 10 &&
+                  ProofReport.CheckCount == 9,
+                "the proof has nine PASS or FAIL check lines plus one plain final result line");
             Check(passLines[0].StartsWith("PASS  plugin loaded: ", StringComparison.Ordinal) &&
                   passLines[0].Contains("1.44.0"),
                 "proof line 1 names the loaded plugin version: " + passLines[0]);
@@ -7202,15 +7204,16 @@ namespace LiftoffLyrics.Tests
                 var fileLines = File.Exists(proofPath)
                     ? File.ReadAllText(proofPath).Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
                     : new string[0];
-                Check(fileLines.Length == 9, "the written proof file has nine lines");
-                var allPass = fileLines.Length == 9;
+                Check(fileLines.Length == 10, "the written proof file has ten lines");
+                var allPass = fileLines.Length == 10;
                 for (var i = 0; i < fileLines.Length; i++)
                 {
                     allPass = allPass && fileLines[i].StartsWith("PASS  ", StringComparison.Ordinal) &&
                               fileLines[i] == passLines[i];
                 }
 
-                Check(allPass, "the written proof file holds the exact nine PASS lines with values, first six unchanged");
+                Check(allPass && fileLines[9] == "PASS  demo proof: all 9 checks passed",
+                    "the written proof file holds the exact PASS lines with values and ends with the plain PASS result line");
 
                 var reportFacts = new RunReportFacts
                 {
@@ -7243,7 +7246,7 @@ namespace LiftoffLyrics.Tests
                 {
                     JsonElement proof;
                     if (doc.RootElement.TryGetProperty("proof", out proof) &&
-                        proof.ValueKind == JsonValueKind.Array && proof.GetArrayLength() == 9)
+                        proof.ValueKind == JsonValueKind.Array && proof.GetArrayLength() == 10)
                     {
                         stateOk = true;
                         for (var i = 0; i < passLines.Length; i++)
@@ -7307,9 +7310,10 @@ namespace LiftoffLyrics.Tests
                 var failFileLines = File.Exists(failPath)
                     ? File.ReadAllText(failPath).Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
                     : new string[0];
-                Check(failFileLines.Length == 9 && failFileLines[3] == failLines[3] &&
-                      File.ReadAllText(failPath).Contains("FAIL  "),
-                    "forced failure: liftofflyrics-proof.txt has nine lines and names the failure reason");
+                Check(failFileLines.Length == 10 && failFileLines[3] == failLines[3] &&
+                      File.ReadAllText(failPath).Contains("FAIL  ") &&
+                      failLines[9] == ProofReport.ResultLine(false, 5),
+                    "forced failure: liftofflyrics-proof.txt has ten lines, names the failure reason and ends with the plain FAIL result line");
 
                 // A partial demo also fails the words line and says which path failed.
                 var partialFacts = new ProofFacts
@@ -7369,7 +7373,8 @@ namespace LiftoffLyrics.Tests
         private static void TestProof144()
         {
             Section("1.44.0 frame timing and cheap word updates");
-            Check(ProofReport.LineCount == 9 && ProofSession.IdleFrameCount == 120 &&
+            Check(ProofReport.LineCount == 10 && ProofReport.CheckCount == 9 &&
+                  ProofSession.IdleFrameCount == 120 &&
                   Math.Abs(ProofSession.MaxDeltaMs - 0.30) < 1e-9,
                 "1.44 adds three frame lines, 120 idle frames and the 0.30 ms limit");
 
@@ -7435,7 +7440,7 @@ namespace LiftoffLyrics.Tests
                 TimingInvalidReason = timed.InvalidReason
             };
             var timingLines = ProofReport.BuildLines(timingFacts);
-            Check(timingLines.Length == 9, "the proof with timing has nine lines");
+            Check(timingLines.Length == 10, "the proof with timing has ten lines");
             Check(timingLines[3].StartsWith("PASS  words drawn from the demo: 12/12", StringComparison.Ordinal),
                 "the six existing lines stay in place before the frame lines");
             Check(timingLines[6] == "PASS  frame: idle 10.00 ms avg over 120 frames",

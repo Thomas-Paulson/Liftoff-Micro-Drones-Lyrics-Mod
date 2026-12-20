@@ -81,7 +81,7 @@ namespace LiftoffLyrics.Core
     public static class ControlProtocol
     {
         public const int ProtocolVersion = 1;
-        public const string AppVersion = "1.156.26";
+        public const string AppVersion = "1.156.27";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";

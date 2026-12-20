@@ -1,3 +1,15 @@
+## 1.156.27 - 2026-12-20
+
+- Test and proof tools pass. No look, placement rule, timing, style or saved key changed.
+- F10 placement self-test screen shows the real measured numbers for the current view, measures again as the player turns or moves, and clears everything when closed.
+- F9 placement debug overlay shows where the next words are planned before they land, then the landed spot of the nearest word, and leaves nothing behind when turned off.
+- Numpad . demo proof now ends with one plain pass or fail line on screen and in `liftofflyrics-proof.txt`; it restarts clean on a fast second press and never changes saved settings.
+- Numpad = cost meter says `no frames yet (words on)` or `no frames yet (words off)` before frames are counted; its average and worst match the report for the same meter.
+- F7 first run report still works while the F10 screen is open and reads the same live style, lyric and song state as the F10 report.
+- The F2 Debug tab lists every tool key once with the same name as the config key, and each control calls only its own handler.
+- `docs/CONTROLS.md` and `SETTINGS.md` list each tool key once with the same name as the code uses.
+- Offline `TestToolsPassCheck` covers each fix. Full offline suite prints `4940 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.27.md` in the zip and `INSTALL_1.156.26.md` kept in the repository as history.
+
 ## 1.156.26 - 2026-12-20
 
 - Docs and repo hygiene pass. No plugin behaviour, look, placement, timing or saved key changed.

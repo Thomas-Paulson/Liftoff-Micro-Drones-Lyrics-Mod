@@ -204,6 +204,7 @@ namespace LiftoffLyrics
         private Action _stepCameraPoll;
         private Action _stepFailsafe;
         private Action _stepSelfTest;
+        private Action _stepPlacementSelfTest;
         private Action _stepProof;
         private readonly SceneWatch _sceneWatch = new SceneWatch();
         private bool _sceneResetBusy;
@@ -223,6 +224,8 @@ namespace LiftoffLyrics
         private readonly List<DemoWord> _demoDue = new List<DemoWord>(4);
         private DemoView _demoView;
         private bool _proofRunning;
+        private string _proofResultLine = string.Empty;
+        private double _proofResultUntil;
         private List<string> _lastProofLines = new List<string>(0);
         private string _lyricOrigin = StateLyricSources.None;
         private bool _onlineDeliveryActive;
@@ -364,6 +367,7 @@ namespace LiftoffLyrics
             _stepShutdown = Shutdown;
             _stepFailsafe = StepFailsafe;
             _stepSelfTest = StepSelfTest;
+            _stepPlacementSelfTest = StepPlacementSelfTest;
             _stepProof = StepProof;
 
             // One fault in the start-up turns the start-up off and says so; the game runs.
@@ -1570,6 +1574,7 @@ namespace LiftoffLyrics
             _isolation.Run(Parts.Place, _now, _stepPlace);
             _isolation.Run(Parts.Gates, _now, _stepGates);
             _isolation.Run(Parts.SelfTest, _now, _stepSelfTest);
+            _isolation.Run(Parts.SelfTest, _now, _stepPlacementSelfTest);
             _isolation.Run(Parts.Proof, _now, _stepProof);
             _isolation.Run(Parts.Failsafe, _now, _stepFailsafe);
             _isolation.Run(Parts.Update, _now, _stepDrawCount);
@@ -1580,9 +1585,15 @@ namespace LiftoffLyrics
 
         private void StepReportKey()
         {
-            if (!(_placementSelfTest != null && _placementSelfTest.Open) &&
-                (Input.GetKeyDown(KeyCode.F7) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
-                 Input.GetKeyDown(_settings.KeyReport.Value)))
+            // F7 always writes the first run report, even while the F10 screen is open.
+            // Numpad Enter does too, except on the open F10 screen where it copies the test.
+            if (Input.GetKeyDown(KeyCode.F7) || Input.GetKeyDown(_settings.KeyReport.Value))
+            {
+                WriteRunReport("report key");
+                WriteBugReport("report key");
+            }
+            else if (!(_placementSelfTest != null && _placementSelfTest.Open) &&
+                     Input.GetKeyDown(KeyCode.KeypadEnter))
             {
                 WriteRunReport("report key");
                 WriteBugReport("report key");
@@ -2499,6 +2510,17 @@ namespace LiftoffLyrics
                     // The proof counter is one small line; it must never stop the panel or the game.
                 }
             }
+            else if (!_proofRunning && _now < _proofResultUntil && _proofResultLine.Length > 0)
+            {
+                try
+                {
+                    OnScreenUi.ProofLine(_proofResultLine);
+                }
+                catch (Exception)
+                {
+                    // The final proof line must never stop the panel or the game.
+                }
+            }
 
             if (_now < _hintUntil && _hintText.Length > 0)
             {
@@ -2571,13 +2593,21 @@ namespace LiftoffLyrics
                 }
 
                 // F9 placement overlay. Off by default: when off this is one bool check and
-                // no loop, no list and no draw work. When on it shows the stage costs too.
+                // no loop, no list and no draw work. When on it shows the planned spots for
+                // the next words, then the landed spot of the nearest word, and stage costs.
                 if (_placementDebugOn && _painter != null && _cam != null)
                 {
                     var pick = _painter.NearestPlacementDebug(_cam.transform.position, _cam.transform.forward);
                     var placementLines = PlacementDebug.Lines(pick);
-                    var allLines = new List<string>(placementLines.Length + 16);
+                    var allLines = new List<string>(placementLines.Length + 28);
                     allLines.AddRange(placementLines);
+                    var planned = _painter.GradeLines();
+                    if (planned != null && planned.Count > 0)
+                    {
+                        allLines.Add("Next words before they land:");
+                        allLines.AddRange(planned);
+                    }
+
                     if (_prediction != null)
                     {
                         allLines.AddRange(_prediction.DecisionLines());
@@ -3437,6 +3467,8 @@ namespace LiftoffLyrics
         private void StartProof(double now)
         {
             DestroyDemoView();
+            _proofResultLine = string.Empty;
+            _proofResultUntil = 0.0;
             try
             {
                 // Hide the self-test word only when it has resolved. A press during the
@@ -3635,6 +3667,9 @@ namespace LiftoffLyrics
                 _lastProofLines = new List<string>(lines);
                 WriteRunState("proof");
             }
+
+            _proofResultLine = lines[lines.Length - 1];
+            _proofResultUntil = _now + 20.0;
 
             if (_proofWriter == null)
             {
@@ -5198,41 +5233,21 @@ namespace LiftoffLyrics
 
             try
             {
-                var font = SelfTestFont();
-                var near = SelfTestNearView();
+                Vec3 eye;
+                Vec3 forward;
+                PlacementSelfTestPose(out eye, out forward);
                 if (_placementSelfTestWriter == null)
                 {
                     _placementSelfTestWriter = new SelfTestReportWriter(
                         _plugin != null ? _plugin.PluginFolder : string.Empty);
                 }
 
-                _placementSelfTest.Toggle(now, () =>
+                _placementSelfTest.Toggle(now, () => RunPlacementSelfTest(SelfTestNearView()));
+                if (_placementSelfTest.Open && _placementSelfTest.Result != null)
                 {
-                    var selfResult = PlacementSelfTest.Run(font, near,
-                        _settings.MinDistance.Value, _settings.MaxDistance.Value,
-                        _settings.LineAreaRadius.Value, _settings.FadeInSeconds.Value);
-                    if (selfResult != null && _painter != null)
-                    {
-                        selfResult.Smoothness = _painter.Smoothness();
-                        selfResult.LineCatchUpSeconds = _settings.LineCatchUpSeconds.Value;
-                    }
+                    _placementSelfTest.NoteView(now, eye, forward);
+                }
 
-                    if (selfResult != null)
-                    {
-                        var hasSong = _conductor != null && !string.IsNullOrEmpty(_conductor.SongKey);
-                        var timingSource = _conductor != null && _conductor.UsingMediaPosition
-                            ? "media session"
-                            : "own clock";
-                        var timingOffset = _conductor != null ? _conductor.Clock.OffsetLabel() : string.Empty;
-                        DiagnosticsSelfTest.AddTiming(selfResult.Rules, hasSong, timingSource, timingOffset,
-                            _conductor == null ? "no conductor" : "no song playing");
-                        DiagnosticsSelfTest.AddControlStatus(selfResult.Rules, _controlBridge != null,
-                            _plugin != null ? ControlAppPaths.StatusPath(_plugin.PluginFolder) : string.Empty,
-                            UnixTime.Now());
-                    }
-
-                    return selfResult;
-                });
                 _hintText = "placement self-test";
                 _hintUntil = now + 1.4;
                 var result = _placementSelfTest.Result;
@@ -5257,6 +5272,66 @@ namespace LiftoffLyrics
                 SafeLogWarning("Self-test: could not run: " + OneLine(exception.Message) +
                                ". The game carries on.");
             }
+        }
+
+        /// <summary>Measure the open F10 screen again when the player turns or moves.</summary>
+        private void StepPlacementSelfTest()
+        {
+            if (_placementSelfTest == null || !_placementSelfTest.Open)
+            {
+                return;
+            }
+
+            Vec3 eye;
+            Vec3 forward;
+            PlacementSelfTestPose(out eye, out forward);
+            if (!_placementSelfTest.NeedsRefresh(_now, eye, forward))
+            {
+                return;
+            }
+
+            var before = _placementSelfTest.Result != null ? _placementSelfTest.Result.Summary : string.Empty;
+            var near = SelfTestNearView();
+            if (!_placementSelfTest.Refresh(_now, eye, forward, () => RunPlacementSelfTest(near)))
+            {
+                return;
+            }
+
+            var after = _placementSelfTest.Result != null ? _placementSelfTest.Result.Summary : string.Empty;
+            if (!string.Equals(before, after, StringComparison.Ordinal))
+            {
+                SafeLogInfo("Self-test: updated for the current view: " + after + ". " +
+                            (_placementSelfTest.Result != null ? _placementSelfTest.Result.PathNote : string.Empty));
+            }
+        }
+
+        private PlacementSelfTestResult RunPlacementSelfTest(ScanView near)
+        {
+            var font = SelfTestFont();
+            var selfResult = PlacementSelfTest.Run(font, near,
+                _settings.MinDistance.Value, _settings.MaxDistance.Value,
+                _settings.LineAreaRadius.Value, _settings.FadeInSeconds.Value);
+            if (selfResult != null && _painter != null)
+            {
+                selfResult.Smoothness = _painter.Smoothness();
+                selfResult.LineCatchUpSeconds = _settings.LineCatchUpSeconds.Value;
+            }
+
+            if (selfResult != null)
+            {
+                var hasSong = _conductor != null && !string.IsNullOrEmpty(_conductor.SongKey);
+                var timingSource = _conductor != null && _conductor.UsingMediaPosition
+                    ? "media session"
+                    : "own clock";
+                var timingOffset = _conductor != null ? _conductor.Clock.OffsetLabel() : string.Empty;
+                DiagnosticsSelfTest.AddTiming(selfResult.Rules, hasSong, timingSource, timingOffset,
+                    _conductor == null ? "no conductor" : "no song playing");
+                DiagnosticsSelfTest.AddControlStatus(selfResult.Rules, _controlBridge != null,
+                    _plugin != null ? ControlAppPaths.StatusPath(_plugin.PluginFolder) : string.Empty,
+                    UnixTime.Now());
+            }
+
+            return selfResult;
         }
 
         private void ClosePlacementSelfTest(string reason)
@@ -5287,6 +5362,14 @@ namespace LiftoffLyrics
 
         private ScanView SelfTestNearView()
         {
+            Vec3 eye;
+            Vec3 forward;
+            PlacementSelfTestPose(out eye, out forward);
+            return ScanView.Make(eye, forward, Vec3.Up, 60.0, 16.0 / 9.0);
+        }
+
+        private void PlacementSelfTestPose(out Vec3 eye, out Vec3 forward)
+        {
             double px = 0.0, py = 1.7, pz = 0.0, fx = 0.0, fz = 1.0;
             if (_cam != null)
             {
@@ -5305,8 +5388,9 @@ namespace LiftoffLyrics
                 fz = 1.0;
             }
 
-            return ScanView.Make(new Vec3(px, py, pz), new Vec3(fx, 0.0, fz), Vec3.Up, 60.0,
-                16.0 / 9.0);
+            var length = Math.Sqrt(fx * fx + fz * fz);
+            eye = new Vec3(px, py, pz);
+            forward = new Vec3(fx / length, 0.0, fz / length);
         }
 
         /// <summary>
@@ -5654,6 +5738,11 @@ namespace LiftoffLyrics
                 if (_osd != null)
                 {
                     _osd.Enabled = false;
+                }
+
+                if (_canvasWords != null)
+                {
+                    _canvasWords.Hide();
                 }
 
                 SetWordsWhere(string.Empty);

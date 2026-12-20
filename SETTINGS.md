@@ -15,10 +15,10 @@ One table lists every F key and every numpad key. The default keys are shown.
 | `F4` | No default action | Free unless set in section `9 - Keys`. |
 | `F5` | No default action | Free unless set in section `9 - Keys`. |
 | `F6` | Word style | Steps through Neon, Channel, LED, Block, Metal and Off. `Shift+F6` changes the line colour. |
-| `F7` | Write the report | Same as `Numpad Enter`. Writes the game-root report and the `logs\report-<song>-<time>.txt` fault report. |
+| `F7` | Write the first run report | Same as `Numpad Enter` when the self-test screen is closed. Writes the game-root report and the `logs\report-<song>-<time>.txt` fault report. |
 | `F8` | Song picker | Type to search. `Tab` sorts title, artist or length. `Enter` plays. `Esc` closes. |
-| `F9` | Placement debug overlay (reason box) | Off by default. Shows the nearest word score and the model cell, direction, confidence and why. |
-| `F10` | Placement self-test screen | Opens the screen and writes `logs\report.txt`. Runs 11 checks near you. Each line ends with PASS or FAIL and prints the calm and clean limits (1-15 m, area 4 m, fade 0.25 s, gaps 0.25/0.5 m, face 1.5 m/40 deg, curve 10/25 deg). Total at the bottom. `Numpad Enter` copies to `logs\selftest-<time>.txt` and updates `logs\report.txt`. `F10` or `Esc` closes and clears its words. |
+| `F9` | The placement debug overlay | Off by default. Shows where the next words are planned before they land, the landed spot of the nearest word, and the model cell, direction, confidence and why. |
+| `F10` | The placement self-test screen | Opens the screen and writes `logs\report.txt`. Runs 11 checks for the current view, shows the measured numbers, and updates as you turn or move. Each line ends with PASS or FAIL and prints the calm and clean limits (1-15 m, area 4 m, fade 0.25 s, gaps 0.25/0.5 m, face 1.5 m/40 deg, curve 10/25 deg). Total at the bottom. `Numpad Enter` copies to `logs\selftest-<time>.txt` and updates `logs\report.txt`. `F10` or `Esc` closes and clears its words. |
 | `F11` | No default action | Free unless set in section `9 - Keys`. |
 | `F12` | No default action | Free unless set in section `9 - Keys`. Old configs with F6 on both style and later move later to F12. |
 | `Numpad 0` | Settings menu | `Numpad 8` next, `Numpad 7` back, `Numpad +` changes the value, `Numpad 9`, `Numpad 0` or `Escape` closes and saves. |
@@ -36,9 +36,9 @@ One table lists every F key and every numpad key. The default keys are shown.
 | `Numpad *` | Flat-screen test view | Monitor only: walls, gates, off. |
 | `Numpad -` | Start from 0:00 or play-pause | Starts the song from 0:00 with no local file. Plays or pauses a local file in the `Song folder`. |
 | `Numpad +` | This song starts now | Moves the whole song so line one starts now. |
-| `Numpad .` | Run the 12 second demo proof | Writes `liftofflyrics-proof.txt` with nine PASS/FAIL lines. |
+| `Numpad .` | Run the 12 second demo proof | Writes `liftofflyrics-proof.txt` with nine PASS/FAIL check lines, three frame lines and one plain final PASS or FAIL line. Never changes saved settings. |
 | `Numpad Enter` | Write the report | Same as `F7`. When the F10 self-test screen is open, writes `logs\selftest-<time>.txt` instead. |
-| `Numpad =` | All words off and on | Cost meter keeps counting both states. |
+| `Numpad =` | All words off and on (cost meter) | Cost meter keeps counting both states. |
 
 Song picker keys: `Up`/`Down` or stick scroll, `Enter` plays, `Tab` sorts, `Backspace` deletes a letter, `Esc` closes. The last ten played songs show at the top of the list.
 
@@ -263,9 +263,9 @@ the ghost outline. No spot is placed closer than 1.5 m inside 40 degrees of the 
 ## Placement self-test screen
 
 `F10` (section `9 - Keys`, key `The placement self-test screen`) runs eleven placement
-checks once near the player and shows a panel in front of you. Each line says what it
-tested, what happened and `PASS` or `FAIL`; the bottom shows the total, for example
-`11 of 11 passed`. The checks cover a due line always appearing, left-to-right reading
+checks near the player, shows a panel in front of you, and measures the current view
+again as you turn or move. Each line says what it tested, what happened and `PASS` or
+`FAIL`; the bottom shows the total, for example `11 of 11 passed`. The checks cover a due line always appearing, left-to-right reading
 order, wrapping at the left on the row below, the 30 degree floor gate, upright words, no
 word on a rail or post, a reason line for every word, the calm limits (each placed word
 within its line area of 4 m, between 1 m and 15 m from the player), the curved wall case
@@ -350,7 +350,7 @@ what the mod found on the first frame, at the report keys and at quit. The previ
 and artist, lyric source, line counts and index, draw counts and time, camera, scale,
 distance, near plane, shader and material names, hook check lines and the self-test result.
 After `Numpad .` the proof file `liftofflyrics-proof.txt` sits beside them with nine
-PASS/FAIL lines plus three frame timing lines. `Collect.bat` makes `send-me.zip` with the
+PASS/FAIL check lines, three frame timing lines and one plain final PASS or FAIL line. `Collect.bat` makes `send-me.zip` with the
 log, proof, report, state, cached `.lrc`, config and `machine.txt`.
 
 `Songs.txt` is one line per song, with tabs between the parts: the song key, the tap shift,
