@@ -293,6 +293,7 @@ namespace LiftoffLyrics.Tests
             OtherStylesLookPassCheck.Run();
             FirstRunPassCheck.Run();
             CueControlsPassCheck.Run();
+            FaultTolerancePassCheck.Run();
             RepoHygienePassCheck.Run();
 
             WriteProofs();
@@ -2440,7 +2441,7 @@ namespace LiftoffLyrics.Tests
             Check(workerStack.Contains("WorkerException"), "a worker stack is kept for the report");
 
             var names = Parts.All();
-            Check(names.Length == 30, "thirty entry points and frame parts are wrapped, got " + names.Length);
+            Check(names.Length == 31, "thirty-one entry points and frame parts are wrapped, got " + names.Length);
             Check(Array.IndexOf(names, Parts.SelfTest) >= 0, "the load self-test is a guarded part");
             Check(Array.IndexOf(names, Parts.Proof) >= 0, "the one-key demo proof is a guarded part");
             Check(Array.IndexOf(names, Parts.Place) >= 0, "the words place is a part of its own");

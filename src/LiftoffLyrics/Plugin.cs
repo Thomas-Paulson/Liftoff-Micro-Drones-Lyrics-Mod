@@ -17,7 +17,7 @@ namespace LiftoffLyrics
     {
         public const string PluginGuid = "com.freebuff.liftofflyrics";
         public const string PluginName = "Liftoff Lyrics";
-        public const string PluginVersion = "1.156.29";
+        public const string PluginVersion = "1.156.30";
 
         private LyricRuntime _runtime;
         private GameObject _host;
@@ -243,7 +243,7 @@ namespace LiftoffLyrics
             }
             catch (Exception exception)
             {
-                WriteFault("shutdown", exception);
+                // 1.156.30: a shutdown fault is logged only. No file is written here.
                 try
                 {
                     Logger.Warn("Liftoff Lyrics shutdown: " + exception.Message + "\n" + exception);
@@ -280,6 +280,14 @@ namespace LiftoffLyrics
             }
 
             Instance = null;
+            try
+            {
+                Logger.Info("Liftoff Lyrics shutdown finished cleanly.");
+            }
+            catch (Exception)
+            {
+                // The last log line must never stop shutdown.
+            }
         }
 
         private void OnLog(object sender, LogEventArgs args)

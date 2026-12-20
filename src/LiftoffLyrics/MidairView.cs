@@ -282,6 +282,8 @@ namespace LiftoffLyrics
                 return;
             }
 
+            try
+            {
             var camTransform = cam.transform;
             var camPos = camTransform.position;
             var forward = FlightForward(camTransform);
@@ -368,6 +370,19 @@ namespace LiftoffLyrics
                 _queue.Advance(plan.WordCount);
                 _cueIndex += plan.CuesUsed;
                 placed++;
+            }
+            }
+            catch (Exception)
+            {
+                try
+                {
+                    Clear();
+                }
+                catch (Exception)
+                {
+                }
+
+                throw;
             }
         }
 

@@ -79,6 +79,8 @@ namespace LiftoffLyrics
         private readonly FaultGuard _guard = new FaultGuard();
         private readonly FaultIsolation _isolation = new FaultIsolation();
         private Action _stepScene;
+        private Action _stepDiagnostic;
+        private Action _stepProfile;
         private Action _stepReportKey;
         private Action _stepWindowCursor;
         private Action _stepProofKey;
@@ -255,6 +257,8 @@ namespace LiftoffLyrics
             _guard.OnFault = OnFault;
             _guard.OnFaultDetail = OnFaultDetail;
             _isolation.OnWarning = line => SafeLogWarning(line);
+            _isolation.OnFault = OnIsolationFault;
+            _isolation.OnDisabled = OnIsolationDisabled;
 
             // Every setting is put back inside a sane range before anything uses it. A fault
             // in the config check must not stop the runtime from starting.
@@ -338,6 +342,8 @@ namespace LiftoffLyrics
             }
 
             _stepScene = StepScene;
+            _stepDiagnostic = StepDiagnosticFrame;
+            _stepProfile = RecordFrameProfile;
             _stepReportKey = StepReportKey;
             _stepWindowCursor = ApplyWindowCursor;
             _stepProofKey = StepProofKey;
@@ -859,7 +865,7 @@ namespace LiftoffLyrics
             _guard.Run(Parts.Music, () =>
             {
                 var music = new LocalMusic(this, _settings.SongFolderPath, _log);
-                // 1.156.29: the saved music setting decides whether the local song starts at load.
+                // 1.156.30: the saved music setting decides whether the local song starts at load.
                 music.Start(_settings.MusicOnStart.Value);
                 _music = music;
                 if (!music.HasFiles && _library != null && _library.Files.Count == 0)
@@ -1354,6 +1360,8 @@ namespace LiftoffLyrics
             {
                 SafeLogWarning("Shutdown: world holder: " + exception.Message);
             }
+
+            SafeLogInfo("Liftoff Lyrics shutdown: complete.");
         }
 
         private void OnApplicationFocus(bool hasFocus)
@@ -1508,7 +1516,7 @@ namespace LiftoffLyrics
                 finally
                 {
                     AddFrameCost((Stopwatch.GetTimestamp() - started) * CostMsPerTick);
-                    RecordFrameProfile();
+                    _isolation.Run(Parts.Cost, _now, _stepProfile);
                 }
             }
             catch (Exception exception)
@@ -1598,7 +1606,7 @@ namespace LiftoffLyrics
             }
 
             _now = Time.time;
-            StepDiagnostic(_now);
+            _isolation.Run(Parts.Diagnostic, _now, _stepDiagnostic);
             _isolation.Run(Parts.Scene, _now, _stepScene);
 
             // The report key works every frame, including when other parts are off: it
@@ -1732,6 +1740,118 @@ namespace LiftoffLyrics
             _panelOn = true;
             _panelStays = true;
             _panelAlpha = 1f;
+            RecoverWordsAfterFault(part);
+        }
+
+        /// <summary>
+        /// 1.156.30: each caught frame fault clears the words that step may have touched, so
+        /// no half-built, stuck or forever word is left behind. It never throws.
+        /// </summary>
+        private void OnIsolationFault(string part)
+        {
+            RecoverWordsAfterFault(part);
+        }
+
+        private void RecoverWordsAfterFault(string part)
+        {
+            if (part == Parts.Paint || part == Parts.Place || part == Parts.Gates)
+            {
+                try
+                {
+                    if (_painter != null)
+                    {
+                        _painter.ResetAfterFault();
+                    }
+                }
+                catch (Exception)
+                {
+                    // Fault cleanup never becomes a fault of its own.
+                }
+
+                if (part == Parts.Gates)
+                {
+                    try
+                    {
+                        if (_midair != null)
+                        {
+                            _midair.Clear();
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+            }
+            else if (part == Parts.CanvasWords)
+            {
+                try
+                {
+                    if (_canvasWords != null)
+                    {
+                        _canvasWords.Hide();
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+            else if (part == Parts.Osd)
+            {
+                try
+                {
+                    if (_osd != null)
+                    {
+                        _osd.Enabled = false;
+                        _osd.SetHint(string.Empty, 0.0);
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+
+        /// <summary>
+        /// 1.156.30: a subsystem hit three faults in a row. It is off for the rest of this
+        /// level; one plain line goes to the log and the Numpad 5 panel opens and stays up.
+        /// Nothing is written to disk here.
+        /// </summary>
+        private void OnIsolationDisabled(string part, string line)
+        {
+            _lastFaultPart = part ?? string.Empty;
+            _lastFaultMessage = line ?? string.Empty;
+            RecordEvent(line ?? string.Empty);
+            if (!string.IsNullOrEmpty(line))
+            {
+                try
+                {
+                    if (_log != null)
+                    {
+                        _log.Error(line);
+                    }
+                }
+                catch (Exception)
+                {
+                    // Logging a fault must not become a fault of its own.
+                }
+
+                try
+                {
+                    if (_report != null)
+                    {
+                        _report.Fail("Part " + part, line);
+                    }
+                }
+                catch (Exception)
+                {
+                    // The report is optional too.
+                }
+            }
+
+            _panelOn = true;
+            _panelStays = true;
+            _panelAlpha = 1f;
+            RecoverWordsAfterFault(part);
         }
 
         private void StepKeys()
@@ -2842,7 +2962,9 @@ namespace LiftoffLyrics
             facts.Highlight = HighlightReport.Noted ? HighlightReport.PanelLine : null;
             facts.HighlightBase = HighlightReport.Noted ? HighlightReport.BaseDetail : null;
             facts.HighlightBright = HighlightReport.Noted ? HighlightReport.BrightDetail : null;
-            facts.Fault = _guard.Any ? _guard.Entries[0].Part + ": " + _guard.Entries[0].Message : null;
+            facts.Fault = _guard.Any
+                ? _guard.Entries[0].Part + ": " + _guard.Entries[0].Message
+                : (_isolation.AnyOff ? _isolation.OffEntries[0].Part + ": " + _isolation.OffEntries[0].Message : null);
             facts.Problem = ProblemLine();
             return facts;
         }
@@ -3461,6 +3583,7 @@ namespace LiftoffLyrics
                 _holdSince = -1.0;
                 _emptySince = -1.0;
                 SetWordsWhere(string.Empty);
+                _isolation.ResetLevel();
                 ResetSafeMode();
                 SafeLogInfo("Scene: " + reason + " (handle " + sceneHandle +
                             "). Cleared signs, meshes, materials, halos, gates, placed words and the surface cache.");
@@ -4823,7 +4946,7 @@ namespace LiftoffLyrics
                 report.Fail("Config", SettingsCheck.Summary(_configNotes));
             }
 
-            var activeFaults = _guard.Any;
+            var activeFaults = _guard.Any || _isolation.AnyOff;
             if (activeFaults)
             {
                 var parts = new System.Text.StringBuilder(64);
@@ -4837,6 +4960,19 @@ namespace LiftoffLyrics
                     parts.Append(_guard.Entries[i].Part).Append(": ")
                         .Append(_guard.Entries[i].Message);
                     report.Fail("Part " + _guard.Entries[i].Part, "off: " + _guard.Entries[i].Message);
+                }
+
+                for (var i = 0; i < _isolation.OffEntries.Count; i++)
+                {
+                    if (parts.Length > 0)
+                    {
+                        parts.Append("; ");
+                    }
+
+                    parts.Append(_isolation.OffEntries[i].Part).Append(": ")
+                        .Append(_isolation.OffEntries[i].Message);
+                    report.Fail("Part " + _isolation.OffEntries[i].Part,
+                        "off for this level: " + _isolation.OffEntries[i].Message);
                 }
 
                 report.Fail("Faults", parts.ToString());
@@ -5460,6 +5596,11 @@ namespace LiftoffLyrics
         /// 1.156.18: diagnostic detail is on for a short time, from the config or the F2
         /// switch, and turns itself off and clears the config flag when the time ends.
         /// </summary>
+        private void StepDiagnosticFrame()
+        {
+            StepDiagnostic(_now);
+        }
+
         private void StepDiagnostic(double now)
         {
             if (_settings == null)
