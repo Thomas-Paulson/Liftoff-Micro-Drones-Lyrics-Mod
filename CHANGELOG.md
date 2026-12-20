@@ -1,5 +1,15 @@
 ﻿# Liftoff Lyrics changelog
 
+## 1.156.14 - 2026-12-20
+- A clean install now makes the Music and lyrics folders only when they are missing. Existing folders and files are kept.
+- Install now stops before any change if BepInEx is missing or not version 5.4, and says to get BepInEx 5.4.23.3 from the official release page. It also prints the BepInEx version when the check passes.
+- Install and uninstall now name the file or folder in read-only and locked-file errors and say what to do. A failed install write check now removes its backup folder and empty new folders, so the game folder stays usable.
+- Uninstall now checks every file and folder it will restore or remove before it starts, so a locked or read-only file stops it with no half-uninstall and keeps the backup folders for another try.
+- The control app window title now shows the version, and the game start log line shows 1.156.14.
+- Offline install and upgrade checks cover the clean folders, upgrade backup before replace, backup contents, uninstall scope and control app guard, BepInEx version gate, target error text, uninstall preflight, and version in log and title.
+- These fixes are checked offline only. They were not run in Windows PowerShell or viewed in the game.
+- Full offline suite prints `4767 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.14.md` in the zip and `INSTALL_1.156.13.md` kept in the repository as history.
+
 ## 1.156.13 - 2026-12-20
 - A shrunk long word at the start of the HUD line now anchors the wrapped rows by its real height, so the lowest row stays inside the safe margin instead of sitting under the edge.
 - HUD trim now checks the song clock and never fades out the docked phrase that holds the word being sung.

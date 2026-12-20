@@ -112,7 +112,7 @@ namespace LiftoffLyrics.Desktop
                 _pathMessage = ControlAppText.OneLine("Plugin folder not found: " + exception.Message);
             }
 
-            Text = "Liftoff Lyrics Control";
+            Text = "Liftoff Lyrics Control " + ControlProtocol.AppVersion;
             try
             {
                 Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);

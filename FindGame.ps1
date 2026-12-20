@@ -98,18 +98,18 @@ function Set-LiftoffGameStatus {
     $path = [string]$Result.Path
     if (-not (Test-Path -LiteralPath (Join-Path $path "winhttp.dll") -PathType Leaf)) {
         $Result.Problem = "winhttp"
-        $Result.Message = "winhttp.dll is missing in " + $path + ". Install BepInEx 5 into the game first."
+        $Result.Message = "winhttp.dll is missing in " + $path + ". Get BepInEx 5.4.23.3 from https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.3, install it into the game folder, then try again. Nothing was changed."
         return
     }
     $core = Join-Path (Join-Path $path "BepInEx") "core"
     if (-not (Test-Path -LiteralPath $core -PathType Container)) {
         $Result.Problem = "core"
-        $Result.Message = "BepInEx\core is missing in " + $path + ". Install BepInEx 5 into the game first."
+        $Result.Message = "BepInEx\core is missing in " + $path + ". Get BepInEx 5.4.23.3 from https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.3, install it into the game folder, then try again. Nothing was changed."
         return
     }
     if (-not (Test-Path -LiteralPath (Join-Path $core "BepInEx.dll") -PathType Leaf)) {
         $Result.Problem = "core"
-        $Result.Message = "BepInEx\core is missing BepInEx.dll in " + $path + ". Install BepInEx 5 into the game first."
+        $Result.Message = "BepInEx\core is missing BepInEx.dll in " + $path + ". Get BepInEx 5.4.23.3 from https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.3, install it into the game folder, then try again. Nothing was changed."
         return
     }
     $Result.Problem = ""
@@ -184,6 +184,6 @@ function Find-LiftoffGame {
     if ($null -ne $incomplete) { return $incomplete }
 
     $result.Problem = "notfound"
-    $result.Message = "No Liftoff Micro Drones game folder found with winhttp.dll and BepInEx\core. Install BepInEx 5 into the game first, or drag the game folder onto the .bat file you ran."
+    $result.Message = "No Liftoff Micro Drones game folder found with winhttp.dll and BepInEx\core. Get BepInEx 5.4.23.3 from https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.3 and install it into the game folder, or drag the game folder onto the .bat file you ran. Nothing was changed."
     return $result
 }
