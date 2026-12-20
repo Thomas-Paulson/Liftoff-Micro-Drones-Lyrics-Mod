@@ -276,7 +276,12 @@ namespace LiftoffLyrics.Core
                 result.Message = message + " The old file could not be copied.";
             }
 
-            if (FileResilience.IsReadOnly(path))
+            if (string.IsNullOrEmpty(result.BackupPath))
+            {
+                result.Message = result.Message +
+                                 " The old file is kept; defaults are used in memory.";
+            }
+            else if (FileResilience.IsReadOnly(path))
             {
                 result.Message = result.Message +
                                  " The old file could not be removed; defaults are used in memory.";
@@ -294,14 +299,6 @@ namespace LiftoffLyrics.Core
                 {
                     result.Message = result.Message +
                                      " The old file could not be removed; defaults are used in memory.";
-                    try
-                    {
-                        File.WriteAllText(path, string.Empty);
-                    }
-                    catch (Exception)
-                    {
-                        // The plugin still clears the loaded values and uses defaults in memory.
-                    }
                 }
             }
 

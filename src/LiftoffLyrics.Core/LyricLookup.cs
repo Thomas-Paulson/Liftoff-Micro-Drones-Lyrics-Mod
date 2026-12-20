@@ -458,6 +458,7 @@ namespace LiftoffLyrics.Core
                     }
                     else
                     {
+                        result.CachePath = string.Empty;
                         result.Reason = "hit (cache write failed)";
                     }
                 }
@@ -874,6 +875,11 @@ namespace LiftoffLyrics.Core
                     {
                         result.CachePath = LyricCache.PathFor(folder, artist, title);
                     }
+                    else
+                    {
+                        result.CachePath = string.Empty;
+                        result.Reason = "hit (cache write failed)";
+                    }
 
                     return result;
                 }
@@ -899,6 +905,11 @@ namespace LiftoffLyrics.Core
                 if (LyricCache.WriteSet(folder, artist, title, wordChosen, track))
                 {
                     result.CachePath = LyricCache.PathFor(folder, artist, title);
+                }
+                else
+                {
+                    result.CachePath = string.Empty;
+                    result.Reason = "hit (cache write failed)";
                 }
 
                 return result;
@@ -1323,7 +1334,7 @@ namespace LiftoffLyrics.Core
             {
                 request = (HttpWebRequest)WebRequest.Create(url);
                 request.Method = "GET";
-                request.UserAgent = "LiftoffLyrics/1.156.9";
+                request.UserAgent = "LiftoffLyrics/1.156.10";
                 request.Accept = "application/json";
                 request.Timeout = timeoutMs;
                 request.ReadWriteTimeout = timeoutMs;

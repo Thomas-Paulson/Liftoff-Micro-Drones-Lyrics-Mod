@@ -1433,7 +1433,7 @@ namespace LiftoffLyrics
                 return null;
             }
 
-            // 1.156.9: a bright layer is never cached, so it must not build a cache key.
+            // 1.156.10: a bright layer is never cached, so it must not build a cache key.
             // The old path concatenated and formatted the full key for every sung word.
             var key = string.Empty;
             if (cache)

@@ -60,7 +60,7 @@ namespace LiftoffLyrics
             _report.Waiting(name, detail);
         }
 
-        /// <summary>1.156.9: true at most once a second; the runtime fills the report only then.</summary>
+        /// <summary>1.156.10: true at most once a second; the runtime fills the report only then.</summary>
         public bool RefreshDue(double now)
         {
             return _clock.RefreshDue(now);
@@ -69,7 +69,7 @@ namespace LiftoffLyrics
         /// <summary>Write the file when it is due. Never throws.</summary>
         public void Tick(double now)
         {
-            // 1.156.9: render only when a line changed or the first ten seconds ask for a tick.
+            // 1.156.10: render only when a line changed or the first ten seconds ask for a tick.
             // The old path rebuilt the whole page every frame even when the file was not due.
             var version = _report.Version;
             if (version == _renderedVersion && !_clock.PhaseDue(now))

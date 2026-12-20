@@ -289,6 +289,8 @@ namespace LiftoffLyrics.Core
 
                     if (Math.Abs(seconds) < 0.005)
                     {
+                        // A later zero line clears an earlier copy of the same key.
+                        _values.Remove(key);
                         continue;
                     }
 
@@ -496,6 +498,7 @@ namespace LiftoffLyrics.Core
             }
 
             var evicted = string.Empty;
+            var evictedValue = 0.0;
             if (!_values.ContainsKey(key) && _values.Count >= MaxLines)
             {
                 foreach (var existing in _values.Keys)
@@ -506,6 +509,7 @@ namespace LiftoffLyrics.Core
 
                 if (evicted.Length > 0)
                 {
+                    evictedValue = _values[evicted];
                     _values.Remove(evicted);
                     if (!_capNoted)
                     {
@@ -522,6 +526,7 @@ namespace LiftoffLyrics.Core
                 _unsaved.Add(key);
                 if (evicted.Length > 0)
                 {
+                    _values[evicted] = evictedValue;
                     _unsaved.Add(evicted);
                 }
             }

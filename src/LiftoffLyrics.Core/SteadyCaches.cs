@@ -3,7 +3,7 @@ using System;
 namespace LiftoffLyrics.Core
 {
     /// <summary>
-    /// 1.156.9: caches the short "Words: ..." state text. The runtime asks every frame
+    /// 1.156.10: caches the short "Words: ..." state text. The runtime asks every frame
     /// which surface holds the words; the text is only built when the state or count
     /// really changes, so a steady frame makes no string garbage.
     /// </summary>
@@ -71,7 +71,7 @@ namespace LiftoffLyrics.Core
     }
 
     /// <summary>
-    /// 1.156.9: caches the "Artist - Title" prediction song key so a steady frame does
+    /// 1.156.10: caches the "Artist - Title" prediction song key so a steady frame does
     /// not concatenate and trim the same two strings again.
     /// </summary>
     public sealed class SongKeyCache
