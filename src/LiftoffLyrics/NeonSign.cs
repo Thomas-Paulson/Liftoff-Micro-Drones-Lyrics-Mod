@@ -63,6 +63,9 @@ namespace LiftoffLyrics
         private readonly bool _fontMode;
         private readonly bool _plateEnabled;
         private readonly bool _shadowEnabled;
+        private WorldStyle _shadowStyle;
+        private bool _shadowWall;
+        private bool _shadowApplied;
         private readonly float _glowStrength;
         private float _distanceGrow = 1f;
         private float _emphasisWhite;
@@ -305,7 +308,8 @@ namespace LiftoffLyrics
             }
 
             ApplyShadowMode(style, wallSign);
-            if (!_shown)
+            var firstShow = !_shown;
+            if (firstShow)
             {
                 _nextLight = 0.0;
                 _nextReflection = 0.0;
@@ -352,7 +356,9 @@ namespace LiftoffLyrics
             _colour = colour;
             _shown = true;
             SetVisible(true);
-            RefreshLight(workshop, position, normal, Time.time, true);
+            // 1.156.8: the room light at one sign only needs a forced read when the sign is first shown.
+            // A bright word change keeps the same spot and uses the slow light tick instead.
+            RefreshLight(workshop, position, normal, Time.time, firstShow);
             if (!_layer && refreshReflection)
             {
                 RefreshReflection(workshop, mesh, position, rotation, normal, Time.time, true);
@@ -454,6 +460,15 @@ namespace LiftoffLyrics
         /// </summary>
         private void ApplyShadowMode(WorldStyle style, bool wallSign)
         {
+            // 1.156.8: the shadow mode is fixed for a sign; do not write every renderer per word.
+            if (_shadowApplied && _shadowStyle == style && _shadowWall == wallSign)
+            {
+                return;
+            }
+
+            _shadowApplied = true;
+            _shadowStyle = style;
+            _shadowWall = wallSign;
             var cast = SignShadow.Casts(style, wallSign) && _shadowEnabled;
             var receive = SignShadow.Receives(style, wallSign) && _shadowEnabled;
             ApplyShadow(_glassRenderer, cast, receive);

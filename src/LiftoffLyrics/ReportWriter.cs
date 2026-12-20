@@ -20,6 +20,7 @@ namespace LiftoffLyrics
         private readonly string _rollback;
         private readonly Action<string> _log;
         private bool _warned;
+        private int _renderedVersion = -1;
 
         public ReportWriter(string folder, string header, string rollback, Action<string> log)
         {
@@ -59,13 +60,28 @@ namespace LiftoffLyrics
             _report.Waiting(name, detail);
         }
 
+        /// <summary>1.156.8: true at most once a second; the runtime fills the report only then.</summary>
+        public bool RefreshDue(double now)
+        {
+            return _clock.RefreshDue(now);
+        }
+
         /// <summary>Write the file when it is due. Never throws.</summary>
         public void Tick(double now)
         {
+            // 1.156.8: render only when a line changed or the first ten seconds ask for a tick.
+            // The old path rebuilt the whole page every frame even when the file was not due.
+            var version = _report.Version;
+            if (version == _renderedVersion && !_clock.PhaseDue(now))
+            {
+                return;
+            }
+
             string text;
             try
             {
                 text = _report.Render(_header, _rollback);
+                _renderedVersion = version;
             }
             catch (Exception)
             {

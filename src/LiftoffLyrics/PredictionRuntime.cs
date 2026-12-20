@@ -25,6 +25,7 @@ namespace LiftoffLyrics
         private string _lastSaveProblem = string.Empty;
 
         private readonly GhostLineState _ghost = new GhostLineState();
+        private readonly SongKeyCache _songKeyCache = new SongKeyCache();
 
         public Action<string> Log;
         public Action<string> Event;
@@ -107,11 +108,8 @@ namespace LiftoffLyrics
                 return;
             }
 
-            var song = ((artist ?? string.Empty) + " - " + (title ?? string.Empty)).Trim();
-            if (song == "-" || song.Length == 0)
-            {
-                song = "unknown song";
-            }
+            // 1.156.8: cached so a steady frame does not concatenate and trim the title again.
+            var song = _songKeyCache.Key(artist, title);
 
             var map = string.IsNullOrEmpty(mapName) ? "unknown map" : mapName;
             if (!string.Equals(song, _songKey, StringComparison.Ordinal) ||

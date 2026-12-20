@@ -1433,9 +1433,12 @@ namespace LiftoffLyrics
                 return null;
             }
 
-            var key = FontKey(text, capHeight, hang, style, visibleStart, visibleChars, level);
+            // 1.156.8: a bright layer is never cached, so it must not build a cache key.
+            // The old path concatenated and formatted the full key for every sung word.
+            var key = string.Empty;
             if (cache)
             {
+                key = FontKey(text, capHeight, hang, style, visibleStart, visibleChars, level);
                 NeonSignMesh hit;
                 if (_fontMeshes.TryGetValue(key, out hit))
                 {
