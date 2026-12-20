@@ -1,3 +1,11 @@
+## 1.156.45 - 2026-12-20
+
+- Install notes tidy: past `INSTALL_*.md` files now live in `docs/install-history/` with their file names and content unchanged. The repo top holds only the current `INSTALL_1.156.45.md`, and `docs/install-history/README.md` lists the past notes, newest first.
+- Release rule: the offline release check now fails if more than one `INSTALL_*.md` sits at the repo top.
+- Release tag: `v1.156.45` points at the merged main commit, with `LiftoffLyrics-1.156.45.zip` as its only asset.
+- No look change and no new player-visible feature.
+- Full offline suite prints `5187 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.45.md`; `INSTALL_1.156.44.md` stays in `docs/install-history/` as history.
+
 ## 1.156.44 - 2026-12-20
 
 - Companion app and bridge check: `RoundOneOneFiveSix44Check` now starts the real control app headless (the net8.0 build of the app project) and the real plugin `ControlBridge` in separate processes. It covers starting the app before the game, closing and restarting the game with no stale version, closing the app while the game runs with one plain log line, killing the app mid-write with partial temp cleanup, two app copies, and a sweep for leftover processes, open handles and temp files.

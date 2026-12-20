@@ -9,7 +9,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Desktop
 {
     /// <summary>
-    /// 1.156.44: headless mode of the real control app project. It runs the same
+    /// 1.156.45: headless mode of the real control app project. It runs the same
     /// protocol, status reader, presence heartbeat, instance lock and command writer
     /// as the window, with no WinForms calls. The offline check starts one real app
     /// process per scenario and talks to it over simple one-line stdin/stdout commands.
