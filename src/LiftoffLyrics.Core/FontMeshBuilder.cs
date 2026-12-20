@@ -242,57 +242,216 @@ namespace LiftoffLyrics.Core
         /// 1.143.4: solid block letters with a wide chamfered front edge, smooth side
         /// normals and lit side walls, so the letters read as heavy painted blocks.
         /// </summary>
-        public static SimpleMesh BuildBlock(List<List<PointD>> contours, double depth, int segmentsPerLoop)
+        public static SimpleMesh BuildBlock(List<List<PointD>> contours, double depth, int segmentsPerLoop,
+            bool includeBack = true)
         {
             return BuildBeveledLetters(contours, depth,
                 new ColorRGBA(1f, 1f, 1f, 1f),
                 new ColorRGBA(0.50f, 0.53f, 0.58f, 1f),
                 new ColorRGBA(0.76f, 0.79f, 0.84f, 1f),
-                depth * 0.16, 0.0, ColorRGBA.White);
+                depth * 0.16, 0.0, ColorRGBA.White, includeBack);
         }
 
         /// <summary>
-        /// 1.143.4: shallow LED modules. A bright lit face sits inside a dark trim border
-        /// with a raised chamfer and dark return, like a real LED letter module.
+        /// 1.156.24: LED letters are a grid of small lit dot modules, each with a bright
+        /// face and a real dark return, so the style reads as a dot-lit sign at a glance.
+        /// Dots outside the glyph or inside a hole are skipped, so holes stay open.
         /// </summary>
+        public static SimpleMesh BuildLed(List<List<PointD>> contours, double depth, int segmentsPerLoop,
+            double capUnits, int detail)
+        {
+            var mesh = new SimpleMesh();
+            if (contours == null || contours.Count == 0)
+            {
+                return mesh;
+            }
+
+            depth = Math.Max(0.0001, depth);
+            double minX = double.MaxValue;
+            double minY = double.MaxValue;
+            double maxX = double.MinValue;
+            double maxY = double.MinValue;
+            for (int c = 0; c < contours.Count; c++)
+            {
+                var contour = contours[c];
+                if (contour == null)
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < contour.Count; i++)
+                {
+                    var p = contour[i];
+                    if (p.X < minX) minX = p.X;
+                    if (p.Y < minY) minY = p.Y;
+                    if (p.X > maxX) maxX = p.X;
+                    if (p.Y > maxY) maxY = p.Y;
+                }
+            }
+
+            if (maxX <= minX || maxY <= minY)
+            {
+                return mesh;
+            }
+
+            double pitch = Math.Max(0.001, capUnits) *
+                (detail >= 2 ? 0.12 : (detail == 1 ? 0.18 : 0.30));
+            int cols = Math.Max(1, (int)Math.Round((maxX - minX) / pitch));
+            int rows = Math.Max(1, (int)Math.Round((maxY - minY) / pitch));
+            double cellW = (maxX - minX) / cols;
+            double cellH = (maxY - minY) / rows;
+            double half = Math.Min(cellW, cellH) * 0.32;
+            var face = new ColorRGBA(1f, 1f, 1f, 1f);
+            var sideBase = new ColorRGBA(0.14f, 0.17f, 0.24f, 1f);
+            var frontNormal = new Point3D(0, 0, 1);
+            int lit = 0;
+            for (int r = 0; r < rows; r++)
+            {
+                double cy = minY + (r + 0.5) * cellH;
+                for (int col = 0; col < cols; col++)
+                {
+                    double cx = minX + (col + 0.5) * cellW;
+                    if (!InsideGlyph(contours, cx, cy))
+                    {
+                        continue;
+                    }
+
+                    lit++;
+                    double x0 = cx - half;
+                    double x1 = cx + half;
+                    double y0 = cy - half;
+                    double y1 = cy + half;
+                    ColorRGBA left = LitColour(sideBase, new Point3D(-1, 0, 0), 0.55);
+                    ColorRGBA right = LitColour(sideBase, new Point3D(1, 0, 0), 0.55);
+                    ColorRGBA bottom = LitColour(sideBase, new Point3D(0, -1, 0), 0.55);
+                    ColorRGBA top = LitColour(sideBase, new Point3D(0, 1, 0), 0.55);
+                    int start = mesh.Positions.Count;
+                    mesh.Add(new Point3D(x0, y0, 0), frontNormal, new PointD(0, 0), face);
+                    mesh.Add(new Point3D(x1, y0, 0), frontNormal, new PointD(1, 0), face);
+                    mesh.Add(new Point3D(x0, y1, 0), frontNormal, new PointD(0, 1), face);
+                    mesh.Add(new Point3D(x1, y1, 0), frontNormal, new PointD(1, 1), face);
+                    mesh.AddTriangle(start, start + 1, start + 2);
+                    mesh.AddTriangle(start + 2, start + 1, start + 3);
+                    AddDotSide(mesh, x0, y0, -depth, x1, y0, -depth, new Point3D(0, -1, 0), bottom, depth);
+                    AddDotSide(mesh, x1, y1, -depth, x0, y1, -depth, new Point3D(0, 1, 0), top, depth);
+                    AddDotSide(mesh, x0, y1, -depth, x0, y0, -depth, new Point3D(-1, 0, 0), left, depth);
+                    AddDotSide(mesh, x1, y0, -depth, x1, y1, -depth, new Point3D(1, 0, 0), right, depth);
+                }
+            }
+
+            // A narrow glyph can miss every grid cell centre. Keep one lit dot in the middle
+            // so I, l, i and 1 never read as thin or missing.
+            if (lit == 0 && InsideGlyph(contours, (minX + maxX) * 0.5, (minY + maxY) * 0.5))
+            {
+                double cx = (minX + maxX) * 0.5;
+                double cy = (minY + maxY) * 0.5;
+                double h = Math.Max(Math.Min(maxX - minX, maxY - minY) * 0.30, 0.001);
+                int start = mesh.Positions.Count;
+                mesh.Add(new Point3D(cx - h, cy - h, 0), frontNormal, new PointD(0, 0), face);
+                mesh.Add(new Point3D(cx + h, cy - h, 0), frontNormal, new PointD(1, 0), face);
+                mesh.Add(new Point3D(cx - h, cy + h, 0), frontNormal, new PointD(0, 1), face);
+                mesh.Add(new Point3D(cx + h, cy + h, 0), frontNormal, new PointD(1, 1), face);
+                mesh.AddTriangle(start, start + 1, start + 2);
+                mesh.AddTriangle(start + 2, start + 1, start + 3);
+                ColorRGBA side = LitColour(sideBase, new Point3D(0, 0, -1), 0.45);
+                AddDotSide(mesh, cx - h, cy - h, -depth, cx + h, cy - h, -depth, new Point3D(0, -1, 0), side, depth);
+                AddDotSide(mesh, cx + h, cy + h, -depth, cx - h, cy + h, -depth, new Point3D(0, 1, 0), side, depth);
+                AddDotSide(mesh, cx - h, cy + h, -depth, cx - h, cy - h, -depth, new Point3D(-1, 0, 0), side, depth);
+                AddDotSide(mesh, cx + h, cy - h, -depth, cx + h, cy + h, -depth, new Point3D(1, 0, 0), side, depth);
+            }
+
+            return mesh;
+        }
+
+        /// <summary>Backward-compatible LED build without a cap height: use the glyph height.</summary>
         public static SimpleMesh BuildLed(List<List<PointD>> contours, double depth, int segmentsPerLoop)
         {
-            return BuildBeveledLetters(contours, depth,
-                new ColorRGBA(1f, 1f, 1f, 1f),
-                new ColorRGBA(0.08f, 0.10f, 0.14f, 1f),
-                new ColorRGBA(0.24f, 0.30f, 0.40f, 1f),
-                depth * 0.24, depth * 0.34,
-                new ColorRGBA(0.16f, 0.22f, 0.32f, 1f));
+            double maxY = 1.0;
+            if (contours != null)
+            {
+                for (int c = 0; c < contours.Count; c++)
+                {
+                    var contour = contours[c];
+                    if (contour == null) continue;
+                    for (int i = 0; i < contour.Count; i++)
+                    {
+                        if (contour[i].Y > maxY) maxY = contour[i].Y;
+                    }
+                }
+            }
+
+            return BuildLed(contours, depth, segmentsPerLoop, maxY, 2);
+        }
+
+        private static void AddDotSide(SimpleMesh mesh, double ax, double ay, double az,
+            double bx, double by, double bz, Point3D normal, ColorRGBA colour, double depth)
+        {
+            int start = mesh.Positions.Count;
+            mesh.Add(new Point3D(ax, ay, 0), normal, new PointD(0, 0), colour);
+            mesh.Add(new Point3D(bx, by, 0), normal, new PointD(1, 0), colour);
+            mesh.Add(new Point3D(ax, ay, az), normal, new PointD(0, 1), colour);
+            mesh.Add(new Point3D(bx, by, bz), normal, new PointD(1, 1), colour);
+            mesh.AddTriangle(start, start + 1, start + 2);
+            mesh.AddTriangle(start + 2, start + 1, start + 3);
+        }
+
+        private static bool InsideGlyph(List<List<PointD>> contours, double x, double y)
+        {
+            bool inside = false;
+            for (int c = 0; c < contours.Count; c++)
+            {
+                var contour = contours[c];
+                if (contour == null || contour.Count < 3)
+                {
+                    continue;
+                }
+
+                for (int i = 0, j = contour.Count - 1; i < contour.Count; j = i++)
+                {
+                    var a = contour[i];
+                    var b = contour[j];
+                    if (((a.Y > y) != (b.Y > y)) &&
+                        (x < (b.X - a.X) * (y - a.Y) / (b.Y - a.Y) + a.X))
+                    {
+                        inside = !inside;
+                    }
+                }
+            }
+
+            return inside;
         }
 
         /// <summary>
-        /// 1.143.4: deep channel letters with a bright face inside a thin trim-cap border,
+        /// 1.156.24: thin channel letters with a bright face inside a thin trim-cap border,
         /// a chamfered edge, smooth dark returns and a dark back. All in one vertex-coloured
         /// mesh.
         /// </summary>
-        public static SimpleMesh BuildChannel(List<List<PointD>> contours, double depth, int segmentsPerLoop)
+        public static SimpleMesh BuildChannel(List<List<PointD>> contours, double depth, int segmentsPerLoop,
+            bool includeBack = true)
         {
             return BuildBeveledLetters(contours, depth,
-                new ColorRGBA(0.90f, 0.92f, 0.96f, 1f),
-                new ColorRGBA(0.20f, 0.22f, 0.27f, 1f),
-                new ColorRGBA(0.34f, 0.36f, 0.42f, 1f),
-                depth * 0.16, depth * 0.10,
-                new ColorRGBA(0.56f, 0.60f, 0.68f, 1f));
+                new ColorRGBA(0.98f, 0.99f, 1f, 1f),
+                new ColorRGBA(0.14f, 0.16f, 0.20f, 1f),
+                new ColorRGBA(0.16f, 0.18f, 0.23f, 1f),
+                depth * 0.12, depth * 0.07,
+                new ColorRGBA(0.62f, 0.66f, 0.74f, 1f), includeBack);
         }
 
         /// <summary>
-        /// 1.143.4: industrial metal letters. Deep chamfered steel faces with a machined
+        /// 1.156.24: industrial metal letters. Deep chamfered steel faces with a machined
         /// trim line, dark backs and smoothly shaded steel returns, so every letter reads
-        /// as heavy physical metal under the light.
+        /// as heavy physical metal under the light. The runtime material adds the brushed
+        /// face texture and environment reflection.
         /// </summary>
-        public static SimpleMesh BuildMetal(List<List<PointD>> contours, double depth, int segmentsPerLoop)
+        public static SimpleMesh BuildMetal(List<List<PointD>> contours, double depth, int segmentsPerLoop,
+            bool includeBack = true)
         {
             return BuildBeveledLetters(contours, depth,
                 new ColorRGBA(0.86f, 0.89f, 0.94f, 1f),
                 new ColorRGBA(0.10f, 0.11f, 0.14f, 1f),
                 new ColorRGBA(0.42f, 0.46f, 0.54f, 1f),
                 depth * 0.14, depth * 0.12,
-                new ColorRGBA(0.60f, 0.64f, 0.72f, 1f));
+                new ColorRGBA(0.60f, 0.64f, 0.72f, 1f), includeBack);
         }
 
         // Shared light for the unlit vertex colours of the solid styles: from the upper
@@ -328,7 +487,7 @@ namespace LiftoffLyrics.Core
         /// </summary>
         private static SimpleMesh BuildBeveledLetters(List<List<PointD>> contours, double depth,
             ColorRGBA face, ColorRGBA back, ColorRGBA side, double bevel, double bezel,
-            ColorRGBA bezelColour)
+            ColorRGBA bezelColour, bool includeBack = true)
         {
             var mesh = new SimpleMesh();
             if (contours == null || contours.Count == 0)
@@ -390,8 +549,12 @@ namespace LiftoffLyrics.Core
                 }
             }
 
-            // Back face, facing away from the viewer.
-            AppendFlatFace(mesh, contours, -depth, backNormal, back, true);
+            // Back face, facing away from the viewer. Mid and Far omit it to save triangles:
+            // it is never seen on a wall sign and the outline and returns stay the same.
+            if (includeBack)
+            {
+                AppendFlatFace(mesh, contours, -depth, backNormal, back, true);
+            }
 
             for (int c = 0; c < contours.Count; c++)
             {
@@ -717,10 +880,13 @@ namespace LiftoffLyrics.Core
                     double nx = dy / length;
                     double ny = -dx / length;
                     int start = mesh.Positions.Count;
-                    mesh.Add(new Point3D(a.X, a.Y, 0), new Point3D(nx, ny, 0), new PointD(0, 0), side);
-                    mesh.Add(new Point3D(b.X, b.Y, 0), new Point3D(nx, ny, 0), new PointD(1, 0), side);
-                    mesh.Add(new Point3D(a.X, a.Y, -depth), new Point3D(nx, ny, 0), new PointD(0, 1), side);
-                    mesh.Add(new Point3D(b.X, b.Y, -depth), new Point3D(nx, ny, 0), new PointD(1, 1), side);
+                    var sn = new Point3D(nx, ny, 0);
+                    var top = LitColour(side, sn, 0.70);
+                    var bottom = LitColour(side, sn, 0.50);
+                    mesh.Add(new Point3D(a.X, a.Y, 0), sn, new PointD(0, 0), top);
+                    mesh.Add(new Point3D(b.X, b.Y, 0), sn, new PointD(1, 0), top);
+                    mesh.Add(new Point3D(a.X, a.Y, -depth), sn, new PointD(0, 1), bottom);
+                    mesh.Add(new Point3D(b.X, b.Y, -depth), sn, new PointD(1, 1), bottom);
                     mesh.AddTriangle(start, start + 1, start + 2);
                     mesh.AddTriangle(start + 2, start + 1, start + 3);
                 }

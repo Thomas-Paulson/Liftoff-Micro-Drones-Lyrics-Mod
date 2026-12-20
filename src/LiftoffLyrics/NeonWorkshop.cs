@@ -212,6 +212,116 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
+        /// 1.156.24: switch the reflective Standard glass material between the Neon outer glass
+        /// and the solid Metal surface. Metal is opaque, brush textured, metallic and glossier,
+        /// so it picks up environment reflection and stays dark on unlit sides. Switching back
+        /// restores the exact Neon glass settings.
+        /// </summary>
+        public static void MetalMode(Material material, bool metal, Texture brushed)
+        {
+            if (material == null)
+            {
+                return;
+            }
+
+            if (metal)
+            {
+                material.SetOverrideTag("RenderType", "Opaque");
+                material.renderQueue = 2000;
+                if (material.HasProperty("_Mode"))
+                {
+                    material.SetFloat("_Mode", 0f);
+                }
+
+                if (material.HasProperty("_SrcBlend"))
+                {
+                    material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
+                }
+
+                if (material.HasProperty("_DstBlend"))
+                {
+                    material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.Zero);
+                }
+
+                if (material.HasProperty("_ZWrite"))
+                {
+                    material.SetFloat("_ZWrite", 1f);
+                }
+
+                material.DisableKeyword("_ALPHABLEND_ON");
+                if (material.HasProperty("_Metallic"))
+                {
+                    material.SetFloat("_Metallic", 0.86f);
+                }
+
+                if (material.HasProperty("_Glossiness"))
+                {
+                    material.SetFloat("_Glossiness", 0.78f);
+                }
+
+                if (brushed != null)
+                {
+                    if (material.HasProperty("_MainTex"))
+                    {
+                        material.SetTexture("_MainTex", brushed);
+                    }
+
+                    if (material.HasProperty("_BaseMap"))
+                    {
+                        material.SetTexture("_BaseMap", brushed);
+                    }
+
+                    if (material.HasProperty("_MainTex_ST"))
+                    {
+                        material.SetTextureScale("_MainTex", new Vector2(0.02f, 0.015f));
+                    }
+
+                    if (material.HasProperty("_BaseMap_ST"))
+                    {
+                        material.SetTextureScale("_BaseMap", new Vector2(0.02f, 0.015f));
+                    }
+                }
+            }
+            else
+            {
+                material.SetOverrideTag("RenderType", "Transparent");
+                material.renderQueue = 2998;
+                if (material.HasProperty("_Mode"))
+                {
+                    material.SetFloat("_Mode", 3f);
+                }
+
+                if (material.HasProperty("_SrcBlend"))
+                {
+                    material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                }
+
+                if (material.HasProperty("_DstBlend"))
+                {
+                    material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                }
+
+                if (material.HasProperty("_ZWrite"))
+                {
+                    material.SetFloat("_ZWrite", 0f);
+                }
+
+                material.EnableKeyword("_ALPHABLEND_ON");
+                if (material.HasProperty("_Metallic"))
+                {
+                    material.SetFloat("_Metallic", 0.85f);
+                }
+
+                if (material.HasProperty("_Glossiness"))
+                {
+                    material.SetFloat("_Glossiness", 0.82f);
+                }
+
+                UseWhiteTexture(material);
+            }
+        }
+
+        /// <summary>
         /// Set a colour on whatever colour slot the shader has. Values above one are allowed:
         /// the game ships the Unity post-processing stack and Amplify Bloom, so glass brighter
         /// than white is picked up by the bloom pass instead of looking like a flat sticker.
@@ -290,6 +400,62 @@ namespace LiftoffLyrics
             };
             _texture.SetPixels(colors);
             _texture.Apply(false, true);
+            _size = size;
+            return _texture;
+        }
+
+        public static void Release()
+        {
+            if (_texture != null)
+            {
+                UnityEngine.Object.Destroy(_texture);
+                _texture = null;
+                _size = 0;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 1.156.24: the one small brushed-metal texture shared by every Metal sign. Horizontal
+    /// bright and dark grain lines modulate the albedo of the reflective Standard material.
+    /// </summary>
+    internal static class BrushedTextures
+    {
+        private static Texture2D _texture;
+        private static int _size;
+
+        public static Texture2D Get(int size)
+        {
+            if (_texture != null && _size == size)
+            {
+                return _texture;
+            }
+
+            Release();
+            var colors = new Color[size * size];
+            for (var y = 0; y < size; y++)
+            {
+                // Deterministic fine horizontal grain: some lines catch light, some sit darker.
+                float grain = 0.80f + 0.16f * Mathf.Abs(Mathf.Sin(y * 1.37f + 0.4f)) +
+                              0.04f * Mathf.Sin(y * 9.11f);
+                for (var x = 0; x < size; x++)
+                {
+                    float streak = 0.95f + 0.05f * Mathf.Sin(x * 0.21f + y * 0.07f);
+                    float v = Mathf.Clamp01(grain * streak);
+                    colors[y * size + x] = new Color(v, v, v, 1f);
+                }
+            }
+
+            _texture = new Texture2D(size, size, TextureFormat.RGBA32, true)
+            {
+                name = "LiftoffLyrics.Brushed." + size,
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Bilinear,
+                anisoLevel = 2,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            _texture.SetPixels(colors);
+            _texture.Apply(true, true);
             _size = size;
             return _texture;
         }
@@ -1678,6 +1844,7 @@ namespace LiftoffLyrics
             _reported.Clear();
             _prefetch.Clear();
             HaloTextures.Release();
+            BrushedTextures.Release();
             _haloTexture = null;
             FontWordBuilder.ClearCache();
         }
