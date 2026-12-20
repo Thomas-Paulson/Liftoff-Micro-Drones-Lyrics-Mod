@@ -7,7 +7,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.41 presets and per-song look pass. One offline check for each rule:
+    /// 1.156.42 presets and per-song look pass. One offline check for each rule:
     /// the whole look survives a restart, Numpad Divide cycles every preset in a fixed
     /// order, a preset change keeps live words and timing controls, a new song uses the
     /// start preset, Songs.txt is ordered and skips broken lines, removed songs stay
@@ -18,7 +18,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("1.156.41 presets and per-song look pass: saved look, cycle, no clear, unused, status/report");
+            Program.Section("1.156.42 presets and per-song look pass: saved look, cycle, no clear, unused, status/report");
             CheckWholeLookRoundTrip();
             CheckPresetCycleAndMoment();
             CheckPresetChangeKeepsWordsAndControls();
@@ -72,7 +72,7 @@ namespace LiftoffLyrics.Tests
                            settings.Contains("public bool ActiveRecent") &&
                            settings.Contains("public float ActiveMaxBlockWidth");
             Program.Check(ok && okSource,
-                "1.156.41: style, accent colour, palette, recent-word colour, emphasis and fit box are saved for each song and reload exactly");
+                "1.156.42: style, accent colour, palette, recent-word colour, emphasis and fit box are saved for each song and reload exactly");
         }
 
         private static void CheckPresetCycleAndMoment()
@@ -108,7 +108,7 @@ namespace LiftoffLyrics.Tests
                      controller.Contains("Apply(Presets.Next(Current.Kind), true);") &&
                      runtime.Contains("status.Preset = PresetName;");
             Program.Check(orderOk && ok,
-                "1.156.41: Numpad Divide cycles Small, Medium, Large once in a fixed order, wraps cleanly and shows the preset name on screen and in status");
+                "1.156.42: Numpad Divide cycles Small, Medium, Large once in a fixed order, wraps cleanly and shows the preset name on screen and in status");
         }
 
         private static void CheckPresetChangeKeepsWordsAndControls()
@@ -130,7 +130,7 @@ namespace LiftoffLyrics.Tests
                      !apply.Contains("FadeSeconds") && !apply.Contains("TapShift") &&
                      controller.Contains("_settings.SetFitBoxOverride((float)preset.MaxBlockWidth);");
             Program.Check(ok,
-                "1.156.41: a preset change updates the live look at once, keeps the words already on screen and never touches timing, offset or cue controls");
+                "1.156.42: a preset change updates the live look at once, keeps the words already on screen and never touches timing, offset or cue controls");
         }
 
         private static void CheckStartPresetAndFirstSave()
@@ -173,7 +173,7 @@ namespace LiftoffLyrics.Tests
                      control.Contains("SaveSongLook();") &&
                      runtime.Contains("status.HasSavedLook = CurrentSongHasSavedLook();");
             Program.Check(ok,
-                "1.156.41: a song with no saved look uses the start preset, and the first look change gives that song its own entry");
+                "1.156.42: a song with no saved look uses the start preset, and the first look change gives that song its own entry");
         }
 
         private static void CheckSongsFileOrderDuplicatesBroken()
@@ -233,7 +233,7 @@ namespace LiftoffLyrics.Tests
             }
 
             Program.Check(ok && duplicateOk,
-                "1.156.41: Songs.txt stays readable and ordered with one line per song, duplicates merge, and a broken line is skipped with a log note without losing the good lines");
+                "1.156.42: Songs.txt stays readable and ordered with one line per song, duplicates merge, and a broken line is skipped with a log note without losing the good lines");
         }
 
         private static void CheckRenamedSongMarkedUnused()
@@ -272,7 +272,7 @@ namespace LiftoffLyrics.Tests
                            prune.Contains("_songs.MarkUnusedForMissing(live);") &&
                            apply.Contains("!entry.HasLook || entry.Unused");
             Program.Check(ok && okSource,
-                "1.156.41: a renamed or removed song file keeps its Songs.txt entry marked unused, and the entry never applies to a different song");
+                "1.156.42: a renamed or removed song file keeps its Songs.txt entry marked unused, and the entry never applies to a different song");
         }
 
         private static void CheckPresetSavedResetShown()
@@ -323,7 +323,7 @@ namespace LiftoffLyrics.Tests
                      text.Contains("preset=Large 0.60 m") && text.Contains("fit_box=3.60") &&
                      text.Contains("saved_look=on") && text.Contains("palette=ff0000,00ff00");
             Program.Check(ok,
-                "1.156.41: presets are saved, reloaded, reset by the defaults reset, and F2 and the app show the current preset values");
+                "1.156.42: presets are saved, reloaded, reset by the defaults reset, and F2 and the app show the current preset values");
         }
 
         private static void CheckStatusAndReport()
@@ -362,7 +362,7 @@ namespace LiftoffLyrics.Tests
                      report.Contains("saved for this song") &&
                      report.Contains("no saved look; using the start preset");
             Program.Check(ok,
-                "1.156.41: the status and the report show the current preset and whether this song has a saved look");
+                "1.156.42: the status and the report show the current preset and whether this song has a saved look");
         }
 
         private static string[] DataLines(string text)

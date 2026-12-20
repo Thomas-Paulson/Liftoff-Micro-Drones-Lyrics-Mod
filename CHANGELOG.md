@@ -1,3 +1,12 @@
+## 1.156.42 - 2026-12-20
+
+- Handover round only. No new feature, no look change and no change to what you see in the game.
+- Fresh-install proof: `RoundOneOneFiveSix42Check` unpacks the real 29-entry release zip into an empty folder and runs the headless startup pieces. The exact unpack has the six plugin files and the shipped sample lyric, with no Music, config, logs, control or report. A second run removes the sample lyric for the stated no-music, no-lyrics, no-config start. Both start cleanly, create Music, lyrics, logs, control and report once and write one start log line. 20 s of empty idle frames (1200 frames at 60 fps) gives 10 report writes, 20 report refreshes, 40 control status builds, 1 log line, 1 music scan and 1 library refresh. Adding one song and one matching lyric file is picked up and plays through line 1 then line 2.
+- Flaky check hunt: the full offline suite ran three times in a row with the final zip present. All three runs passed with 5152 checks and 0 failed checks. No check failed once and passed later, so no flaky check or intermittent bug was found.
+- `docs/TUESDAY-CHECK.md` is the short plain Tuesday handover sheet for Thomas: zip, exact folder, how to start, ten checks and what to send back. It stays in the source tree, so the zip stays at 29 entries.
+- Full offline suite prints `5152 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.42.md`; `INSTALL_1.156.41.md` stays as history.
+
+
 ## 1.156.41 - 2026-12-20
 
 - Bug-fix round only. No new feature, no look change and no change to what you see in the game.
