@@ -88,7 +88,7 @@ namespace LiftoffLyrics.Core
             }
         }
 
-        /// <summary>1.156.35: build the cache text. The format is the same as before.</summary>
+        /// <summary>1.156.36: build the cache text. The format is the same as before.</summary>
         public static string BuildText(string songKey, string mapKey, PredictionCache cache)
         {
             var inv = CultureInfo.InvariantCulture;
@@ -197,7 +197,7 @@ namespace LiftoffLyrics.Core
             }
         }
 
-        /// <summary>1.156.35: render and write on the background writer, in the same format.</summary>
+        /// <summary>1.156.36: render and write on the background writer, in the same format.</summary>
         public static void SaveBackground(string path, string songKey, string mapKey, PredictionCache snapshot)
         {
             if (string.IsNullOrEmpty(path))

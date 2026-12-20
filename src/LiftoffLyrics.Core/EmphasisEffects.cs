@@ -63,12 +63,7 @@ namespace LiftoffLyrics.Core
         public static bool TryParse(string text, out EmphasisFx fx)
         {
             fx = EmphasisFx.None;
-            var clean = (text ?? string.Empty).Trim().ToLowerInvariant().Replace('-', '_').Replace(' ', '_');
-            if (clean == "color")
-            {
-                clean = "colour";
-            }
-
+            var clean = text ?? string.Empty;
             for (var i = 0; i < Names.Length; i++)
             {
                 if (string.Equals(Names[i], clean, StringComparison.Ordinal))

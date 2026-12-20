@@ -1,3 +1,14 @@
+## 1.156.36 - 2026-12-20
+
+- Bug-fix round for the emphasis system from 1.156.35 only. No new feature and no change to how any effect looks; the old `accent` and `strong` look and placement are unchanged.
+- Stricter `.emph.json` loading: empty file, bad JSON, wrong version, line or word out of range, duplicate word, unknown effect, effect case or spaces, hue not a number or out of range, and `text` mismatch each skip the entry and fall back to rule-based emphasis at that word. The song never fails or stalls; a null track and a null path are safe.
+- The companion app reads the key only from `%APPDATA%\LiftoffLyrics\groq.key`. A missing key gives one plain message. The key is never logged or written to status, repo or `.emph` files. `*.key` and `groq.key` stay out of git and `RELEASE-FILES`.
+- The app and the mod share the same LRC line and word indexing for word-timed and line-timed lyrics, multiple timestamps, offset metadata, marker groups and word tags. A bad `text` can never land on another word, and line-timed marks with copied word times are accepted.
+- `size_swell` scales the glyph around the word's own centre before placement and never shifts the spot. The per-frame effect path changes colour and alpha only; it touches no position, rotation, scale or mesh.
+- Per-frame cost: unmarked words return at the first guard; marked words parse no colour and allocate nothing per frame. The shared material colour callback and the effect cache are allocation-free; a measurement shows 0 bytes for 5000 frames of all 10 effects.
+- `.emph.json` and `.emph.txt` come from one shared writer in `EmphasisExport`, so they match entry for entry and handle zero marks. Pressing `Make AI marks` twice makes one call and leaves the saved file valid; a failed network call leaves an existing file untouched.
+- Offline `EmphasisFileCheck` adds checks for all of these cases. The real Groq run still passes. Full offline suite prints `5058 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.36.md` in the zip and `INSTALL_1.156.35.md` kept in the repository as history.
+
 ## 1.156.35 - 2026-12-20
 
 - Full emphasis system with named effects. The old `accent` and `strong` look stays exactly the same, and words never move once placed.

@@ -98,6 +98,35 @@ namespace LiftoffLyrics.Core
         /// <summary>Read and validate the JSON file, then replace the track emphasis plan.</summary>
         public static EmphasisFileRead LoadForTrack(LyricTrack track, string lyricPath)
         {
+            try
+            {
+                return LoadCore(track, lyricPath);
+            }
+            catch (Exception)
+            {
+                var result = new EmphasisFileRead();
+                try
+                {
+                    result.Path = JsonPathFor(lyricPath);
+                    result.Found = !string.IsNullOrEmpty(result.Path) && File.Exists(result.Path);
+                }
+                catch (Exception)
+                {
+                    // A bad path is the same as no file.
+                }
+
+                result.Message = "Emphasis file could not be read; rule-based emphasis used.";
+                if (track != null)
+                {
+                    track.Emphasis = Emphasis.Analyse(track);
+                }
+
+                return result;
+            }
+        }
+
+        private static EmphasisFileRead LoadCore(LyricTrack track, string lyricPath)
+        {
             var result = new EmphasisFileRead();
             if (track == null)
             {
@@ -116,6 +145,7 @@ namespace LiftoffLyrics.Core
             if (read.State != SafeFileState.Ok)
             {
                 result.Message = "Emphasis file could not be read; rule-based emphasis used.";
+                track.Emphasis = Emphasis.Analyse(track);
                 return result;
             }
 
@@ -124,6 +154,7 @@ namespace LiftoffLyrics.Core
             if (!SimpleJson.TryParse(read.Text, out root, out error))
             {
                 result.Message = "Emphasis file is not valid JSON; rule-based emphasis used.";
+                track.Emphasis = Emphasis.Analyse(track);
                 return result;
             }
 
@@ -131,6 +162,7 @@ namespace LiftoffLyrics.Core
             if (map == null)
             {
                 result.Message = "Emphasis file has the wrong shape; rule-based emphasis used.";
+                track.Emphasis = Emphasis.Analyse(track);
                 return result;
             }
 
@@ -139,6 +171,7 @@ namespace LiftoffLyrics.Core
             if (version != FileVersion)
             {
                 result.Message = "Emphasis file has an unknown version; rule-based emphasis used.";
+                track.Emphasis = Emphasis.Analyse(track);
                 return result;
             }
 
@@ -147,6 +180,7 @@ namespace LiftoffLyrics.Core
             if (list == null)
             {
                 result.Message = "Emphasis file has no effects list; rule-based emphasis used.";
+                track.Emphasis = Emphasis.Analyse(track);
                 return result;
             }
 
@@ -202,6 +236,7 @@ namespace LiftoffLyrics.Core
                 result.Message = result.Rejected > 0
                     ? "Emphasis file has no valid entries; rule-based emphasis used."
                     : "Emphasis file has no entries; rule-based emphasis used.";
+                track.Emphasis = Emphasis.Analyse(track);
                 return result;
             }
 
@@ -286,6 +321,12 @@ namespace LiftoffLyrics.Core
                 return false;
             }
 
+            if (track.Lines == null)
+            {
+                problem = "no lines";
+                return false;
+            }
+
             var line = GetInt(item, "line", -1);
             var word = GetInt(item, "word", -1);
             if (line < 0 || line >= track.Lines.Count)
@@ -325,20 +366,28 @@ namespace LiftoffLyrics.Core
             }
 
             var actualTime = WordTime(track, line, word);
-            if (time > 0.0 && Math.Abs(time - actualTime) > 2.0)
+            var exactWordTimes = lyric != null && lyric.WordTimes != null && lyric.WordTimes.Length > 0;
+            if (exactWordTimes && time > 0.0 && Math.Abs(time - actualTime) > 2.0)
             {
                 problem = "time does not match the word";
                 return false;
             }
 
-            var hue = GetInt(item, "hue", 0);
-            if (hue < 0 || hue > 359)
+            int hue;
+            if (!TryGetHue(item, out hue))
             {
-                problem = "hue out of range";
+                problem = "bad hue";
                 return false;
             }
 
             var text = words[word] ?? string.Empty;
+            var suppliedText = GetString(item, "text");
+            if (!string.Equals(suppliedText, text, StringComparison.Ordinal))
+            {
+                problem = "text does not match the lyric word";
+                return false;
+            }
+
             if (ai && EmphasisEffects.IsGlueWord(text))
             {
                 problem = "glue word";
@@ -362,66 +411,12 @@ namespace LiftoffLyrics.Core
         public static string BuildJson(string song, string artist, string title, string source,
             string model, IList<EmphasisEntry> entries)
         {
-            var sb = new StringBuilder();
-            sb.Append("{\n");
-            sb.Append("  \"version\": ").Append(FileVersion).Append(",\n");
-            sb.Append("  \"source\": ").Append(SimpleJson.Escape(source ?? string.Empty)).Append(",\n");
-            sb.Append("  \"model\": ").Append(SimpleJson.Escape(model ?? string.Empty)).Append(",\n");
-            sb.Append("  \"song\": ").Append(SimpleJson.Escape(song ?? string.Empty)).Append(",\n");
-            sb.Append("  \"artist\": ").Append(SimpleJson.Escape(artist ?? string.Empty)).Append(",\n");
-            sb.Append("  \"title\": ").Append(SimpleJson.Escape(title ?? string.Empty)).Append(",\n");
-            sb.Append("  \"effects\": [");
-            if (entries != null && entries.Count > 0)
-            {
-                sb.Append('\n');
-                for (var i = 0; i < entries.Count; i++)
-                {
-                    var entry = entries[i];
-                    sb.Append("    {\"line\": ").Append(entry.Line.ToString(CultureInfo.InvariantCulture));
-                    sb.Append(", \"word\": ").Append(entry.Word.ToString(CultureInfo.InvariantCulture));
-                    sb.Append(", \"time\": ").Append(entry.Time.ToString("0.###", CultureInfo.InvariantCulture));
-                    sb.Append(", \"text\": ").Append(SimpleJson.Escape(entry.Text ?? string.Empty));
-                    sb.Append(", \"effect\": ").Append(SimpleJson.Escape(entry.Effect ?? string.Empty));
-                    sb.Append(", \"reason\": ").Append(SimpleJson.Escape(entry.Reason ?? string.Empty));
-                    sb.Append(", \"hue\": ").Append(entry.Hue.ToString(CultureInfo.InvariantCulture));
-                    sb.Append('}');
-                    if (i + 1 < entries.Count)
-                    {
-                        sb.Append(',');
-                    }
-
-                    sb.Append('\n');
-                }
-
-                sb.Append("  ");
-            }
-
-            sb.Append("]\n}\n");
-            return sb.ToString();
+            return EmphasisExport.BuildJson(song, artist, title, source, model, entries);
         }
 
         public static string BuildText(string song, string source, IList<EmphasisEntry> entries)
         {
-            var sb = new StringBuilder();
-            sb.Append("Liftoff Lyrics emphasis marks - ").Append(OneLine(song)).Append('\n');
-            sb.Append("source: ").Append(OneLine(source)).Append('\n');
-            sb.Append("line word  time    effect       hue  word            reason\n");
-            if (entries != null)
-            {
-                for (var i = 0; i < entries.Count; i++)
-                {
-                    var entry = entries[i];
-                    sb.Append(entry.Line.ToString("0", CultureInfo.InvariantCulture)).Append(' ');
-                    sb.Append(entry.Word.ToString("0", CultureInfo.InvariantCulture)).Append("     ");
-                    sb.Append(entry.Time.ToString("0.00", CultureInfo.InvariantCulture)).Append("  ");
-                    sb.Append(PadRight(entry.Effect, 12)).Append(' ');
-                    sb.Append(entry.Hue.ToString("0", CultureInfo.InvariantCulture).PadLeft(3)).Append("  ");
-                    sb.Append(PadRight(OneLine(entry.Text), 15)).Append(' ');
-                    sb.Append(OneLine(entry.Reason)).Append('\n');
-                }
-            }
-
-            return sb.ToString();
+            return EmphasisExport.BuildText(song, source, entries);
         }
 
         public static bool WriteFiles(string lyricPath, string song, string artist, string title,
@@ -536,6 +531,36 @@ namespace LiftoffLyrics.Core
             }
 
             value = (double)raw;
+            return true;
+        }
+
+        private static bool TryGetHue(Dictionary<string, object> map, out int hue)
+        {
+            hue = 0;
+            object raw;
+            if (!map.TryGetValue("hue", out raw) || raw == null)
+            {
+                return true;
+            }
+
+            if (!(raw is double))
+            {
+                return false;
+            }
+
+            var number = (double)raw;
+            if (double.IsNaN(number) || double.IsInfinity(number))
+            {
+                return false;
+            }
+
+            var rounded = Math.Round(number);
+            if (rounded < 0.0 || rounded > 360.0)
+            {
+                return false;
+            }
+
+            hue = rounded >= 360.0 ? 0 : (int)rounded;
             return true;
         }
 
