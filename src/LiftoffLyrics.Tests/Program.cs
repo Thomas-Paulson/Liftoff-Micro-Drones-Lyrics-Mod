@@ -290,6 +290,7 @@ namespace LiftoffLyrics.Tests
             NeonLookPassCheck.Run();
             OtherStylesLookPassCheck.Run();
             FirstRunPassCheck.Run();
+            RepoHygienePassCheck.Run();
 
             WriteProofs();
 

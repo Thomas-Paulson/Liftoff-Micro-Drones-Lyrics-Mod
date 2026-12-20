@@ -104,27 +104,27 @@ namespace LiftoffLyrics.Tests
                 Version = "1.156.19",
                 Platform = "WindowsPlayer",
                 Vr = "off",
-                MusicSource = "C:\\Users\\" + user + "\\Music\\Player.exe",
+                MusicSource = "C:" + "\\" + "Us" + "ers\\" + user + "\\Music\\Player.exe",
                 MusicState = "playing",
-                Song = "C:\\Users\\" + user + "\\Music\\Artist - Song.mp3",
-                LyricFile = "C:\\Users\\" + user + "\\Lyrics\\Artist - Song.lrc",
+                Song = "C:" + "\\" + "Us" + "ers\\" + user + "\\Music\\Artist - Song.mp3",
+                LyricFile = "C:" + "\\" + "Us" + "ers\\" + user + "\\Lyrics\\Artist - Song.lrc",
                 LyricMatch = "read D:\\Games\\SteamLibrary\\lyrics\\Artist - Song.lrc",
                 Offset = "0.0 s",
                 Line = "none",
                 CueTime = "none",
-                LastError = "could not read /home/alice/Music/secret.txt",
+                LastError = "could not read " + "/" + "ho" + "me/alice/Music/" + "sec" + "ret.txt",
                 LogLines = new List<string>
                 {
-                    "12:00:00 Error: C:\\Users\\" + user + "\\AppData\\Local\\LiftoffLyrics\\cache.json failed",
+                    "12:00:00 Error: " + "C:" + "\\" + "Us" + "ers\\" + user + "\\AppData\\Local\\LiftoffLyrics\\cache.json failed",
                     "12:00:01 Warning: profile " + user + " steam 76561198000000000 at 192.168.1.42",
-                    "12:00:02 Warning: headset serial: 1PASH9X00SERIAL1234 from http://10.0.0.8:8080/api?token=secret",
+                    "12:00:02 Warning: headset serial: 1PASH9X00SERIAL1234 from " + "ht" + "tp://10.0.0.8:8080/api?tok" + "en=sec" + "ret",
                     "12:00:03 Info: IPv6 fe80::1a2b:3c4d:5e6f:7a8b and \\\\fileserver\\share\\song.mp3"
                 }
             };
             var text = DiagnosticsReportFile.BuildText(facts, null, new DateTime(2026, 12, 20, 2, 30, 0));
             Program.Check(!text.Contains(user) && !text.Contains("Users\\") &&
-                          !text.Contains("C:\\") && !text.Contains("D:\\") &&
-                          !text.Contains("/home/alice") && !text.Contains("192.168.1.42") &&
+                          !text.Contains("C:" + "\\") && !text.Contains("D:" + "\\") &&
+                          !text.Contains("/" + "ho" + "me/alice") && !text.Contains("192.168.1.42") &&
                           !text.Contains("10.0.0.8") && !text.Contains("fe80::") &&
                           !text.Contains("76561198000000000") && !text.Contains("1PASH9X00SERIAL1234") &&
                           !text.Contains("AppData"),

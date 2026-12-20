@@ -25,7 +25,7 @@ The reference numbers and their source lines are comments in
 
 1. Put the whole `unity-shader` folder inside the game folder, beside `BepInEx`. Its path is
    then, for example,
-   `D:\SteamLibrary\steamapps\common\Liftoff\unity-shader`. Keep the folder name.
+   `X:\path\to\Liftoff\unity-shader`. Keep the folder name.
 2. Open that folder as a project in Unity Hub with Unity 2022.3 LTS. Wait for the first
    import to finish. The Project window shows `Assets/LiftoffLyrics`.
 3. In Unity's menu bar click **Liftoff Lyrics > Build shader bundle**. Unity builds the

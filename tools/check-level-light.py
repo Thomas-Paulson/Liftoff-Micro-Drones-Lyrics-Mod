@@ -6,14 +6,14 @@ so the names of the fields are not always there to read. This script reads the A
 catalog and the level bundles and reports what can be found: level names, lightmap settings,
 reflection probes and skybox names. It never writes to the game folder.
 
-    python tools/check-level-light.py "T:/SteamLibrary/steamapps/common/Liftoff Micro Drones"
+    python tools/check-level-light.py "X:/path/to/Liftoff Micro Drones"
 """
 
 import os
 import re
 import sys
 
-DEFAULT_GAME = "T:/SteamLibrary/steamapps/common/Liftoff Micro Drones"
+DEFAULT_GAME = "X:/path/to/Liftoff Micro Drones"
 MARKERS = [
     "LightmapSettings",
     "RenderSettings",

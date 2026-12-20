@@ -143,7 +143,7 @@ try {
     $release = Join-Path $work "Liftoff Lyrics 1.44.0"
     New-Item -ItemType Directory -Force -Path $release | Out-Null
     $rootFiles = @("INSTALL.bat", "UNINSTALL.bat", "Install.ps1", "Uninstall.ps1", "FindGame.ps1",
-        "START-HERE.txt", "README.md", "USAGE.md", "SETTINGS.md", "QUICKSTART.md", "TEST-SHEET.md", "REPORT.md",
+        "START-HERE.txt", "README.md", "SETTINGS.md", "QUICKSTART.md", "INSTALL.txt", "CHANGELOG.md",
         "Collect.bat", "Collect.ps1", "Verify.bat", "Verify.ps1")
     foreach ($name in $rootFiles) {
         Copy-Required (Join-Path $repo $name) (Join-Path $release $name)

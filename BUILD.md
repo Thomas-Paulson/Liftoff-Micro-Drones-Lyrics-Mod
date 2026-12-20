@@ -13,13 +13,13 @@ This calls `scripts\build.ps1` and then `scripts\install.ps1`.
 If you want to set the game folder by hand, run:
 
 ```
-scripts\BUILD_AND_INSTALL.bat -GameDir "T:\SteamLibrary\steamapps\common\Liftoff Micro Drones"
+scripts\BUILD_AND_INSTALL.bat -GameDir "X:\path\to\Liftoff Micro Drones"
 ```
 
 The build command is:
 
 ```
-dotnet build src\LiftoffLyrics\LiftoffLyrics.csproj -c Release -p:GameDir="T:\SteamLibrary\steamapps\common\Liftoff Micro Drones"
+dotnet build src\LiftoffLyrics\LiftoffLyrics.csproj -c Release -p:GameDir="X:\path\to\Liftoff Micro Drones"
 ```
 
 4. A good build ends with:
