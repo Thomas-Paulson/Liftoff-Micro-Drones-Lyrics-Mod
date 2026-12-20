@@ -1,17 +1,54 @@
 # Liftoff Lyrics changelog
 
-## 1.156.5 - 2026-12-19
-- A blank or bad `status.txt` value for plate, shadow, HUD docking, occlusion docking or look quality now falls back to the shipped default instead of turning the switch off.
-- The companion app's placement overlay switch is now saved in config and read back at the next start.
-- The companion app saves its old-timing notice memory through a temp file, so closing it mid-save cannot leave a half-written state file.
-- A blank or bad Start preset, Text mode, Word style or song picker memory value in the config now falls back to its shipped default and is reported instead of being applied as Off or cleaned without a note.
-- `Songs.txt` and `LyricOffsets.txt` keys with mixed case or odd spacing now match the same song, so hand edits still load. A bad `Songs.txt` line is skipped, reported and backed up instead of disappearing silently.
-- A downloaded lyric set or word-timing mark never overwrites a hand-made lyric file with the same name; an online cache file is still replaced as before.
-- Clearing a song offset now removes its old song key and every recording-length key, so no stale offset stays in `LyricOffsets.txt`.
-- Logs and report events no longer contain lyric line or word text; cue, prediction and placement messages use counts and lengths.
-- Install and uninstall replace each file through a temp file and an atomic rename, never a direct copy, and clear read-only first, so no file is left half copied.
-- These fixes are checked offline only. They were not viewed in the Unity game or run on Windows.
-- Full offline suite prints `4680 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.5.md` in the zip and `INSTALL_1.156.4.md` kept in the repository as history.
+## 1.161.0 - 2026-12-19
+- `Painted` now follows Thomas's Blender model for every letter. The painted metal shell is the letter shape offset outward by 0.045 of the letter height (the curve offset), extruded to the full height with a small chamfer and a raised flat rim. The clean off-white plastic face is the original letter shape, not a shrunk copy, and sits recessed below the rim, so the painted rim shows around every letter. The face takes the lyric colour and emphasis.
+- The outward offset is checked for every glyph in the font (74 letters, digits and punctuation at Close and Far): the face keeps the original letter outline, the painted shell is wider on every side and bigger in area, holes stay open, nothing is flipped and nothing leaves the box. Holes, narrow letters and notches step the offset down where a tight gap would close, so no letter crosses itself.
+- The chamfer keeps its real width on every letter at Close, including letters with tiny outline edges after the offset. It is dropped at Mid; Far keeps the shell wall, the flat rim ring and the original face.
+- Painted triangle counts: `HELLO WORLD` 3378 Close / 2700 Mid / 1248 Far; `Flying through the night` 9078 Close / 4400 Mid / 3268 Far. Every other style and `Neon` are unchanged.
+- These changes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `5364 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.161.0.md` in the zip and `INSTALL_1.160.0.md` kept in the repository as history.
+
+## 1.160.0 - 2026-12-19
+- Round 3, distance read: every sign style still reads from across the map.
+- `Neon` tube depth: the bright gas core is wider (0.60 to 0.70 of the glass radius) and sits nearer the front of the glass (0.22 to 0.24 of the radius), so a 45 degree view shows the tube as a round tube with real depth, not a flat painted line. The core stays inside the faceted glass at every side count. From the side the gas front reaches 0.85 to 0.94 of the radius (was 0.74 to 0.82). The Close triangle count did not change: 5960 for `HELLO WORLD` and 10512 for the long line.
+- `Marquee` front bulbs: the letter bulbs are bigger (radius 0.027 to 0.040 of the cap height, so a bulb is 13 % of the letter height, up from 9 %) and the border bulbs are bigger too (0.026 to 0.038), with a deeper dome (0.95 of the radius). The bulb grid, bulb count and triangle counts are unchanged. Far keeps the full lit bulb rows and drops the sockets, cups, edge strips and screws. Far lit bulb front area for `HELLO WORLD` is 0.079 m2.
+- Every style checked at Far: the hero detail parts from 1.158.0 are gone at Far, the frame, face and lit layer stay and every word still reads. Close, Mid and Far keep the same box, width and letter cells; the largest visible depth change is 0.7 % of the cap height.
+- `Neon`, `Rooftop`, `Industrial`, `Marquee`, `Bracket` and `Painted` all stay. `Neon` is still the default and F6 is unchanged.
+- These changes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `5360 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.160.0.md` in the zip and `INSTALL_1.159.0.md` kept in the repository as history.
+
+## 1.159.0 - 2026-12-19
+- New sign style `Painted`, taken from Thomas's Blender reference letter: one thick extruded metal letter. The shell is weathered blue paint with off-white primer patches, scratches and rust, with a small chamfer up to a raised flat painted rim. The face is clean off-white plastic, inset inside the rim and recessed below it, and it takes the lyric colour and emphasis. Depths follow the reference: total depth 0.18 letter heights, face recessed 0.054 below the rim, rim inset 0.038.
+- New generated texture `WornBlue` (128 x 128, code only): chipped blue paint, white primer, scratches and brown rust. It is shaded on the painted shell only; the plastic face uses the shared Face texture.
+- Levels: Close keeps the chamfer, rim and inner rim wall; Mid keeps the rim and inner wall; Far is a closed outer wall with a flat rim ring and the inset face at rim height. Painted `HELLO WORLD` is 3110 triangles at Close, 2712 at Mid and 1260 at Far; the long test line is 7560 at Close, 4468 at Mid and 3336 at Far.
+- `Painted` is in the companion `Sign style (default Neon):` list, the control key `sign_style` and the config description. `Neon` stays the default, F6 and the old look are unchanged, and a bad value falls back to `Neon`. Placement, wrap, emphasis, colour and style switch use the same code as the other styles.
+- These changes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `5327 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.159.0.md` in the zip and `INSTALL_1.158.0.md` kept in the repository as history.
+
+## 1.158.0 - 2026-12-19
+- Round 2, hero detail: every sign style now has small real parts that read close up. `Rooftop` gets hex washers under the board and foot bolts, thicker foot plates and raised weld beads at the leg, foot and mid-rail joints. `Industrial` gets round standoff tube sockets behind the inner tubes, rivets along the backplate edge and rivets on the trim lip. `Marquee` gets a wider base cup under every bulb, bare rusty steel strips along the chipped paint edge of the rim and rim screws. `Bracket` gets a sagging curved cable from the transformer box to the tube, thick glass collars at the tube ends, extra wall plate screws and weld beads at the wall joint.
+- The new parts show at Close distance and the cheaper ones at Mid. Far drops them, so the Far triangle counts stay the same as 1.157.1.
+- The Marquee Close triangle budget is a little higher because of the bulb cups; the Mid and Far budgets are unchanged. Twelve Mid signs (three of each style, `HELLO WORLD`) use 48 132 triangles, under the 80 000 target. The longest test line at Close stays under 20 000 triangles in every style.
+- `Neon` stays unchanged.
+- These changes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `5168 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.158.0.md` in the zip and `INSTALL_1.157.1.md` kept in the repository as history.
+
+## 1.157.1 - 2026-12-19
+- A live switch of the sign style now leaves no old sign, mesh or glyph behind. Every live sign stops drawing, the cached word meshes of every other style are destroyed, and the sign glyph caches are cleared. The shared textures stay in the one bank, and each sign resets its texture slots when it shows the next word.
+- The current-word highlight now lights the right letters in every word of a sign-object style. Before this fix, the bright layer took the end index of the word range as a count, so every word after the first lit the wrong letters.
+- A sign style edit in the config file or the config manager now applies live mid song, like the companion app list and the control key `sign_style`. The F6 word style key and the old look are unchanged.
+- Placement, wrap, per-letter fit, gates, emphasis words and most recent colour still use the same code for every style, and the offline checks now prove it.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `5133 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.1.md` in the zip and `INSTALL_1.157.0.md` kept in the repository as history.
+
+## 1.157.0 - 2026-12-19
+- Four new physical sign styles join the current Neon look: `Rooftop` is a steel scaffold sign with lattice bracing, legs, feet, rails, letter boards and bolts; `Industrial` is a set of deep channel letters with side walls, a trim lip, backplate, standoffs and a lit tube inside; `Marquee` is a vintage bulb sign with a metal can, painted rim and three rows of bulbs; `Bracket` is a thick glossy glass tube on a wall arm with clips, a transformer box and a cable. Each is real geometry with real depth, thickness, gaps and bevels, and each uses textures generated in code at startup (no downloads).
+- Pick the style in the companion app beside `Word style` with the new `Sign style (default Neon):` list. `Neon` stays the default and the current look does not change until Thomas approves. A bad or missing value falls back to `Neon`, and `F6` keeps the old look.
+- Every style keeps the same placement box, timing, emphasis words, most recent colour and wrap. Emphasis and colour tint the letter faces or tubes as makes sense for that style.
+- The style also works from the control protocol key `sign_style` and the config key `Sign style (Neon, Rooftop, Industrial, Marquee or Bracket)`.
+- Sign geometry uses three distance levels (Close, Mid, Far) with honest budgets, at most 7 mesh parts and 5 shared 128x128 textures per sign, so words stay fast in VR on a Quest 3.
+- This sign style work is built on top of the 1.156.4 fixes below.
+- Full offline suite prints `5100 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.0.md` in the zip and `INSTALL_1.156.4.md` kept in the repository as history.
 
 ## 1.156.4 - 2026-12-19
 - Cross-line old word replacement now allows a word exactly four places old, matching the single-line rule. A word three places old stays protected.

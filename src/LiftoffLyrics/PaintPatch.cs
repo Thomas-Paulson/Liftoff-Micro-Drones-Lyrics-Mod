@@ -647,7 +647,7 @@ namespace LiftoffLyrics
 
             // The bright mesh is planned on the full phrase, so its glyph positions are
             // already the base's own. Only the 12 mm step toward the camera remains.
-            var position = SignOrigin(0f) + (_rotation * Vector3.back) * 0.012f;
+            var position = SignOrigin(0f) + (_rotation * Vector3.back) * _workshop.BrightLift;
             _brightSign.Show(mesh, _colour, position, _rotation, _workshop, _rotation * Vector3.back,
                 true, Style, true);
             _brightSign.SetDim(0f);
@@ -785,7 +785,7 @@ namespace LiftoffLyrics
                         _brightSign = _workshop.Create(_root.transform, "lit", true);
                     }
 
-                    var position = SignOrigin(0f) + (_rotation * Vector3.back) * 0.012f;
+                    var position = SignOrigin(0f) + (_rotation * Vector3.back) * _workshop.BrightLift;
                     _brightSign.Show(mesh, _colour, position, _rotation, _workshop,
                         _rotation * Vector3.back, true, Style, true);
                     _brightSign.SetDim(0f);
@@ -823,6 +823,9 @@ namespace LiftoffLyrics
             BendMesh(mesh.Core, slots, midY, halfWidth, baseC);
             BendMesh(mesh.Halo, slots, midY, halfWidth, baseC);
             BendMesh(mesh.Hardware, slots, midY, halfWidth, baseC);
+            BendMesh(mesh.Metal, slots, midY, halfWidth, baseC);
+            BendMesh(mesh.Paint, slots, midY, halfWidth, baseC);
+            BendMesh(mesh.Detail, slots, midY, halfWidth, baseC);
             BendMesh(mesh.TextureHalo, slots, midY, halfWidth, baseC);
             BendMesh(mesh.Shadow, slots, midY, halfWidth, baseC);
             BendMesh(mesh.Depth, slots, midY, halfWidth, baseC);
@@ -1240,7 +1243,7 @@ namespace LiftoffLyrics
 
             if (_brightSign != null)
             {
-                _brightSign.SetPose(basePosition + (rotation * Vector3.back) * 0.012f, rotation);
+                _brightSign.SetPose(basePosition + (rotation * Vector3.back) * _workshop.BrightLift, rotation);
             }
         }
 

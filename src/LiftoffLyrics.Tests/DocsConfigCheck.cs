@@ -12,7 +12,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("1.156.5 docs, F2 and config consistency");
+            Program.Section("1.161.0 docs, F2 and config consistency");
             var controls = Norm(Read("docs", "CONTROLS.md"));
             var readme = Norm(Read("README.md"));
             var settingsDoc = Norm(Read("SETTINGS.md"));
@@ -96,18 +96,48 @@ namespace LiftoffLyrics.Tests
                           !troubleshooting.Contains("turn the LED word style back on"),
                 "the runtime key report and the off-style hint use the renamed word style, not LED only");
 
-                        Program.Check(changelog.Contains("## 1.156.5 - 2026-12-19") &&
-                          changelog.Contains("blank or bad `status.txt` value for plate, shadow, HUD docking, occlusion docking or look quality") &&
-                          changelog.Contains("placement overlay switch is now saved in config") &&
-                          changelog.Contains("old-timing notice memory through a temp file") &&
-                          changelog.Contains("keys with mixed case or odd spacing now match the same song") &&
-                          changelog.Contains("Clearing a song offset now removes its old song key and every recording-length key") &&
-                          changelog.Contains("Logs and report events no longer contain lyric line or word text") &&
-                          changelog.Contains("Install and uninstall replace each file through a temp file and an atomic rename") &&
-                          changelog.Contains("4680 checks, 0 failed.") &&
-                          changelog.Contains("INSTALL_1.156.5.md") &&
-                          changelog.Contains("INSTALL_1.156.4.md") &&
+                        Program.Check(changelog.Contains("## 1.161.0 - 2026-12-19") &&
+                          changelog.Contains("Painted") &&
+                          changelog.Contains("outward") &&
+                          changelog.Contains("5364 checks, 0 failed.") &&
+                          changelog.IndexOf("## 1.161.0", StringComparison.Ordinal) <
+                          changelog.IndexOf("## 1.160.0", StringComparison.Ordinal) &&
+                          changelog.IndexOf("## 1.160.0", StringComparison.Ordinal) <
+                          changelog.IndexOf("## 1.159.0", StringComparison.Ordinal) &&
+                          changelog.IndexOf("## 1.159.0", StringComparison.Ordinal) <
+                          changelog.IndexOf("## 1.158.0", StringComparison.Ordinal),
+                "the 1.161.0 changelog entry is on top with the current check count and the 1.160.0, 1.159.0 and 1.158.0 entries stay below it");
+
+            Program.Check(changelog.Contains("## 1.160.0 - 2026-12-19") &&
+                          changelog.Contains("Round 3, distance read") &&
+                          changelog.Contains("5360 checks, 0 failed.") &&
+                          changelog.Contains("## 1.159.0 - 2026-12-19") &&
+                          changelog.Contains("5327 checks, 0 failed."),
+                "the 1.160.0 distance read entry stays below as history with its 5360 count and the 1.159.0 entry below it");
+
+            Program.Check(changelog.Contains("## 1.159.0 - 2026-12-19") &&
+                          changelog.Contains("Painted") &&
+                          changelog.Contains("5327 checks, 0 failed.") &&
+                          changelog.Contains("## 1.158.0 - 2026-12-19") &&
+                          changelog.Contains("5168 checks, 0 failed."),
+                "the 1.159.0 Painted entry stays below as history with its 5327 count and the 1.158.0 entry below it");
+
+            Program.Check(changelog.Contains("## 1.158.0 - 2026-12-19") &&
+                          changelog.Contains("5168 checks, 0 failed.") &&
+                          changelog.Contains("## 1.157.0 - 2026-12-19") &&
+                          changelog.Contains("Rooftop") &&
+                          changelog.Contains("Sign style (default Neon):") &&
+                          changelog.Contains("sign_style") &&
+                          changelog.Contains("5100 checks, 0 failed.") &&
                           changelog.Contains("## 1.156.4 - 2026-12-19") &&
+                          changelog.Contains("Cross-line old word replacement now allows a word exactly four places old") &&
+                          changelog.Contains("keeps the floor kind instead of curved") &&
+                          changelog.Contains("drops the most-recent colour at once") &&
+                          changelog.Contains("media stop at the track end finishes the last line") &&
+                          changelog.Contains("Lines with the same timestamp keep the lyric file order") &&
+                          changelog.Contains("Tap targets include the first lines cue") &&
+                          changelog.Contains("4670 checks, 0 failed.") &&
+                          changelog.Contains("## 1.156.3 - 2026-12-19") &&
                           changelog.Contains("Cross-line old word replacement now allows a word exactly four places old") &&
                           changelog.Contains("keeps the floor kind instead of curved") &&
                           changelog.Contains("drops the most-recent colour at once") &&
@@ -159,7 +189,7 @@ namespace LiftoffLyrics.Tests
                           changelog.Contains("4566 checks, 0 failed.") &&
                           changelog.Contains("Malformed `.lrc` files") &&
                           changelog.Contains("missing-character box"),
-                "the 1.156.5 changelog covers the fixes and current check count, and the 1.156.4, 1.156.3, 1.156.2, 1.156.1, 1.156.0 and older entries stay intact");
+                "the 1.161.0, 1.160.0, 1.158.0 and 1.157.0 changelog entries cover the sign styles and current check count, the 1.156.4 and 1.156.3 entries stay intact, and the 1.156.2, 1.156.1, 1.156.0 and older entries stay intact");
         }
 
         private static string Norm(string text)

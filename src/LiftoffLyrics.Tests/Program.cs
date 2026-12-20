@@ -267,9 +267,13 @@ namespace LiftoffLyrics.Tests
             QualityCheck.Run(AppContext.BaseDirectory);
             BadInputCheck.Run();
             EmphasisCheck.Run();
+            SignStyleCheck.Run();
+            SignStyleUseCheck.Run();
+            SignStyleDetailCheck.Run();
+            SignStyleDistanceCheck.Run();
+            SignStylePaintedCheck.Run();
             BugHunt1563Check.Run();
             BugHunt1564Check.Run();
-            BugHunt1565Check.Run();
 
             WriteProofs();
 

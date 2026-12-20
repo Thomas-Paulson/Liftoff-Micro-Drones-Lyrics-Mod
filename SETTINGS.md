@@ -1,4 +1,4 @@
-﻿# Settings and files
+# Settings and files
 
 Everything a person can change, and every file the plugin keeps. The quick start is in
 [QUICKSTART.md](QUICKSTART.md).
@@ -115,6 +115,7 @@ Every setting and its default is in this one table.
 | Neon look quality (Low, Normal or High) | 4 - Look | Low, Normal, High | Normal |
 | Neon stroke table | 4 - Look | file name | NeonGlyphs.txt |
 | Line colours | 4 - Look | up to eight hex colours | ff8a3d,7ee787,79c0ff,ff7b72,f2cc60,e6a0ff |
+| Sign style (Neon, Rooftop, Industrial, Marquee or Bracket) | 4 - Look | Neon, Rooftop, Industrial, Marquee, Bracket, Painted | Neon (the current look; a bad value falls back to Neon) |
 | Emphasis colour | 4 - Look | on or off | true (on; gold ffd23a and warm white fff1d0, off gives the old look) |
 | Most recent word colour | 4 - Look | on or off | false (off; fff1d0 on the newest word only) |
 | Outline width | 4 - Look | 0 to 0.6 | 0.18 |

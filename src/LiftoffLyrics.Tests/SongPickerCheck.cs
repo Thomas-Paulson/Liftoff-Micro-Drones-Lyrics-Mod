@@ -1154,20 +1154,20 @@ namespace LiftoffLyrics.Tests
                 "the music folder rescan runs on a worker thread");
 
             var settings = ReadSource("src/LiftoffLyrics/Settings.cs");
-            var settingsCheck = ReadSource("src/LiftoffLyrics/SettingsCheck.cs");
             Check(settings.Contains("KeySongPicker") &&
                   settings.Contains("RememberedSong") &&
                   settings.Contains("SongPickerScroll") &&
                   settings.Contains("RecentSongs") &&
-                  settingsCheck.Contains("SongPickerPrefs.CleanSong") &&
-                  settingsCheck.Contains("SongPickerPrefs.CleanScroll") &&
-                  settingsCheck.Contains("SongPickerPrefs.ParseRecent") &&
-                  settingsCheck.Contains("SongPickerPrefs.FormatRecent"),
-                "the settings file keeps the last song, scroll row and recent list and the start-up check cleans them safely");
+                  settings.Contains("SongPickerPrefs.CleanSong") &&
+                  settings.Contains("SongPickerPrefs.CleanScroll") &&
+                  settings.Contains("SongPickerPrefs.ParseRecent") &&
+                  settings.Contains("SongPickerPrefs.FormatRecent"),
+                "the settings file keeps the last song, scroll row and recent list and cleans them safely");
             Check(runtime.Contains("_songPicker.SetRecents(SongPickerPrefs.ParseRecent(") &&
                   pickSource.Contains("_songPicker.RememberPlayed(song.Path)") &&
                   pickSource.Contains("_settings.RecentSongs.Value"),
                 "the runtime loads the recent list and saves each picked song for the next start");
+            var settingsCheck = ReadSource("src/LiftoffLyrics/SettingsCheck.cs");
             Check(settingsCheck.Contains("RecentSongs") &&
                   settingsCheck.Contains("SongPickerPrefs.ParseRecent"),
                 "the start-up check cleans a bad recent list safely");

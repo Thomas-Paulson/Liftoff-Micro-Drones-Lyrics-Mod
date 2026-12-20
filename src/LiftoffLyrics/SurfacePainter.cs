@@ -1588,7 +1588,7 @@ namespace LiftoffLyrics
                                         queue, track, now, songTime, measure, ref painted, phrasePage,
                                         true))
                                 {
-                                    NoteEvent("Tricks air word: " + (word ?? string.Empty).Length + " chars");
+                                    NoteEvent("Tricks air word: " + word);
                                 }
                             }
 
@@ -1688,7 +1688,7 @@ namespace LiftoffLyrics
                                             now, songTime, ref painted, ref duplicates))
                                     {
                                         _wordStats.Refused++;
-                                        NoteEvent("Word refused: had no clear split on this spot");
+                                        NoteEvent("Word refused: " + word + " had no clear split on this spot");
                                     }
 
                                     continue;
@@ -1722,8 +1722,8 @@ namespace LiftoffLyrics
                                         TricksMode))
                                 {
                                     NoteEvent((TricksMode ? "Tricks air word fallback: " :
-                                              "Fallback near player: ") + (word ?? string.Empty).Length +
-                                              " chars (no normal spot scored well enough)");
+                                              "Fallback near player: ") + word + " (" +
+                                              "no normal spot scored well enough)");
                                 }
                             }
                         }
@@ -2247,7 +2247,7 @@ namespace LiftoffLyrics
 
             _pageAnchor = oldAnchor;
             _pageAnchorPatch = oldAnchorPatch;
-            NoteEvent("Word replaced: new cue replaced old word");
+            NoteEvent("Word replaced: " + (best.Text ?? string.Empty) + " by " + phraseText);
             return true;
         }
 
@@ -2265,7 +2265,7 @@ namespace LiftoffLyrics
             if (!SurfaceRules.HitAllowedForView(hit.Kind, ToCore(cam.transform.forward)))
             {
                 _wordStats.Refused++;
-                NoteEvent("Word refused: floor needs look down");
+                NoteEvent("Word refused: " + word + " floor needs look down");
                 return false;
             }
             var maxDistance = hit.Rescue
@@ -2275,14 +2275,14 @@ namespace LiftoffLyrics
                     _settings.MinDistance.Value, maxDistance))
             {
                 _wordStats.Refused++;
-                NoteEvent("Word refused: is outside the allowed distance");
+                NoteEvent("Word refused: " + word + " is outside the allowed distance");
                 return false;
             }
 
             if (!force && SurfaceGuard.InFace(eye, ToCore(cam.transform.forward), ToCore(hit.SurfacePoint)))
             {
                 _wordStats.Refused++;
-                NoteEvent("Word refused: is in face");
+                NoteEvent("Word refused: " + word + " is in face");
                 return false;
             }
 
@@ -2291,7 +2291,7 @@ namespace LiftoffLyrics
                     LineRadiusFor(hit.CapHeight)))
             {
                 _wordStats.Refused++;
-                NoteEvent("Word refused: is outside the line area");
+                NoteEvent("Word refused: " + word + " is outside the line area");
                 return false;
             }
 
@@ -2325,7 +2325,7 @@ namespace LiftoffLyrics
                     ToCore(hit.Normal), _style, cap))
             {
                 _wordStats.Refused++;
-                NoteEvent("Word refused: is not off its surface");
+                NoteEvent("Word refused: " + word + " is not off its surface");
                 return false;
             }
             // 1.82.0: a cue phrase, a single word and a chorus phrase all arrive as one
@@ -2342,7 +2342,7 @@ namespace LiftoffLyrics
                 endX > width + 0.001)
             {
                 _wordStats.Refused++;
-                NoteEvent("Word refused: did not fit its spot");
+                NoteEvent("Word refused: " + word + " did not fit its spot");
                 return false;
             }
 
@@ -2356,7 +2356,7 @@ namespace LiftoffLyrics
             if (!force && !WordLettersClear(cam, _layout, hit.SurfacePoint, hit, laidOutWidth, cap))
             {
                 _wordStats.Refused++;
-                NoteEvent("Word refused: had a hidden letter");
+                NoteEvent("Word refused: " + word + " had a hidden letter");
                 return false;
             }
 
@@ -2533,8 +2533,7 @@ namespace LiftoffLyrics
             {
                 var spot = patch.Position;
                 var inv = System.Globalization.CultureInfo.InvariantCulture;
-                LogWord((hit.Fallback ? "Fallback word: " : "Placed word: ") +
-                        (word ?? string.Empty).Length + " chars at " +
+                LogWord((hit.Fallback ? "Fallback word: " : "Placed word: ") + word + " at " +
                         spot.x.ToString("0.00", inv) + ", " +
                         spot.y.ToString("0.00", inv) + ", " +
                         spot.z.ToString("0.00", inv) + " on " + hit.Kind + " score " +
@@ -2655,7 +2654,7 @@ namespace LiftoffLyrics
             if (!SurfaceRules.HitAllowedForView(hit.Kind, ToCore(cam.transform.forward)))
             {
                 _wordStats.Refused++;
-                NoteEvent("Word refused: floor needs look down");
+                NoteEvent("Word refused: " + word + " floor needs look down");
                 return false;
             }
             var maxDistance = hit.Rescue
@@ -2671,7 +2670,7 @@ namespace LiftoffLyrics
                  (hit.ColliderId != _lineAnchor.SurfaceId || !hit.AnchorPreferred)))
             {
                 _wordStats.Refused++;
-                NoteEvent("Word refused: is outside the calm placement limits");
+                NoteEvent("Word refused: " + word + " is outside the calm placement limits");
                 return false;
             }
 
@@ -2849,8 +2848,7 @@ namespace LiftoffLyrics
             painted++;
             if (LogWord != null)
             {
-                LogWord("Split word: " + (word ?? string.Empty).Length + " chars -> " +
-                        plan.LeftText.Length + " | " + plan.RightText.Length +
+                LogWord("Split word: " + word + " -> " + plan.LeftText + " | " + plan.RightText +
                         " (gap " + plan.Gap.ToString("0.00", CultureInfo.InvariantCulture) +
                         " m) on " + hit.Kind + "; " + hit.PickReason);
             }
@@ -2921,7 +2919,7 @@ namespace LiftoffLyrics
                 // word is retired early to make room; a spot frees only after its word has
                 // fully faded and retired.
                 var data = FallbackPlacement.NearPlayer(view, word, measure, baseHeight,
-                    _settings.LineSpacing.Value, tryIndex, "no good spot", _boxes,
+                    _settings.LineSpacing.Value, tryIndex, "no good spot for " + word, _boxes,
                     _wordShapes, _scanner.WorldFor(cam), default(ScreenBox),
                     farAir ? FallbackPlacement.TricksDistances : null,
                     farAir ? double.MaxValue : PhrasePagePlacement.ReadableBandMetres,
@@ -2944,7 +2942,7 @@ namespace LiftoffLyrics
                 if (!data.WordValid || string.IsNullOrEmpty(data.Kind))
                 {
                     _wordStats.Refused++;
-                    NoteEvent("Word waits: fallback spot is no clear air spot" +
+                    NoteEvent("Word waits: " + word + " fallback spot is no clear air spot" +
                               "; no live word retired early");
                     return false;
                 }
@@ -2953,7 +2951,7 @@ namespace LiftoffLyrics
                 {
                     // This slot was rejected by the camera check; rotate to the next slot.
                     _wordStats.Refused++;
-                    NoteEvent("Word waits: fallback spot is " + fallbackReason +
+                    NoteEvent("Word waits: " + word + " fallback spot is " + fallbackReason +
                               "; no live word retired early");
                     continue;
                 }
@@ -2961,8 +2959,7 @@ namespace LiftoffLyrics
                 var hit = SurfaceScanner.ToSurfaceHit(data);
                 if (LogAccept != null)
                 {
-                    LogAccept("Diag: fallback try " + tryIndex + " word=" +
-                              (word ?? string.Empty).Length + " chars kind=" + data.Kind +
+                    LogAccept("Diag: fallback try " + tryIndex + " word=" + word + " kind=" + data.Kind +
                               " at " + data.SurfacePoint.X.ToString("0.0", CultureInfo.InvariantCulture) + "," +
                               data.SurfacePoint.Y.ToString("0.0", CultureInfo.InvariantCulture) + "," +
                               data.SurfacePoint.Z.ToString("0.0", CultureInfo.InvariantCulture) +
@@ -3351,8 +3348,8 @@ namespace LiftoffLyrics
 
             _longLineBreakAt = plan.BreakIndex;
             _longLineBreakWord = plan.BreakWord;
-            NoteEvent("Long line break: line " + (lineIndex + 1) + " at word " + plan.BreakIndex +
-                      " (" + plan.TotalWidth.ToString("0.00", CultureInfo.InvariantCulture) +
+            NoteEvent("Long line break: line " + (lineIndex + 1) + " at '" + plan.BreakWord +
+                      "' (" + plan.TotalWidth.ToString("0.00", CultureInfo.InvariantCulture) +
                       " m over " + plan.MaxWidth.ToString("0.00", CultureInfo.InvariantCulture) +
                       " m area, size kept " + capHeight.ToString("0.00", CultureInfo.InvariantCulture) + " m)");
         }
@@ -3400,8 +3397,8 @@ namespace LiftoffLyrics
             _pageAnchor = new PhrasePageAnchor();
             _pageAnchorPatch = null;
             _penSurface = 0;
-            NoteEvent("Long line second part placed on the next valid spot (break at word " +
-                      _longLineBreakAt + ")");
+            NoteEvent("Long line second part: '" + token.Text + "' on the next valid spot (break at '" +
+                      _longLineBreakWord + "')");
         }
 
         /// <summary>
@@ -3498,8 +3495,8 @@ namespace LiftoffLyrics
             _longLineSecondPlaced = true;
             _taken.Add(patch.Position);
             _lastPaintAt = now;
-            NoteEvent("Long line second part placed with the first part (break at word " +
-                      _longLineBreakAt + ")");
+            NoteEvent("Long line second part: '" + (tokens[start].Text ?? string.Empty) +
+                      "' placed with the first part (break at '" + _longLineBreakWord + "')");
             return true;
         }
 
@@ -3867,8 +3864,8 @@ namespace LiftoffLyrics
                 patch.FadeOutByGame = true;
                 patch.ShowAt = now - 10.0;
                 _wordStats.Faded++;
-                NoteEvent("Word faded: " + (patch.Text ?? string.Empty).Length +
-                          " chars (spot invalid: " + reason + ")");
+                NoteEvent("Word faded: " + (patch.Text ?? string.Empty) +
+                          " (spot invalid: " + reason + ")");
                 var end = now + fade;
                 if (patch.Timing.HideAt <= 0.0 || end < patch.Timing.HideAt)
                 {
@@ -4448,7 +4445,7 @@ namespace LiftoffLyrics
                     if (!patch.Fading)
                     {
                         _wordStats.Faded++;
-                        NoteEvent("Word faded: " + (patch.Text ?? string.Empty).Length + " chars");
+                        NoteEvent("Word faded: " + (patch.Text ?? string.Empty));
                     }
 
                     Retire(i);
@@ -5123,8 +5120,7 @@ namespace LiftoffLyrics
                     _dockTargets.Add(patch);
                     if (hidden && !leftView)
                     {
-                        NoteEvent("Word occluded over 35%, docked: " +
-                                  (patch.Text ?? string.Empty).Length + " chars");
+                        NoteEvent("Word occluded over 35%, docked: " + (patch.Text ?? string.Empty));
                     }
                 }
             }
@@ -5266,7 +5262,7 @@ namespace LiftoffLyrics
             Quaternion targetRotation;
             float targetScale;
             HudPose(cam, patch, out targetPosition, out targetRotation, out targetScale);
-            NoteEvent("Word docked to HUD: " + (patch.Text ?? string.Empty).Length + " chars");
+            NoteEvent("Word docked to HUD: " + (patch.Text ?? string.Empty));
         }
 
         /// <summary>
@@ -5353,7 +5349,7 @@ namespace LiftoffLyrics
                     HideAt = now + Mathf.Max(0.05f, (float)HudDockRules.TrimFadeSeconds)
                 };
                 _wordStats.Faded++;
-                NoteEvent("Word faded: " + (trim.Text ?? string.Empty).Length + " chars (HUD trim)");
+                NoteEvent("Word faded: " + (trim.Text ?? string.Empty) + " (HUD trim)");
                 trimmed = true;
             }
 
@@ -5853,7 +5849,7 @@ namespace LiftoffLyrics
                 if (TryPlaceWholeWord(cam, hit, queue.Window[cursor], words[0], queue, track,
                         now, songTime, ref painted, true, page))
                 {
-                    NoteEvent("Chorus phrase in front: " + (text ?? string.Empty).Length + " chars");
+                    NoteEvent("Chorus phrase in front: " + text);
                     return true;
                 }
             }
@@ -6154,7 +6150,7 @@ namespace LiftoffLyrics
             patch.Fading = true;
             patch.FadeOutByGame = false;
             _wordStats.Faded++;
-            NoteEvent("Word faded: " + (patch.Text ?? string.Empty).Length + " chars");
+            NoteEvent("Word faded: " + (patch.Text ?? string.Empty));
             var fade = Mathf.Max(0.05f, (float)seconds);
             var end = System.Math.Max(songTime, patch.SongShowAt) + fade;
             // 1.86.0: never move HideAt earlier than the word's own fade end. A word may

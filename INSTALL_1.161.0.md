@@ -1,11 +1,36 @@
-# Liftoff Lyrics 1.156.5 - install and quick try
+# Liftoff Lyrics 1.161.0 - install and quick try
+
+## What changed in 1.161.0
+- `Painted` now follows Thomas's Blender model for every letter. The painted metal shell is the letter shape offset outward by 0.045 of the letter height, extruded with a small chamfer and a raised flat rim. The clean off-white plastic face is the original letter, recessed below the rim, so the painted rim shows around every letter.
+- The outward offset works for every glyph in the font: straight, round and narrow letters, letters with holes and punctuation. The face keeps the original outline, holes stay open and nothing crosses itself or leaves the box.
+- Painted triangles: `HELLO WORLD` 3378 Close / 2700 Mid / 1248 Far; the long line 9078 Close / 4400 Mid / 3268 Far. Other styles and `Neon` are unchanged.
+- These changes are checked offline only. They were not viewed in the Unity game.
+- `INSTALL_1.160.0.md` stays in the repository as history. See `CHANGELOG.md` for the full list.
+- Full offline suite prints `5364 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.161.0.md` in the zip.
+
 
 Lyrics are 3D signs fixed in the world around the player, in time with the song.
+
+## What changed in 1.157.0
+- Four new physical sign styles join the current Neon look: `Rooftop` is a steel scaffold sign with lattice bracing, legs, feet, rails, letter boards and bolts; `Industrial` is a set of deep channel letters with side walls, a trim lip, backplate, standoffs and a lit tube inside; `Marquee` is a vintage bulb sign with a metal can, painted rim and three rows of bulbs; `Bracket` is a thick glossy glass tube on a wall arm with clips, a transformer box and a cable. Each is real geometry with real depth, thickness, gaps and bevels, and each uses textures generated in code at startup (no downloads).
+- Pick the style in the companion app beside `Word style` with the new `Sign style (default Neon):` list, or set the config key `Sign style (Neon, Rooftop, Industrial, Marquee or Bracket)` in section `4 - Look`, or use the control key `sign_style`. `Neon` stays the default and the current look does not change until Thomas approves. A bad or missing value falls back to `Neon`, and `F6` keeps the old look.
+- Every style keeps the same placement box, timing, emphasis words, most recent colour and wrap. Emphasis and colour tint the letter faces or tubes as makes sense for that style.
+- These sign styles are built on top of the 1.156.4 fixes listed below. These new styles are checked offline only and were not viewed in the Unity game.
+- Full offline suite prints `5133 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.1.md` in the zip.
+
+
+## What changed in 1.157.1
+- A live sign style switch now leaves nothing of the old style behind. Every live sign stops drawing, the cached word meshes of the old style are destroyed, and the glyph caches are cleared. The shared textures stay in one bank and each material resets its texture slot on the next word.
+- The current-word highlight now lights the right letters in every word of a sign-object style. Before this, only the first word of a line lit correctly.
+- A sign style edit in the config file or the BepInEx config manager now applies live mid song, the same way the companion app list `Sign style (default Neon):` and the control key `sign_style` do. The F6 word style cycle is unchanged.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- `INSTALL_1.157.0.md` stays in the repository as history. See `CHANGELOG.md` for the full list.
+- Full offline suite prints `5133 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.1.md` in the zip.
 
 ## Install (Windows)
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.156.5.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.161.0.zip` into a new folder.
 3. Close the game.
 4. Run `INSTALL.bat`, or copy the `BepInEx` folder from the zip into the game folder.
    The plugin files go in `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -33,13 +58,13 @@ Use these steps to make the release zip from a clean clone.
 5. Build the SourceCheck tool, then make the release zip:
    `scripts\build-sourcecheck.bat`
    `scripts\package.bat`
-   The zip is `dist\LiftoffLyrics-1.156.5.zip` with the 29 entries in `RELEASE-FILES.txt`.
+   The zip is `dist\LiftoffLyrics-1.161.0.zip` with the 29 entries in `RELEASE-FILES.txt`.
 6. Check the built files with the install checker. From the clone, install the built plugin and
    app into the game folder, then run the checker with the same game folder:
    `scripts\install.bat -GameDir "X:\SteamLibrary\steamapps\common\Liftoff Micro Drones"`
    `scripts\check.bat -GameDir "X:\SteamLibrary\steamapps\common\Liftoff Micro Drones"`
    Or unzip the release zip into a new folder, run `INSTALL.bat`, then run `Verify.bat`. Every
-   line must show PASS and the log must show `Liftoff Lyrics 1.156.5 loaded`.
+   line must show PASS and the log must show `Liftoff Lyrics 1.159.0 loaded`.
 
 ## Quick try
 
@@ -51,20 +76,6 @@ Use these steps to make the release zip from a clean clone.
   self-test when the game is not running.
 - Music sources: YouTube (Chrome), YouTube Music, Spotify and Local file.
 
-## What changed in 1.156.5
-- A blank or bad `status.txt` value for plate, shadow, HUD docking, occlusion docking or look quality now falls back to the shipped default instead of turning the switch off.
-- The companion app's placement overlay switch is now saved in config and read back at the next start.
-- The companion app saves its old-timing notice memory through a temp file, so closing it mid-save cannot leave a half-written state file.
-- A blank or bad Start preset, Text mode, Word style or song picker memory value in the config now falls back to its shipped default and is reported instead of being applied as Off or cleaned without a note.
-- `Songs.txt` and `LyricOffsets.txt` keys with mixed case or odd spacing now match the same song, so hand edits still load. A bad `Songs.txt` line is skipped, reported and backed up instead of disappearing silently.
-- A downloaded lyric set or word-timing mark never overwrites a hand-made lyric file with the same name; an online cache file is still replaced as before.
-- Clearing a song offset now removes its old song key and every recording-length key, so no stale offset stays in `LyricOffsets.txt`.
-- Logs and report events no longer contain lyric line or word text; cue, prediction and placement messages use counts and lengths.
-- Install and uninstall replace each file through a temp file and an atomic rename, never a direct copy, and clear read-only first, so no file is left half copied.
-- These fixes are checked offline only. They were not viewed in the Unity game or run on Windows.
-- `INSTALL_1.156.4.md`, `INSTALL_1.156.3.md`, `INSTALL_1.156.2.md`, `INSTALL_1.156.1.md`, `INSTALL_1.156.0.md`, `INSTALL_1.155.0.md`, `INSTALL_1.154.0.md`, `INSTALL_1.153.0.md` and `INSTALL_1.148.0.md` stay in the repository as history. See `CHANGELOG.md` for the full list.
-- Full offline suite prints `4680 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.5.md` in the zip.
-
 ## What changed in 1.156.4
 - Cross-line old word replacement now allows a word exactly four places old, matching the single-line rule. A word three places old stays protected.
 - A floor hit whose edge falls away near a step keeps the floor kind instead of curved, so a level view still blocks it.
@@ -74,7 +85,7 @@ Use these steps to make the release zip from a clean clone.
 - Tap targets include the first lines cue when several lines share a timestamp.
 - These fixes are checked offline only. They were not viewed in the Unity game.
 - `INSTALL_1.156.3.md`, `INSTALL_1.156.2.md`, `INSTALL_1.156.1.md`, `INSTALL_1.156.0.md`, `INSTALL_1.155.0.md`, `INSTALL_1.154.0.md`, `INSTALL_1.153.0.md` and `INSTALL_1.148.0.md` stay in the repository as history. See `CHANGELOG.md` for the full list.
-- Full offline suite prints `4670 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.4.md` in the zip.
+- Full offline suite prints `4670 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.159.0.md` in the zip.
 
 ## What changed in 1.156.3
 - A bad optional colour value in `status.txt` uses the safe default (on for emphasis, off for most recent colour) instead of turning emphasis off. Explicit on or off values still read as before.

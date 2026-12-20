@@ -39,15 +39,15 @@ namespace LiftoffLyrics.Core
         public double MaxDistance = ControlSettings.MaxDistanceDefault;
         public double FadeOut = ControlSettings.FadeOutDefault;
         public string LookQuality = ControlSettings.LookQualityDefault;
-        public bool Plate = ControlSettings.PlateDefault;
-        public bool Shadow = ControlSettings.ShadowDefault;
+        public bool Plate = true;
+        public bool Shadow = true;
         public double TubeThickness = ControlSettings.TubeThicknessDefault;
         public double GlowStrength = ControlSettings.GlowStrengthDefault;
-        public bool HudDocking = ControlSettings.HudDockingDefault;
-        public bool OcclusionDocking = ControlSettings.OcclusionDockingDefault;
-        public bool DebugPanel = ControlSettings.DebugPanelDefault;
-        public bool PlacementOverlay = ControlSettings.PlacementOverlayDefault;
-        public bool GhostLine = ControlSettings.GhostLineDefault;
+        public bool HudDocking = true;
+        public bool OcclusionDocking = true;
+        public bool DebugPanel;
+        public bool PlacementOverlay;
+        public bool GhostLine;
 
         // Optional additive fields. They leave protocol 1 and every existing key unchanged.
         public string LastError = string.Empty;
@@ -62,6 +62,8 @@ namespace LiftoffLyrics.Core
         // 1.153.0 emphasis look: additive optional fields, safe defaults when absent.
         public bool EmphasisColour = ControlSettings.EmphasisColourDefault;
         public bool MostRecentColour = ControlSettings.MostRecentColourDefault;
+        // 1.157.0 physical sign style: additive optional field. Empty or bad reads as Neon.
+        public string SignStyle = string.Empty;
     }
 
     /// <summary>
@@ -301,6 +303,7 @@ namespace LiftoffLyrics.Core
             Line(sb, "surface_faces_player", BoolText(status.SurfaceFacesPlayer));
             Line(sb, "emphasis_colour", BoolText(status.EmphasisColour));
             Line(sb, "most_recent_colour", BoolText(status.MostRecentColour));
+            LineClean(sb, "sign_style", status.SignStyle);
         }
 
         public static bool TryParseStatus(string text, out ControlStatus status, out string problem)
@@ -337,7 +340,7 @@ namespace LiftoffLyrics.Core
             parsed.Song = Value(map, "song");
             parsed.Source = Value(map, "source");
             parsed.SourceDetail = Value(map, "source_detail");
-            parsed.HasPosition = BoolOr(map, "has_position", false);
+            parsed.HasPosition = Bool(map, "has_position");
             parsed.Position = SafePosition(Double(map, "position"));
             parsed.Duration = SafeDuration(Double(map, "duration"));
             if (parsed.HasPosition && parsed.Position < 0.0)
@@ -346,10 +349,10 @@ namespace LiftoffLyrics.Core
                 parsed.Position = -1.0;
             }
 
-            parsed.Playing = BoolOr(map, "playing", false);
+            parsed.Playing = Bool(map, "playing");
             parsed.LyricLine = Value(map, "lyric_line");
-            parsed.WatcherRunning = BoolOr(map, "watcher_running", false);
-            parsed.Listening = BoolOr(map, "listening", false);
+            parsed.WatcherRunning = Bool(map, "watcher_running");
+            parsed.Listening = Bool(map, "listening");
             parsed.OffsetLabel = Value(map, "offset_label");
             parsed.OffsetStatus = Value(map, "offset_status");
             parsed.Colour = Value(map, "colour");
@@ -366,26 +369,20 @@ namespace LiftoffLyrics.Core
             parsed.FadeOut = SafeRange(Double(map, "fade_out"),
                 ControlSettings.FadeOutMin, ControlSettings.FadeOutMax,
                 ControlSettings.FadeOutDefault);
-            string lookQuality;
-            parsed.LookQuality = ControlSettings.TryParseLookQuality(Value(map, "look_quality"),
-                    out lookQuality)
-                ? lookQuality
-                : ControlSettings.LookQualityDefault;
-            parsed.Plate = BoolOr(map, "plate", ControlSettings.PlateDefault);
-            parsed.Shadow = BoolOr(map, "shadow", ControlSettings.ShadowDefault);
+            parsed.LookQuality = Value(map, "look_quality");
+            parsed.Plate = Bool(map, "plate");
+            parsed.Shadow = Bool(map, "shadow");
             parsed.TubeThickness = SafeRange(Double(map, "tube_thickness"),
                 ControlSettings.TubeThicknessMin, ControlSettings.TubeThicknessMax,
                 ControlSettings.TubeThicknessDefault);
             parsed.GlowStrength = SafeRange(Double(map, "glow_strength"),
                 ControlSettings.GlowStrengthMin, ControlSettings.GlowStrengthMax,
                 ControlSettings.GlowStrengthDefault);
-            parsed.HudDocking = BoolOr(map, "hud_docking", ControlSettings.HudDockingDefault);
-            parsed.OcclusionDocking = BoolOr(map, "occlusion_docking",
-                ControlSettings.OcclusionDockingDefault);
-            parsed.DebugPanel = BoolOr(map, "debug_panel", ControlSettings.DebugPanelDefault);
-            parsed.PlacementOverlay = BoolOr(map, "placement_overlay",
-                ControlSettings.PlacementOverlayDefault);
-            parsed.GhostLine = BoolOr(map, "ghost_line", ControlSettings.GhostLineDefault);
+            parsed.HudDocking = Bool(map, "hud_docking");
+            parsed.OcclusionDocking = Bool(map, "occlusion_docking");
+            parsed.DebugPanel = Bool(map, "debug_panel");
+            parsed.PlacementOverlay = Bool(map, "placement_overlay");
+            parsed.GhostLine = Bool(map, "ghost_line");
             parsed.LastError = Value(map, "last_error");
             parsed.StatusMessage = Value(map, "status_message");
             parsed.TimingMode = Value(map, "timing_mode");
@@ -393,13 +390,14 @@ namespace LiftoffLyrics.Core
             parsed.OffsetNotice = Value(map, "offset_notice");
             parsed.Style = Value(map, "style");
             parsed.Mode = Value(map, "mode");
-            parsed.SurfaceFacesPlayer = BoolOr(map, "surface_faces_player",
-                ControlSettings.SurfaceFacesDefault);
+            parsed.SurfaceFacesPlayer = Bool(map, "surface_faces_player");
             // Optional additive keys: an older status file without them uses the defaults.
             parsed.EmphasisColour = BoolOr(map, "emphasis_colour",
                 ControlSettings.EmphasisColourDefault);
             parsed.MostRecentColour = BoolOr(map, "most_recent_colour",
                 ControlSettings.MostRecentColourDefault);
+            // 1.157.0: absent or bad falls back to the current look, Neon.
+            parsed.SignStyle = SignStyles.Name(SignStyles.ParseOrDefault(Value(map, "sign_style")));
             status = parsed;
             return true;
         }
@@ -641,6 +639,7 @@ namespace LiftoffLyrics.Core
         public const string SurfaceFacesKey = "surface_faces_player";
         public const string EmphasisColourKey = "emphasis_colour";
         public const string MostRecentColourKey = "most_recent_colour";
+        public const string SignStyleKey = "sign_style";
 
         public const double WordHeightDefault = 0.35;
         public const double WordHeightMin = 0.10;
@@ -666,19 +665,13 @@ namespace LiftoffLyrics.Core
         public static readonly string[] LookQualities = { "Low", "Normal", "High" };
         public static readonly string[] Presets = { "Small", "Medium", "Large" };
         public static readonly string[] StyleNames = { "Neon", "Channel", "LED", "Block", "Metal" };
+        public static readonly string[] SignStyleNames = SignStyles.Names;
+        public const string SignStyleDefault = SignStyles.DefaultName;
         public static readonly string[] ModeNames = { "Normal", "Tricks" };
         public const string StyleDefault = "LED";
         public const string ModeDefault = "Normal";
         public const bool EmphasisColourDefault = true;
         public const bool MostRecentColourDefault = false;
-        public const bool PlateDefault = true;
-        public const bool ShadowDefault = true;
-        public const bool HudDockingDefault = true;
-        public const bool OcclusionDockingDefault = true;
-        public const bool DebugPanelDefault = false;
-        public const bool PlacementOverlayDefault = false;
-        public const bool GhostLineDefault = false;
-        public const bool SurfaceFacesDefault = false;
 
         public static bool TryParseStyle(string raw, out string name)
         {
@@ -688,6 +681,20 @@ namespace LiftoffLyrics.Core
         public static bool TryParseMode(string raw, out string name)
         {
             return TryChoice(raw, ModeNames, out name);
+        }
+
+        /// <summary>Strict sign style parse: true only for Neon, Rooftop, Industrial, Marquee, Bracket or Painted.</summary>
+        public static bool TryParseSignStyle(string raw, out string name)
+        {
+            name = SignStyleDefault;
+            SignStyle style;
+            if (!SignStyles.TryParse(raw, out style))
+            {
+                return false;
+            }
+
+            name = SignStyles.Name(style);
+            return true;
         }
 
         public static bool TryParseNudge(string raw, out double seconds)
@@ -835,6 +842,21 @@ namespace LiftoffLyrics.Core
                 var parsed = New(cleanKey);
                 parsed.TextValue = styleName;
                 setting = parsed;
+                return true;
+            }
+
+            if (string.Equals(cleanKey, SignStyleKey, StringComparison.Ordinal))
+            {
+                string signStyleName;
+                if (!TryParseSignStyle(raw, out signStyleName))
+                {
+                    problem = "sign_style is not Neon, Rooftop, Industrial, Marquee, Bracket or Painted";
+                    return false;
+                }
+
+                var parsedSign = New(cleanKey);
+                parsedSign.TextValue = signStyleName;
+                setting = parsedSign;
                 return true;
             }
 

@@ -247,7 +247,7 @@ namespace LiftoffLyrics.Core
                         continue;
                     }
 
-                    var key = TitleClean.StoredKey(line.Substring(0, tab));
+                    var key = line.Substring(0, tab).Trim();
                     double seconds;
                     if (!double.TryParse(line.Substring(tab + 1).Trim(), NumberStyles.Float,
                             CultureInfo.InvariantCulture, out seconds) ||
@@ -536,46 +536,11 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
-            // Clearing a whole song removes its old song key and every recording key for it,
-            // so no stale offset for that song stays in LyricOffsets.txt.
-            var touched = new HashSet<string>(StringComparer.Ordinal);
+            var removed = _values.Remove(key);
             var dirty = _unsaved.Contains(key);
-            if (dirty || _values.Remove(key))
+            if ((removed || dirty) && !Save())
             {
-                touched.Add(key);
-            }
-
-            var prefix = key + "|";
-            var remove = new List<string>();
-            foreach (var existing in _values.Keys)
-            {
-                if (existing.StartsWith(prefix, StringComparison.Ordinal))
-                {
-                    remove.Add(existing);
-                }
-            }
-
-            for (var i = 0; i < remove.Count; i++)
-            {
-                _values.Remove(remove[i]);
-                touched.Add(remove[i]);
-            }
-
-            foreach (var unsaved in _unsaved)
-            {
-                if (unsaved.StartsWith(prefix, StringComparison.Ordinal))
-                {
-                    touched.Add(unsaved);
-                }
-            }
-
-            if (touched.Count > 0 && !Save())
-            {
-                foreach (var touchedKey in touched)
-                {
-                    _unsaved.Add(touchedKey);
-                }
-
+                _unsaved.Add(key);
                 LastSaveOk = false;
             }
         }
