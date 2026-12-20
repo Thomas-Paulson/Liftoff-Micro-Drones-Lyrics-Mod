@@ -267,7 +267,7 @@ namespace LiftoffLyrics.Tests
             var controls = Read("docs", "CONTROLS.md");
             var readme = Read("README.md");
             var testing = Read("docs", "TESTING.md");
-            var install = Read("INSTALL_1.156.42.md");
+            var install = Read("INSTALL_1.156.43.md");
             var extra = Read("docs", "EXTRA-BEGINNING-SYNC.md");
             Program.Check(controls.Contains("Extra-beginning sync") &&
                           controls.Contains("Align first line to now") &&

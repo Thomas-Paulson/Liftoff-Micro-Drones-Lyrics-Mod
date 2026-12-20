@@ -331,9 +331,8 @@ namespace LiftoffLyrics.Core
                     return songs;
                 }
 
-                var found = Directory.GetFiles(folder);
-                Array.Sort(found, StringComparer.OrdinalIgnoreCase);
-                for (var i = 0; i < found.Length; i++)
+                var found = LocalPlaylists.CollectFiles(folder, null);
+                for (var i = 0; i < found.Count; i++)
                 {
                     var path = found[i];
                     if (!LocalPlaylists.IsAudio(path))

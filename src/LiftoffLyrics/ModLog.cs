@@ -84,7 +84,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.156.42: write the last queued log lines and stop the log writer on unload, so
+        /// 1.156.43: write the last queued log lines and stop the log writer on unload, so
         /// no background thread or open log handle stays alive after the plugin.
         /// </summary>
         public static void Close()

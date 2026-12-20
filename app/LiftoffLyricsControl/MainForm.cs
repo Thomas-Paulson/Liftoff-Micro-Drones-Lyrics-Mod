@@ -1191,7 +1191,7 @@ namespace LiftoffLyrics.Desktop
                                 ". It works now but will be lost when the game closes.");
             }
 
-            // 1.156.42: always show the plugin and app versions; never hide a mismatch.
+            // 1.156.43: always show the plugin and app versions; never hide a mismatch.
             if (versionMismatch)
             {
                 ShowStatusError("Version mismatch: plugin is " + pluginVersion + ", app is " +

@@ -13,7 +13,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.42 long-session headless soak: 3 h 15 min with real lyric files, real cue and
+    /// 1.156.43 long-session headless soak: 3 h 15 min with real lyric files, real cue and
     /// conductor timing, .emph files, no-lyrics and failed-fetch songs, same-song reloads,
     /// a control command every 3 minutes, resource trends every 15 minutes, shutdown proof
     /// and off-main-thread / no-repeat disk and network checks.
@@ -30,14 +30,14 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.156.42 three-hour headless soak: leaks, shutdown, off-thread work and timers");
+            Program.Section("1.156.43 three-hour headless soak: leaks, shutdown, off-thread work and timers");
             RunSoak();
             SourceProof();
         }
 
         private static void RunSoak()
         {
-            var root = Path.Combine("testout", "long-soak-1.156.42");
+            var root = Path.Combine("testout", "long-soak-1.156.43");
             if (Directory.Exists(root))
             {
                 Directory.Delete(root, true);
@@ -134,7 +134,7 @@ namespace LiftoffLyrics.Tests
             var ledger = new AssetLedger();
             var report = new StringBuilder();
             var inv = CultureInfo.InvariantCulture;
-            report.AppendLine("Liftoff Lyrics 1.156.42 long-session headless soak");
+            report.AppendLine("Liftoff Lyrics 1.156.43 long-session headless soak");
             report.AppendLine("Simulated time: " + TotalSeconds.ToString("0", inv) + " s (" +
                               (TotalSeconds / 60.0).ToString("0", inv) + " min) at " + Fps + " fps");
             report.AppendLine("Song kinds: local .lrc, enhanced word-timed .lrc, .emph marks, no lyrics, failed fetch, same-song reload");
@@ -668,7 +668,7 @@ namespace LiftoffLyrics.Tests
                                            unchangedRchar <= 256 && nowPlayingReads == 0 &&
                                            sessionFinal == 0 ? "PASS" : "CHECK"));
             Directory.CreateDirectory("testout");
-            var reportPath = Path.Combine("testout", "long-soak-1.156.42.txt");
+            var reportPath = Path.Combine("testout", "long-soak-1.156.43.txt");
             File.WriteAllText(reportPath, report.ToString());
 
             Program.Check(logFlush && firstFlush, "soak starts the real log writer and background file writer and both flush");
@@ -696,7 +696,7 @@ namespace LiftoffLyrics.Tests
                 "the soak reports its trend every simulated 15 minutes (" + reportRows.Count + " rows)");
             Program.Check(File.Exists(reportPath) && report.ToString().Contains("Trend every simulated 15 minutes:") &&
                           report.ToString().Contains("Result: PASS"),
-                "the 1.156.42 soak report is written to testout/long-soak-1.156.42.txt with a PASS");
+                "the 1.156.43 soak report is written to testout/long-soak-1.156.43.txt with a PASS");
 
             // Steady-rise checks over the 15 minute rows.
             Program.Check(materialsAtReports.Count > 0 &&
