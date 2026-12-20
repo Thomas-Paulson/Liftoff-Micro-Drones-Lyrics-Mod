@@ -275,6 +275,7 @@ namespace LiftoffLyrics.Tests
             PerfRound1568Check.Run();
             ClockSeriesCheck.Run();
             SavedDataCheck.Run();
+            PlacementLimitsCheck.Run();
 
             WriteProofs();
 

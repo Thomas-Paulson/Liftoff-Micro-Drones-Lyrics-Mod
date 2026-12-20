@@ -600,8 +600,12 @@ namespace LiftoffLyrics.Core
                 AllowSplit = source.AllowSplit,
                 MinReadableCapShare = Math.Min(source.MinReadableCapShare, 0.003),
                 EyeLevelRange = source.EyeLevelRange,
-                Anchor = new LineAnchorState(),
-                HasLineOrigin = false,
+                // A later word of a line keeps its line origin and anchor on the far rescue
+                // path too, so a rescue word cannot jump to another wall or far outside the
+                // line area. A line's first word still rescues freely.
+                Anchor = source.Anchor,
+                HasLineOrigin = source.HasLineOrigin,
+                LineOrigin = source.LineOrigin,
                 LineAreaRadius = source.LineAreaRadius,
                 NoShrink = false,
                 PageAnchor = null

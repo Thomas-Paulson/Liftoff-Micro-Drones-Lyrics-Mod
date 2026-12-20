@@ -2294,7 +2294,7 @@ namespace LiftoffLyrics
                 return false;
             }
 
-            if (!force && !hit.Rescue && _currentLine == token.Line && _hasLineOrigin &&
+            if (!force && _currentLine == token.Line && _hasLineOrigin &&
                 !CalmPlacement.WithinLineArea(ToCore(_lineOrigin), ToCore(hit.SurfacePoint),
                     LineRadiusFor(hit.CapHeight)))
             {
@@ -2523,16 +2523,16 @@ namespace LiftoffLyrics
             {
                 _pageSurface = hit.ColliderId;
                 _penSurface = 0;
-                if (_currentLine == token.Line &&
-                    (!_hasLineOrigin || ((hit.Rescue || force) &&
-                     !CalmPlacement.WithinLineArea(ToCore(_lineOrigin), ToCore(hit.SurfacePoint),
-                         LineRadiusFor(hit.CapHeight)))))
-                {
-                    _lineOrigin = hit.SurfacePoint;
-                    _hasLineOrigin = true;
-                }
-
                 UpdateLineAnchor(hit, pageWidth);
+            }
+
+            // The first placed piece of a line fixes the line origin for every cue kind,
+            // including phrase pages. A force or rescue placement later in the same line
+            // never moves that origin, so the line stays in one 4 m area.
+            if (_currentLine == token.Line && !_hasLineOrigin)
+            {
+                _lineOrigin = hit.SurfacePoint;
+                _hasLineOrigin = true;
             }
             RegisterWordLetters(patch, _layout, hit.SurfacePoint, hit, width, cap);
             _taken.Add(patch.Position);
@@ -2672,10 +2672,10 @@ namespace LiftoffLyrics
             if (!CalmPlacement.DistanceInRange(eye, ToCore(hit.SurfacePoint),
                     _settings.MinDistance.Value, maxDistance) ||
                 SurfaceGuard.InFace(eye, ToCore(cam.transform.forward), ToCore(hit.SurfacePoint)) ||
-                (!hit.Rescue && _currentLine == token.Line && _hasLineOrigin &&
+                (_currentLine == token.Line && _hasLineOrigin &&
                  !CalmPlacement.WithinLineArea(ToCore(_lineOrigin), ToCore(hit.SurfacePoint),
                      LineRadiusFor(hit.CapHeight))) ||
-                (!hit.Rescue && _currentLine == token.Line && _lineAnchor.Valid &&
+                (_currentLine == token.Line && _lineAnchor.Valid &&
                  (hit.ColliderId != _lineAnchor.SurfaceId || !hit.AnchorPreferred)))
             {
                 _wordStats.Refused++;
@@ -2843,10 +2843,7 @@ namespace LiftoffLyrics
             }
             _pageSurface = hit.ColliderId;
             _penSurface = 0;
-            if (_currentLine == token.Line &&
-                (!_hasLineOrigin || (hit.Rescue &&
-                 !CalmPlacement.WithinLineArea(ToCore(_lineOrigin), ToCore(hit.SurfacePoint),
-                     LineRadiusFor(hit.CapHeight)))))
+            if (_currentLine == token.Line && !_hasLineOrigin)
             {
                 _lineOrigin = hit.SurfacePoint;
                 _hasLineOrigin = true;
@@ -5845,6 +5842,16 @@ namespace LiftoffLyrics
                 var box = BoxFor(cam, centre, rotation, Mathf.Max(0.05f, (float)width * 0.5f),
                     Mathf.Max(0.05f, height * 0.5f));
                 if (box.IsEmpty || !ScreenBox.Fits(box, 0.03) || Conflicts(box))
+                {
+                    continue;
+                }
+
+                // The chorus phrase sits in open air in front of the player. A wall or floor
+                // between the eye and the phrase blocks it, so it falls through to the next
+                // attempt or to normal word placement instead of drawing inside geometry.
+                if (!LineSpotRules.SightClear(_scanner.WorldFor(cam), ToCore(cam.transform.position),
+                        ToCore(centre), ToCore(rotation * Vector3.right),
+                        ToCore(rotation * Vector3.up), width, height, 0.02))
                 {
                     continue;
                 }

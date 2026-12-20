@@ -221,12 +221,12 @@ namespace LiftoffLyrics.Core
 
             if (mode == PageFollowMode.NewColumn)
             {
-                AddNewColumnSpots(spots, cam, anchor, phraseWidth, rules);
+                AddNewColumnSpots(spots, cam, anchor, phraseWidth, rules, word);
                 return;
             }
 
             // First choice: one row below, same left edge.
-            AddSpot(spots, cam, anchor, 0.0, phraseWidth, 1, IdealPriority, rules);
+            AddSpot(spots, cam, anchor, 0.0, phraseWidth, 1, IdealPriority, rules, word);
 
             // Nearby fallback spots, nearest to the previous phrase first. The next row
             // can fail because it is wider than the space to the right, because it reaches
@@ -279,7 +279,8 @@ namespace LiftoffLyrics.Core
                 }
 
                 var priority = PagePriorityMin + 80 - Math.Min(80, rank);
-                AddSpot(spots, cam, anchor, offsets[i].LeftOffset, phraseWidth, offsets[i].Row, priority, rules);
+                AddSpot(spots, cam, anchor, offsets[i].LeftOffset, phraseWidth, offsets[i].Row, priority, rules,
+                    word);
                 rank++;
             }
         }
@@ -290,7 +291,7 @@ namespace LiftoffLyrics.Core
         /// otherwise it moves to the view-centre height clamped into the band.
         /// </summary>
         private static void AddNewColumnSpots(List<SurfaceHitData> spots, ScanView cam,
-            PhrasePageAnchor anchor, double phraseWidth, PlacementRules rules)
+            PhrasePageAnchor anchor, double phraseWidth, PlacementRules rules, WordQuery word)
         {
             var half = Math.Max(anchor.RowHeight, anchor.CapHeight * 1.25) * 0.5;
             var eyeY = cam.Position.Y;
@@ -357,7 +358,7 @@ namespace LiftoffLyrics.Core
             for (var i = 0; i < offsets.Count; i++)
             {
                 var priority = NewColumnPriorityMin + 80 - Math.Min(80, rank);
-                AddSpotAt(spots, cam, anchor, offsets[i], phraseWidth, rowOffset, priority, rules);
+                AddSpotAt(spots, cam, anchor, offsets[i], phraseWidth, rowOffset, priority, rules, word);
                 rank++;
             }
         }
@@ -421,18 +422,29 @@ namespace LiftoffLyrics.Core
         }
 
         private static void AddSpot(List<SurfaceHitData> spots, ScanView cam, PhrasePageAnchor anchor,
-            double leftOffset, double phraseWidth, int row, int priority, PlacementRules rules)
+            double leftOffset, double phraseWidth, int row, int priority, PlacementRules rules,
+            WordQuery word)
         {
-            AddSpotAt(spots, cam, anchor, leftOffset, phraseWidth, row, priority, rules);
+            AddSpotAt(spots, cam, anchor, leftOffset, phraseWidth, row, priority, rules, word);
         }
 
         private static void AddSpotAt(List<SurfaceHitData> spots, ScanView cam, PhrasePageAnchor anchor,
-            double leftOffset, double phraseWidth, double rowOffset, int priority, PlacementRules rules)
+            double leftOffset, double phraseWidth, double rowOffset, int priority, PlacementRules rules,
+            WordQuery word)
         {
             var desired = anchor.PointAt(leftOffset, phraseWidth, rowOffset);
             if (!InReadableBand(cam, desired, anchor.CapHeight, anchor.RowHeight))
             {
                 return;
+            }
+
+            if (word != null && word.HasLineOrigin)
+            {
+                var lineRadius = Math.Max(word.LineAreaRadius, anchor.CapHeight * 8.0);
+                if (!CalmPlacement.WithinLineArea(word.LineOrigin, desired, lineRadius))
+                {
+                    return;
+                }
             }
 
             var rel = desired - cam.Position;
