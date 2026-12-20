@@ -5,7 +5,7 @@
 // If this project builds, every Unity / BepInEx / TMP member that the plugin uses exists
 // with the expected signature in real reference assemblies.
 //
-// Build:  /tmp/dotnet/dotnet build tools/refs/probe/Probe.csproj -c Release
+// Build:  dotnet build tools/refs/probe/Probe.csproj -c Release
 using System;
 using System.Collections.Generic;
 using System.IO;

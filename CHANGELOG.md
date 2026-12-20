@@ -1,3 +1,13 @@
+## 1.156.26 - 2026-12-20
+
+- Docs and repo hygiene pass. No plugin behaviour, look, placement, timing or saved key changed.
+- README stays a short player page with no VR mention or changelog text. Older notes stay in CHANGELOG.md.
+- Removed test output, generated previews, old duplicated guides, old audit reports and a fixture with full song lyrics from the repo.
+- Removed hard-coded machine paths from scripts, tools and docs. Added .gitignore rules for generated proof, preview, benchmark and binary files.
+- Current player docs, install steps and key table name 1.156.26. The sample lyric shows only current keys.
+- Offline `RepoHygienePassCheck` guards README, removed duplicates, no full lyrics, no machine or cloud paths, and the 29-entry release list.
+- Full offline suite prints `4934 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.26.md` in the zip and `INSTALL_1.156.25.md` kept in the repository as history.
+
 # Liftoff Lyrics changelog
 
 ## 1.156.25 - 2026-12-20

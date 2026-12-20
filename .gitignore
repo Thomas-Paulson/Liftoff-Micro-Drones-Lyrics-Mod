@@ -14,3 +14,14 @@ src/LiftoffLyrics.Tests/testout/
 tools/refs/tmpro-real/*.dll
 fixtures/lyrics/
 fixtures/lrclib-live-*.json
+# generated proof, preview and benchmark output
+PROOF.md
+PERFORMANCE.md
+perf-before-*.txt
+docs/preview/
+docs/previews/
+
+# big binary or package files
+*.dll
+*.pdb
+*.zip

@@ -205,10 +205,10 @@ namespace LiftoffLyrics.Tests
                           !manifest.Contains("INSTALL_1.123.0.md") &&
                           !manifest.Contains("INSTALL_1.125.0.md") &&
                           !manifest.Contains("INSTALL_1.126.0.md") &&
-                          manifest.Contains("INSTALL_1.156.25.md") &&
+                          manifest.Contains("INSTALL_1.156.26.md") &&
                           !manifest.Contains("INSTALL_1.141.0.md") &&
                           !manifest.Contains("INSTALL_1.131.0.md") &&
-                          controls.Contains("Round 11 rules audit (1.123.0)") && controls.Contains("The current release is 1.156.25.") &&
+                          controls.Contains("Round 11 rules audit (1.123.0)") && controls.Contains("The current release is 1.156.26.") &&
                           !controls.Contains("INTRO-SYNC-DESIGN.md") &&
                           !settings.Contains("docs/audit-1to1.md") &&
                           !settings.Contains("docs/look-parity.md") &&

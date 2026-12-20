@@ -580,7 +580,7 @@ namespace LiftoffLyrics.Bench
             text.AppendLine();
             text.AppendLine("## Before and after: 1.7.0 to 1.8.0");
             text.AppendLine();
-            text.AppendLine("The 1.7.0 column was measured last round on this machine; `perf-before-1.7.0.txt` keeps");
+            text.AppendLine("The 1.7.0 column was measured last round on this machine.");
             text.AppendLine("that run. The two columns use the same eight lyric lines of 24 words, the same street and");
             text.AppendLine("the same 60 fps clock.");
             text.AppendLine();

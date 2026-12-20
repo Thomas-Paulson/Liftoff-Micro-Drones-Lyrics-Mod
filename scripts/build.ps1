@@ -2,7 +2,7 @@
 # Use:  scripts\build.bat        (or: scripts\build.bat -GameDir "X:\path\to\game")
 
 param(
-    [string]$GameDir = "T:\SteamLibrary\steamapps\common\Liftoff Micro Drones",
+    [string]$GameDir = "",
     [switch]$AllowNoTmp
 )
 
@@ -19,7 +19,7 @@ function Fail([string]$text) {
 
 # 1. Find the game, its managed folder and BepInEx before starting the build.
 if (-not (Test-Path -LiteralPath $GameDir)) {
-    Fail "Game folder not found: $GameDir  --  pass your path:  build.bat -GameDir ""T:\SteamLibrary\steamapps\common\Liftoff Micro Drones"""
+    Fail "Game folder not found: $GameDir  --  pass your path:  build.bat -GameDir ""X:\path\to\game"""
 }
 $dataDir = Get-ChildItem -LiteralPath $GameDir -Directory -Filter "*_Data" -ErrorAction SilentlyContinue |
            Select-Object -First 1

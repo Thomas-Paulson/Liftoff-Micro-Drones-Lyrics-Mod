@@ -24,7 +24,7 @@ NAMES = [
     ("_FaceColor", "colour, the face of the letters (sanity check: TMP text is here at all)"),
 ]
 
-DEFAULT_GAME = r"T:\SteamLibrary\steamapps\common\Liftoff Micro Drones"
+DEFAULT_GAME = r"X:\path\to\Liftoff Micro Drones"
 
 
 def find_game():

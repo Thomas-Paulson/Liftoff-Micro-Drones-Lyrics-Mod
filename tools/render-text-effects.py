@@ -7,7 +7,7 @@ a hue step of 0.06 per letter, one cycle in 12.5 s, and the glow alpha from the
 reference's strength 3. The glow itself is drawn as a blur around the glyph shape;
 the game draws it in the TextMeshPro shader.
 
-    /tmp/llvenv/bin/python tools/render-text-effects.py
+    python tools/render-text-effects.py
 """
 
 import colorsys

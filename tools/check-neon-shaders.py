@@ -9,7 +9,7 @@ the game's files, not with memory:
   2. Does the game have a bloom post effect, and which one?
   3. Do the shader property names the plugin sets exist?
 
-Use:  python tools/check-neon-shaders.py "T:\\SteamLibrary\\steamapps\\common\\Liftoff Micro Drones"
+Use:  python tools/check-neon-shaders.py "X:\\path\\to\\Liftoff Micro Drones"
 Exit: 0 when every shader candidate the plugin may use was found.
 """
 import os
@@ -75,7 +75,7 @@ def read_bytes(path, limit=64 * 1024 * 1024):
 
 
 def main():
-    game = sys.argv[1] if len(sys.argv) > 1 else r"T:\SteamLibrary\steamapps\common\Liftoff Micro Drones"
+    game = sys.argv[1] if len(sys.argv) > 1 else r"X:\path\to\Liftoff Micro Drones"
     if not os.path.isdir(game):
         print("game folder not found: " + game)
         return 2

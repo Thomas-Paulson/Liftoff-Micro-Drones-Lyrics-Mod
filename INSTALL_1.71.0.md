@@ -6,7 +6,7 @@
 2. Unzip `LiftoffLyrics-1.71.0.zip` into a folder.
 3. Copy the `BepInEx` folder from the zip into your game folder, so the six plugin files are in
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
-   Example: `T:\SteamLibrary\steamapps\common\Liftoff Micro Drones\BepInEx\plugins\LiftoffLyrics\`.
+   Example: `X:\path\to\Liftoff Micro Drones\BepInEx\plugins\LiftoffLyrics\`.
    Or double-click `INSTALL.bat` in the unzipped folder; it copies the same files and keeps
    your existing `Music` and `lyrics` folders.
 4. Check that these six files are next to each other in that folder:
