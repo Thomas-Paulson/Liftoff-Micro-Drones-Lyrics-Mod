@@ -5,7 +5,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.14 install and upgrade path checks for a real Windows user: clean folders,
+    /// 1.156.15 install and upgrade path checks for a real Windows user: clean folders,
     /// protected user files, dated backup before any replace, uninstall scope and
     /// preflight, BepInEx version gate, clear target errors, and version in log/title.
     /// </summary>
@@ -13,7 +13,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("1.156.14 install and upgrade path pass");
+            Program.Section("1.156.15 install and upgrade path pass");
             CleanInstallCreatesFoldersOnlyWhenMissing();
             UpgradeKeepsUserFilesAndRefusesBadBackup();
             BackupIsDatedAndMatchesReplacedFiles();
@@ -27,7 +27,7 @@ namespace LiftoffLyrics.Tests
         private static void CleanInstallCreatesFoldersOnlyWhenMissing()
         {
             var install = Norm(Read("Install.ps1"));
-            var folderBlock = Between(install, "# 1.156.14: the two user folders are made only when they are missing.", "$bepDir = Join-Path $gameRoot \"BepInEx\"");
+            var folderBlock = Between(install, "# 1.156.15: the two user folders are made only when they are missing.", "$bepDir = Join-Path $gameRoot \"BepInEx\"");
             var createBlock = Between(install, "    foreach ($relDir in $missingDirs) {\n        $dirFull", "catch {");
             var payload = new[]
             {
@@ -176,15 +176,15 @@ namespace LiftoffLyrics.Tests
             var form = Norm(Read("app", "LiftoffLyricsControl", "MainForm.cs"));
             var protocol = Norm(Read("src", "LiftoffLyrics.Core", "ControlProtocol.cs"));
             var packager = Norm(Read("scripts", "package.ps1"));
-            Program.Check(plugin.Contains("PluginVersion = \"1.156.14\"") &&
+            Program.Check(plugin.Contains("PluginVersion = \"1.156.15\"") &&
                           plugin.Contains("Logger.Info(PluginName + \" \" + PluginVersion + \" loaded.") &&
-                          protocol.Contains("AppVersion = \"1.156.14\"") &&
+                          protocol.Contains("AppVersion = \"1.156.15\"") &&
                           form.Contains("Text = \"Liftoff Lyrics Control \" + ControlProtocol.AppVersion;") &&
-                          ControlProtocol.AppVersion == "1.156.14" &&
+                          ControlProtocol.AppVersion == "1.156.15" &&
                           packager.Contains("Assert-BuiltVersion \"LiftoffLyrics.dll\" $dll $version") &&
                           packager.Contains("Assert-BuiltVersion \"LiftoffLyricsControl.exe\" $control $version") &&
                           packager.Contains("Assert-BuiltVersion \"SourceCheck.exe\" $sourceCheck $version"),
-                "the game log line and the control app window title show 1.156.14, and the packager refuses a zip whose built DLL, app or SourceCheck has another version");
+                "the game log line and the control app window title show 1.156.15, and the packager refuses a zip whose built DLL, app or SourceCheck has another version");
         }
 
         private static string Read(params string[] parts)

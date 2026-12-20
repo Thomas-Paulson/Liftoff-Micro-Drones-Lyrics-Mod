@@ -240,6 +240,60 @@ namespace LiftoffLyrics.Core
             return heightMetres / (2.0 * forwardDepth * tanHalfVertical) * screenHeightPixels;
         }
 
+        /// <summary>
+        /// 1.156.15: one HUD world point at a fixed stereo depth. Both eyes see this same
+        /// world point; the offsets use the head camera axes and the cached view tangents,
+        /// so a stereo projection matrix or an eye offset can never move it.
+        /// </summary>
+        public static Vec3 HudPoint(Vec3 headPosition, Vec3 forward, Vec3 right, Vec3 up,
+            double tanHalfVertical, double aspect, double viewportX, double viewportY,
+            double distanceMetres)
+        {
+            var f = Vec3.Normalize(forward);
+            var r = Vec3.Normalize(right);
+            var u = Vec3.Normalize(up);
+            var tan = tanHalfVertical < 0.05 ? 0.05 : tanHalfVertical;
+            var wide = aspect > 0.001 ? aspect : 1.0;
+            var halfHeight = tan * distanceMetres;
+            var halfWidth = halfHeight * wide;
+            return headPosition + f * distanceMetres +
+                   r * ((viewportX * 2.0 - 1.0) * halfWidth) +
+                   u * ((viewportY * 2.0 - 1.0) * halfHeight);
+        }
+
+        /// <summary>
+        /// 1.156.15: a dock fly-in point that never crosses through the head. When the head
+        /// turns during the slide, an old world start behind the face is pulled forward to
+        /// the near comfort depth; both path ends then sit in front, and every point between
+        /// them stays in front by the same interpolation.
+        /// </summary>
+        public static Vec3 SafeFlyPoint(Vec3 start, Vec3 target, double easedProgress,
+            Vec3 cameraPosition, Vec3 cameraForward, double minForwardMetres)
+        {
+            var f = Vec3.Normalize(cameraForward);
+            if (f.Length < 0.5)
+            {
+                return start + (target - start) * easedProgress;
+            }
+
+            var minDepth = minForwardMetres < 0.0 ? 0.0 : minForwardMetres;
+            var safeStart = start;
+            var startDepth = Vec3.Dot(start - cameraPosition, f);
+            if (startDepth < minDepth)
+            {
+                safeStart = start + f * (minDepth - startDepth);
+            }
+
+            var safeTarget = target;
+            var targetDepth = Vec3.Dot(target - cameraPosition, f);
+            if (targetDepth < minDepth)
+            {
+                safeTarget = target + f * (minDepth - targetDepth);
+            }
+
+            return safeStart + (safeTarget - safeStart) * easedProgress;
+        }
+
         /// <summary>Angle in degrees between two directions, for turning checks and reports.</summary>
         public static double AngleDegrees(Vec3 a, Vec3 b)
         {

@@ -279,6 +279,7 @@ namespace LiftoffLyrics.Tests
             SavedDataCheck.Run();
             PlacementLimitsCheck.Run();
             InstallUpgradePassCheck.Run();
+            VrPassCheck.Run();
 
             WriteProofs();
 

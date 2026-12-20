@@ -264,7 +264,7 @@ foreach ($entry in $files) {
         $parent = Split-Path -Parent $parent
     }
 }
-# 1.156.14: the two user folders are made only when they are missing.
+# 1.156.15: the two user folders are made only when they are missing.
 foreach ($userRel in @($musicRel, $lyricsRel)) {
     $userDest = Assert-InsideGame $gameRoot (Join-Path $gameRoot $userRel) ("user folder " + $userRel)
     if (-not (Test-Path -LiteralPath $userDest -PathType Container)) {

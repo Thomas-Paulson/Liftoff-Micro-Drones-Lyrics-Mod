@@ -149,6 +149,9 @@ namespace LiftoffLyrics
         private float _distanceAlpha = 1f;
         private float _comfortAlpha = 1f;
         private float _overlapAlpha = 1f;
+        private Vector3 _dockCameraPosition;
+        private Vector3 _dockCameraForward = Vector3.forward;
+        private bool _dockHasCamera;
 
         private float VisibleAlpha
         {
@@ -167,6 +170,11 @@ namespace LiftoffLyrics
         public float RowHeight;
         public float CapHeight = 0.35f;
         public string Text = string.Empty;
+        /// <summary>1.156.15: full phrase length, cached so the frame reveal loop builds no string.</summary>
+        public int FullChars
+        {
+            get { return string.IsNullOrEmpty(_fullText) ? 0 : _fullText.Length; }
+        }
         public WorldStyle Style = WorldStyle.Neon;
 
         /// <summary>The per-letter curve profile, so each letter follows the local surface.</summary>
@@ -1301,6 +1309,15 @@ namespace LiftoffLyrics
             _dockFromPosition = fromPosition;
             _dockFromRotation = fromRotation;
             _dockFromScale = Mathf.Max(0.0001f, fromScale);
+            _dockHasCamera = false;
+        }
+
+        /// <summary>1.156.15: the camera frame for a head-safe dock fly-in, set once per frame.</summary>
+        public void SetDockCamera(Vector3 position, Vector3 forward)
+        {
+            _dockCameraPosition = position;
+            _dockCameraForward = forward;
+            _dockHasCamera = true;
         }
 
         /// <summary>Slide and scale the world sign to the camera-left dock pose.</summary>
@@ -1313,8 +1330,38 @@ namespace LiftoffLyrics
 
             DockProgress = Mathf.Clamp01(DockProgress + Mathf.Max(0f, dt) /
                 Mathf.Max(0.01f, (float)HudDockRules.SlideSeconds));
+            ApplyDockPose(targetPosition, targetRotation, targetScale);
+        }
+
+        /// <summary>1.156.15: sync the pose at the current slide progress without advancing it.</summary>
+        public void SyncDockPose(Vector3 targetPosition, Quaternion targetRotation, float targetScale)
+        {
+            if (!Active || !Docked || _root == null)
+            {
+                return;
+            }
+
+            ApplyDockPose(targetPosition, targetRotation, targetScale);
+        }
+
+        private void ApplyDockPose(Vector3 targetPosition, Quaternion targetRotation, float targetScale)
+        {
             var t = (float)HudDockRules.Ease(DockProgress);
             var position = Vector3.Lerp(_dockFromPosition, targetPosition, t);
+            if (_dockHasCamera)
+            {
+                // 1.156.15: keep the whole fly-in in front of the face. When the head turns
+                // during the slide, an old start behind the face is pulled forward to the
+                // near comfort depth instead of crossing through the head.
+                var safe = VrRules.SafeFlyPoint(
+                    new Vec3(_dockFromPosition.x, _dockFromPosition.y, _dockFromPosition.z),
+                    new Vec3(targetPosition.x, targetPosition.y, targetPosition.z), t,
+                    new Vec3(_dockCameraPosition.x, _dockCameraPosition.y, _dockCameraPosition.z),
+                    new Vec3(_dockCameraForward.x, _dockCameraForward.y, _dockCameraForward.z),
+                    HudDockRules.EdgeStartNearMetres);
+                position = new Vector3((float)safe.X, (float)safe.Y, (float)safe.Z);
+            }
+
             var rotation = Quaternion.Slerp(_dockFromRotation, targetRotation, t);
             var scale = Mathf.Lerp(_dockFromScale, Mathf.Max(0.0001f, targetScale), t);
             _root.transform.position = position;
