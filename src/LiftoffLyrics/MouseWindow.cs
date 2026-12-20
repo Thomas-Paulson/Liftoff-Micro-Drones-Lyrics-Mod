@@ -895,6 +895,12 @@ namespace LiftoffLyrics
         {
             Section("DEBUG SWITCHES");
             GUILayout.Label("F10 opens the placement self-test and writes logs\\report.txt. Close it with F10 or Esc.", _wrapMuted);
+            Section("TOOL KEYS");
+            GUILayout.Label("Write the first run report: " + ToolKey(_settings, _settings != null ? _settings.KeyReport.Value : KeyCode.F7), _muted);
+            GUILayout.Label("Run the 12 second demo proof: " + ToolKey(_settings, _settings != null ? _settings.KeyProof.Value : KeyCode.KeypadPeriod), _muted);
+            GUILayout.Label("All words off and on (cost meter): " + ToolKey(_settings, _settings != null ? _settings.KeyWordsToggle.Value : KeyCode.KeypadEquals), _muted);
+            GUILayout.Label("The placement debug overlay: " + ToolKey(_settings, _settings != null ? _settings.KeyPlacementDebug.Value : KeyCode.F9), _muted);
+            GUILayout.Label("The placement self-test screen: " + ToolKey(_settings, _settings != null ? _settings.KeySelfTest.Value : KeyCode.F10), _muted);
             BeginRow();
             if (GUILayout.Button("Diagnostic panel: " +
                                  (_runtime != null && _runtime.WindowPanelOn ? "on" : "off"),
@@ -995,6 +1001,21 @@ namespace LiftoffLyrics
 
             // A little tail room so the last line scrolls clear of the card edge.
             GUILayout.Space(8f);
+        }
+
+        private static string ToolKey(Settings settings, KeyCode key)
+        {
+            if (key == KeyCode.KeypadPeriod)
+            {
+                return "Numpad .";
+            }
+
+            if (key == KeyCode.KeypadEquals)
+            {
+                return "Numpad =";
+            }
+
+            return key.ToString();
         }
 
         private float SliderRow(string name, float value, float min, float max, string format,

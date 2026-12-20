@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.156.26.
+The current release is 1.156.27.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.156.26.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.156.27.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -494,10 +494,10 @@ These are the default keys. You can change them in
 | `F2` | Open or close the in-game control window. Esc also closes it. |
 | `F3` | Align the first sung line to now. With `Remember timing per song` on, it saves the offset for this audio length; with it off, it applies live only and is not saved. Press once when the first line starts after an extra intro. Numpad 9 undoes it. |
 | `F6` | Step through the word styles: Neon, Channel, LED, Block, Metal and Off. Shift with F6 moves to the next line colour. |
-| `F7` | Write the report files now. Numpad Enter does the same when the self-test screen is closed. |
+| `F7` | Write the first run report. Numpad Enter does the same when the self-test screen is closed. |
 | `F8` | Open the song picker. |
-| `F9` | Show or hide the placement debug overlay. It starts off. |
-| `F10` | Open the placement self-test screen and write `logs\report.txt`. Press F10 or Esc to close it. Press Numpad Enter or Enter to save `logs\selftest-<time>.txt` and update `logs\report.txt`. |
+| `F9` | The placement debug overlay. Shows where the next words are planned before they land, then the landed spot of the nearest word. It starts off. |
+| `F10` | The placement self-test screen. Opens and writes `logs\report.txt`, shows the current view, and measures again as you turn or move. Press F10 or Esc to close it and clear it. Press Numpad Enter or Enter to save `logs\selftest-<time>.txt` and update `logs\report.txt`. |
 | `Numpad 0` | Open or close the settings menu. |
 | `Numpad 1` | Turn words on the level on or off. |
 | `Numpad 2` | Remove old on-screen HUD text. The words stay on the level; there is no on-screen overlay. |
@@ -512,8 +512,8 @@ These are the default keys. You can change them in
 | `Numpad -` | Play or pause the local song. With no song file, start the words at 0:00. |
 | `Numpad /` | Go to the next size: Small, Medium, Large. |
 | `Numpad *` | Change the flat test view: walls, gates, off. For the monitor only; it switches off in VR. |
-| `Numpad .` | Run the 12 second demo proof and write `liftofflyrics-proof.txt`. |
-| `Numpad =` | Turn all words off, then on again, while the cost meter keeps counting. |
+| `Numpad .` | Run the 12 second demo proof and write `liftofflyrics-proof.txt`. It ends with one plain PASS or FAIL line on screen and in the file, and changes no saved setting. |
+| `Numpad =` | All words off and on (cost meter). Turn all words off, then on again, while the cost meter keeps counting. |
 | `Numpad Enter` | Write the report files now. On the self-test screen, save the self-test file and update `logs\report.txt`. |
 | `Enter` | In a list or screen, choose the selected item. On the self-test screen, save the self-test file. |
 | `Esc` | Close the open screen, menu or window. |
@@ -589,6 +589,7 @@ Small or high-DPI F2 window: the control window uses short labels, stacked butto
 
 `Debug` tab:
 
+- `TOOL KEYS` lists each tool key once with the same name as the config key: `Write the first run report`, `Run the 12 second demo proof`, `All words off and on (cost meter)`, `The placement debug overlay` and `The placement self-test screen`.
 - `Diagnostic panel`, `Placement overlay`, `Ghost line`: turn these debug views on or off.
 - `Diagnostic log`: add detail to `logs\LiftoffLyrics.log` for 120 seconds, then turn itself off. Normal play logs one start line and errors only. The file is capped at 256 KB and rolls to one old copy.
 - `Placement self-test`: run the F10 self-test from the app. F10 in the game also writes `logs\report.txt`.
