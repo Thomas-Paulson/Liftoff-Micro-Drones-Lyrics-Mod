@@ -1,5 +1,17 @@
 ﻿# Liftoff Lyrics changelog
 
+## 1.156.20 - 2026-12-20
+- Long session pass: 2 hours of simulated play with 20 songs and steady words keeps mesh, material, texture and GameObject counts flat from 5 minutes to 2 hours (5 min and 2 h: meshes 500, materials 352, textures 3, game objects 79; all zero after shutdown).
+- A level change now disposes the self-test objects and hides on-screen and Canvas text along with all signs, words, gates, workshop caches and conductor state; no old object stays hidden and the mod picks up in the new level.
+- The song clock now always uses unscaled frame seconds, so pause, slow motion and time scale changes do not drift the clock or repeat a word on resume.
+- Focus loss and pause drop the first frame back instead of catching up, so no burst of late words appears; the song still tracks.
+- A headset or VR camera swap drops the stale camera and cached HUD pose; the flat panel stays off in stereo, with no double HUD or stuck head-lock.
+- The control bridge now stops its status writer thread on shutdown and the control window destroys every generated texture; all objects are destroyed on plugin shutdown and a second level load works.
+- Closing and reopening the companion app keeps commands working both ways; a stale command from an earlier session is ignored and never runs twice.
+- Fast song skip now clears the painter, gate words, ghost, Canvas/OSD hint, queue and old cue state; ten skips in a row leave no stuck sign, repeated cue or growing queue.
+- Offline `SessionRecoveryPassCheck` covers each defect with one check. These fixes are checked offline only; they were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4859 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.20.md` in the zip and `INSTALL_1.156.19.md` kept in the repository as history.
+
 ## 1.156.19 - 2026-12-20
 - Every mod setting has one saved config key and loads back the same after a restart: style, palette, accent, recent-word colour, emphasis, words per cue, max characters per cue, word stay time, timing memory, offset and log level. Old look, per-song offsets and the song list stay in `Songs.txt` and `LyricOffsets.txt`; volume, playback rate, the 35% dock threshold and the fit box are external playback or fixed placement properties, not mod config keys, so no keys were added and look and placement are unchanged.
 - A setting changed in the game shows in F2 and the control app, and a change in F2 or the app shows in the game on the next cue without a restart.

@@ -12,6 +12,7 @@ namespace LiftoffLyrics.Core
         public const int MaxMeshes = 1024;
         public const int MaxMaterials = 512;
         public const int MaxTextures = 32;
+        public const int MaxGameObjects = 256;
         public const int MaxPredictionCells = PredictionCache.MaxCells;
         public const int MaxQueuedWords = WordQueue.MaxQueuedWords;
         public const int MaxPatches = 26;
@@ -22,17 +23,19 @@ namespace LiftoffLyrics.Core
             return "meshes<=" + MaxMeshes +
                    ", materials<=" + MaxMaterials +
                    ", textures<=" + MaxTextures +
+                   ", game objects<=" + MaxGameObjects +
                    ", prediction cells<=" + MaxPredictionCells +
                    ", queued words<=" + MaxQueuedWords;
         }
     }
 
-    /// <summary>The five counts tracked through the fake long session.</summary>
+    /// <summary>The six counts tracked through the fake long session.</summary>
     public struct SessionCounts
     {
         public int Meshes;
         public int Materials;
         public int Textures;
+        public int GameObjects;
         public int PredictionCells;
         public int QueuedWords;
 
@@ -43,6 +46,7 @@ namespace LiftoffLyrics.Core
                 return Meshes <= SessionCaps.MaxMeshes &&
                        Materials <= SessionCaps.MaxMaterials &&
                        Textures <= SessionCaps.MaxTextures &&
+                       GameObjects <= SessionCaps.MaxGameObjects &&
                        PredictionCells <= SessionCaps.MaxPredictionCells &&
                        QueuedWords <= SessionCaps.MaxQueuedWords;
             }
@@ -50,7 +54,7 @@ namespace LiftoffLyrics.Core
 
         public int[] Values
         {
-            get { return new[] { Meshes, Materials, Textures, PredictionCells, QueuedWords }; }
+            get { return new[] { Meshes, Materials, Textures, GameObjects, PredictionCells, QueuedWords }; }
         }
 
         public override string ToString()
@@ -58,6 +62,7 @@ namespace LiftoffLyrics.Core
             return "meshes=" + Meshes +
                    ", materials=" + Materials +
                    ", textures=" + Textures +
+                   ", game objects=" + GameObjects +
                    ", prediction cells=" + PredictionCells +
                    ", queued words=" + QueuedWords;
         }
@@ -70,6 +75,8 @@ namespace LiftoffLyrics.Core
         public int Frames;
         public double Seconds;
         public SessionCounts Start;
+        public SessionCounts AtFiveMinutes;
+        public SessionCounts AtTwoHours;
         public SessionCounts Peak;
         public SessionCounts EndOfRun;
         public SessionCounts EndAfterShutdown;
@@ -81,11 +88,12 @@ namespace LiftoffLyrics.Core
             get
             {
                 return Violations.Count == 0 &&
-                       Start.WithinCaps && Peak.WithinCaps &&
-                       EndOfRun.WithinCaps && EndAfterShutdown.WithinCaps &&
+                       Start.WithinCaps && AtFiveMinutes.WithinCaps && AtTwoHours.WithinCaps &&
+                       Peak.WithinCaps && EndOfRun.WithinCaps && EndAfterShutdown.WithinCaps &&
                        EndAfterShutdown.Meshes == 0 &&
                        EndAfterShutdown.Materials == 0 &&
                        EndAfterShutdown.Textures == 0 &&
+                       EndAfterShutdown.GameObjects == 0 &&
                        EndAfterShutdown.PredictionCells == 0 &&
                        EndAfterShutdown.QueuedWords == 0;
             }
@@ -99,6 +107,8 @@ namespace LiftoffLyrics.Core
             text.AppendLine("Session: " + Seconds.ToString("0", CultureInfo.InvariantCulture) + " s at " + Fps +
                             " fps (" + Frames + " frames)");
             text.AppendLine("Start: " + Start);
+            text.AppendLine("At 5 minutes: " + AtFiveMinutes);
+            text.AppendLine("At 2 hours: " + AtTwoHours);
             text.AppendLine("Peak: " + Peak);
             text.AppendLine("End of run: " + EndOfRun);
             text.AppendLine("End after shutdown: " + EndAfterShutdown);
@@ -130,6 +140,7 @@ namespace LiftoffLyrics.Core
             public int Meshes;
             public int Materials;
             public int Textures;
+            public int GameObjects;
             public int FontEntries;
             public readonly HashSet<string> SeenFontWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             public int PatchPool;
@@ -145,6 +156,9 @@ namespace LiftoffLyrics.Core
 
                 // Glyph atlas and halo texture.
                 Textures = 2;
+
+                // One holder, plus one root and two sign roots for each patch in the pool.
+                GameObjects = PatchPool * 3 + 1;
             }
 
             public void WarmFont(int entries)
@@ -189,6 +203,7 @@ namespace LiftoffLyrics.Core
                 PatchPool = SessionCaps.MaxPatches;
                 ActivePatches = 0;
                 Textures = 2;
+                GameObjects = SessionCaps.MaxPatches * 3 + 1;
             }
 
             public void Shutdown()
@@ -200,7 +215,7 @@ namespace LiftoffLyrics.Core
                 Meshes = 0;
                 Materials = 0;
                 Textures = 0;
-                Textures = 0;
+                GameObjects = 0;
             }
 
             public SessionCounts Counts(int predictionCells, int queuedWords)
@@ -210,6 +225,7 @@ namespace LiftoffLyrics.Core
                     Meshes = Meshes,
                     Materials = Materials,
                     Textures = Textures,
+                    GameObjects = GameObjects,
                     PredictionCells = predictionCells,
                     QueuedWords = queuedWords
                 };
@@ -239,10 +255,8 @@ namespace LiftoffLyrics.Core
 
             Directory.CreateDirectory(cacheFolder);
 
-            var trackA = MakeTrack("Session Song A", 2100);
-            var trackB = MakeTrack("Session Song B", 2100);
-            var currentTrack = trackA;
-            var songName = "session-a";
+            var currentTrack = MakeTrack("Session Song 1", 2100);
+            var songName = "session-1";
             var mapName = "map-a";
 
             var engine = new PredictionEngine();
@@ -260,7 +274,8 @@ namespace LiftoffLyrics.Core
 
             var lineIndex = 0;
             var songTime = 0.0;
-            double songChangeAt = 1200.0;
+            var songsPlayed = 1;
+            double songChangeAt = 330.0;
             double mapChangeAt = 2700.0;
             double seekOneAt = 3600.0;
             double seekTwoAt = 5400.0;
@@ -268,8 +283,8 @@ namespace LiftoffLyrics.Core
             double pickerCloseOneAt = 4230.0;
             double pickerOpenTwoAt = 6200.0;
             double pickerCloseTwoAt = 6230.0;
-            var songChanged = false;
             var mapChanged = false;
+            var fiveMinutesDone = false;
             var seekOneDone = false;
             var seekTwoDone = false;
             var pickerOneOpen = false;
@@ -278,6 +293,7 @@ namespace LiftoffLyrics.Core
             var pickerTwoClosed = false;
             var pickerOpen = false;
             var wordInLine = 0;
+            var wordOrdinal = 0;
             var activeLabels = new List<string>();
             double frameTime = 0.0;
 
@@ -286,6 +302,7 @@ namespace LiftoffLyrics.Core
                 lineIndex = Math.Max(0, Math.Min(currentTrack.Count - 1, (int)Math.Floor(songTime / 4.0)));
                 queue.Reset(currentTrack.BuildWindow(lineIndex, 2));
                 wordInLine = 0;
+                wordOrdinal = 0;
             };
 
             Func<int, int, bool> clearPlaced = (cells, queued) =>
@@ -294,6 +311,7 @@ namespace LiftoffLyrics.Core
                 activeLabels.Clear();
                 window.Reset(12, 1.2);
                 ledger.ClearPlaced();
+                wordOrdinal = 0;
                 queue.Reset(null);
                 if (window.Count != 0 || queue.Count != 0 || activeLabels.Count != 0)
                 {
@@ -320,12 +338,13 @@ namespace LiftoffLyrics.Core
 
                 var word = forceWord ?? line.Words[wordInLine];
                 var key = ((long)lineIndex << 20) + wordInLine + 1;
-                if (window.Add(wordInLine, key, songTime, null))
+                if (window.Add(wordOrdinal, key, songTime, null))
                 {
                     ledger.PlaceWord(labelPrefix + ":" + word);
                     activeLabels.Add(labelPrefix + ":" + word);
                     queue.Advance(1);
                     wordInLine++;
+                    wordOrdinal++;
                 }
 
                 window.Update(songTime);
@@ -361,6 +380,7 @@ namespace LiftoffLyrics.Core
             }
 
             var previousLine = lineIndex;
+            var lastCounts = result.Start;
             for (var frame = 0; frame < frames; frame++)
             {
                 frameTime = frame * dt;
@@ -375,15 +395,16 @@ namespace LiftoffLyrics.Core
                     samplePose();
                 }
 
-                if (!songChanged && frameTime >= songChangeAt)
+                if (songsPlayed < 20 && frameTime >= songChangeAt)
                 {
-                    songChanged = true;
+                    songsPlayed++;
+                    songChangeAt += 330.0;
                     // Mid-line song change: clear the old line, its queue and every placed word.
                     clearPlaced(engine.Cache.CellCount, queue.Remaining);
                     engine.Save();
                     engine.Forget();
-                    songName = "session-b";
-                    currentTrack = trackB;
+                    songName = "session-" + songsPlayed;
+                    currentTrack = MakeTrack("Session Song " + songsPlayed, 2100);
                     mapName = "map-a";
                     engine.Open(songName, mapName);
                     songTime = 42.0;
@@ -391,7 +412,7 @@ namespace LiftoffLyrics.Core
                     placeNextWord(songName, null);
                     window.Update(songTime);
                     result.Events.Add("song change at " + frameTime.ToString("0.0", CultureInfo.InvariantCulture) +
-                                      " s to Session Song B at 42.0 s: " +
+                                      " s to Session Song " + songsPlayed + " at 42.0 s: " +
                                       ledger.Counts(engine.Cache.CellCount, queue.Remaining) +
                                       ", old words cleared=" + (activeLabels.Count == 1));
                 }
@@ -502,9 +523,19 @@ namespace LiftoffLyrics.Core
 
                 // Track the highest counts at every frame, not only at events.
                 var counts = ledger.Counts(engine.Cache.CellCount, queue.Remaining);
+                lastCounts = counts;
+                if (!fiveMinutesDone && frameTime >= 300.0)
+                {
+                    fiveMinutesDone = true;
+                    result.AtFiveMinutes = counts;
+                    result.Events.Add("5 min counts at " + frameTime.ToString("0.0", CultureInfo.InvariantCulture) +
+                                      " s: " + counts);
+                }
+
                 if (counts.Meshes > peak.Meshes) peak.Meshes = counts.Meshes;
                 if (counts.Materials > peak.Materials) peak.Materials = counts.Materials;
                 if (counts.Textures > peak.Textures) peak.Textures = counts.Textures;
+                if (counts.GameObjects > peak.GameObjects) peak.GameObjects = counts.GameObjects;
                 if (counts.PredictionCells > peak.PredictionCells) peak.PredictionCells = counts.PredictionCells;
                 if (counts.QueuedWords > peak.QueuedWords) peak.QueuedWords = counts.QueuedWords;
                 if (!counts.WithinCaps)
@@ -519,6 +550,17 @@ namespace LiftoffLyrics.Core
             }
 
             result.Peak = peak;
+            result.AtTwoHours = lastCounts;
+            result.Events.Add("2 hour counts at " + totalSeconds.ToString("0.0", CultureInfo.InvariantCulture) +
+                              " s: " + result.AtTwoHours);
+            if (result.AtFiveMinutes.Meshes != result.AtTwoHours.Meshes ||
+                result.AtFiveMinutes.Materials != result.AtTwoHours.Materials ||
+                result.AtFiveMinutes.Textures != result.AtTwoHours.Textures ||
+                result.AtFiveMinutes.GameObjects != result.AtTwoHours.GameObjects)
+            {
+                result.Violations.Add("counts grew between 5 minutes and 2 hours: 5 min " +
+                                      result.AtFiveMinutes + ", 2 h " + result.AtTwoHours);
+            }
 
             // At the end of the run, save the cache first (startup/shutdown rule).
             clearPlaced(engine.Cache.CellCount, queue.Remaining);

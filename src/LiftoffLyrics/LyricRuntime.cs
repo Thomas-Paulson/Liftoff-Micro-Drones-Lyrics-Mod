@@ -1048,6 +1048,32 @@ namespace LiftoffLyrics
             }
 
             _ready = false;
+            try
+            {
+                if (_controlBridge != null)
+                {
+                    _controlBridge.Dispose();
+                    _controlBridge = null;
+                }
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Shutdown: control bridge: " + exception.Message);
+            }
+
+            try
+            {
+                if (_mouseWindow != null)
+                {
+                    _mouseWindow.Dispose();
+                    _mouseWindow = null;
+                }
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Shutdown: mouse window: " + exception.Message);
+            }
+
             if (_preCullHooked)
             {
                 try
@@ -1256,6 +1282,38 @@ namespace LiftoffLyrics
             }
         }
 
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            try
+            {
+                if (_conductor != null)
+                {
+                    // 1.156.20: drop the first frame after a focus change so a long
+                    // absence cannot dump a burst of late words when the game returns.
+                    _conductor.NoteFocusGap();
+                }
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Focus handling: " + OneLine(exception.Message));
+            }
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            try
+            {
+                if (paused && _conductor != null)
+                {
+                    _conductor.NoteFocusGap();
+                }
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Pause handling: " + OneLine(exception.Message));
+            }
+        }
+
         private void OnDestroy()
         {
             _guard.Run(Parts.Shutdown, _stepShutdown);
@@ -1320,6 +1378,12 @@ namespace LiftoffLyrics
             {
                 SetCamera(picked);
             }
+            else if (_cam != null && !UsableCamera(_cam))
+            {
+                // 1.156.20: when the headset or VR camera goes away, drop the stale
+                // reference so no HUD pose or world word stays stuck to the old camera.
+                SetCamera(null);
+            }
 
             if (_cam == null && !_noCameraLogged && _now > 6f)
             {
@@ -1335,10 +1399,20 @@ namespace LiftoffLyrics
 
         private void SetCamera(Camera camera)
         {
+            if (ReferenceEquals(_cam, camera))
+            {
+                return;
+            }
+
             _cam = camera;
             if (_flat != null)
             {
                 _flat.ViewCamera = camera;
+            }
+
+            if (_painter != null)
+            {
+                _painter.ForgetHudPose();
             }
         }
 
@@ -1733,24 +1807,18 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.92.0: real frame seconds for the song clock. Unscaled time still sees a sleep or
-        /// focus gap when Unity's own frame delta is clamped or slowed.
+        /// 1.156.20: the song clock always uses unscaled frame seconds. Time scale changes
+        /// no longer speed or slow the clock, and a sleep or focus gap is still seen.
         /// </summary>
         private static double SongFrameSeconds()
         {
-            var delta = Time.deltaTime;
             var unscaled = Time.unscaledDeltaTime;
             if (double.IsNaN(unscaled) || double.IsInfinity(unscaled) || unscaled <= 0.0)
             {
-                return delta;
+                return 0.0;
             }
 
-            if (double.IsNaN(delta) || double.IsInfinity(delta) || delta <= 0.0)
-            {
-                return unscaled;
-            }
-
-            return Math.Max(delta, unscaled);
+            return unscaled;
         }
 
         /// <summary>Move the own clock and combine the two song sources at the poll rate.</summary>
@@ -3245,11 +3313,25 @@ namespace LiftoffLyrics
                 {
                     try
                     {
-                        _selfTest.Finish();
+                        _selfTest.Dispose();
                     }
                     catch (Exception exception)
                     {
                         SafeLogWarning("Scene reset: self-test: " + OneLine(exception.Message));
+                    }
+                }
+
+                if (_osd != null)
+                {
+                    try
+                    {
+                        _osd.Enabled = false;
+                        _osd.SetHint(string.Empty, 0.0);
+                        _osd.Update(_now, null, -1, 0.0, _cam);
+                    }
+                    catch (Exception exception)
+                    {
+                        SafeLogWarning("Scene reset: on-screen text: " + OneLine(exception.Message));
                     }
                 }
 
@@ -5832,6 +5914,10 @@ namespace LiftoffLyrics
 
             _manualTrack = null;
             _manualKey = string.Empty;
+            _manualLyricChoice = false;
+            _alignedKey = string.Empty;
+            _nextLyricRetry = 0.0;
+            _lastQuietLyricWhy = null;
             _lyricChoices.Clear();
             _lyricChoiceIndex = -1;
             _lyricPath = string.Empty;
@@ -5843,6 +5929,15 @@ namespace LiftoffLyrics
             _lookupProblem = null;
             _loggedSong = string.Empty;
             _cueLine = -1;
+            _cueSongTime = 0.0;
+            _lastHold = string.Empty;
+            _holdSince = -1.0;
+            _emptySince = -1.0;
+            if (_prediction != null)
+            {
+                _prediction.ClearGhost();
+            }
+
             if (_painter != null)
             {
                 _painter.Clear();

@@ -109,6 +109,7 @@ namespace LiftoffLyrics.Core
         private bool _paused;
         private bool _holding;
         private bool _ticked;
+        private bool _dropNextDelta;
         private bool _manualOwn;
         private bool _finishing;
         private bool _offsetTouched;
@@ -255,9 +256,22 @@ namespace LiftoffLyrics.Core
         /// One frame of our own time, between the player's polls. The words move every frame,
         /// so a player that reports twice a second still gives smooth words.
         /// </summary>
+        public void NoteFocusGap()
+        {
+            _dropNextDelta = true;
+        }
+
         public void Tick(double deltaSeconds)
         {
             _ticked = true;
+            if (_dropNextDelta)
+            {
+                // 1.156.20: the first frame after a focus change is not song time.
+                _dropNextDelta = false;
+                _clockStep.Reset();
+                return;
+            }
+
             if (_paused || _holding || !_clock.Running)
             {
                 // A pause or an advert holds the words exactly where they are. The next real
@@ -281,6 +295,13 @@ namespace LiftoffLyrics.Core
         /// <summary>Advance our own clock on a caller that does not tick every frame.</summary>
         private void AdvanceClock(double deltaSeconds)
         {
+            if (_dropNextDelta)
+            {
+                _dropNextDelta = false;
+                _clockStep.Reset();
+                return;
+            }
+
             var step = _clockStep.Step(deltaSeconds);
             if (step > 0.0)
             {
@@ -683,6 +704,7 @@ namespace LiftoffLyrics.Core
             _finishingStop = -1.0;
             _queue.Reset(null);
             _clockStep.Reset();
+            _dropNextDelta = false;
             _clock.ResetOffset();
             _clock.ClearTapShift();
             _clock.Seek(0.0);
@@ -700,6 +722,7 @@ namespace LiftoffLyrics.Core
         /// <summary>Shift the words and remember the shift for this song.</summary>
         public void ResetForSceneChange()
         {
+            _dropNextDelta = false;
             _queue.Reset(null);
             _lineIndex = -1;
             UpdateLines();

@@ -29,6 +29,7 @@ namespace LiftoffLyrics
         private string _pendingStatus;
         private string _writeError;
         private volatile bool _hasWriteError;
+        private volatile bool _stopping;
         private double _nextPoll;
         private double _lastTickUnix;
         private readonly DateTime _startedUtc;
@@ -62,6 +63,11 @@ namespace LiftoffLyrics
         public void Tick(double unixNow, Func<ControlStatus> buildStatus,
             Func<ControlCommand, bool> applyCommand, Action<string> note)
         {
+            if (_stopping)
+            {
+                return;
+            }
+
             // 1.118.0: a wall-clock step back (NTP, resume, manual clock change) resets the
             // cooldown instead of freezing status and commands until the old time returns.
             if (unixNow < _lastTickUnix - PollSeconds * 2.0)
@@ -109,6 +115,11 @@ namespace LiftoffLyrics
         {
             lock (_writeLock)
             {
+                if (_stopping)
+                {
+                    return;
+                }
+
                 _pendingStatus = text;
                 if (_writerThread == null)
                 {
@@ -122,16 +133,55 @@ namespace LiftoffLyrics
             }
         }
 
+        /// <summary>
+        /// 1.156.20: stop the status writer thread on plugin shutdown. It writes no
+        /// further status and is joined briefly, so no thread lives past the plugin.
+        /// </summary>
+        public void Dispose()
+        {
+            Thread thread;
+            lock (_writeLock)
+            {
+                if (_stopping)
+                {
+                    return;
+                }
+
+                _stopping = true;
+                _pendingStatus = null;
+                Monitor.PulseAll(_writeLock);
+                thread = _writerThread;
+                _writerThread = null;
+            }
+
+            if (thread != null && thread.IsAlive)
+            {
+                try
+                {
+                    thread.Join(1000);
+                }
+                catch (Exception)
+                {
+                    // A thread that cannot be joined is a background thread and does no more work.
+                }
+            }
+        }
+
         private void StatusWriterLoop()
         {
-            while (true)
+            while (!_stopping)
             {
                 string text;
                 lock (_writeLock)
                 {
-                    while (_pendingStatus == null)
+                    while (_pendingStatus == null && !_stopping)
                     {
                         Monitor.Wait(_writeLock);
+                    }
+
+                    if (_stopping)
+                    {
+                        break;
                     }
 
                     text = _pendingStatus;
