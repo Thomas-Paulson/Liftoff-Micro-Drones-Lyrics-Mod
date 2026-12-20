@@ -1,5 +1,15 @@
 ﻿# Liftoff Lyrics changelog
 
+## 1.156.23 - 2026-12-20
+- Neon look pass: every letter is a thick round tube with a real glass wall and gas core, with a constant radius of 3.2% of cap height over each contour.
+- Gloss: each tube gets a baked bright highlight line along its length and a dark side; the highlight turns with the word and does not swim or flip.
+- Glow: the soft glow band around the tube starts at zero alpha at its outer edge, fades with distance and has no hard or square edge.
+- Scene light: the Neon tube is lifted by the room light, so unlit sides stay darker in a dark level instead of reading as self-lit flat colour.
+- Bright word: the current word is brighter and fuller (core 1.15x, halo 1.30x alpha and 1.10x size) on the same tube mesh and radius with no size jump; the emphasis swell changes colour only.
+- Close, Mid and Far keep the same tube radius, gloss and soft glow; only the tube sides drop (5, 4, 3). Song palette, accent and recent-word colour hit gas, outer glass, gloss and glow, and the glow keeps its hue at peak 0.90 instead of washing out to white.
+- Offline `NeonLookPassCheck` covers each rule and reports Neon triangle counts per word (NOTE, cap 0.35 m): Close 2240 tubes (plate 60, shadow 52, glow 448), Mid 1792 tubes (glow 448), Far 1344 tubes (glow 448). These fixes are checked offline only; they were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4912 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.23.md` in the zip and `INSTALL_1.156.22.md` kept in the repository as history.
+
 ## 1.156.22 - 2026-12-20
 - Word timing pass: a file with word times uses them exactly; a line-only file spreads its words across the line by syllable weight, with the first word on the line time and not later.
 - A mixed timing file uses word times where it has them and the syllable spread on the other lines in the same song.

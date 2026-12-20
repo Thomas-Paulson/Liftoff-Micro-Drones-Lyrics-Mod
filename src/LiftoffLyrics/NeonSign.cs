@@ -440,7 +440,9 @@ namespace LiftoffLyrics
             if (_shown && _haloObject != null)
             {
                 var values = SignLighting.For(Mathf.Clamp01(_light.Night));
-                _haloObject.transform.localScale = Vector3.one * ((float)values.HaloScale * _distanceGrow);
+                var layerScale = _layer && _shadowStyle == WorldStyle.Neon ? 1.10f : 1f;
+                _haloObject.transform.localScale = Vector3.one *
+                    ((float)values.HaloScale * _distanceGrow * layerScale);
             }
         }
 
@@ -611,10 +613,24 @@ namespace LiftoffLyrics
 
             // A bright room lifts the tube above the room so it reads as a lit sign; the halo
             // stays tight there. A dark room lets the glass sit lower while the halo opens up.
+            var neonStyle = _shadowStyle == WorldStyle.Neon && !_led;
             var lightHue = Hue(_light.Colour);
-            var core = _colour * (0.85f + 0.35f * Mathf.Clamp01(luminance));
+            // 1.156.23: the Neon tube is lifted by the room light, so its dark sides stay
+            // dark at night instead of reading as self-lit flat colour. Other styles keep
+            // the old brightness rule.
+            var sceneGain = neonStyle
+                ? (float)NeonColour.SceneGain(luminance)
+                : 0.85f + 0.35f * Mathf.Clamp01(luminance);
+            var core = _colour * sceneGain;
             core = Color.Lerp(core, core * lightHue * 1.35f, 0.5f * _tint);
             core *= (float)(_led ? values.DotGain : values.GlassGain);
+            if (neonStyle && _layer)
+            {
+                // 1.156.23: the current word reads brighter and fuller on the same mesh.
+                core.r *= 1.15f;
+                core.g *= 1.15f;
+                core.b *= 1.15f;
+            }
             if (_emphasisWhite > 0f)
             {
                 core = Color.Lerp(core, new Color(1f, 1f, 1f, core.a), _emphasisWhite);
@@ -627,8 +643,20 @@ namespace LiftoffLyrics
 
             core.a = alpha;
 
-            var halo = core * 0.6f;
-            halo.a = alpha * (float)values.HaloAlpha;
+            Color halo;
+            if (neonStyle)
+            {
+                // Keep the glow hue saturated: scale the strongest channel instead of
+                // clipping every channel to white on a bright palette colour.
+                var glowRgb = NeonColour.PreserveHue(
+                    new ColorRGBA(core.r, core.g, core.b, alpha), NeonColour.GlowPeak);
+                halo = new Color(glowRgb.R, glowRgb.G, glowRgb.B, alpha * (float)values.HaloAlpha);
+            }
+            else
+            {
+                halo = core * 0.6f;
+                halo.a = alpha * (float)values.HaloAlpha;
+            }
 
             // The dim base of the word highlight, and the bright layer that arrives with the
             // song. The base is one shade lower; the overlay keeps the full colour.
@@ -642,12 +670,31 @@ namespace LiftoffLyrics
             // layer alpha). Distance only changes the halo size; multiplying alpha too made
             // far words 28% dimmer and near words 69% brighter than the mid-range value.
             baseHalo.a *= _glowStrength;
+            if (neonStyle && _layer)
+            {
+                baseHalo.a = Mathf.Min(1f, baseHalo.a * 1.30f);
+            }
             NeonMaterials.ApplyColour(_haloMaterial, baseHalo);
 
-            // Outer glass: cool sky reflection tint mixed with the room's light.
+            // Outer glass: cool sky reflection tint mixed with the room's light. In Neon
+            // the song colour leads the glass too, so palette, accent and recent colour
+            // reach the tube and the gloss.
             var sky = new Color(0.32f, 0.42f, 0.58f, 1f);
-            var glassTint = Color.Lerp(sky, _light.Colour, 0.45f * _tint);
-            glassTint.a = alpha * 0.58f;
+            Color glassTint;
+            if (neonStyle)
+            {
+                var glassRgb = NeonColour.Glass(
+                    new ColorRGBA(_colour.r, _colour.g, _colour.b, 1f),
+                    new ColorRGBA(sky.r, sky.g, sky.b, 1f),
+                    new ColorRGBA(_light.Colour.r, _light.Colour.g, _light.Colour.b, 1f),
+                    _tint, alpha * 0.46);
+                glassTint = new Color(glassRgb.R, glassRgb.G, glassRgb.B, glassRgb.A);
+            }
+            else
+            {
+                glassTint = Color.Lerp(sky, _light.Colour, 0.45f * _tint);
+                glassTint.a = alpha * 0.58f;
+            }
             NeonMaterials.ApplyColour(_glassMaterial, glassTint);
 
             // Thin dark backing plate, lit slightly by the room.
@@ -658,7 +705,9 @@ namespace LiftoffLyrics
             glass.a = alpha;
             NeonMaterials.ApplyColour(_plateMaterial, glass);
 
-            _haloObject.transform.localScale = Vector3.one * ((float)values.HaloScale * _distanceGrow);
+            var layerScale = neonStyle && _layer ? 1.10f : 1f;
+            _haloObject.transform.localScale = Vector3.one *
+                ((float)values.HaloScale * _distanceGrow * layerScale);
 
             if (_textureMaterial != null)
             {

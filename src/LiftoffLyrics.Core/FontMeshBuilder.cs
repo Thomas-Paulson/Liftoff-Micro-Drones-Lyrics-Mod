@@ -92,6 +92,32 @@ namespace LiftoffLyrics.Core
         /// <summary>Radius at the seam where the tube contour closes. Makes a shallow break.</summary>
         public const double NeonSeamFactor = 0.78;
 
+        /// <summary>1.156.23: fixed object-space gloss on every round tube. The front crest is a
+        /// bright highlight line, the sides and back stay dark. Because the shade is baked into
+        /// each glyph ring, it turns with the word and never swims or flips. The highlight uses a
+        /// smooth shoulder so Close, Mid and Far (5, 4 and 3 tube sides) hit the same peak shade.</summary>
+        public const double NeonGlossDark = 0.26;
+        public const double NeonGlossLit = 0.82;
+        public const double NeonGlossGlint = 0.28;
+        public const double NeonGlossGlintShoulder = 0.85;
+
+        /// <summary>Gloss shade for a ring vertex. <paramref name="normalZ"/> is toward the viewer
+        /// and <paramref name="side"/> is the sideways ring component (kept for the old signature).</summary>
+        public static double NeonGlossShade(double normalZ, double side)
+        {
+            var z = normalZ < -1.0 ? -1.0 : (normalZ > 1.0 ? 1.0 : normalZ);
+            var front = z <= 0.0 ? 0.0 : z;
+            var shade = NeonGlossDark + (NeonGlossLit - NeonGlossDark) * front;
+            var t = front / NeonGlossGlintShoulder;
+            if (t > 1.0)
+            {
+                t = 1.0;
+            }
+
+            shade += (t * t * (3.0 - 2.0 * t)) * NeonGlossGlint;
+            return shade > 1.0 ? 1.0 : shade;
+        }
+
         public static SimpleMesh BuildNeon(List<List<PointD>> contours, double tubeRadius, int segmentsPerLoop)
         {
             return BuildNeon(contours, tubeRadius, segmentsPerLoop, ColorRGBA.White);
@@ -179,10 +205,14 @@ namespace LiftoffLyrics.Core
                     double angle = (2.0 * Math.PI * s) / segmentsPerLoop;
                     double cos = Math.Cos(angle);
                     double sin = Math.Sin(angle);
+                    // 1.156.23: bake a bright front highlight line and dark sides into the
+                    // tube vertex colours. The material colour still tints the tube, so the
+                    // palette, accent and recent-word colour all hit the gloss.
+                    var shade = (float)NeonGlossShade(sin, cos);
                     var colour = shell
-                        ? new ColorRGBA(0.58f, 0.66f, 0.78f,
+                        ? new ColorRGBA(0.58f * shade, 0.66f * shade, 0.78f * shade,
                             0.22f + 0.30f * (float)Math.Max(0.0, sin))
-                        : new ColorRGBA(1f, 1f, 1f, 1f);
+                        : new ColorRGBA(shade, shade, shade, 1f);
                     mesh.Add(
                         new Point3D(p.X + nx * cos * radius, p.Y + ny * cos * radius,
                             zOffset + sin * radius),
