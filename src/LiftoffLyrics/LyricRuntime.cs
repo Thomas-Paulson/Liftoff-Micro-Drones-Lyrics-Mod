@@ -183,6 +183,9 @@ namespace LiftoffLyrics
         private string _lastError = string.Empty;
         private string _noticeKey = string.Empty;
         private int _shownWatcherProblem;
+        private bool _tapHintShown;
+        private string _noMatchLoggedKey = string.Empty;
+        private string _closestLyrics = string.Empty;
 
         // 1.39.0 optional parts and no-patch polling route.
         private GameHooks _hooks;
@@ -853,6 +856,15 @@ namespace LiftoffLyrics
                 // Music never starts by itself when the game loads: the user starts it.
                 music.Start(false);
                 _music = music;
+                if (!music.HasFiles && _library != null && _library.Files.Count == 0)
+                {
+                    // 1.156.25 first run: say once where the files go, and never leave an
+                    // empty screen with no reason.
+                    SafeLogInfo(FirstRunState.StartupLog(_settings.SongFolderPath,
+                        _settings.LyricsFolderPath));
+                    _hintText = FirstRunState.StartupHint;
+                    _hintUntil = Time.time + 10.0;
+                }
                 _finder = new SongFinder(this, _settings.SongFolderPath, _log);
                 _songCatalog = new SongCatalogLoader();
                 _songCatalog.Begin(music.Folder);
@@ -5767,9 +5779,14 @@ namespace LiftoffLyrics
             }
 
             _songPicker.OpenPicker();
-            if (_songCatalog != null && !_songCatalog.IsLoading && !_songCatalog.IsReady && _music != null)
+            if (_music != null)
             {
-                _songCatalog.Begin(_music.Folder);
+                // 1.156.25: pick up songs added while the game runs on the next pick.
+                _music.RequestRescan();
+                if (_songCatalog != null && !_songCatalog.IsLoading)
+                {
+                    _songCatalog.Begin(_music.Folder);
+                }
             }
 
             SafeLogInfo("Keys: " + _settings.KeySongPicker.Value + " opened the song picker. " +
@@ -6282,6 +6299,11 @@ namespace LiftoffLyrics
             get { return _panelOn ? "on" : "off"; }
         }
 
+        public string FirstRunLine
+        {
+            get { return BuildFirstRunState(); }
+        }
+
         public void CycleStyle()
         {
             NextStyle(_now);
@@ -6373,7 +6395,14 @@ namespace LiftoffLyrics
 
         public void NextSong()
         {
-            if (_music == null || !_music.HasFiles)
+            if (_music == null)
+            {
+                ShowErrorNow(UserMessages.NoSongsInFolder);
+                return;
+            }
+
+            _music.Rescan();
+            if (!_music.HasFiles)
             {
                 ShowErrorNow(UserMessages.NoSongsInFolder);
                 return;
@@ -6390,7 +6419,14 @@ namespace LiftoffLyrics
 
         public void PreviousSong()
         {
-            if (_music == null || !_music.HasFiles)
+            if (_music == null)
+            {
+                ShowErrorNow(UserMessages.NoSongsInFolder);
+                return;
+            }
+
+            _music.Rescan();
+            if (!_music.HasFiles)
             {
                 ShowErrorNow(UserMessages.NoSongsInFolder);
                 return;
@@ -7262,8 +7298,51 @@ namespace LiftoffLyrics
             var track = _conductor != null ? _conductor.Track : null;
             var libraryOff = _library == null;
             var libraryEmpty = _library != null && _library.Files.Count == 0;
+            if (hasSong && (track == null || track.Count == 0) && !IsLookingUpLyrics() && _library != null)
+            {
+                if (libraryEmpty)
+                {
+                    return UserMessages.NoLyricsFor(_conductor.Artist, _conductor.Title);
+                }
+
+                if (!string.IsNullOrEmpty(_closestLyrics))
+                {
+                    return UserMessages.NoLyricsMatch(_conductor.Artist, _conductor.Title, _closestLyrics);
+                }
+            }
+
             return UserMessages.Status(hasSong, track != null && track.Count > 0,
                 IsLookingUpLyrics(), libraryOff, libraryEmpty);
+        }
+
+        /// <summary>1.156.25: what is loaded, the two counts and the one next step.</summary>
+        private string BuildFirstRunState()
+        {
+            var style = WorldStyles.Name(_style);
+            var songs = _music != null ? _music.TrackCount : 0;
+            if (songs == 0 && _songCatalog != null && _songCatalog.IsReady && _songCatalog.Songs != null)
+            {
+                songs = _songCatalog.Songs.Count;
+            }
+
+            var files = _library != null ? _library.Files.Count : 0;
+            var hasSong = _conductor != null && !string.IsNullOrEmpty(_conductor.SongKey);
+            var track = _conductor != null ? _conductor.Track : null;
+            return FirstRunState.Build(style, songs, files, hasSong,
+                track != null && track.Count > 0);
+        }
+
+        /// <summary>1.156.25: show the F1 tap-the-beat hint once only.</summary>
+        private void ShowTapHintOnce()
+        {
+            if (_tapHintShown)
+            {
+                return;
+            }
+
+            _tapHintShown = true;
+            _hintText = FirstRunState.TapHint(_settings != null ? KeyName(_settings.KeyTap.Value) : "F1");
+            _hintUntil = Time.time + 4.0;
         }
 
         private void StepNotices()
@@ -7311,12 +7390,14 @@ namespace LiftoffLyrics
                 else if (_library.Files.Count == 0)
                 {
                     kind = "missing";
-                    message = UserMessages.LyricsFileMissing;
+                    message = UserMessages.NoLyricsFor(_conductor.Artist, _conductor.Title);
                 }
                 else if (track != null || _lookupProblem != null || !string.IsNullOrEmpty(_lyricsWhy))
                 {
                     kind = "nolyrics";
-                    message = UserMessages.NoLyrics;
+                    message = string.IsNullOrEmpty(_closestLyrics)
+                        ? UserMessages.NoLyrics
+                        : UserMessages.NoLyricsMatch(_conductor.Artist, _conductor.Title, _closestLyrics);
                 }
 
                 if (kind.Length == 0)
@@ -7479,6 +7560,7 @@ namespace LiftoffLyrics
             }
 
             status.StatusMessage = BuildStatusMessage();
+            status.FirstRunState = BuildFirstRunState();
             return status;
         }
 
@@ -8759,6 +8841,8 @@ namespace LiftoffLyrics
                     var label = string.IsNullOrEmpty(artist) ? title : artist + " - " + title;
                     if (match.Found)
                     {
+                        _closestLyrics = string.Empty;
+                        _noMatchLoggedKey = string.Empty;
                         _lyricMatchReason = match.Detail;
                         if (!quiet)
                         {
@@ -8769,10 +8853,27 @@ namespace LiftoffLyrics
                     else if (_library.Files.Count > 0)
                     {
                         _lyricMatchReason = "no lyric file matched the song name";
-                        if (!quiet)
+                        _closestLyrics = _library.Closest(artist, title, 3);
+                        if (!quiet && !string.Equals(_noMatchLoggedKey, artist + "|" + title,
+                                StringComparison.Ordinal))
                         {
-                            SafeLogInfo("Lyrics: no lyric file match for '" + label + "' in " +
-                                        _library.Files.Count + " file(s).");
+                            _noMatchLoggedKey = artist + "|" + title;
+                            SafeLogInfo("Lyrics: no lyric file match for '" + label +
+                                        "'; looked for " + LyricLibrary.LookedForText(artist, title) +
+                                        " in " + _library.Folder + "; closest: " + _closestLyrics + ".");
+                        }
+                    }
+                    else
+                    {
+                        _lyricMatchReason = "no lyric file in the lyrics folder";
+                        _closestLyrics = string.Empty;
+                        if (!quiet && !string.Equals(_noMatchLoggedKey, artist + "|" + title,
+                                StringComparison.Ordinal))
+                        {
+                            _noMatchLoggedKey = artist + "|" + title;
+                            SafeLogInfo("Lyrics: no lyric file in " + _library.Folder +
+                                        " for '" + label + "'; looked for " +
+                                        LyricLibrary.LookedForText(artist, title) + ".");
                         }
                     }
 
@@ -8931,6 +9032,7 @@ namespace LiftoffLyrics
 
             _lyricsWhy = null;
             _conductor.UseTrack(choice.Track);
+            ShowTapHintOnce();
             if (announce)
             {
                 _log.Info("Lyrics: now using " + _lyricSource + ", " + _lyricFit + ".");

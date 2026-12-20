@@ -32,6 +32,7 @@ namespace LiftoffLyrics
             void Changed(string what);
             void SaveConfig();
             LocalMusic Music { get; }
+            string FirstRunLine { get; }
         }
 
         private sealed class Item

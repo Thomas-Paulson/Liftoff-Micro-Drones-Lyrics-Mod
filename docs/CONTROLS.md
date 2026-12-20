@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.156.24.
+The current release is 1.156.25.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.156.24.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.156.25.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -542,7 +542,8 @@ Screen notes:
 Double-click `BepInEx\plugins\LiftoffLyrics\LiftoffLyricsControl.exe` to open
 the desktop control app. It works with the game closed. The status area shows
 the game state, version, song, source, playback time, watcher, listening state,
-lyric line and last message.
+lyric line, the first-run state (what is loaded, the song and lyric file counts and
+the one next step) and last message.
 
 `Song` tab:
 
@@ -561,7 +562,7 @@ lyric line and last message.
 
 `Look` tab:
 
-- `Word style` list: Neon, Channel, LED, Block or Metal.
+- `Word style` list: Neon, Channel, LED, Block, Metal or Off.
 - `Look quality` list: Low, Normal or High.
 - `Backing plate`, `Shadow and spill`: turn the glass backing plate or wall shadow on or off.
 - `Emphasis colour, gold (default on)`: turn the gold and warm-white emphasis look and swell on or off. Off gives the old look. The F2 window calls this `Accent colour, gold` and has the same on/off switch.
@@ -591,5 +592,6 @@ Small or high-DPI F2 window: the control window uses short labels, stacked butto
 - `Diagnostic panel`, `Placement overlay`, `Ghost line`: turn these debug views on or off.
 - `Diagnostic log`: add detail to `logs\LiftoffLyrics.log` for 120 seconds, then turn itself off. Normal play logs one start line and errors only. The file is capped at 256 KB and rolls to one old copy.
 - `Placement self-test`: run the F10 self-test from the app. F10 in the game also writes `logs\report.txt`.
+- `Reset all settings to defaults`: put every setting back to its shipped value.
 - `Show report`: show `logs\report.txt` in the app. When it is missing, the app says `Run F10 in the game to write it.`
 - `Open report`: open `logs\report.txt` in the default text app.

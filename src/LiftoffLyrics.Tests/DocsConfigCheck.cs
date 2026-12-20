@@ -81,7 +81,7 @@ namespace LiftoffLyrics.Tests
                           form.Contains("\"Tricks mode: fixed words, collision, no HUD, 10 s (default off)\"") &&
                           form.Contains("\"Ghost line (default off)\"") &&
                           form.Contains("\"Max search distance in metres (default 200):\"") &&
-                          controls.Contains("`Word style` list: Neon, Channel, LED, Block or Metal.") &&
+                          controls.Contains("`Word style` list: Neon, Channel, LED, Block, Metal or Off.") &&
                           controls.Contains("`Surface words face the player`") &&
                           controls.Contains("`Tricks mode`") &&
                           controls.Contains("`Ghost line`") &&

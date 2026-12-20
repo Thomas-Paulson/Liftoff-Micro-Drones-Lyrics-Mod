@@ -289,6 +289,7 @@ namespace LiftoffLyrics.Tests
             WordTimingPassCheck.Run();
             NeonLookPassCheck.Run();
             OtherStylesLookPassCheck.Run();
+            FirstRunPassCheck.Run();
 
             WriteProofs();
 

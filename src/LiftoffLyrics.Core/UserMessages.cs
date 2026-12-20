@@ -262,6 +262,47 @@ namespace LiftoffLyrics.Core
                 : Clean(WatcherCouldNotStart + ": " + cleanReason, MaxLength);
         }
 
+        /// <summary>1.156.25: the lyrics folder is empty; name the file the mod looked for.</summary>
+        public static string NoLyricsFor(string artist, string title)
+        {
+            var label = SongLabel(artist, title);
+            var looked = LyricLibrary.LookedForText(artist, title);
+            return label.Length == 0
+                ? LyricsFileMissing
+                : Clean("no lyrics for '" + label + "'; looked for " + looked + " in lyrics", MaxLength);
+        }
+
+        /// <summary>1.156.25: files exist but none matched; list the closest names.</summary>
+        public static string NoLyricsMatch(string artist, string title, string closest)
+        {
+            var label = SongLabel(artist, title);
+            if (label.Length == 0)
+            {
+                return NoLyrics;
+            }
+
+            var cleanClosest = Clean(closest, 80);
+            if (cleanClosest.Length == 0)
+            {
+                return NoLyricsFor(artist, title);
+            }
+
+            return Clean("no lyrics for '" + label + "'; looked for " +
+                         LyricLibrary.LookedForText(artist, title) + "; closest: " + cleanClosest, MaxLength);
+        }
+
+        private static string SongLabel(string artist, string title)
+        {
+            var a = (artist ?? string.Empty).Trim();
+            var t = (title ?? string.Empty).Trim();
+            if (a.Length > 0 && t.Length > 0)
+            {
+                return Clean(a + " - " + t, 60);
+            }
+
+            return Clean(t.Length > 0 ? t : a, 60);
+        }
+
         /// <summary>The short status line for the desktop app.</summary>
         public static string Status(bool hasSong, bool hasTrack, bool lookingUp, bool libraryOff,
             bool libraryEmpty)

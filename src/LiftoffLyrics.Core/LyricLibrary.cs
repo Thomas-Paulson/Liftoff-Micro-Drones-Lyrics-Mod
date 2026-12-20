@@ -363,7 +363,7 @@ namespace LiftoffLyrics.Core
         }
     }
 
-    /// <summary>1.97.0: the chosen lyric file and why it won, including a deterministic tie.</summary>
+        /// <summary>1.97.0: the chosen lyric file and why it won, including a deterministic tie.</summary>
     public sealed class SongMatch
     {
         public bool Found;
@@ -451,6 +451,110 @@ namespace LiftoffLyrics.Core
             }
 
             _folders.Add(folder);
+        }
+
+        /// <summary>
+        /// 1.156.25: the lyric file name to look for when no file matched.
+        /// </summary>
+        public static string SuggestedFile(string artist, string title)
+        {
+            var cleanTitle = SafeFileName(title);
+            var cleanArtist = SafeFileName(artist);
+            if (cleanArtist.Length > 0 && cleanTitle.Length > 0)
+            {
+                return cleanArtist + " - " + cleanTitle + ".lrc";
+            }
+
+            var one = cleanTitle.Length > 0 ? cleanTitle : cleanArtist;
+            return one.Length > 0 ? one + ".lrc" : string.Empty;
+        }
+
+        /// <summary>The title-only lyric file name the mod also tries.</summary>
+        public static string TitleFile(string title)
+        {
+            var cleanTitle = SafeFileName(title);
+            return cleanTitle.Length > 0 ? cleanTitle + ".lrc" : string.Empty;
+        }
+
+        /// <summary>"'Artist - Title.lrc' or 'Title.lrc'" for the log and status text.</summary>
+        public static string LookedForText(string artist, string title)
+        {
+            var full = SuggestedFile(artist, title);
+            var shortName = TitleFile(title);
+            if (full.Length == 0)
+            {
+                return shortName.Length == 0 ? "a lyric file" : "'" + shortName + "'";
+            }
+
+            if (shortName.Length == 0 || string.Equals(full, shortName, StringComparison.OrdinalIgnoreCase))
+            {
+                return "'" + full + "'";
+            }
+
+            return "'" + full + "' or '" + shortName + "'";
+        }
+
+        private static string SafeFileName(string text)
+        {
+            var clean = (text ?? string.Empty).Trim();
+            if (clean.Length == 0)
+            {
+                return string.Empty;
+            }
+
+            var invalid = Path.GetInvalidFileNameChars();
+            var sb = new StringBuilder(clean.Length);
+            for (var i = 0; i < clean.Length; i++)
+            {
+                var c = clean[i];
+                var bad = false;
+                for (var x = 0; x < invalid.Length; x++)
+                {
+                    if (c == invalid[x])
+                    {
+                        bad = true;
+                        break;
+                    }
+                }
+
+                sb.Append(bad ? ' ' : c);
+            }
+
+            return sb.ToString().Trim().TrimEnd('.');
+        }
+
+        /// <summary>
+        /// 1.156.25: the closest lyric file names for a song with no match, best first.
+        /// This is only a report; it never chooses a file to load.
+        /// </summary>
+        public string Closest(string artist, string title, int max)
+        {
+            if (_files.Count == 0)
+            {
+                Refresh();
+            }
+
+            var limit = max < 1 ? 3 : max;
+            var ranked = new List<KeyValuePair<double, string>>();
+            for (var i = 0; i < _files.Count; i++)
+            {
+                var name = Path.GetFileNameWithoutExtension(_files[i]) ?? string.Empty;
+                var score = LyricMatch.ClosestScore(name, artist, title);
+                ranked.Add(new KeyValuePair<double, string>(score, Path.GetFileName(_files[i])));
+            }
+
+            ranked.Sort(delegate(KeyValuePair<double, string> a, KeyValuePair<double, string> b)
+            {
+                var byScore = b.Key.CompareTo(a.Key);
+                return byScore != 0 ? byScore : StringComparer.OrdinalIgnoreCase.Compare(a.Value, b.Value);
+            });
+            var names = new List<string>(limit);
+            for (var i = 0; i < ranked.Count && i < limit; i++)
+            {
+                names.Add(ranked[i].Value);
+            }
+
+            return string.Join(", ", names.ToArray());
         }
 
         public string Folder { get; private set; }

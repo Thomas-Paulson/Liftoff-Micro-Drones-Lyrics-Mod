@@ -1,4 +1,15 @@
-﻿# Liftoff Lyrics changelog
+# Liftoff Lyrics changelog
+
+## 1.156.25 - 2026-12-20
+- First-run pass: a fresh install with empty Music and lyrics loads with no error and shows one short in-game hint saying where songs and .lrc files go.
+- With music but no lyric file, the game and log name the file looked for and the game runs normally. A song with no match tries artist and title, then title only, then reports the closest file names once in the log and on the app, never as a popup.
+- First start of a song shows line one without any key press, and the F1 tap-the-beat hint appears once only.
+- F2 and the control app show one short first-run line with what is loaded, the song count, the lyric file count and the one next step. No wall of text.
+- The key table and app section list every keyboard and app control once, with no old key, and the app lists Off in its word style choices.
+- No files stays quiet and cheap. Songs added while the game runs are picked up on the next song pick without a restart.
+- Uninstall from a fresh install restores the game folder, removes installed files and backups, and keeps the Music and lyrics folders even when they are empty.
+- Offline `FirstRunPassCheck` has one check for each of these eight rules. These fixes are checked offline only; they were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4928 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.25.md` in the zip and `INSTALL_1.156.24.md` kept in the repository as history.
 
 ## 1.156.24 - 2026-12-20
 - Other styles look pass: Channel is a thin bright channel letter (0.06 cap depth, bright face, thin trim, dark return and back plate), LED is a dot-lit sign of real extruded modules over the glyph shape with open holes and dark returns, Block keeps a solid painted face and edge depth (0.08 cap), Metal is a solid metal sign (0.22 cap) with a brushed face and environment reflection, and Off stays the old no-sign look with nothing leaking in.
