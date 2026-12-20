@@ -1402,6 +1402,24 @@ namespace LiftoffLyrics
                 SafeLogWarning("Shutdown: world holder: " + exception.Message);
             }
 
+            try
+            {
+                BackgroundFileWriter.Shutdown(1500);
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Shutdown: background file writer: " + exception.Message);
+            }
+
+            try
+            {
+                ModLog.Close();
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Shutdown: log file: " + exception.Message);
+            }
+
             SafeLogInfo("Liftoff Lyrics shutdown: complete.");
         }
 

@@ -403,6 +403,7 @@ namespace LiftoffLyrics
                     try
                     {
                         File.Delete(path);
+                        _done.Remove(path);
                     }
                     catch (Exception)
                     {
@@ -459,6 +460,7 @@ namespace LiftoffLyrics
                     }
 
                     File.Delete(path);
+                    _done.Remove(path);
                 }
                 catch (Exception)
                 {

@@ -6,7 +6,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.40 offline pass for the test and proof tools: F10 live view updates,
+    /// 1.156.41 offline pass for the test and proof tools: F10 live view updates,
     /// F9 planned spots, the final proof result line, cost meter wording and matching
     /// numbers, F7 while F10 is open, F2 Debug controls and the tool key names.
     /// </summary>
@@ -14,7 +14,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("1.156.40 test and proof tools pass");
+            Program.Section("1.156.41 test and proof tools pass");
 
             var runtime = Read("src", "LiftoffLyrics", "LyricRuntime.cs");
             var painter = Read("src", "LiftoffLyrics", "SurfacePainter.cs");
@@ -75,7 +75,7 @@ namespace LiftoffLyrics.Tests
             var failLine = ProofReport.ResultLine(false, 2);
             var built = ProofReport.BuildLines(new ProofFacts
             {
-                PluginVersion = "1.156.40", CameraName = "Main Camera",
+                PluginVersion = "1.156.41", CameraName = "Main Camera",
                 DrawPath = DrawPaths.Polling, WordPath = DrawPaths.Mesh,
                 DemoDrawn = 12, DemoTotal = 12, DemoPath = DrawPaths.Mesh,
                 MediaReadOk = true, MediaValue = "reader ready",

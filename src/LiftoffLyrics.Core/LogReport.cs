@@ -164,6 +164,7 @@ namespace LiftoffLyrics.Core
         private readonly Queue<string> _queued = new Queue<string>(64);
         private Thread _queueThread;
         private bool _queueBusy;
+        private bool _stopping;
         private bool _failureLogged;
         private readonly string _path;
 
@@ -206,6 +207,7 @@ namespace LiftoffLyrics.Core
                 _queued.Enqueue(line ?? string.Empty);
                 if (_queueThread == null)
                 {
+                    _stopping = false;
                     _queueThread = new Thread(QueueLoop);
                     _queueThread.IsBackground = true;
                     _queueThread.Name = "LiftoffLyrics log writer";
@@ -237,6 +239,59 @@ namespace LiftoffLyrics.Core
             }
         }
 
+        /// <summary>
+        /// 1.156.41: finish queued log lines, stop the writer thread and join it briefly.
+        /// A later QueueWrite starts a fresh writer, so a reloaded plugin makes no extra thread.
+        /// </summary>
+        public bool Shutdown(int timeoutMilliseconds)
+        {
+            var timeout = timeoutMilliseconds < 1 ? 1 : timeoutMilliseconds;
+            var deadline = Environment.TickCount + timeout;
+            Thread thread;
+            lock (_queueLock)
+            {
+                while (_queueBusy || _queued.Count > 0)
+                {
+                    var left = deadline - Environment.TickCount;
+                    if (left <= 0)
+                    {
+                        break;
+                    }
+
+                    Monitor.Wait(_queueLock, left);
+                }
+
+                _stopping = true;
+                Monitor.PulseAll(_queueLock);
+                thread = _queueThread;
+            }
+
+            var joined = true;
+            if (thread != null && thread.IsAlive && thread != Thread.CurrentThread)
+            {
+                try
+                {
+                    var left = deadline - Environment.TickCount;
+                    joined = thread.Join(left < 1 ? 1 : left);
+                }
+                catch (Exception)
+                {
+                    joined = !thread.IsAlive;
+                }
+            }
+
+            lock (_queueLock)
+            {
+                if (ReferenceEquals(_queueThread, thread) && (thread == null || !thread.IsAlive))
+                {
+                    _queueThread = null;
+                    _stopping = false;
+                }
+            }
+
+            return joined || thread == null || !thread.IsAlive;
+        }
+
         private void QueueLoop()
         {
             while (true)
@@ -244,9 +299,21 @@ namespace LiftoffLyrics.Core
                 string line;
                 lock (_queueLock)
                 {
-                    while (_queued.Count == 0)
+                    while (_queued.Count == 0 && !_stopping)
                     {
                         Monitor.Wait(_queueLock);
+                    }
+
+                    if (_queued.Count == 0)
+                    {
+                        if (ReferenceEquals(_queueThread, Thread.CurrentThread))
+                        {
+                            _queueThread = null;
+                        }
+
+                        _queueBusy = false;
+                        Monitor.PulseAll(_queueLock);
+                        return;
                     }
 
                     line = _queued.Dequeue();

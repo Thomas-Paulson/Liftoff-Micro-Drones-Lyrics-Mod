@@ -1,3 +1,14 @@
+## 1.156.41 - 2026-12-20
+
+- Bug-fix round only. No new feature, no look change and no change to what you see in the game.
+- Long-session soak: `RoundOneOneFiveSix41Check` runs 3 h 15 min headless (353,010 frames at 30 fps) across 98 songs and 97 song changes, with same-song reloads, `.emph` songs, a no-lyrics song, failed fetches through a local fake server and a real control command every 3 simulated minutes. It reports the trend every simulated 15 minutes in `testout/long-soak-1.156.41.txt`.
+- Fixed leak: the background file writer thread and the log writer thread stayed alive after the mod unloaded. Both now flush, stop and join on shutdown, and an old log sink is closed before a new one replaces it. Deleted control command paths are removed from `_done` instead of being kept until the 512-command prune. Before the fix 65 command paths were kept after 65 commands; after the fix 0 remain. The two unload threads went from 2 to 0.
+- No steady rise across song changes in managed memory, created materials or textures, open file handles, background threads or timers. Materials and textures stay flat (96 materials and 2 textures created); total process file handles show only a one-time CLR assembly load (46 to 66 in the isolated soak) when the first HTTP lookup loads the System.Net assemblies, then stay flat and end within 2 descriptors of the entry value; managed heap after GC stays bounded. No soak or plugin file stays open at any report.
+- After unload: no LiftoffLyrics thread, timer, watcher, soak or plugin file handle or temp file remains. The lyric fetch worker is the one intentional exception: a request already running at quit finishes within its 5 s limit and exits on its own, so quitting never freezes.
+- Offline checks prove background report writes run off the game thread, unchanged `LyricOffsets.txt` and `nowplaying.txt` are not re-read, local lyric files load once per song change, failed lookups do not repeat HTTP calls after the first cycle, HTTP work runs only on the background worker, and all polling timers keep their stated intervals.
+- Full offline suite prints `5145 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.41.md`; `INSTALL_1.156.40.md` stays as history.
+
+
 ## 1.156.40 - 2026-12-20
 
 - Bug-fix round for 1.156.39 only. No new feature, no look change and no change to what you see in the game.
