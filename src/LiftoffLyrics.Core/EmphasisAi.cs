@@ -69,6 +69,10 @@ namespace LiftoffLyrics.Core
         public const string KeyFolderName = "LiftoffLyrics";
         public const string KeyFileName = "groq.key";
 
+        /// <summary>Same caps as the loaded lyric track, for very long lines and words.</summary>
+        public const int MaxLineCharacters = 512;
+        public const int MaxWordCharacters = 64;
+
         /// <summary>The test hook for the HTTP call. The app always uses PostJson.</summary>
         internal delegate bool PostHandler(string url, string key, string body, out string response, out string error);
 
@@ -757,9 +761,32 @@ namespace LiftoffLyrics.Core
                 string[] words;
                 double[] rawTimes;
                 ParseWordTagged(rest, out words, out rawTimes);
+                if (words.Length == 0)
+                {
+                    continue;
+                }
+
+                // Same line and word caps as LyricTrack.Finish, so the numbered words the
+                // app sends match the words the mod loads on a very long line or a large file.
+                var text = string.Join(" ", words).Trim();
+                if (text.Length > MaxLineCharacters)
+                {
+                    text = text.Substring(0, CutLength(text, MaxLineCharacters)).TrimEnd();
+                }
+
+                words = text.Split(new[] { ' ', '\t', '\u00A0' }, StringSplitOptions.RemoveEmptyEntries);
                 if (words.Length == 0 || !HasRealWord(words))
                 {
                     continue;
+                }
+
+                for (var w = 0; w < words.Length; w++)
+                {
+                    if (words[w].Length > MaxWordCharacters)
+                    {
+                        words[w] = words[w].Substring(0,
+                            CutLength(words[w], MaxWordCharacters));
+                    }
                 }
 
                 for (var t = 0; t < starts.Count; t++)
@@ -888,7 +915,7 @@ namespace LiftoffLyrics.Core
             var pending = -1.0;
             var current = -1.0;
             var inWord = false;
-            var decoded = text ?? string.Empty;
+            var decoded = DecodeEntities(text ?? string.Empty);
             for (var i = 0; i < decoded.Length; i++)
             {
                 var ch = decoded[i];
@@ -1012,6 +1039,128 @@ namespace LiftoffLyrics.Core
             return true;
         }
 
+        /// <summary>Same HTML entity decoding as the mod's LRC parser.</summary>
+        private static string DecodeEntities(string text)
+        {
+            if (string.IsNullOrEmpty(text) || text.IndexOf('&') < 0)
+            {
+                return text ?? string.Empty;
+            }
+
+            var current = text;
+            for (var pass = 0; pass < 3; pass++)
+            {
+                var sb = new StringBuilder(current.Length);
+                var changed = false;
+                for (var i = 0; i < current.Length; i++)
+                {
+                    if (current[i] != '&')
+                    {
+                        sb.Append(current[i]);
+                        continue;
+                    }
+
+                    var semi = current.IndexOf(';', i + 1);
+                    if (semi < 0 || semi - i > 12)
+                    {
+                        sb.Append('&');
+                        continue;
+                    }
+
+                    var entity = current.Substring(i + 1, semi - i - 1);
+                    string replacement;
+                    if (!TryDecodeEntity(entity, out replacement))
+                    {
+                        sb.Append('&');
+                        continue;
+                    }
+
+                    sb.Append(replacement);
+                    i = semi;
+                    changed = true;
+                }
+
+                current = sb.ToString();
+                if (!changed)
+                {
+                    break;
+                }
+            }
+
+            return current;
+        }
+
+        private static bool TryDecodeEntity(string entity, out string replacement)
+        {
+            replacement = string.Empty;
+            if (string.IsNullOrEmpty(entity))
+            {
+                return false;
+            }
+
+            if (entity[0] == '#')
+            {
+                var hex = entity.Length > 1 && (entity[1] == 'x' || entity[1] == 'X');
+                var digits = hex ? entity.Substring(2) : entity.Substring(1);
+                int code;
+                if (digits.Length == 0 ||
+                    !int.TryParse(digits, hex ? NumberStyles.HexNumber : NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out code) ||
+                    code < 0 || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF))
+                {
+                    return false;
+                }
+
+                replacement = char.ConvertFromUtf32(code);
+                return true;
+            }
+
+            switch (entity.ToLowerInvariant())
+            {
+                case "amp":
+                    replacement = "&";
+                    return true;
+                case "lt":
+                    replacement = "<";
+                    return true;
+                case "gt":
+                    replacement = ">";
+                    return true;
+                case "quot":
+                    replacement = "\"";
+                    return true;
+                case "apos":
+                    replacement = "'";
+                    return true;
+                case "nbsp":
+                    replacement = " ";
+                    return true;
+                case "ndash":
+                    replacement = "\u2013";
+                    return true;
+                case "mdash":
+                    replacement = "\u2014";
+                    return true;
+                case "hellip":
+                    replacement = "\u2026";
+                    return true;
+                case "lsquo":
+                    replacement = "\u2018";
+                    return true;
+                case "rsquo":
+                    replacement = "\u2019";
+                    return true;
+                case "ldquo":
+                    replacement = "\u201c";
+                    return true;
+                case "rdquo":
+                    replacement = "\u201d";
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         private static bool HasRealWord(string[] words)
         {
             for (var i = 0; i < words.Length; i++)
@@ -1043,7 +1192,6 @@ namespace LiftoffLyrics.Core
             }
 
             var hasWordChar = false;
-            var digits = new StringBuilder();
             var split = inner.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
             for (var i = 0; i < split.Length; i++)
             {
@@ -1083,10 +1231,21 @@ namespace LiftoffLyrics.Core
                 }
 
                 hasWordChar = true;
-                digits.Append(lower);
             }
 
             return hasWordChar;
+        }
+
+        private static int CutLength(string text, int max)
+        {
+            var cut = Math.Min(max, text.Length);
+            if (cut > 0 && cut < text.Length && char.IsHighSurrogate(text[cut - 1]) &&
+                char.IsLowSurrogate(text[cut]))
+            {
+                cut--;
+            }
+
+            return cut;
         }
 
         private static double WordWeight(string word)

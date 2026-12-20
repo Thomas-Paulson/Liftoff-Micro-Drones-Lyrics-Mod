@@ -67,7 +67,7 @@ namespace LiftoffLyrics.Core
         // 1.153.0 emphasis look: additive optional fields, safe defaults when absent.
         public bool EmphasisColour = ControlSettings.EmphasisColourDefault;
         public bool MostRecentColour = ControlSettings.MostRecentColourDefault;
-        // 1.156.36 AI emphasis setting and the current lyric file path for the app action.
+        // 1.156.37 AI emphasis setting and the current lyric file path for the app action.
         public bool AiEmphasis = ControlSettings.AiEmphasisDefault;
         public string LyricPath = string.Empty;
         // 1.156.13 timing memory and cue controls: additive optional fields.
@@ -93,7 +93,7 @@ namespace LiftoffLyrics.Core
     public static class ControlProtocol
     {
         public const int ProtocolVersion = 1;
-        public const string AppVersion = "1.156.36";
+        public const string AppVersion = "1.156.37";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";

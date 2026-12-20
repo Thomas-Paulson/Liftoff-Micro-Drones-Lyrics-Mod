@@ -900,6 +900,70 @@ namespace LiftoffLyrics.Core
             int row = 0;
             EnsureRow(rowMin, rowMax, rowBaseline, row, yCursor);
 
+            // 1.156.37: reserve the final word mesh size once before the glyph loop. Append
+            // otherwise grows every list again for each letter, which copies the earlier
+            // vertices and allocates several times the final mesh as garbage.
+            if (style == WorldStyle.Neon)
+            {
+                int glassVertices = 0, glassTriangles = 0;
+                int gasVertices = 0, gasTriangles = 0;
+                int coreVertices = 0, coreTriangles = 0;
+                int silhouetteVertices = 0, silhouetteTriangles = 0;
+                int glowVertices = 0, glowTriangles = 0;
+                int copies = Math.Max(1, profile.ShadowCopies);
+                int reserveEnd = Math.Min(text.Length, Math.Max(fromChar, visibleChars));
+                for (int i = Math.Max(0, fromChar); i < reserveEnd; i++)
+                {
+                    char c = text[i];
+                    if (c == '\n' || c == ' ')
+                    {
+                        continue;
+                    }
+
+                    GlyphOutline reserveGlyph;
+                    if (!font.TryGetGlyph(c, out reserveGlyph))
+                    {
+                        continue;
+                    }
+
+                    var parts = GetGlyph(font, c, style, level, quality, look);
+                    if (parts.Glass != null && parts.Gas != null)
+                    {
+                        glassVertices += parts.Glass.Positions.Count;
+                        glassTriangles += parts.Glass.TriangleCount;
+                        gasVertices += parts.Gas.Positions.Count;
+                        gasTriangles += parts.Gas.TriangleCount;
+                    }
+                    else if (parts.Core != null)
+                    {
+                        coreVertices += parts.Core.Positions.Count;
+                        coreTriangles += parts.Core.TriangleCount;
+                    }
+
+                    if (look.Shadow && parts.Silhouette != null && parts.Silhouette.Positions.Count > 0)
+                    {
+                        silhouetteVertices += parts.Silhouette.Positions.Count * copies;
+                        silhouetteTriangles += parts.Silhouette.TriangleCount * copies;
+                    }
+
+                    if (letterGlow != null && parts.Glow != null && parts.Glow.Positions.Count > 0)
+                    {
+                        glowVertices += parts.Glow.Positions.Count;
+                        glowTriangles += parts.Glow.TriangleCount;
+                    }
+                }
+
+                if (glassFront != null) glassFront.Reserve(glassVertices, glassTriangles);
+                if (gasFront != null) gasFront.Reserve(gasVertices, gasTriangles);
+                front.Reserve(coreVertices, coreTriangles);
+                if (shadowFront != null)
+                {
+                    shadowFront.Reserve(silhouetteVertices + copies * 4, silhouetteTriangles + copies * 2);
+                }
+                if (letterShadow != null) letterShadow.Reserve(silhouetteVertices, silhouetteTriangles);
+                if (letterGlow != null) letterGlow.Reserve(glowVertices, glowTriangles);
+            }
+
             for (int i = 0; i < text.Length; i++)
             {
                 char c = text[i];

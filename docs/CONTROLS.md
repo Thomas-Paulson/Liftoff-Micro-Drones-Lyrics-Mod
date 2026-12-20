@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.156.36.
+The current release is 1.156.37.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.156.36.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.156.37.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -483,7 +483,7 @@ Run it once against `LiftoffLyrics-1.103.0.zip`.
   or old `status.txt`. An old or invalid `.cmd` file is ignored, backed up,
   logged once and removed after 10 s.
 
-## Emphasis effects and files (1.156.36)
+## Emphasis effects and files (1.156.37)
 
 - Named effects: `accent`, `strong`, `glow`, `dim`, `colour` (hue 0 to 359), `pulse`, `flicker`, `bright_tube`, `outline` and `size_swell`. The old `accent` and `strong` look stays the same. Words never move after placement.
 - Every song can have a file beside the lyrics: `Artist - Song.emph.json` lists every marked word with its line, word index, time, effect, reason and hue. `Artist - Song.emph.txt` is the same list as one readable line per word.
