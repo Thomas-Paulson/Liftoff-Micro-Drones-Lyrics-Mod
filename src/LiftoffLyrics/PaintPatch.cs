@@ -708,7 +708,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.156.8: check the fade gate before projecting the word for ScreenShare. Most
+        /// 1.156.9: check the fade gate before projecting the word for ScreenShare. Most
         /// fully shown words cannot switch level, so they no longer spend two viewport
         /// projections per frame just to be rejected.
         /// </summary>

@@ -148,6 +148,50 @@ namespace LiftoffLyrics.Core
             return drop;
         }
 
+        /// <summary>
+        /// Drop cues that would land after <paramref name="songTime"/>: used when the player
+        /// stops mid-line, so the words left after the end of the audio can never fire.
+        /// </summary>
+        public int TrimAfter(double songTime, LyricTrack track, CueRules rules)
+        {
+            if (_cursor >= _tokens.Count || track == null)
+            {
+                return 0;
+            }
+
+            if (rules.MaxWords <= 0 || rules.MaxChars <= 0)
+            {
+                rules = CueRules.Defaults();
+            }
+
+            var remaining = _tokens.Count - _cursor;
+            var sheet = CueSheet.Build(_tokens, _cursor, remaining, track, rules);
+            var keep = remaining;
+            for (var i = 0; i < sheet.Bounds.Count; i++)
+            {
+                if (sheet.Times[i] > songTime + 1e-9)
+                {
+                    keep = i == 0 ? 0 : sheet.Bounds[i - 1];
+                    break;
+                }
+            }
+
+            if (keep < 0)
+            {
+                keep = 0;
+            }
+
+            if (keep >= remaining)
+            {
+                return 0;
+            }
+
+            var removed = remaining - keep;
+            _tokens.RemoveRange(_cursor + keep, removed);
+            _version++;
+            return removed;
+        }
+
         /// <summary>Move the cursor forward without building a page (used by the gate view).</summary>
         public int Advance(int count)
         {
