@@ -192,6 +192,7 @@ namespace LiftoffLyrics.Tests
             DiagnosticsCheck.Run();
             DiagnosticsReportCheck.Run();
             LogReportPassCheck.Run();
+            SettingsPersistencePassCheck.Run();
             FaultIsolationCheck.Run();
             InstallerCheck.Run();
             CalmPlacementCheck.Run();

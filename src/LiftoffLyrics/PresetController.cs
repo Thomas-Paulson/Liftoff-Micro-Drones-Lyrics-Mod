@@ -59,6 +59,7 @@ namespace LiftoffLyrics
         public void Apply(PresetKind kind, bool announce)
         {
             var preset = Presets.Get(kind);
+            _settings.StartPreset.Value = preset.Name;
 
             _settings.WordHeight.Value = (float)preset.WordHeight;
             _settings.MinDistance.Value = (float)preset.MinDistance;

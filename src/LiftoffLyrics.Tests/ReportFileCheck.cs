@@ -197,12 +197,12 @@ namespace LiftoffLyrics.Tests
 
             var upgraded = !threw && oldResult != null &&
                            oldResult.State == SettingsFileState.OldVersion &&
-                           oldResult.NeedsDefaults && oldResult.VersionSeen == 0 &&
-                           !File.Exists(path) && !string.IsNullOrEmpty(oldResult.BackupPath) &&
-                           File.Exists(oldResult.BackupPath) &&
-                           File.ReadAllText(oldResult.BackupPath) == old;
+                           !oldResult.NeedsDefaults && oldResult.VersionSeen == 0 &&
+                           File.Exists(path) && File.ReadAllText(path) == old &&
+                           string.IsNullOrEmpty(oldResult.BackupPath) &&
+                           oldResult.Message.Contains("Known values are kept");
             Program.Check(upgraded,
-                "very old settings version 0 upgrades without throwing: backup kept, defaults used");
+                "very old settings version 0 upgrades in place without throwing: known values kept, no reset");
 
             var currentPath = Path.Combine(folder, "LiftoffLyrics.cfg");
             var current = "[1 - General]\r\nSettings version = 1\r\nWord height (m) = 0.50\r\n";
@@ -223,7 +223,8 @@ namespace LiftoffLyrics.Tests
             Program.Check(plugin.Contains("SettingsFileGuard.Prepare") &&
                           plugin.Contains("LoadSettingsSafe") &&
                           plugin.Contains("Config.Clear()") &&
-                          plugin.Contains("settings.Source.Save()") &&
+                          plugin.Contains("SettingsStore.Save(settings") &&
+                          plugin.Contains("SettingsStore.PrepareInMemory(Config)") &&
                           settings.Contains("SettingsFileGuard.VersionKey") &&
                           runtime.Contains("WriteBugReport") &&
                           runtime.Contains("new BugReportWriter(plugin.PluginFolder)") &&

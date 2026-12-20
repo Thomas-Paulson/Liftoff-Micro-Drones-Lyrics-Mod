@@ -1043,8 +1043,9 @@ namespace LiftoffLyrics.Tests
                 var oldPath = Path.Combine(folder, "old.cfg");
                 File.WriteAllText(oldPath, "[1 - General]\n" + SettingsFileGuard.VersionKey + " = 0\n");
                 var old = SettingsFileGuard.Prepare(oldPath, null);
-                Check(old.State == SettingsFileState.OldVersion && old.NeedsDefaults,
-                    "an old settings file falls back to defaults and keeps a backup");
+                Check(old.State == SettingsFileState.OldVersion && !old.NeedsDefaults &&
+                      File.Exists(oldPath) && File.ReadAllText(oldPath).Contains("Settings version = 0"),
+                    "an old settings file keeps its known values and is upgraded in place");
             }
             finally
             {

@@ -453,10 +453,8 @@ namespace LiftoffLyrics.Tests
             SetReadOnly(oldPath);
             var oldResult = SettingsFileGuard.Prepare(oldPath, null);
             var oldKept = oldResult.State == SettingsFileState.OldVersion &&
-                          oldResult.NeedsDefaults &&
-                          !string.IsNullOrEmpty(oldResult.BackupPath) &&
-                          File.Exists(oldResult.BackupPath) &&
-                          File.ReadAllText(oldResult.BackupPath) == oldText &&
+                          !oldResult.NeedsDefaults &&
+                          string.IsNullOrEmpty(oldResult.BackupPath) &&
                           File.Exists(oldPath) &&
                           File.ReadAllText(oldPath) == oldText;
             ClearReadOnly(oldPath);
@@ -487,7 +485,7 @@ namespace LiftoffLyrics.Tests
             var sourceOk = !settingsSource.Contains("File.WriteAllText(path, string.Empty)") &&
                            settingsSource.Contains("string.IsNullOrEmpty(result.BackupPath)");
             Program.Check(oldKept && currentOk && emptyOk && wrongOk && sourceOk,
-                "config files with BOM, mixed line endings, unicode, empty or bad lines load safely; an older version is backed up and a read-only old config is kept whole, never overwritten with an empty file");
+                "config files with BOM, mixed line endings, unicode, empty or bad lines load safely; an older version loads in place and a read-only old config is kept whole, never overwritten with an empty file");
         }
 
         private static void CheckControlFolder(string root)

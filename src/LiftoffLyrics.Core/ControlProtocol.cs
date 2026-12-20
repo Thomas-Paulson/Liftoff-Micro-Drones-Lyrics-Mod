@@ -79,7 +79,7 @@ namespace LiftoffLyrics.Core
     public static class ControlProtocol
     {
         public const int ProtocolVersion = 1;
-        public const string AppVersion = "1.156.18";
+        public const string AppVersion = "1.156.19";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
@@ -102,12 +102,13 @@ namespace LiftoffLyrics.Core
         public const string TapBeat = "tap_beat";
         public const string OpenSongList = "open_song_list";
         public const string Set = "set";
+        public const string ResetSettings = "reset_settings";
 
         private static readonly string[] Actions =
         {
             PreviousSong, NextSong, PlayPause, NextPlaylist, StartListening, StopListening,
             Nudge, SaveOffset, ResetOffset, AlignHere, NextColour, Preset, SelfTest, TapBeat,
-            OpenSongList, Set
+            OpenSongList, Set, ResetSettings
         };
 
         /// <summary>
