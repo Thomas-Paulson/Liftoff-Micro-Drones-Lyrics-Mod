@@ -45,6 +45,7 @@ namespace LiftoffLyrics
         private string _manualKey = string.Empty;
         private bool _manualLyricChoice;
         private NudgeFile _nudges;
+        private bool _timingMemoryAttached;
         private string _alignedKey = string.Empty;
         private SongStore _songs;
         private Color? _songColour;
@@ -858,7 +859,7 @@ namespace LiftoffLyrics
             _guard.Run(Parts.Music, () =>
             {
                 var music = new LocalMusic(this, _settings.SongFolderPath, _log);
-                // 1.156.28: the saved music setting decides whether the local song starts at load.
+                // 1.156.29: the saved music setting decides whether the local song starts at load.
                 music.Start(_settings.MusicOnStart.Value);
                 _music = music;
                 if (!music.HasFiles && _library != null && _library.Files.Count == 0)
@@ -944,23 +945,79 @@ namespace LiftoffLyrics
         {
             if (!_settings.RememberTiming.Value)
             {
+                _timingMemoryAttached = false;
+                return;
+            }
+
+            EnsureTimingMemory();
+            _timingMemoryAttached = true;
+        }
+
+        private void EnsureTimingMemory()
+        {
+            if (_plugin == null || _conductor == null)
+            {
                 return;
             }
 
             _isolation.Run(Parts.Offsets, _now, delegate
             {
-                _nudges = new NudgeFile(Path.Combine(_plugin.PluginFolder, NudgeFile.FileName),
-                    line => SafeLogWarning(line));
+                if (_nudges == null)
+                {
+                    _nudges = new NudgeFile(Path.Combine(_plugin.PluginFolder, NudgeFile.FileName),
+                        line => SafeLogWarning(line));
+                    SafeLogInfo("Timing memory: " + _nudges.Count + " saved song(s) in " + _nudges.PathName);
+                }
+
                 _conductor.Nudges = _nudges;
-                SafeLogInfo("Timing memory: " + _nudges.Count + " saved song(s) in " + _nudges.PathName);
             });
             _isolation.Run(Parts.Offsets, _now, delegate
             {
-                _songs = new SongStore(Path.Combine(_plugin.PluginFolder, SongStore.FileName),
-                    line => SafeLogWarning(line));
+                if (_songs == null)
+                {
+                    _songs = new SongStore(Path.Combine(_plugin.PluginFolder, SongStore.FileName),
+                        line => SafeLogWarning(line));
+                    SafeLogInfo("Song memory: " + _songs.Count + " saved song(s) in " + _songs.PathName);
+                }
+
                 _conductor.Songs = _songs;
-                SafeLogInfo("Song memory: " + _songs.Count + " saved song(s) in " + _songs.PathName);
             });
+        }
+
+        private void ApplyTimingMemory()
+        {
+            if (_settings == null || _conductor == null)
+            {
+                return;
+            }
+
+            var on = _settings.RememberTiming.Value;
+            if (on == _timingMemoryAttached)
+            {
+                return;
+            }
+
+            _timingMemoryAttached = on;
+            if (on)
+            {
+                EnsureTimingMemory();
+                if (_nudges != null)
+                {
+                    _nudges.ReloadIfChanged();
+                }
+
+                _conductor.Nudges = _nudges;
+                _conductor.Songs = _songs;
+                _conductor.ApplySavedTimingNow();
+                SafeLogInfo("Timing memory: on. Saved timing is used for this song; saved offsets are kept.");
+            }
+            else
+            {
+                _conductor.Nudges = null;
+                _conductor.Songs = null;
+                _conductor.ClearLiveTimingNow();
+                SafeLogInfo("Timing memory: off. Using the file timing; saved offsets are kept.");
+            }
         }
 
         private void LogStartup()
@@ -4723,10 +4780,15 @@ namespace LiftoffLyrics
             report.Pass("Highlight", HighlightReport.Noted
                 ? HighlightReport.Detail
                 : "HIGHLIGHT: split layers - not painted yet");
+            report.Pass("Visible words", _settings.MaxVisibleWords.Value +
+                                " word(s) at once (1 to 24)");
             report.Pass("Cues", _settings.CueWords.Value + " words, " + _settings.CueChars.Value +
-                                " characters per cue");
+                                " characters per cue (1 to 6 words, 6 to 40 characters)");
             report.Pass("Dwell", ConfigRule.Show(_settings.DwellShortest.Value) + " to " +
                                 ConfigRule.Show(_settings.DwellLongest.Value) + " s");
+            report.Pass("Timing memory", _settings.RememberTiming.Value
+                                ? "on (saved timing per song)"
+                                : "off (file timing)");
             report.Pass("Placement limits", "distance " + ConfigRule.Show(_settings.MinDistance.Value) +
                                 "-" + ConfigRule.Show(_settings.MaxDistance.Value) + " m from you, line area " +
                                 ConfigRule.Show(_settings.LineAreaRadius.Value) + " m from the first word");
@@ -6581,6 +6643,7 @@ namespace LiftoffLyrics
         public void Changed(string what)
         {
             ApplyRules();
+            ApplyTimingMemory();
             if (_rig != null)
             {
                 _rig.RefreshLook();
@@ -8021,7 +8084,6 @@ namespace LiftoffLyrics
             {
                 _painter.Cues = cues;
                 _painter.DwellRules = dwell;
-                _painter.Clear();
             }
 
             if (_midair != null)

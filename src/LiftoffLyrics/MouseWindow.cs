@@ -805,7 +805,7 @@ namespace LiftoffLyrics
                 _host.Changed("Word height " + Format(_settings.WordHeight.Value, "0.00") + " m");
             }
 
-            var visible = Mathf.RoundToInt(SliderRow("Max visible words",
+            var visible = Mathf.RoundToInt(SliderRow("Max visible words (1 to 24)",
                 _settings.MaxVisibleWords.Value, 1f, 24f, "0", string.Empty));
             if (visible != _settings.MaxVisibleWords.Value)
             {
@@ -845,7 +845,7 @@ namespace LiftoffLyrics
             }
 
             EndRow();
-            if (GUILayout.Button("Timing memory: " + OnOff(_settings.RememberTiming.Value),
+            if (GUILayout.Button("Timing memory (on or off): " + OnOff(_settings.RememberTiming.Value),
                     _settings.RememberTiming.Value ? _buttonActive : _button, GUILayout.Height(32f)))
             {
                 _settings.RememberTiming.Value = !_settings.RememberTiming.Value;
@@ -853,7 +853,7 @@ namespace LiftoffLyrics
             }
 
             BeginRow();
-            if (GUILayout.Button("Words per cue: " + _settings.CueWords.Value.ToString(),
+            if (GUILayout.Button("Words per cue (1 to 6): " + _settings.CueWords.Value.ToString(),
                     _button, GUILayout.Height(32f)))
             {
                 _settings.CueWords.Value = ControlSettings.NextCueWords(_settings.CueWords.Value);
@@ -861,7 +861,7 @@ namespace LiftoffLyrics
                               (_settings.CueWords.Value == 1 ? " word." : " words."));
             }
 
-            if (GUILayout.Button("Max characters per cue: " + _settings.CueChars.Value.ToString(),
+            if (GUILayout.Button("Max characters per cue (6 to 40): " + _settings.CueChars.Value.ToString(),
                     _button, GUILayout.Height(32f)))
             {
                 _settings.CueChars.Value = ControlSettings.NextCueChars(_settings.CueChars.Value);
@@ -869,7 +869,8 @@ namespace LiftoffLyrics
             }
 
             EndRow();
-            if (GUILayout.Button("Word stay: " + Format(_settings.DwellShortest.Value, "0.0") +
+            if (GUILayout.Button("Word stay (shortest 0.3-3.0, longest 1.0-8.0 s): " +
+                                 Format(_settings.DwellShortest.Value, "0.0") +
                                  " - " + Format(_settings.DwellLongest.Value, "0.0") + " s",
                     _button, GUILayout.Height(32f)))
             {

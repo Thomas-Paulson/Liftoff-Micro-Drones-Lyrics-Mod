@@ -427,7 +427,7 @@ namespace LiftoffLyrics.Desktop
                 (decimal)ControlSettings.WordHeightMin, (decimal)ControlSettings.WordHeightMax,
                 0.01M, (decimal)ControlSettings.WordHeightDefault, ControlSettings.WordHeightKey);
 
-            MakeLabel(words, "Max visible words (default 12):", 16, 64, 360, 20, false);
+            MakeLabel(words, "Max visible words (default 12, 1 to 24):", 16, 64, 360, 20, false);
             _numVisible = MakeNumber(words, 390, 60, 110, 0,
                 ControlSettings.MaxVisibleWordsMin, ControlSettings.MaxVisibleWordsMax,
                 1M, ControlSettings.MaxVisibleWordsDefault, ControlSettings.MaxVisibleWordsKey);
@@ -490,7 +490,7 @@ namespace LiftoffLyrics.Desktop
             };
             page.Controls.Add(cues);
 
-            _chkRememberTiming = MakeCheck(cues, "Remember timing per song (default on)",
+            _chkRememberTiming = MakeCheck(cues, "Remember timing per song (on or off, default on)",
                 16, 28, 420, 24, ControlSettings.RememberTimingKey);
             _chkRememberTiming.Checked = ControlSettings.RememberTimingDefault;
 
@@ -504,10 +504,11 @@ namespace LiftoffLyrics.Desktop
                 ControlSettings.CueCharsMin, ControlSettings.CueCharsMax, 1M,
                 ControlSettings.CueCharsDefault, ControlSettings.CueCharsKey);
 
-            MakeLabel(cues, "Word stay time: shortest and longest (seconds):", 16, 142, 420, 20,
-                false);
+            MakeLabel(cues, "Word stay time: shortest 0.3 to 3.0 s, longest 1.0 to 8.0 s (longest at least shortest):",
+                16, 142, 690, 20, false);
             AddButton(cues, "Change word stay time", 16, 176, 220, 32, CycleDwell);
-            _lblDwell = MakeLabel(cues, "Word stay: 1.2 - 8.0 s", 250, 182, 460, 20, false);
+            _lblDwell = MakeLabel(cues, "Word stay: 1.2 - 8.0 s (shortest 0.3 to 3.0, longest 1.0 to 8.0)",
+                250, 182, 460, 20, false);
             _lblDwell.AutoEllipsis = true;
         }
 
@@ -955,7 +956,7 @@ namespace LiftoffLyrics.Desktop
             _lblPreset.Text = "Current word size: Medium 0.35 m";
             if (_lblDwell != null)
             {
-                _lblDwell.Text = "Word stay: 1.2 - 8.0 s";
+                _lblDwell.Text = "Word stay: 1.2 - 8.0 s (shortest 0.3 to 3.0, longest 1.0 to 8.0)";
             }
 
             SetInputsEnabled(false);
@@ -983,7 +984,7 @@ namespace LiftoffLyrics.Desktop
             _lblPreset.Text = "Current word size: Medium 0.35 m";
             if (_lblDwell != null)
             {
-                _lblDwell.Text = "Word stay: 1.2 - 8.0 s";
+                _lblDwell.Text = "Word stay: 1.2 - 8.0 s (shortest 0.3 to 3.0, longest 1.0 to 8.0)";
             }
 
             SetInputsEnabled(false);
@@ -1119,7 +1120,8 @@ namespace LiftoffLyrics.Desktop
                 SetNumber(_numCueWords, status.CueWords);
                 SetNumber(_numCueChars, status.CueChars);
                 _lblDwell.Text = "Word stay: " + status.DwellShortest.ToString("0.0", _inv) +
-                                 " - " + status.DwellLongest.ToString("0.0", _inv) + " s";
+                                 " - " + status.DwellLongest.ToString("0.0", _inv) +
+                                 " s (shortest 0.3 to 3.0, longest 1.0 to 8.0)";
             }
             finally
             {

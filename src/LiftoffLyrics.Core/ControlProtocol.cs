@@ -81,7 +81,7 @@ namespace LiftoffLyrics.Core
     public static class ControlProtocol
     {
         public const int ProtocolVersion = 1;
-        public const string AppVersion = "1.156.28";
+        public const string AppVersion = "1.156.29";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
@@ -929,7 +929,7 @@ namespace LiftoffLyrics.Core
                         CultureInfo.InvariantCulture, out value) ||
                     value < MaxVisibleWordsMin || value > MaxVisibleWordsMax)
                 {
-                    problem = "max_visible_words out of range";
+                    problem = "max_visible_words out of range; allowed 1 to 24";
                     return false;
                 }
 
@@ -1041,7 +1041,7 @@ namespace LiftoffLyrics.Core
                         CultureInfo.InvariantCulture, out value) ||
                     value < CueWordsMin || value > CueWordsMax)
                 {
-                    problem = "cue_words out of range";
+                    problem = "cue_words out of range; allowed 1 to 6";
                     return false;
                 }
 
@@ -1061,7 +1061,7 @@ namespace LiftoffLyrics.Core
                         CultureInfo.InvariantCulture, out value) ||
                     value < CueCharsMin || value > CueCharsMax)
                 {
-                    problem = "cue_chars out of range";
+                    problem = "cue_chars out of range; allowed 6 to 40";
                     return false;
                 }
 
@@ -1080,7 +1080,7 @@ namespace LiftoffLyrics.Core
                 double longest;
                 if (!TryParseDwellPair(raw, out shortest, out longest))
                 {
-                    problem = "dwell_pair is not an allowed pair";
+                    problem = "dwell_pair out of range; allowed pairs 0.8/2.5, 1.2/4.0, 1.8/6.0 (shortest 0.3 to 3.0 s, longest 1.0 to 8.0 s)";
                     return false;
                 }
 

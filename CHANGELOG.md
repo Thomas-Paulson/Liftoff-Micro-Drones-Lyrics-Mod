@@ -1,3 +1,16 @@
+## 1.156.29 - 2026-12-20
+
+- Cue controls pass. Look, placement, styles and timing behaviour are unchanged; the cue controls now work at the low end, the high end and when changed mid-song.
+- Words per cue: a cue shows at least 1 word and never more than the limit, from 1 to 6. A change mid-song takes effect on the next cue, never mid-cue.
+- Max characters per cue: a long line splits at word boundaries with no empty cue, from 6 to 40 characters. A single word longer than the limit stays whole and is marked shortened in the log.
+- Word stay time: shortest 0.3 to 3.0 s and longest 1.0 to 8.0 s. A word stays for the set time, the sung word is never removed early, and zero or very long values clamp with a logged note.
+- Timing memory per song: on keeps his timing for that song; off uses the file timing again. Switching never loses a saved offset.
+- F2, the control app and the keyboard menu all show and change the same value, and it reaches the words on the next cue. The keyboard menu now also has Max visible words and Remember timing per song.
+- Limits work together: a small character limit with a high word count still makes readable cues, and the current word is always among those shown.
+- F2 and the app state each range, and a value outside the range is refused with a message naming the allowed range.
+- Every cue control is saved, reloaded, reset by the default reset, and its current value appears in the report.
+- Offline `CueControlsPassCheck` covers each rule. Full offline suite prints `4956 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.29.md` in the zip and `INSTALL_1.156.28.md` kept in the repository as history.
+
 ## 1.156.28 - 2026-12-20
 
 - Music source pass. Look, placement, styles and saved keys are unchanged; the music source setting now works.

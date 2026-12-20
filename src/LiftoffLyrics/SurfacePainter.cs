@@ -148,6 +148,10 @@ namespace LiftoffLyrics
         private int _chorusCursor = -2;
         private int _chorusLine = -2;
         private int _chorusWords;
+        private int _frontCueMaxWords = -1;
+        private int _frontCueMaxChars = -1;
+        private bool _frontCueGroup;
+        private bool _frontCueEmphasis;
         private double _nextGradeAt;
         private double _nextDiagAt;
         /// <summary>How a line is cut, and how long a piece stays. Set from the config at start.</summary>
@@ -352,6 +356,22 @@ namespace LiftoffLyrics
 
             var byFirst = a.FirstWord.CompareTo(b.FirstWord);
             return byFirst != 0 ? byFirst : a.SongShowAt.CompareTo(b.SongShowAt);
+        }
+
+        private void LogShortenedWords(PhrasePlan phrase)
+        {
+            if (phrase == null || phrase.Cues == null || LogWord == null)
+            {
+                return;
+            }
+
+            var words = phrase.Cues.ShortenedWords;
+            for (var i = 0; i < words.Count; i++)
+            {
+                var word = words[i] ?? string.Empty;
+                LogWord("Word shortened: '" + word + "' has " + word.Length +
+                        " characters, over the maximum characters per cue; it stays whole.");
+            }
         }
 
         private void NoteEvent(string line)
@@ -809,6 +829,10 @@ namespace LiftoffLyrics
             _frontCursor = -1;
             _frontLine = -1;
             _frontTricks = false;
+            _frontCueMaxWords = -1;
+            _frontCueMaxChars = -1;
+            _frontCueGroup = false;
+            _frontCueEmphasis = false;
             _frontPhraseCount = 0;
             _frontPhraseText = string.Empty;
             _frontWord = string.Empty;
@@ -1314,15 +1338,22 @@ namespace LiftoffLyrics
             var pending = NextPieceReady(queue, track, songTime);
             // 1.95.0: the front phrase only changes when the queue or line changes. Cache its
             // count, text, key and page instead of rebuilding strings and lists on every scan.
+            var activeCues = ActiveCues;
             if (!ReferenceEquals(_frontQueue, queue) || _frontVersion != queue.Version ||
                 _frontCursor != queue.Cursor || _frontLine != activeLine ||
-                _frontTricks != TricksMode)
+                _frontTricks != TricksMode || _frontCueMaxWords != activeCues.MaxWords ||
+                _frontCueMaxChars != activeCues.MaxChars || _frontCueGroup != activeCues.GroupWordTimedLines ||
+                _frontCueEmphasis != activeCues.Emphasis)
             {
                 _frontQueue = queue;
                 _frontVersion = queue.Version;
                 _frontCursor = queue.Cursor;
                 _frontLine = activeLine;
                 _frontTricks = TricksMode;
+                _frontCueMaxWords = activeCues.MaxWords;
+                _frontCueMaxChars = activeCues.MaxChars;
+                _frontCueGroup = activeCues.GroupWordTimedLines;
+                _frontCueEmphasis = activeCues.Emphasis;
                 _frontPhraseCount = queue.Remaining > 0 && queue.Cursor >= 0 &&
                                     queue.Cursor < queue.Window.Count
                     ? PhrasePlacement.CueCount(queue.Window, queue.Cursor, track, ActiveCues)
@@ -3955,13 +3986,14 @@ namespace LiftoffLyrics
                 return;
             }
 
+            var least = (float)Math.Max(0.0, DwellSeconds);
             var oldest = -1;
             var oldestShown = double.MaxValue;
             for (var i = 0; i < _patches.Count; i++)
             {
                 var patch = _patches[i];
                 if (patch.Fading || LineLife.InOwnTime(patch.Timing, songTime) ||
-                    patch.SongShowAt >= oldestShown)
+                    songTime - patch.SongShowAt < least || patch.SongShowAt >= oldestShown)
                 {
                     continue;
                 }
@@ -3987,7 +4019,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            var least = Mathf.Min((float)DwellSeconds, 1.2f);
+            var least = (float)Math.Max(0.0, DwellSeconds);
             var oldest = -1;
             var oldestShown = double.MaxValue;
             for (var i = 0; i < _patches.Count; i++)
@@ -4753,6 +4785,7 @@ namespace LiftoffLyrics
             _patches.Add(patch);
             MarkMostRecent(patch);
             _arrivals.Add(now);
+            LogShortenedWords(phrase);
 
             // This piece counts for the rest of this scan too, so two pieces never double up.
             if (_boxCamera != null)

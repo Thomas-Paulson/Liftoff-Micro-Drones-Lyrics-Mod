@@ -292,6 +292,7 @@ namespace LiftoffLyrics.Tests
             NeonLookPassCheck.Run();
             OtherStylesLookPassCheck.Run();
             FirstRunPassCheck.Run();
+            CueControlsPassCheck.Run();
             RepoHygienePassCheck.Run();
 
             WriteProofs();
