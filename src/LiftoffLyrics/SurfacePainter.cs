@@ -51,6 +51,8 @@ namespace LiftoffLyrics
         private StageCostProfiler _stageCosts;
         private int _lodFrame;
         private Camera _frameCamera;
+        private float _hudViewHeight;
+        private Quaternion _hudRotation = Quaternion.identity;
 
         /// <summary>Shared stage meter, set by the runtime so scan, score and build costs land in one place.</summary>
         public StageCostProfiler StageCosts
@@ -1091,7 +1093,6 @@ namespace LiftoffLyrics
             _meshBudget.BeginFrame(Time.frameCount);
             TrackCamera(cam, now);
             AgePatches(now, songTime, _hitchFrame);
-            TrackOverlap(cam);
             var limit = WordLimit(lineIndex, track);
             _window.SetLimit(limit);
             _window.Update(songTime);
@@ -5034,7 +5035,6 @@ namespace LiftoffLyrics
         /// stays exactly where it is, and fades out only at its window end or line end.
         /// The stereo near-plane and comfort guards stay, without toggling the word's view.
         /// </summary>
-        private ScreenBox[] _overlapBoxes = new ScreenBox[32];
         private bool[] _overlapHidden = new bool[32];
         private ScreenBox[] _trackBoxes = new ScreenBox[32];
 
@@ -5066,7 +5066,9 @@ namespace LiftoffLyrics
                 return;
             }
 
-            SyncHudItems();
+            // 1.156.8: compute the HUD camera maths once for every docked word and let
+            // FillHudGaps do the one SyncHudItems pass of the frame.
+            PrepareHudView(cam);
             ReorderDocked(_currentLine);
             // 1.143.0: Tricks mode never docks a word to the HUD, off screen or hidden.
             var hudDocking = !TricksMode && (_settings == null || _settings.HudDocking.Value);
@@ -5311,11 +5313,14 @@ namespace LiftoffLyrics
             double viewportY;
             HudDockRules.ScreenEdgeStart(local.x, local.y, out viewportX, out viewportY);
             var distance = (float)HudDockRules.DistanceMetres;
-            var tanHalf = Mathf.Max(0.05f, Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad));
-            var viewHeight = 2f * distance * tanHalf;
-            scale = (viewHeight * (float)HudDockRules.CapShare) / Mathf.Max(0.02f, patch.CapHeight);
+            if (_hudViewHeight <= 0.0001f)
+            {
+                PrepareHudView(cam);
+            }
+
+            scale = (_hudViewHeight * (float)HudDockRules.CapShare) / Mathf.Max(0.02f, patch.CapHeight);
             position = cam.ViewportToWorldPoint(new Vector3((float)viewportX, (float)viewportY, distance));
-            rotation = Quaternion.LookRotation(cam.transform.forward, cam.transform.up);
+            rotation = _hudRotation;
             return true;
         }
 
@@ -5437,6 +5442,11 @@ namespace LiftoffLyrics
                 return;
             }
 
+            if (_hudViewHeight <= 0.0001f)
+            {
+                PrepareHudView(cam);
+            }
+
             // 1.111.0: build the HUD line in lyric order, with the target in its own
             // lyric place. _dockOrder is sorted by lyric order and includes the target.
             _hudLineCount = 0;
@@ -5474,9 +5484,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            var distance = (float)HudDockRules.DistanceMetres;
-            var tanHalf = Mathf.Max(0.05f, Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad));
-            var viewHeight = 2f * distance * tanHalf;
+            var viewHeight = _hudViewHeight;
             var aspect = Mathf.Max(0.1f, cam.aspect);
             var plan = HudLineLayout.PlanGroups(_hudLineItems, viewHeight, aspect, _hudPlan);
             if (plan.Count == 0)
@@ -5558,17 +5566,29 @@ namespace LiftoffLyrics
             item.WordCount = Mathf.Max(1, patch.WordsHeld);
         }
 
-        private void HudPose(Camera cam, PaintPatch patch, out Vector3 position,
-            out Quaternion rotation, out float scale)
+        // 1.156.8: one HUD camera frame per UpdateDock, shared by every docked word.
+        private void PrepareHudView(Camera cam)
         {
             var distance = (float)HudDockRules.DistanceMetres;
             var tanHalf = Mathf.Max(0.05f, Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad));
-            var viewHeight = 2f * distance * tanHalf;
-            scale = (viewHeight * (float)patch.HudCapShare) /
+            _hudViewHeight = 2f * distance * tanHalf;
+            _hudRotation = Quaternion.LookRotation(cam.transform.forward, cam.transform.up);
+        }
+
+        private void HudPose(Camera cam, PaintPatch patch, out Vector3 position,
+            out Quaternion rotation, out float scale)
+        {
+            if (_hudViewHeight <= 0.0001f)
+            {
+                PrepareHudView(cam);
+            }
+
+            var distance = (float)HudDockRules.DistanceMetres;
+            scale = (_hudViewHeight * (float)patch.HudCapShare) /
                     Mathf.Max(0.02f, patch.CapHeight);
             position = cam.ViewportToWorldPoint(new Vector3((float)patch.HudViewportX,
                 (float)patch.HudViewportY, distance));
-            rotation = Quaternion.LookRotation(cam.transform.forward, cam.transform.up);
+            rotation = _hudRotation;
         }
 
         /// <summary>Number of docked words of one line, for the centred lyric-order stack.</summary>
@@ -5887,6 +5907,16 @@ namespace LiftoffLyrics
             for (var i = 0; i < _patches.Count; i++)
             {
                 var patch = _patches[i];
+                // 1.156.8: a docked word skips the near-plane and comfort maths entirely.
+                // 1.109.0: the near-plane and comfort guards must not fade it out on the
+                // way and make it pop back in at the HUD.
+                if (patch.Docked)
+                {
+                    patch.SetComfortAlpha(1f);
+                    patch.SetDistanceAlpha(1f);
+                    continue;
+                }
+
                 var pieceRight = patch.Rotation * Vector3.right;
                 var pieceUp = patch.Rotation * Vector3.up;
                 var pieceAway = patch.Rotation * Vector3.forward;
@@ -5901,15 +5931,6 @@ namespace LiftoffLyrics
                 // Stereo: the piece keeps one world transform for both eyes. This check uses the
                 // two 32 mm eye offsets only to test clearance and comfort; it never moves or
                 // turns the piece for either eye.
-                if (patch.Docked)
-                {
-                    // 1.109.0: a docked word is flying to the fixed HUD pose in front of
-                    // the camera. The near-plane and comfort guards must not fade it out
-                    // on the way and make it pop back in at the HUD.
-                    patch.SetComfortAlpha(1f);
-                    patch.SetDistanceAlpha(1f);
-                    continue;
-                }
 
                 var nearClear = VrRules.BothEyesClearNearPlane(head, forwardCore, camRight, cam.nearClipPlane,
                     centre, pieceRightCore, pieceUpCore, pieceAwayCore, halfW, halfH,
@@ -5948,6 +5969,7 @@ namespace LiftoffLyrics
                 patch.SetDistanceAlpha(1f);
             }
 
+            TrackOverlap(cam);
             ApplyOverlapGuard(cam);
         }
 
@@ -5960,24 +5982,23 @@ namespace LiftoffLyrics
                 return;
             }
 
-            if (count > _overlapBoxes.Length)
+            if (count > _overlapHidden.Length)
             {
-                _overlapBoxes = new ScreenBox[count + 4];
                 _overlapHidden = new bool[count + 4];
             }
 
+            // 1.156.8: reuse the once-per-frame projections from TrackOverlap instead of
+            // projecting every piece a second time with BoxFor. Docked words are still
+            // skipped here; their boxes can be ignored.
             for (var i = 0; i < count; i++)
             {
-                _overlapBoxes[i] = _patches[i] != null && _patches[i].Docked
-                    ? new ScreenBox()
-                    : BoxFor(_patches[i], cam);
                 _overlapHidden[i] = false;
             }
 
             for (var i = 0; i < count; i++)
             {
                 var a = _patches[i];
-                if (a == null || !a.Active || a.Docked || a.FadingGhost || _overlapBoxes[i].IsEmpty)
+                if (a == null || !a.Active || a.Docked || a.FadingGhost || _trackBoxes[i].IsEmpty)
                 {
                     continue;
                 }
@@ -5985,8 +6006,8 @@ namespace LiftoffLyrics
                 for (var j = i + 1; j < count; j++)
                 {
                     var b = _patches[j];
-                    if (b == null || !b.Active || b.Docked || b.FadingGhost || _overlapBoxes[j].IsEmpty ||
-                        !ScreenBox.Overlaps(_overlapBoxes[i], _overlapBoxes[j], 0.02))
+                    if (b == null || !b.Active || b.Docked || b.FadingGhost || _trackBoxes[j].IsEmpty ||
+                        !ScreenBox.Overlaps(_trackBoxes[i], _trackBoxes[j], 0.02))
                     {
                         continue;
                     }
@@ -6109,7 +6130,8 @@ namespace LiftoffLyrics
                     continue;
                 }
 
-                if (patch.TryUpdateLod(distance, patch.ScreenShare(cam), _lodBudget))
+                // 1.156.8: gate on the fade inside TryUpdateLod before ScreenShare projects the word.
+                if (patch.TryUpdateLod(cam, distance, _lodBudget))
                 {
                     // 1.142.0: a level rebuild uses the one word mesh build slot of this frame.
                     _meshBudget.TryBeginBuild();

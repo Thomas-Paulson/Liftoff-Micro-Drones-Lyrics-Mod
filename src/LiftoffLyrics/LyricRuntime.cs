@@ -75,6 +75,18 @@ namespace LiftoffLyrics
         private readonly FaultGuard _guard = new FaultGuard();
         private readonly FaultIsolation _isolation = new FaultIsolation();
         private Action _stepScene;
+        private Action _stepReportKey;
+        private Action _stepWindowCursor;
+        private Action _stepProofKey;
+        private Action _stepOffsets;
+        private Action _stepDrawCount;
+        private Action _stepNotices;
+        private Action _stepControl;
+        private Action _stepSongClock;
+        private Action _stepMediaPoll;
+        private Action<string> _controlNote;
+        private Func<ControlStatus> _buildControlStatus;
+        private Func<ControlCommand, bool> _applyControlCommand;
         private double _nextOffsetCheck;
         private double _nextLyricRetry;
         private string _lastQuietLyricWhy;
@@ -145,6 +157,7 @@ namespace LiftoffLyrics
         private double _holdSince = -1.0;
         private double _emptySince = -1.0;
         private string _wordsWhere = string.Empty;
+        private readonly WordsWhereState _wordsWhereState = new WordsWhereState();
 
         private double _nextCameraPoll;
         private double _nextMediaPoll;
@@ -310,6 +323,18 @@ namespace LiftoffLyrics
             }
 
             _stepScene = StepScene;
+            _stepReportKey = StepReportKey;
+            _stepWindowCursor = ApplyWindowCursor;
+            _stepProofKey = StepProofKey;
+            _stepOffsets = StepOffsets;
+            _stepDrawCount = UpdateDrawCount;
+            _stepNotices = StepNotices;
+            _stepControl = StepControl;
+            _stepSongClock = StepSongClock;
+            _stepMediaPoll = StepMediaPoll;
+            _controlNote = SafeLogWarning;
+            _buildControlStatus = BuildControlStatus;
+            _applyControlCommand = ApplyControlCommand;
             _stepKeys = StepKeys;
             _stepMedia = StepMedia;
             _stepMusic = StepMusic;
@@ -1369,16 +1394,7 @@ namespace LiftoffLyrics
             // The report key works every frame, including when other parts are off: it
             // changes nothing and only writes one text file. While the F10 self-test screen
             // is open, Numpad Enter copies the self-test file instead.
-            _isolation.Run(Parts.Report, _now, delegate
-            {
-                if (!(_placementSelfTest != null && _placementSelfTest.Open) &&
-                    (Input.GetKeyDown(KeyCode.F7) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
-                     Input.GetKeyDown(_settings.KeyReport.Value)))
-                {
-                    WriteRunReport("report key");
-                    WriteBugReport("report key");
-                }
-            });
+            _isolation.Run(Parts.Report, _now, _stepReportKey);
 
             // 1.102.0: each independent step has its own recovery guard. A throw is logged
             // once with the part name (same error at most once per 10 s), the other steps
@@ -1389,20 +1405,14 @@ namespace LiftoffLyrics
             }
 
             _isolation.Run(Parts.Keys, _now, _stepKeys);
-            _isolation.Run(Parts.Panel, _now, ApplyWindowCursor);
-            _isolation.Run(Parts.Proof, _now, delegate
-            {
-                if (_settings != null && Input.GetKeyDown(_settings.KeyProof.Value))
-                {
-                    StartProof(_now);
-                }
-            });
+            _isolation.Run(Parts.Panel, _now, _stepWindowCursor);
+            _isolation.Run(Parts.Proof, _now, _stepProofKey);
 
             _isolation.Run(Parts.Media, _now, _stepMedia);
             _isolation.Run(Parts.Music, _now, _stepMusic);
             _isolation.Run(Parts.Music, _now, _stepSongPicker);
             _isolation.Run(Parts.Song, _now, _stepSong);
-            _isolation.Run(Parts.Offsets, _now, StepOffsets);
+            _isolation.Run(Parts.Offsets, _now, _stepOffsets);
             _isolation.Run(Parts.Lookups, _now, _stepLookups);
             _isolation.Run(Parts.Neon, _now, _stepNeon);
             _isolation.Run(Parts.Osd, _now, _stepOsd);
@@ -1414,10 +1424,39 @@ namespace LiftoffLyrics
             _isolation.Run(Parts.SelfTest, _now, _stepSelfTest);
             _isolation.Run(Parts.Proof, _now, _stepProof);
             _isolation.Run(Parts.Failsafe, _now, _stepFailsafe);
-            _isolation.Run(Parts.Update, _now, UpdateDrawCount);
+            _isolation.Run(Parts.Update, _now, _stepDrawCount);
             _isolation.Run(Parts.Report, _now, _stepReport);
-            _isolation.Run(Parts.Panel, _now, delegate { StepNotices(); });
-            _isolation.Run(Parts.Control, _now, delegate { StepControl(); });
+            _isolation.Run(Parts.Panel, _now, _stepNotices);
+            _isolation.Run(Parts.Control, _now, _stepControl);
+        }
+
+        private void StepReportKey()
+        {
+            if (!(_placementSelfTest != null && _placementSelfTest.Open) &&
+                (Input.GetKeyDown(KeyCode.F7) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
+                 Input.GetKeyDown(_settings.KeyReport.Value)))
+            {
+                WriteRunReport("report key");
+                WriteBugReport("report key");
+            }
+        }
+
+        private void StepProofKey()
+        {
+            if (_settings != null && Input.GetKeyDown(_settings.KeyProof.Value))
+            {
+                StartProof(_now);
+            }
+        }
+
+        private void StepSongClock()
+        {
+            _conductor.Tick(SongFrameSeconds());
+        }
+
+        private void StepMediaPoll()
+        {
+            PollMedia(_now, UnixTime.Now());
         }
 
         /// <summary>The full stack of a fault goes to the log and to the report.</summary>
@@ -1655,7 +1694,7 @@ namespace LiftoffLyrics
         {
             if (_conductor != null)
             {
-                _isolation.Run(Parts.Song, _now, delegate { _conductor.Tick(SongFrameSeconds()); });
+                _isolation.Run(Parts.Song, _now, _stepSongClock);
             }
 
             if (_now < _nextSongPoll)
@@ -1665,7 +1704,7 @@ namespace LiftoffLyrics
 
             var pollSeconds = _settings != null ? _settings.MediaPollSeconds.Value : 0.5f;
             _nextSongPoll = _now + Math.Max(0.5f, pollSeconds);
-            _isolation.Run(Parts.Song, _now, delegate { PollMedia(_now, UnixTime.Now()); });
+            _isolation.Run(Parts.Song, _now, _stepMediaPoll);
         }
 
         /// <summary>
@@ -2141,37 +2180,55 @@ namespace LiftoffLyrics
             if (_midair != null && _midairOn && !_wordsCut && !_proofRunning && _midair.ActiveCount > 0)
             {
                 _emptySince = -1.0;
-                SetWordsWhere("on a gate (" + _midair.ActiveCount + " gate(s))");
+                SetWordsWhereState(WordsWhereState.Gate, _midair.ActiveCount);
                 return;
             }
 
             if (!painting || !hasLine || _cam == null)
             {
                 _emptySince = -1.0;
-                SetWordsWhere(string.Empty);
+                SetWordsWhereState(WordsWhereState.None, 0);
                 return;
             }
 
             if (_painter != null && _painter.ActiveCount > 0)
             {
                 _emptySince = -1.0;
-                SetWordsWhere("on a wall (" + _painter.ActiveCount + " piece(s))");
+                SetWordsWhereState(WordsWhereState.Wall, _painter.ActiveCount);
                 return;
             }
 
             if (_canvasWords != null && _canvasWords.Showing)
             {
                 _emptySince = -1.0;
-                SetWordsWhere("on a world-space Canvas (Canvas text path)");
+                SetWordsWhereState(WordsWhereState.Canvas, 0);
                 return;
             }
 
             // No surface has taken this line yet. The words are never put in the air: they
             // are only ever painted on a wall, a floor or a gate, where they belong.
-            SetWordsWhere("no surface for this line yet");
+            SetWordsWhereState(WordsWhereState.Waiting, 0);
+        }
+
+        // 1.156.8: the four steady states and the piece count are cached, so the text and its
+        // strings are only built when the state really changes.
+        private void SetWordsWhereState(int code, int count)
+        {
+            if (!_wordsWhereState.Update(code, count))
+            {
+                return;
+            }
+
+            SetWordsWhereText(_wordsWhereState.Text);
         }
 
         private void SetWordsWhere(string where)
+        {
+            _wordsWhereState.Reset();
+            SetWordsWhereText(where);
+        }
+
+        private void SetWordsWhereText(string where)
         {
             if (string.Equals(where, _wordsWhere, StringComparison.Ordinal))
             {
@@ -2213,7 +2270,14 @@ namespace LiftoffLyrics
                 return;
             }
 
-            FillReport();
+            // 1.156.8: the report used to be filled and rendered every frame. It is
+            // refreshed at most once a second now; the writer renders only on a change or
+            // a first-phase tick.
+            if (_report.RefreshDue(_now))
+            {
+                FillReport();
+            }
+
             _report.Tick(_now);
 
             // A problem that appears later (no player after 10 s) opens the panel once.
@@ -3150,7 +3214,7 @@ namespace LiftoffLyrics
                 _lastHold = string.Empty;
                 _holdSince = -1.0;
                 _emptySince = -1.0;
-                _wordsWhere = string.Empty;
+                SetWordsWhere(string.Empty);
                 ResetSafeMode();
                 SafeLogInfo("Scene: " + reason + " (handle " + sceneHandle +
                             "). Cleared signs, meshes, materials, halos, gates, placed words and the surface cache.");
@@ -6869,10 +6933,7 @@ namespace LiftoffLyrics
 
             try
             {
-                _controlBridge.Tick(UnixTime.Now(), BuildControlStatus, ApplyControlCommand, message =>
-                {
-                    SafeLogWarning(message);
-                });
+                _controlBridge.Tick(UnixTime.Now(), _buildControlStatus, _applyControlCommand, _controlNote);
             }
             catch (Exception exception)
             {

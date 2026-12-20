@@ -31,6 +31,7 @@ namespace LiftoffLyrics
         private int _baseChars = -1;
         private int _brightChars = -1;
         private int _brightStart = -1;
+        private readonly List<LetterSlot> _curveSlots = new List<LetterSlot>(16);
 
         /// <summary>The shared stage meter, set by the painter before the first mesh build.</summary>
         public StageCostProfiler StageCosts;
@@ -703,6 +704,31 @@ namespace LiftoffLyrics
                 return false;
             }
 
+            return ApplyLod(distanceMetres, screenShare, budget);
+        }
+
+        /// <summary>
+        /// 1.156.8: check the fade gate before projecting the word for ScreenShare. Most
+        /// fully shown words cannot switch level, so they no longer spend two viewport
+        /// projections per frame just to be rejected.
+        /// </summary>
+        public bool TryUpdateLod(Camera cam, double distanceMetres, WordLodBudget budget)
+        {
+            if (!Active || budget == null || !WantsSign)
+            {
+                return false;
+            }
+
+            if (!WordLodFade.CanSwitch(VisibleAlpha, Fading))
+            {
+                return false;
+            }
+
+            return ApplyLod(distanceMetres, ScreenShare(cam), budget);
+        }
+
+        private bool ApplyLod(double distanceMetres, double screenShare, WordLodBudget budget)
+        {
             if (!Lod.Update(distanceMetres, screenShare, budget))
             {
                 return false;
@@ -809,7 +835,8 @@ namespace LiftoffLyrics
                 return;
             }
 
-            var slots = new List<LetterSlot>(16);
+            var slots = _curveSlots;
+            slots.Clear();
             double endX;
             if (!LetterRow.Place(_fullText, 0.0, 1000.0, _measure, CapHeight, slots, out endX) ||
                 slots.Count != Curve.Letters.Count || slots.Count == 0)

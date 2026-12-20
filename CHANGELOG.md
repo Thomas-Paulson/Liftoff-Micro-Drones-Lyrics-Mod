@@ -1,5 +1,15 @@
 # Liftoff Lyrics changelog
 
+## 1.156.8 - 2026-12-20
+- The first-run report now refreshes at most once a second and only re-renders when a line changes. Before, it built and rendered the whole report every frame.
+- The guarded frame steps and the control bridge now pass cached delegates, so no closure is allocated in Tick, StepSong or StepControl.
+- The `Words: ...` state text and the prediction song key are cached and only rebuilt when the state, count or title changes.
+- The HUD dock path computes its camera pose once per frame, syncs the HUD items once, and skips the visibility maths for docked words.
+- Each live word is projected once per frame for both overlap tracking and the overlap guard instead of twice, and the word LOD fade gate runs before the screen-size projection.
+- Curved-letter placement reuses one list, the uncached bright word layer builds no font cache key, and a bright word change no longer re-reads room light or writes every renderer's shadow mode.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `4709 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.8.md` in the zip and `INSTALL_1.156.7.md` kept in the repository as history.
+
 ## 1.156.7 - 2026-12-20
 - The installer now checks that the package DLL and control app report the same version before it changes any file, and it compares both installed versions after the copy. A zip with mixed versions is refused with nothing changed.
 - The packager now refuses to build a zip when the built plugin, control app or SourceCheck version does not match the plugin project version, so a stale build from an older version cannot be shipped.

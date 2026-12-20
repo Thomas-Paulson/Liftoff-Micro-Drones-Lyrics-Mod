@@ -125,14 +125,23 @@ namespace LiftoffLyrics.Tests
                         runtime.Contains("_isolation.Run(Parts.Media, _now, _stepMedia)") &&
                         runtime.Contains("_isolation.Run(Parts.Music, _now, _stepMusic)") &&
                         runtime.Contains("_isolation.Run(Parts.Song, _now, _stepSong)") &&
-                        runtime.Contains("_isolation.Run(Parts.Offsets, _now, StepOffsets)") &&
+                        runtime.Contains("_isolation.Run(Parts.Offsets, _now, _stepOffsets)") &&
                         runtime.Contains("_isolation.Run(Parts.Lookups, _now, _stepLookups)") &&
                         runtime.Contains("_isolation.Run(Parts.Paint, _now, _stepPaint)") &&
                         runtime.Contains("_isolation.Run(Parts.Place, _now, _stepPlace)") &&
                         runtime.Contains("_isolation.Run(Parts.Gates, _now, _stepGates)") &&
-                        runtime.Contains("_isolation.Run(Parts.Panel, _now, delegate { StepNotices(); })") &&
-                        runtime.Contains("_isolation.Run(Parts.Control, _now, delegate { StepControl(); })") &&
-                        runtime.Contains("_isolation.Run(Parts.Update, _now, UpdateDrawCount)") &&
+                        runtime.Contains("_isolation.Run(Parts.Panel, _now, _stepNotices)") &&
+                        runtime.Contains("_isolation.Run(Parts.Control, _now, _stepControl)") &&
+                        runtime.Contains("_isolation.Run(Parts.Update, _now, _stepDrawCount)") &&
+                        runtime.Contains("_stepNotices = StepNotices;") &&
+                        runtime.Contains("_stepControl = StepControl;") &&
+                        runtime.Contains("_stepOffsets = StepOffsets;") &&
+                        runtime.Contains("_stepDrawCount = UpdateDrawCount;") &&
+                        runtime.Contains("_stepReportKey = StepReportKey;") &&
+                        runtime.Contains("_stepWindowCursor = ApplyWindowCursor;") &&
+                        runtime.Contains("_stepProofKey = StepProofKey;") &&
+                        runtime.Contains("_stepSongClock = StepSongClock;") &&
+                        runtime.Contains("_stepMediaPoll = StepMediaPoll;") &&
                         runtime.Contains("_isolation.Report(Parts.Update, exception, _now)") &&
                         runtime.Contains("private void OnGUI()") &&
                         runtime.Contains("private void DrawGui()") &&
