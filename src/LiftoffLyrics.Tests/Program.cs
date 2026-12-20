@@ -133,6 +133,7 @@ namespace LiftoffLyrics.Tests
             ControlProtocolCheck.Run();
             ControlAppCheck.Run();
             ControlUiCheck.Run();
+            HudDockPassCheck.Run();
             ControlsDocCheck.Run();
             TroubleshootingDocCheck.Run();
             MusicSourceCheck.Run();

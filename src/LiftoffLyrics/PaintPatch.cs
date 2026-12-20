@@ -1074,7 +1074,7 @@ namespace LiftoffLyrics
         /// </summary>
         public void SetMostRecent(bool on, Color recentColour)
         {
-            if (Docked || FadingGhost)
+            if (FadingGhost)
             {
                 on = false;
             }
@@ -1147,7 +1147,7 @@ namespace LiftoffLyrics
         /// </summary>
         public void RestoreEmphasis(EmphasisMark emphasis, int localWord)
         {
-            if (!Active || Docked || FadingGhost || !emphasis.IsEmphasised)
+            if (!Active || FadingGhost || !emphasis.IsEmphasised)
             {
                 return;
             }
@@ -1178,9 +1178,9 @@ namespace LiftoffLyrics
         /// </summary>
         public void UpdateEmphasis(double songTime, bool hitch, double frameSeconds)
         {
-            if (!Active || !_emphasis.IsEmphasised || Docked || FadingGhost)
+            if (!Active || !_emphasis.IsEmphasised || FadingGhost)
             {
-                if (_emphasisShown > 0f && !(_emphasis.IsEmphasised && !Docked && !FadingGhost))
+                if (_emphasisShown > 0f && !(_emphasis.IsEmphasised && !FadingGhost))
                 {
                     _emphasisShown = 0f;
                     if (_sign != null)
@@ -1227,8 +1227,8 @@ namespace LiftoffLyrics
                 return;
             }
 
-            ClearEmphasis();
-
+            // 1.156.13: docked text keeps the same colour, accent and emphasis rules
+            // as the world text.
             if (Curve != null && Curve.HasCurve)
             {
                 Curve = null;

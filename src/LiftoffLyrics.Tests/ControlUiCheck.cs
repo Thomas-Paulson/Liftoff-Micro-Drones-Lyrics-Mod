@@ -6,7 +6,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.12 checks for the companion app and the in-game F2 window: every listed
+    /// 1.156.13 checks for the companion app and the in-game F2 window: every listed
     /// control is wired, narrow windows fit, bad number input is refused clearly and
     /// two app copies cannot share a command file name.
     /// </summary>
@@ -14,7 +14,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("1.156.12 companion app and F2 window pass");
+            Program.Section("1.156.13 companion app and F2 window pass");
 
             var form = Norm(Read("app", "LiftoffLyricsControl", "MainForm.cs"));
             var mouse = Norm(Read("src", "LiftoffLyrics", "MouseWindow.cs"));
@@ -151,7 +151,7 @@ namespace LiftoffLyrics.Tests
             // 7. New settings reach the app status and both windows use the same wording.
             var status = new ControlStatus
             {
-                Version = "1.156.12", UpdatedUnix = 10.0,
+                Version = "1.156.13", UpdatedUnix = 10.0,
                 RememberTiming = false, CueWords = 4, CueChars = 20,
                 DwellShortest = 1.8, DwellLongest = 6.0
             };

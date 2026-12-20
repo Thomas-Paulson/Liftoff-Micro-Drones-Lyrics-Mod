@@ -213,6 +213,7 @@ namespace LiftoffLyrics
         private double _lastDockNow;
         private double _frameNow;
         private readonly List<PaintPatch> _dockTargets = new List<PaintPatch>(4);
+        private LyricTrack _dockTrack;
         private readonly List<HudDockItem> _hudItems = new List<HudDockItem>(16);
         private readonly List<HudDockItem> _hudChain = new List<HudDockItem>(4);
         private readonly RayHudOcclusion _hudOcclusionWorld = new RayHudOcclusion();
@@ -1102,6 +1103,7 @@ namespace LiftoffLyrics
                 _patches[i].UpdateEmphasis(songTime, _hitchFrame, _frameSeconds);
             }
 
+            _dockTrack = track;
             UpdateDock(cam, now, songTime);
             UpdateBillboard(cam);
 
@@ -4044,7 +4046,7 @@ namespace LiftoffLyrics
                 {
                     patch.ClearEmphasis();
                 }
-                else if (patch.Active && !patch.Docked && !patch.FadingGhost &&
+                else if (patch.Active && !patch.FadingGhost &&
                          !patch.EmphasisMarkInUse.IsEmphasised && patch.Phrase != null &&
                          patch.Phrase.Marks != null)
                 {
@@ -4074,7 +4076,7 @@ namespace LiftoffLyrics
                 for (var i = 0; i < _patches.Count; i++)
                 {
                     var patch = _patches[i];
-                    if (ReferenceEquals(patch, _mostRecentPatch) && patch.Active && !patch.Docked &&
+                    if (ReferenceEquals(patch, _mostRecentPatch) && patch.Active &&
                         !patch.FadingGhost && !patch.Fading)
                     {
                         live = true;
@@ -4093,7 +4095,7 @@ namespace LiftoffLyrics
                     for (var i = _patches.Count - 1; i >= 0; i--)
                     {
                         var patch = _patches[i];
-                        if (patch.Active && !patch.Docked && !patch.FadingGhost && !patch.Fading)
+                        if (patch.Active && !patch.FadingGhost && !patch.Fading)
                         {
                             _mostRecentPatch = patch;
                             break;
@@ -5117,6 +5119,13 @@ namespace LiftoffLyrics
                 }
 
                 var leftView = hudDocking && patch.WasSeen && !centreOnScreen;
+                var tooFarOrSmall = false;
+                if (hudDocking && patch.WasSeen)
+                {
+                    var readDistance = Vector3.Distance(cam.transform.position, patch.Position);
+                    tooFarOrSmall = HudDockRules.TooFarToRead(readDistance, patch.ScreenShare(cam));
+                }
+
                 var hidden = false;
                 if (hudDocking && patch.IsShowing && patch.Occlusion.Decided)
                 {
@@ -5132,12 +5141,17 @@ namespace LiftoffLyrics
                     hidden = patch.Occlusion.Consider(TextOccluded(cam, patch));
                 }
 
-                if (leftView || hidden)
+                if (leftView || hidden || tooFarOrSmall)
                 {
                     _dockTargets.Add(patch);
                     if (hidden && !leftView)
                     {
                         NoteEvent("Word occluded over 35%, docked: " +
+                                  (patch.Text ?? string.Empty).Length + " chars");
+                    }
+                    else if (tooFarOrSmall && !leftView)
+                    {
+                        NoteEvent("Word too far or small, docked: " +
                                   (patch.Text ?? string.Empty).Length + " chars");
                     }
                 }
@@ -5338,6 +5352,13 @@ namespace LiftoffLyrics
                     var other = _patches[i];
                     if (other == null || !other.Active || !other.Docked || other.Fading ||
                         other.FadingGhost || other.LineIndex != line)
+                    {
+                        continue;
+                    }
+
+                    // 1.156.13: never trim the word being sung.
+                    if (WordReplacementRules.PhraseHoldsSungWord(_dockTrack, line,
+                            other.LineWordStart, other.WordsHeld, other.Phrase, songTime))
                     {
                         continue;
                     }

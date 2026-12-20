@@ -257,7 +257,9 @@ namespace LiftoffLyrics.Core
             for (var attempt = 0; attempt < 24; attempt++)
             {
                 LayoutOnce(items, capShare, aspect, safeWidth, fullWidth, pass);
-                var topAnchor = 0.5 + capShare * 0.5;
+                // 1.156.13: the top row can be a shrunk long word, so anchor by its
+                // real height rather than the normal cap height.
+                var topAnchor = 0.5 + FirstRowCapShare(pass) * 0.5;
                 var safeHeight = Math.Max(0.05, topAnchor - HudDockRules.EdgeMarginY);
                 if (pass.UsedHeight <= safeHeight + 1e-9)
                 {
@@ -284,7 +286,7 @@ namespace LiftoffLyrics.Core
 
             // Rebuild final quads row by row, top to bottom, left to right. The first word
             // sits at the centre-left HUD point, and later rows keep the same left edge.
-            var top = 0.5 + pass.RowsItems[0].CapShare * 0.5;
+            var top = 0.5 + FirstRowCapShare(pass) * 0.5;
             var built = 0;
             var quadIndex = 0;
             for (var row = 0; row < pass.Rows; row++)
@@ -370,6 +372,25 @@ namespace LiftoffLyrics.Core
             public double CapShare;
             public double UsedHeight;
             public double RowGapShare;
+        }
+
+        private static double FirstRowCapShare(Pass pass)
+        {
+            if (pass == null || pass.RowsItems.Count == 0)
+            {
+                return HudDockRules.CapShare;
+            }
+
+            var cap = 0.0;
+            for (var i = 0; i < pass.RowsItems.Count && pass.RowsItems[i].Row == 0; i++)
+            {
+                if (pass.RowsItems[i].CapShare > cap)
+                {
+                    cap = pass.RowsItems[i].CapShare;
+                }
+            }
+
+            return cap > 0.0 ? cap : pass.CapShare;
         }
 
         private static double FirstWidthShare(IList<HudLineItem> items, double capShare, double aspect)
