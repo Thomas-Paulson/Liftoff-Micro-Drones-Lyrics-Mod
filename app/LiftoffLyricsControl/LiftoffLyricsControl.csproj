@@ -10,7 +10,7 @@
     <LangVersion>7.3</LangVersion>
     <AssemblyName>LiftoffLyricsControl</AssemblyName>
     <RootNamespace>LiftoffLyrics.Desktop</RootNamespace>
-    <Version>1.156.21</Version>
+    <Version>1.156.22</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>

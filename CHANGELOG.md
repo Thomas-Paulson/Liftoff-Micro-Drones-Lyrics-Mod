@@ -1,5 +1,17 @@
 ﻿# Liftoff Lyrics changelog
 
+## 1.156.22 - 2026-12-20
+- Word timing pass: a file with word times uses them exactly; a line-only file spreads its words across the line by syllable weight, with the first word on the line time and not later.
+- A mixed timing file uses word times where it has them and the syllable spread on the other lines in the same song.
+- F1 tap and F3 align first line to now shift the whole song with word spacing kept, and the shift is saved per song and reloaded.
+- Playback rates 0.5x, 1.25x and 2x keep the words on the real music, including after a mid-song rate change; no word fires twice and none is skipped.
+- The song clock never goes backwards inside a cue, and a small reported-position jitter does not re-fire a word or flicker the current word.
+- Pause and resume keeps the showing word, continues from the right place and does not replay an earlier word.
+- Very short and very long lines keep an honest spread: a 2-word line does not lag and a 20-word line does not rush.
+- Split long lines behave as one line: page two starts only after page one is placed and word order never crosses pages or lines.
+- Offline `WordTimingPassCheck` covers each rule and reports the measured worst word firing error per playback rate: 0.5x 0.078 s, 1.25x 0.028 s, 2x 0.122 s (mid-song change included). These fixes are checked offline only; they were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4903 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.22.md` in the zip and `INSTALL_1.156.21.md` kept in the repository as history.
+
 ## 1.156.21 - 2026-12-20
 - Hard text layout pass: each letter keeps its own box with no stretching, so narrow I, l, i and 1 stay narrow and W and M stay wide; a long line wraps instead of being squeezed.
 - Words wrap left to right, never right to left and never mid-word; each next row starts under the row above with a real gap of at least 1.10 times the cap height instead of touching.

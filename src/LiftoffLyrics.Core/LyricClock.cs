@@ -102,10 +102,14 @@ namespace LiftoffLyrics.Core
             HasFollowAt = true;
 
             // Just after a pause or a seek, the player's own place is the truth: take it as it
-            // comes for a moment, then go back to smoothing the coarse reports.
+            // comes for a moment, then go back to smoothing the coarse reports. A report
+            // behind the clock never moves it back inside the same cue.
             if (now < _settleUntil)
             {
-                Position = reported;
+                if (reported > Position)
+                {
+                    Position = reported;
+                }
                 LastReport = reported;
                 HasReport = true;
                 return;
@@ -115,7 +119,10 @@ namespace LiftoffLyrics.Core
             {
                 HasReport = true;
                 LastReport = reported;
-                Position = reported;
+                if (reported > Position)
+                {
+                    Position = reported;
+                }
                 return;
             }
 
@@ -131,10 +138,9 @@ namespace LiftoffLyrics.Core
 
             if (gap < 0.0)
             {
-                // The report is behind the clock: the player's place is the truth, so glide back
-                // to it, a little at a time. Never a jump, which is what reset the line before.
+                // 1.156.22: a report behind the clock is coarse player jitter. Never move the
+                // song clock backwards inside a cue; a real seek back is handled by the caller.
                 LateReports++;
-                Position += Math.Max(gap, -MaxCatchUp);
                 return;
             }
 

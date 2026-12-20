@@ -528,8 +528,11 @@ namespace LiftoffLyrics.Core
                     // position from the player.
                     _paused = true;
                     _usingMediaPosition = false;
-                    if (hasPosition)
+                    if (hasPosition && (reported > _clock.Position ||
+                                        _clock.Position - reported > PausedSeekSeconds))
                     {
+                        // Take a forward place or a real place change; ignore a small report
+                        // behind, which is coarse jitter and would flicker the current word.
                         _clock.Seek(reported);
                     }
 
@@ -567,8 +570,23 @@ namespace LiftoffLyrics.Core
                     return ConductorEvent.Seek;
                 }
 
+                // 1.156.22: a paused seek back inside a cue is a real seek, not a resume.
+                // A smaller step back is player jitter and must not replay an earlier word.
+                if (hasPosition && reported < _clock.Position - PausedSeekSeconds)
+                {
+                    _paused = false;
+                    _finishing = false;
+                    _finishingStop = -1.0;
+                    _clock.Start(reported);
+                    _clock.Settle(gameNow, 1.0);
+                    _usingMediaPosition = true;
+                    RestartFromClock();
+                    return ConductorEvent.Seek;
+                }
+
                 _paused = false;
-                _clock.Start(hasPosition ? reported : _clock.Position);
+                var resumeAt = hasPosition && reported > _clock.Position ? reported : _clock.Position;
+                _clock.Start(resumeAt);
                 _clock.Settle(gameNow, 1.0);
                 _usingMediaPosition = hasPosition;
                 RestartFromClock();

@@ -137,9 +137,9 @@ namespace LiftoffLyrics.Tests
                               NearValue(CueTiming.WordTime(exact, 2), 6.7);
 
                 var plain = track.Lines[4];
-                var plainShare = CueTiming.Weight("plain") /
-                                 (CueTiming.Weight("plain") + CueTiming.Weight("line") +
-                                  CueTiming.Weight("here"));
+                var plainShare = CueTiming.SyllableWeight("plain") /
+                                 (CueTiming.SyllableWeight("plain") + CueTiming.SyllableWeight("line") +
+                                  CueTiming.SyllableWeight("here"));
                 var lineOk = plain.WordTimes == null &&
                              NearValue(CueTiming.WordTime(plain, 1),
                                  plain.Start + plain.CueSpan * plainShare);
