@@ -1288,7 +1288,7 @@ namespace LiftoffLyrics
             {
                 if (_conductor != null)
                 {
-                    // 1.156.20: drop the first frame after a focus change so a long
+                    // 1.156.21: drop the first frame after a focus change so a long
                     // absence cannot dump a burst of late words when the game returns.
                     _conductor.NoteFocusGap();
                 }
@@ -1380,7 +1380,7 @@ namespace LiftoffLyrics
             }
             else if (_cam != null && !UsableCamera(_cam))
             {
-                // 1.156.20: when the headset or VR camera goes away, drop the stale
+                // 1.156.21: when the headset or VR camera goes away, drop the stale
                 // reference so no HUD pose or world word stays stuck to the old camera.
                 SetCamera(null);
             }
@@ -1807,7 +1807,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.156.20: the song clock always uses unscaled frame seconds. Time scale changes
+        /// 1.156.21: the song clock always uses unscaled frame seconds. Time scale changes
         /// no longer speed or slow the clock, and a sleep or focus gap is still seen.
         /// </summary>
         private static double SongFrameSeconds()
@@ -6543,6 +6543,19 @@ namespace LiftoffLyrics
                 _settings.GhostLineOn.Value = _ghostOn;
             }
 
+            if (!_ghostOn)
+            {
+                if (_prediction != null)
+                {
+                    _prediction.ClearGhost();
+                }
+
+                if (_painter != null)
+                {
+                    _painter.ClearGhostOutline();
+                }
+            }
+
             SaveConfig();
             _hintText = _ghostOn ? "ghost line on" : "ghost line off";
             _hintUntil = _now + 1.4;
@@ -7672,6 +7685,19 @@ namespace LiftoffLyrics
                 case ControlSettings.GhostLineKey:
                     _ghostOn = setting.BoolValue;
                     _settings.GhostLineOn.Value = setting.BoolValue;
+                    if (!setting.BoolValue)
+                    {
+                        if (_prediction != null)
+                        {
+                            _prediction.ClearGhost();
+                        }
+
+                        if (_painter != null)
+                        {
+                            _painter.ClearGhostOutline();
+                        }
+                    }
+
                     SafeLogInfo("Control: ghost line " + (setting.BoolValue ? "on" : "off") + ".");
                     return true;
                 case ControlSettings.StyleKey:

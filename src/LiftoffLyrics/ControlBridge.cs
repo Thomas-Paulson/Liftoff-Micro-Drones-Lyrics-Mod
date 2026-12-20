@@ -134,7 +134,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.156.20: stop the status writer thread on plugin shutdown. It writes no
+        /// 1.156.21: stop the status writer thread on plugin shutdown. It writes no
         /// further status and is joined briefly, so no thread lives past the plugin.
         /// </summary>
         public void Dispose()

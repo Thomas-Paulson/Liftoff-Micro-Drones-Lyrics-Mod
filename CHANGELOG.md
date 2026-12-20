@@ -1,5 +1,18 @@
 ﻿# Liftoff Lyrics changelog
 
+## 1.156.21 - 2026-12-20
+- Hard text layout pass: each letter keeps its own box with no stretching, so narrow I, l, i and 1 stay narrow and W and M stay wide; a long line wraps instead of being squeezed.
+- Words wrap left to right, never right to left and never mid-word; each next row starts under the row above with a real gap of at least 1.10 times the cap height instead of touching.
+- Every sign stands upright with no roll or tilt on flat or slanted walls, ramps and ceilings; letters never turn upside down, and a sign more than 20 degrees off vertical is rejected.
+- Each sign faces the player when placed and turns only by yaw to stay readable, including on slanted surfaces; no sign shows its back.
+- Floor text shows only when the player looks down; otherwise words use a wall or the air.
+- Fallback near-placement words stay within the configured placement distance, and no two phrases share the same spot.
+- Ghost is off in a fresh config, and turning the ghost on then off clears the ghost word, copy and outline at once.
+- Long words and lines read cleanly with no overlap: a 20-letter word, a line of 12 words and a line with a short word between two long ones.
+- A due cue never leaves an empty screen; the current word is placed before the queue advances to the next word.
+- Offline `HardLayoutPassCheck` covers each defect with one check. These layout fixes are checked offline only; they were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4890 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.21.md` in the zip and `INSTALL_1.156.20.md` kept in the repository as history.
+
 ## 1.156.20 - 2026-12-20
 - Long session pass: 2 hours of simulated play with 20 songs and steady words keeps mesh, material, texture and GameObject counts flat from 5 minutes to 2 hours (5 min and 2 h: meshes 500, materials 352, textures 3, game objects 79; all zero after shutdown).
 - A level change now disposes the self-test objects and hides on-screen and Canvas text along with all signs, words, gates, workshop caches and conductor state; no old object stays hidden and the mod picks up in the new level.

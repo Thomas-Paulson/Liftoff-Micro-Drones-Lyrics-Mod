@@ -118,7 +118,7 @@ namespace LiftoffLyrics.Tests
                              replace.Contains("CapHeight = best.CapHeight") &&
                              replace.Contains("RowHeight = best.RowHeight") &&
                              replace.Contains("best.Timing = WordReplacementRules.FadeTiming");
-            var facesPlayer = billboard.Contains("Quaternion.LookRotation(away, camUp)") &&
+            var facesPlayer = billboard.Contains("Quaternion.LookRotation(flatAway, Vector3.up)") &&
                               billboard.Contains("patch.FacePlayer(target)") &&
                               face.Contains("_rotation = rotation;") &&
                               face.Contains("_sign.SetPose(basePosition, rotation)");

@@ -82,8 +82,12 @@ namespace LiftoffLyrics.Core
             var upDy = uy - cy;
             var rightDx = rx - cx;
             var rightDy = ry - cy;
-            return upDy > 0.00002 && upDy > Math.Abs(upDx) &&
-                   rightDx > 0.00002 && rightDx > Math.Abs(rightDy);
+            // 1.156.21: no roll or tilt. The text up and right axes may lean at most 20
+            // degrees from screen vertical and horizontal; an upside-down or sideways
+            // frame fails, and so does a noticeably rolled one.
+            const double maxRollSlope = 0.36397023426620234; // tan(20 degrees)
+            return upDy > 0.00002 && Math.Abs(upDx) <= upDy * maxRollSlope &&
+                   rightDx > 0.00002 && Math.Abs(rightDy) <= rightDx * maxRollSlope;
         }
 
         /// <summary>

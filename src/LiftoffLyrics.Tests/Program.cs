@@ -285,6 +285,7 @@ namespace LiftoffLyrics.Tests
             VrPassCheck.Run();
             LoadingPassCheck.Run();
             StyleSwitchPassCheck.Run();
+            HardLayoutPassCheck.Run();
 
             WriteProofs();
 

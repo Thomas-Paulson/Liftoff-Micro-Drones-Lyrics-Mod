@@ -127,8 +127,9 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// Reading order: the next word of a line is never left of or above the start of
-        /// the previous row. The start of the previous row is <paramref name="previousRowStartX"/>.
+        /// Reading order: on the same row the next word is strictly to the right of the
+        /// previous row start, and a wrapped row starts under it, never above and never to
+        /// its right. The start of the previous row is <paramref name="previousRowStartX"/>.
         /// </summary>
         public static bool ReadingOrderAllowed(double previousRowStartX, int previousRow,
             double nextStartX, int nextRow)
@@ -138,7 +139,13 @@ namespace LiftoffLyrics.Core
                 return false;
             }
 
-            return nextStartX >= previousRowStartX - 1e-6;
+            if (nextRow == previousRow)
+            {
+                return nextStartX > previousRowStartX + 1e-6;
+            }
+
+            return nextStartX >= previousRowStartX - 1e-6 &&
+                   nextStartX <= previousRowStartX + 0.02;
         }
 
         /// <summary>Shortest distance between two word rectangles in metres; 0 when they overlap.</summary>
