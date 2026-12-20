@@ -1,10 +1,10 @@
-# Liftoff Lyrics 1.156.44 - Tuesday check
+# Liftoff Lyrics 1.156.45 - Tuesday check
 
 Short check for Tuesday, after Windows is back.
 
 ## Install
 
-- Use `LiftoffLyrics-1.156.44.zip`.
+- Use `LiftoffLyrics-1.156.45.zip`.
 - Unzip it into a new empty folder.
 - Double-click `INSTALL.bat` in that folder.
 - It copies the plugin to

@@ -7,7 +7,7 @@ using System.Threading;
 namespace LiftoffLyrics.Core
 {
     /// <summary>
-    /// 1.156.44: remembers when the game was last seen off, so a status file left
+    /// 1.156.45: remembers when the game was last seen off, so a status file left
     /// from the old session is never shown again after the game restarts.
     /// </summary>
     public sealed class ControlAppConnectionGate
@@ -134,7 +134,7 @@ namespace LiftoffLyrics.Core
     }
 
     /// <summary>
-    /// 1.156.44: a small heartbeat in control\app.txt while the app is open.
+    /// 1.156.45: a small heartbeat in control\app.txt while the app is open.
     /// The plugin uses it to log one plain line when the app closes. A clean exit
     /// deletes the file; a crash leaves a stale timestamp that the plugin removes.
     /// </summary>
@@ -229,7 +229,7 @@ namespace LiftoffLyrics.Core
     }
 
     /// <summary>
-    /// 1.156.44: writes one command through a flushed temp file and an atomic move.
+    /// 1.156.45: writes one command through a flushed temp file and an atomic move.
     /// The optional partial callback is used only by the headless app test mode to
     /// stop after the first half of the file and prove abandoned temps are cleaned.
     /// </summary>

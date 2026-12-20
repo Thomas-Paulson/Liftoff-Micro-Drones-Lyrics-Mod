@@ -12,7 +12,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.44 companion app check. It starts the real control app headless (the
+    /// 1.156.45 companion app check. It starts the real control app headless (the
     /// net8.0 build of the app project) and the real plugin ControlBridge in separate
     /// processes, then proves connect, reconnect, app close, app crash mid-write,
     /// two copies, process/handle/temp cleanup. No Windows and no Unity are needed.
@@ -442,14 +442,14 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.156.44 companion app and bridge headless check");
+            Program.Section("1.156.45 companion app and bridge headless check");
             var report = new StringBuilder();
-            report.AppendLine("Liftoff Lyrics 1.156.44 companion app headless check");
+            report.AppendLine("Liftoff Lyrics 1.156.45 companion app headless check");
             report.AppendLine("Real app: net8.0 headless build of app/LiftoffLyricsControl.");
             report.AppendLine("Real bridge: src/LiftoffLyrics/ControlBridge.cs in a separate game process.");
             report.AppendLine();
 
-            var root = Path.Combine("testout", "control-app-1.156.44");
+            var root = Path.Combine("testout", "control-app-1.156.45");
             if (Directory.Exists(root))
             {
                 Directory.Delete(root, true);
@@ -465,7 +465,7 @@ namespace LiftoffLyrics.Tests
             var logPath = Path.Combine(logs, "LiftoffLyrics.log");
             var marker = Path.GetFullPath(Path.Combine(root, "game.running"));
             var appliedLog = Path.GetFullPath(Path.Combine(root, "applied.txt"));
-            var reportPath = Path.Combine("testout", "control-app-1.156.44.txt");
+            var reportPath = Path.Combine("testout", "control-app-1.156.45.txt");
             Directory.CreateDirectory(control);
             Directory.CreateDirectory(commands);
             Directory.CreateDirectory(logs);
@@ -483,7 +483,7 @@ namespace LiftoffLyrics.Tests
             {
                 File.WriteAllText(reportPath, report.ToString());
                 Program.Check(false,
-                    "1.156.44: the real headless app build and test host are present for the control app check");
+                    "1.156.45: the real headless app build and test host are present for the control app check");
                 return;
             }
 
@@ -881,31 +881,31 @@ namespace LiftoffLyrics.Tests
             File.WriteAllText(reportPath, report.ToString());
 
             Program.Check(appIdleOk,
-                "1.156.44: with no game running the real headless app starts, waits with no error line and stays open");
+                "1.156.45: with no game running the real headless app starts, waits with no error line and stays open");
             Program.Check(connectOk,
-                "1.156.44: starting the game connects the real app in " + connectMs +
+                "1.156.45: starting the game connects the real app in " + connectMs +
                 " ms (limit 3000 ms), shows plugin " + ControlProtocol.AppVersion +
                 " with no mismatch and no error line, and the status parses");
             Program.Check(disconnectOk,
-                "1.156.44: closing the game while the app stays open drops the old status, shows version - and one plain waiting line within 4 s");
+                "1.156.45: closing the game while the app stays open drops the old status, shows version - and one plain waiting line within 4 s");
             Program.Check(reconnectOk,
-                "1.156.44: starting the game again reconnects the same app process in " +
+                "1.156.45: starting the game again reconnects the same app process in " +
                 reconnectMs + " ms with plugin " + ControlProtocol.AppVersion +
                 ", no restart, no stale 1.156.43 version and no error line");
             Program.Check(appCloseLogOk,
-                "1.156.44: closing the app while the game runs removes its presence, the game keeps updating status, and the log gains exactly one plain 'Control app closed.' line (added " +
+                "1.156.45: closing the app while the game runs removes its presence, the game keeps updating status, and the log gains exactly one plain 'Control app closed.' line (added " +
                 appCloseLines + ")");
             Program.Check(partialIgnoredOk && partialCleanedOk,
-                "1.156.44: killing the app mid-write leaves only a partial temp (not a .cmd), the bridge keeps ticking, never applies it, and cleans the temp file");
+                "1.156.45: killing the app mid-write leaves only a partial temp (not a .cmd), the bridge keeps ticking, never applies it, and cleans the temp file");
             Program.Check(crashOnceOk,
-                "1.156.44: crashing the app after a complete command applies it exactly once and the game keeps running");
+                "1.156.45: crashing the app after a complete command applies it exactly once and the game keeps running");
             Program.Check(secondCopyOk && oneCommandOnceOk,
-                "1.156.44: two app copies do not fight: the second exits with one plain already-open line, the first stays connected, and one command is applied once");
+                "1.156.45: two app copies do not fight: the second exits with one plain already-open line, the first stays connected, and one command is applied once");
             Program.Check(cleanupOk,
-                "1.156.44: after all cases no child processes, no open handles on control/log files, no temp files, no command files and no app heartbeat remain (" +
+                "1.156.45: after all cases no child processes, no open handles on control/log files, no temp files, no command files and no app heartbeat remain (" +
                 ControlAppText.OneLine(cleanupDetail, 180) + ")");
             Program.Check(sourceOk,
-                "1.156.44: source proof shows the window, headless mode and real bridge share the instance lock, heartbeat, old-session gate, one-line close log and temp cleanup, and the window uses footer text only for connection errors");
+                "1.156.45: source proof shows the window, headless mode and real bridge share the instance lock, heartbeat, old-session gate, one-line close log and temp cleanup, and the window uses footer text only for connection errors");
         }
 
         private static string[] GameArgs(string plugin, string marker, string appliedLog,

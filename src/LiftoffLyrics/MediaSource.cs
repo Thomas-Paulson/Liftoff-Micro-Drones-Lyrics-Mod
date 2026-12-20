@@ -23,7 +23,7 @@ namespace LiftoffLyrics
     {
         private const string WatcherScript = "MediaWatcher.ps1";
 
-        /// <summary>1.156.44: the script header must name this exact plugin version.</summary>
+        /// <summary>1.156.45: the script header must name this exact plugin version.</summary>
         private const string WatcherHeader = "# Liftoff Lyrics MediaWatcher ";
 
         /// <summary>1.156.31: the source order in one clear log line.</summary>
@@ -568,7 +568,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            // 1.156.44: an old or unknown MediaWatcher.ps1 left from an earlier release is
+            // 1.156.45: an old or unknown MediaWatcher.ps1 left from an earlier release is
             // ignored, never started. The current helper names this plugin version.
             var scriptCurrent = false;
             try
@@ -658,7 +658,7 @@ namespace LiftoffLyrics
                 var raw = read.Text;
                 if (!NowPlayingFile.HasCurrentWatcherMarker(raw))
                 {
-                    // 1.156.44: an old watcher file is stale or partial output from another
+                    // 1.156.45: an old watcher file is stale or partial output from another
                     // release. Ignore it; never trust old positions or names.
                     if (raw != _lastRaw)
                     {

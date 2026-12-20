@@ -80,7 +80,7 @@ namespace LiftoffLyrics.Desktop
                     location = ControlAppPaths.FindPluginFolder(AppDomain.CurrentDomain.BaseDirectory, gameRoots);
                 }
 
-                // 1.156.44: one copy per plugin folder. The second copy shows one
+                // 1.156.45: one copy per plugin folder. The second copy shows one
                 // plain line and exits without touching commands or status.
                 using (var instance = ControlAppInstanceLock.Acquire(
                     location != null && location.Found ? location.PluginFolder : AppDomain.CurrentDomain.BaseDirectory))

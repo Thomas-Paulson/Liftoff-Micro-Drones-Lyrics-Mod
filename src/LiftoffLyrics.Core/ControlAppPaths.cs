@@ -499,7 +499,7 @@ namespace LiftoffLyrics.Core
                 if (!ControlProtocol.TryParseStatus(raw, out status, out problem))
                 {
                     result.State = ControlStatusReadState.Invalid;
-                    // 1.156.44: a protocol mismatch is one plain message with both versions,
+                    // 1.156.45: a protocol mismatch is one plain message with both versions,
                     // not a generic corrupt-file line.
                     result.Message = problem.StartsWith("protocol mismatch: ", StringComparison.Ordinal)
                         ? ControlAppText.OneLine(problem.Substring("protocol mismatch: ".Length))

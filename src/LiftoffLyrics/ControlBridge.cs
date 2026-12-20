@@ -277,7 +277,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.156.44: remove a command temp file left by an app that died mid-write.
+        /// 1.156.45: remove a command temp file left by an app that died mid-write.
         /// A young temp is left alone so a live app can finish its move; a stale one
         /// cannot belong to a writer and is deleted. A partial .cmd is already ignored.
         /// </summary>
@@ -317,7 +317,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.156.44: one plain log line when the app heartbeat disappears. A clean
+        /// 1.156.45: one plain log line when the app heartbeat disappears. A clean
         /// app exit deletes app.txt; a crash leaves a stale file that is removed here.
         /// The game keeps running in both cases.
         /// </summary>

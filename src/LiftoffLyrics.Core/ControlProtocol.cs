@@ -96,16 +96,16 @@ namespace LiftoffLyrics.Core
     /// </summary>
     public static class ControlProtocol
     {
-        // 1.156.44: protocol 2. An older or unknown protocol is rejected before any change.
+        // 1.156.45: protocol 2. An older or unknown protocol is rejected before any change.
         public const int ProtocolVersion = 2;
-        public const string AppVersion = "1.156.44";
+        public const string AppVersion = "1.156.45";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
         public const string CommandExtension = ".cmd";
         public const string PresenceFileName = "app.txt";
         public const double StatusStaleSeconds = 2.5;
-        // 1.156.44: the app heartbeat and abandoned command temp cleanup.
+        // 1.156.45: the app heartbeat and abandoned command temp cleanup.
         public const double AppPresenceStaleSeconds = 3.0;
         public const double AbandonedTempSeconds = 2.0;
         public const string AlreadyOpenMessage = "Liftoff Lyrics Control is already open. Use the open window.";
