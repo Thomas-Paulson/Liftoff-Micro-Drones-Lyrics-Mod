@@ -6238,6 +6238,44 @@ namespace LiftoffLyrics
             TogglePlacementSelfTest(_now);
         }
 
+        /// <summary>Companion app and F2 window: one tap on the beat, same as the tap key.</summary>
+        public void WindowTapBeat()
+        {
+            Tap(_now);
+        }
+
+        /// <summary>Companion app and F2 window: open the in-game song list, same as the song list key.</summary>
+        public bool WindowOpenSongList()
+        {
+            if (_songPicker == null)
+            {
+                ShowErrorNow(UserMessages.SongPickerUnavailable);
+                return false;
+            }
+
+            if (_menu != null && _menu.Open)
+            {
+                CloseMenu();
+            }
+
+            if (_mouseWindow != null && _mouseWindow.Open)
+            {
+                _mouseWindow.Close();
+            }
+
+            OpenSongPicker();
+            return true;
+        }
+
+        /// <summary>Refresh placed words after a look switch toggled in the F2 window.</summary>
+        public void WindowRefreshTextLook()
+        {
+            if (_painter != null)
+            {
+                _painter.RefreshTextLook();
+            }
+        }
+
         // Per-song timing controls in the mouse control window. The default is zero:
         // no guessed value is added. Every nudge is saved for the current song when
         // Remember timing per song is on; the Save button also stores it on demand.
@@ -7042,6 +7080,11 @@ namespace LiftoffLyrics
             status.SurfaceFacesPlayer = _settings.SurfaceFacesPlayer.Value;
             status.EmphasisColour = _settings.EmphasisColour.Value;
             status.MostRecentColour = _settings.MostRecentColour.Value;
+            status.RememberTiming = _settings.RememberTiming.Value;
+            status.CueWords = _settings.CueWords.Value;
+            status.CueChars = _settings.CueChars.Value;
+            status.DwellShortest = _settings.DwellShortest.Value;
+            status.DwellLongest = _settings.DwellLongest.Value;
             status.Plate = _settings.NeonPlate.Value;
             status.Shadow = _settings.NeonShadow.Value;
             status.TubeThickness = _settings.NeonTubeThickness.Value;
@@ -7149,6 +7192,11 @@ namespace LiftoffLyrics
                 case ControlProtocol.NextColour:
                     CycleColour();
                     return true;
+                case ControlProtocol.TapBeat:
+                    WindowTapBeat();
+                    return true;
+                case ControlProtocol.OpenSongList:
+                    return WindowOpenSongList();
                 case ControlProtocol.SelfTest:
                     WindowToggleSelfTest();
                     return true;
@@ -7337,6 +7385,35 @@ namespace LiftoffLyrics
                     }
 
                     return true;
+                case ControlSettings.RememberTimingKey:
+                    _settings.RememberTiming.Value = setting.BoolValue;
+                    Changed("Timing memory " + (setting.BoolValue ? "on" : "off"));
+                    return true;
+                case ControlSettings.CueWordsKey:
+                    _settings.CueWords.Value = setting.IntValue;
+                    Changed("A cue is " + setting.IntValue +
+                            (setting.IntValue == 1 ? " word." : " words."));
+                    return true;
+                case ControlSettings.CueCharsKey:
+                    _settings.CueChars.Value = setting.IntValue;
+                    Changed("A cue stops at " + setting.IntValue + " characters.");
+                    return true;
+                case ControlSettings.DwellPairKey:
+                {
+                    double shortest;
+                    double longest;
+                    if (!ControlSettings.TryParseDwellPair(setting.TextValue, out shortest,
+                            out longest))
+                    {
+                        return false;
+                    }
+
+                    _settings.DwellShortest.Value = (float)shortest;
+                    _settings.DwellLongest.Value = (float)longest;
+                    Changed("A word piece stays " + shortest.ToString("0.0", inv) + " - " +
+                            longest.ToString("0.0", inv) + " s.");
+                    return true;
+                }
                 default:
                     return false;
             }

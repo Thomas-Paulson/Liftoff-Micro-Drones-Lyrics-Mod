@@ -1,5 +1,14 @@
 # Liftoff Lyrics changelog
 
+## 1.156.12 - 2026-12-20
+- The F2 control window now fits a tiny or high-DPI screen: narrow layout, wrapped text, stacked buttons, a short Close button and readable key hints. The card scrolls to the end.
+- The F2 window now has buttons for word style, the accent colour, tap the beat, the song list, timing memory, words per cue, max characters per cue and word stay time. The line colour button no longer clears placed words.
+- The companion app now has Tap the beat, Song list, a Cues tab with timing memory, words per cue, max characters per cue and word stay time, and matching status values.
+- Bad number box input in the companion app is refused with a clear short message. Command files now use the process id and a unique suffix, so two app copies and fast clicks cannot collide. The Open report note now says F10 writes `logs\report.txt`.
+- Offline control UI checks cover the narrow layout, the new controls, number input and command names.
+- These fixes are checked offline only. They were not viewed in the Windows app or the Unity game.
+- Full offline suite prints `4754 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.12.md` in the zip and `INSTALL_1.156.11.md` kept in the repository as history.
+
 ## 1.156.11 - 2026-12-20
 - A chorus phrase now checks for a wall or floor between you and the phrase. If the spot 4.5 m or 6 m ahead is blocked, it tries the next spot or falls back to normal word placement instead of drawing inside geometry.
 - The far-wall rescue after the first word of a line now keeps the line origin and anchor. Only the first word of a line can rescue to a far building; later words stay with the line instead of jumping to another wall or far outside the line area. A forced or rescue placement no longer moves the line origin.

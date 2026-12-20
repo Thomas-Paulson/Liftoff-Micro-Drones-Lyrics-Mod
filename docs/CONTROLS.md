@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.156.11.
+The current release is 1.156.12.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.156.11.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.156.12.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -145,7 +145,7 @@ If `Verify.bat` fails, send the `FAIL` line, the end lines and `verify.txt`.
 
 - **Player wording:** plugin and app messages are shorter and use one term each: `offset`, `HUD`, `saved timing` and `song picker`. The old-timing notice, lookup errors, key hints, settings menu rows and report hints are clearer.
 - **No duplicate app error:** a stale, corrupt or unreadable status file shows its error once, in the footer. A missing plugin folder shows its instruction once, in the footer. F2 and the app show the offset without repeating the default next to it.
-- **Labels:** the app timing group is `Offset (this song)`, the app HUD group is `HUD`, the settings row is `Word size`, the F2 colour button is `Line colour`, and the report hint says `Run F10 in the game, then press Numpad Enter to write it`.
+- **Labels:** the app timing group is `Offset (this song)`, the app HUD group is `HUD`, the settings row is `Word size`, the F2 colour button is `Line colour`, and the report hint says `Run F10 in the game to write it`.
 - **Checks:** `Round15Check` adds 1 offline check; full suite prints `4280 checks, 0 failed.` `LiftoffLyrics-1.127.0.zip` replaces `LiftoffLyrics-1.126.0.zip` and has 29 entries.
 
 ## Round 14 upgrade path pass (1.126.0)
@@ -555,6 +555,8 @@ lyric line and last message.
 - `Align first line to now`: while the first sung line is starting, press once to align. With `Remember timing per song` on, it saves the offset for this audio length; with it off, it applies live only and is not saved. Use this for a song with an extra intro. The status line shows `Aligned first line to now; saved for this recording.` when the game sends it.
 - `Save offset for this recording`: save the offset for this audio length.
 - `Reset to 0.0 s`: reset the offset to zero for this recording (undo align too). Clears the saved offset for this recording and the old song-only fallback; other recordings of the song keep theirs.
+- `Tap the beat (F1)`: the same as the F1 tap sync key. The first press turns tap sync on; press once on the beat of a line.
+- `Song list (F8)`: open the in-game song list, the same as the F8 song list key. The F2 window closes first if it is open.
 - `Next line colour`: use the next line colour.
 
 `Look` tab:
@@ -562,7 +564,7 @@ lyric line and last message.
 - `Word style` list: Neon, Channel, LED, Block or Metal.
 - `Look quality` list: Low, Normal or High.
 - `Backing plate`, `Shadow and spill`: turn the glass backing plate or wall shadow on or off.
-- `Emphasis colour, gold (default on)`: turn the gold and warm-white emphasis look and swell on or off. Off gives the old look.
+- `Emphasis colour, gold (default on)`: turn the gold and warm-white emphasis look and swell on or off. Off gives the old look. The F2 window calls this `Accent colour, gold` and has the same on/off switch.
 - `Most recent word colour (default off)`: colour only the newest word warm white until the next one lands.
 - `Tube thickness`, `Glow strength`: change the LED look numbers.
 - `Small`, `Medium`, `Large`: set the word size preset.
@@ -574,6 +576,15 @@ lyric line and last message.
 - `Occlusion docking over 35% hidden`: move words to the screen edge when more than 35% is hidden.
 - `Surface words face the player`: turn wall words to face you.
 - `Tricks mode`: fixed words with collision, no HUD and a 10 s hold.
+- Bad number box input is refused with a short footer message: letters, weird characters, empty, negative, too big or too precise values are not sent.
+
+`Cues` tab:
+
+- `Remember timing per song (default on)`: save per-song offsets and taps to `LyricOffsets.txt` and `Songs.txt`. Off applies them live only.
+- `Words per cue` (1 to 6) and `Max characters per cue` (6 to 40): the cue size used by the words.
+- `Change word stay time`: steps through the Word stay time pair (shortest and longest seconds), the same as the keyboard settings menu.
+
+Small or high-DPI F2 window: the control window uses short labels, stacked buttons, wrapped text and a short `Close` button. Tab names stay readable, the footer says how to close, and the card scrolls to the end.
 
 `Debug` tab:
 
