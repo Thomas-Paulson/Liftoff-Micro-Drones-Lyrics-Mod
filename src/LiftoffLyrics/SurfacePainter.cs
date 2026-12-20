@@ -5066,7 +5066,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            // 1.156.8: compute the HUD camera maths once for every docked word and let
+            // 1.156.9: compute the HUD camera maths once for every docked word and let
             // FillHudGaps do the one SyncHudItems pass of the frame.
             PrepareHudView(cam);
             ReorderDocked(_currentLine);
@@ -5566,7 +5566,7 @@ namespace LiftoffLyrics
             item.WordCount = Mathf.Max(1, patch.WordsHeld);
         }
 
-        // 1.156.8: one HUD camera frame per UpdateDock, shared by every docked word.
+        // 1.156.9: one HUD camera frame per UpdateDock, shared by every docked word.
         private void PrepareHudView(Camera cam)
         {
             var distance = (float)HudDockRules.DistanceMetres;
@@ -5907,7 +5907,7 @@ namespace LiftoffLyrics
             for (var i = 0; i < _patches.Count; i++)
             {
                 var patch = _patches[i];
-                // 1.156.8: a docked word skips the near-plane and comfort maths entirely.
+                // 1.156.9: a docked word skips the near-plane and comfort maths entirely.
                 // 1.109.0: the near-plane and comfort guards must not fade it out on the
                 // way and make it pop back in at the HUD.
                 if (patch.Docked)
@@ -5987,7 +5987,7 @@ namespace LiftoffLyrics
                 _overlapHidden = new bool[count + 4];
             }
 
-            // 1.156.8: reuse the once-per-frame projections from TrackOverlap instead of
+            // 1.156.9: reuse the once-per-frame projections from TrackOverlap instead of
             // projecting every piece a second time with BoxFor. Docked words are still
             // skipped here; their boxes can be ignored.
             for (var i = 0; i < count; i++)
@@ -6130,7 +6130,7 @@ namespace LiftoffLyrics
                     continue;
                 }
 
-                // 1.156.8: gate on the fade inside TryUpdateLod before ScreenShare projects the word.
+                // 1.156.9: gate on the fade inside TryUpdateLod before ScreenShare projects the word.
                 if (patch.TryUpdateLod(cam, distance, _lodBudget))
                 {
                     // 1.142.0: a level rebuild uses the one word mesh build slot of this frame.

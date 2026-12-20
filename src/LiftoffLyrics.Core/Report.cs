@@ -40,7 +40,7 @@ namespace LiftoffLyrics.Core
             get { return _items.Count; }
         }
 
-        /// <summary>1.156.8: rises only when a line really changed, so a steady report does not re-render.</summary>
+        /// <summary>1.156.9: rises only when a line really changed, so a steady report does not re-render.</summary>
         public int Version { get; private set; }
 
         public List<ReportItem> Items
@@ -210,7 +210,7 @@ namespace LiftoffLyrics.Core
 
         private double _lastRefresh = -1.0;
 
-        /// <summary>1.156.8: true at most once a second, so the report is filled at 1 Hz not every frame.</summary>
+        /// <summary>1.156.9: true at most once a second, so the report is filled at 1 Hz not every frame.</summary>
         public bool RefreshDue(double now)
         {
             if (_lastRefresh >= 0.0 && now - _lastRefresh < RefreshSeconds)
@@ -222,7 +222,7 @@ namespace LiftoffLyrics.Core
             return true;
         }
 
-        /// <summary>1.156.8: true when the first ten seconds ask for a fresh page even without a version change.</summary>
+        /// <summary>1.156.9: true when the first ten seconds ask for a fresh page even without a version change.</summary>
         public bool PhaseDue(double now)
         {
             if (_start < 0.0)

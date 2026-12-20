@@ -160,7 +160,7 @@ namespace LiftoffLyrics.Core
             return true;
         }
 
-        /// <summary>mm:ss.xx, the normal LRC time form.</summary>
+        /// <summary>mm:ss.xx, or mm:ss.xxx when the source has a millisecond digit that must not be lost.</summary>
         public static string FormatTime(double seconds)
         {
             if (seconds < 0.0 || double.IsNaN(seconds) || double.IsInfinity(seconds))
@@ -168,14 +168,16 @@ namespace LiftoffLyrics.Core
                 seconds = 0.0;
             }
 
-            var total = (long)Math.Round(seconds * 100.0);
-            var minutes = total / 6000;
-            var rest = total % 6000;
-            var whole = rest / 100;
-            var hundredths = rest % 100;
+            var total = (long)Math.Round(seconds * 1000.0, MidpointRounding.AwayFromZero);
+            var minutes = total / 60000;
+            var rest = total % 60000;
+            var whole = rest / 1000;
+            var millis = rest % 1000;
+            var fraction = millis % 10 == 0
+                ? (millis / 10).ToString("00", CultureInfo.InvariantCulture)
+                : millis.ToString("000", CultureInfo.InvariantCulture);
             return minutes.ToString("00", CultureInfo.InvariantCulture) + ":" +
-                   whole.ToString("00", CultureInfo.InvariantCulture) + "." +
-                   hundredths.ToString("00", CultureInfo.InvariantCulture);
+                   whole.ToString("00", CultureInfo.InvariantCulture) + "." + fraction;
         }
 
         private static string ArrayAfter(string json, string key)

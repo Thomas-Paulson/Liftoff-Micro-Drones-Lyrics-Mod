@@ -114,6 +114,19 @@ namespace LiftoffLyrics.Core
         private bool _offsetTouched;
         private double _audioLength;
         private double _holdingSince = -1.0;
+        private double _playbackRate = 1.0;
+        private double _finishingStop = -1.0;
+
+        private static double PlaybackRateOf(NowPlayingSnapshot snapshot)
+        {
+            var rate = snapshot.PlaybackRate;
+            if (double.IsNaN(rate) || double.IsInfinity(rate) || rate < 0.05 || rate > 8.0)
+            {
+                return 1.0;
+            }
+
+            return rate;
+        }
 
         /// <summary>1.96.0: a closed player or empty title ends the words after this hold.</summary>
         public const double HeldEndSeconds = 1.5;
@@ -255,7 +268,7 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
-            _clock.Advance(step);
+            _clock.Advance(step * _playbackRate);
             UpdateLines();
         }
 
@@ -265,7 +278,7 @@ namespace LiftoffLyrics.Core
             var step = _clockStep.Step(deltaSeconds);
             if (step > 0.0)
             {
-                _clock.Advance(step);
+                _clock.Advance(step * _playbackRate);
             }
         }
 
@@ -307,6 +320,7 @@ namespace LiftoffLyrics.Core
 
             _holding = false;
             _holdingSince = -1.0;
+            _playbackRate = PlaybackRateOf(snapshot);
             var artist = _cleanArtist;
             var title = _cleanTitle;
             var key = _cleanKey;
@@ -371,6 +385,7 @@ namespace LiftoffLyrics.Core
                             if (manualHasPosition)
                             {
                                 _clock.Seek(manualReported);
+                                _finishingStop = manualReported;
                             }
                         }
 
@@ -451,6 +466,7 @@ namespace LiftoffLyrics.Core
                         if (hasPosition)
                         {
                             _clock.Seek(reported);
+                            _finishingStop = reported;
                         }
                     }
 
@@ -510,6 +526,7 @@ namespace LiftoffLyrics.Core
                 {
                     _paused = false;
                     _finishing = false;
+                    _finishingStop = -1.0;
                     _clock.Start(reported);
                     _clock.Settle(gameNow, 1.0);
                     _usingMediaPosition = true;
@@ -526,6 +543,7 @@ namespace LiftoffLyrics.Core
             }
 
             _finishing = false;
+            _finishingStop = -1.0;
             if (!hasPosition)
             {
                 // A browser title names the song but gives no place in it. Run on our own
@@ -649,6 +667,8 @@ namespace LiftoffLyrics.Core
             _audioLength = 0.0;
             _offsetTouched = false;
             _holdingSince = -1.0;
+            _playbackRate = 1.0;
+            _finishingStop = -1.0;
             _queue.Reset(null);
             _clockStep.Reset();
             _clock.ResetOffset();
@@ -929,6 +949,8 @@ namespace LiftoffLyrics.Core
             _finishing = false;
             _audioLength = 0.0;
             _holdingSince = -1.0;
+            _playbackRate = 1.0;
+            _finishingStop = -1.0;
             _usingMediaPosition = false;
             _queue.Reset(null);
             _clockStep.Reset();
@@ -956,6 +978,12 @@ namespace LiftoffLyrics.Core
             {
                 _lineIndex = -1;
                 _queue.Reset(null);
+                return;
+            }
+
+            if (_finishing && _finishingStop >= 0.0)
+            {
+                _queue.TrimAfter(_finishingStop, _track, CueRules);
                 return;
             }
 
@@ -1014,6 +1042,8 @@ namespace LiftoffLyrics.Core
             _lineIndex = -1;
             _manualOwn = false;
             _finishing = false;
+            _finishingStop = -1.0;
+            _playbackRate = PlaybackRateOf(snapshot);
             _holdingSince = -1.0;
             _queue.Reset(null);
             _clock.ResetOffset();

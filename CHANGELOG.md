@@ -1,5 +1,13 @@
 # Liftoff Lyrics changelog
 
+## 1.156.9 - 2026-12-20
+- The lyric clock now runs at the player's playback rate (0.5x, 1.25x, 2x and the other supported speeds) instead of always 1x, so words stay on the beat between reports and no longer lag then catch up.
+- lrcmux word-sync times keep their millisecond digits in the enhanced LRC cache instead of being rounded to hundredths, so word starts within the same 10 ms no longer move early or late.
+- When a song stops or ends mid-cue, only the words already due stay queued. Later cues and later lines from the lyric file can no longer fire after the audio has ended.
+- Offline clock-series checks drive the clock with fake player position series: enhanced LRC against line fallback, cue boundaries, milliseconds, browser-tab play/pause/seek, jumps and stalls, song switch mid-line, end mid-cue, pause/resume, very long and short songs, late or changed audio length, and the saved offset applied once per report.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `4724 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.9.md` in the zip and `INSTALL_1.156.8.md` kept in the repository as history.
+
 ## 1.156.8 - 2026-12-20
 - The first-run report now refreshes at most once a second and only re-renders when a line changes. Before, it built and rendered the whole report every frame.
 - The guarded frame steps and the control bridge now pass cached delegates, so no closure is allocated in Tick, StepSong or StepControl.

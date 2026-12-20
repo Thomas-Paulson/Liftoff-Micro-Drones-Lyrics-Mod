@@ -6,7 +6,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.8 performance checks: count the work a steady second now does on the report,
+    /// 1.156.9 performance checks: count the work a steady second now does on the report,
     /// words-where text, prediction song key and HUD gap path, and pin the hot-path fixes
     /// so a regression is caught without the game.
     /// </summary>
@@ -14,7 +14,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("1.156.8 performance: counted steady work and per-frame allocation fixes");
+            Program.Section("1.156.9 performance: counted steady work and per-frame allocation fixes");
             CountWordsWhere();
             CountSongKey();
             CountReport();
@@ -54,7 +54,7 @@ namespace LiftoffLyrics.Tests
 
             var alloc = GC.GetAllocatedBytesForCurrentThread() - before;
             Program.Check(alloc == 0 && steady.Changes == changes,
-                "1.156.8: 90 steady words-where frames allocate zero bytes (got " + alloc +
+                "1.156.9: 90 steady words-where frames allocate zero bytes (got " + alloc +
                 " bytes, " + (steady.Changes - changes) + " extra text changes)");
         }
 
@@ -74,9 +74,9 @@ namespace LiftoffLyrics.Tests
                           cache.Key("New", "Song") == "New - Song" &&
                           cache.Key("", "") == "unknown song" &&
                           cache.Key(null, null) == "unknown song",
-                "1.156.8: the prediction song key is exact and changes with a new title");
+                "1.156.9: the prediction song key is exact and changes with a new title");
             Program.Check(alloc == 0,
-                "1.156.8: 90 steady prediction frames allocate zero song-key bytes (got " + alloc + " bytes)");
+                "1.156.9: 90 steady prediction frames allocate zero song-key bytes (got " + alloc + " bytes)");
         }
 
         private static void CountReport()
@@ -92,7 +92,7 @@ namespace LiftoffLyrics.Tests
 
             var alloc = GC.GetAllocatedBytesForCurrentThread() - before;
             Program.Check(alloc == 0 && report.Version == version && report.Count == 1,
-                "1.156.8: 90 steady report lines with the same text allocate zero bytes and do not change the report version (got " +
+                "1.156.9: 90 steady report lines with the same text allocate zero bytes and do not change the report version (got " +
                 alloc + " bytes)");
             report.Pass("Words", "4 sign(s) up");
             Program.Check(report.Version == version + 1,
@@ -109,7 +109,7 @@ namespace LiftoffLyrics.Tests
             }
 
             Program.Check(refreshes == 1 && clock.RefreshDue(21.0),
-                "1.156.8: the report refresh clock asks for one fill in a steady second, not one per frame (" +
+                "1.156.9: the report refresh clock asks for one fill in a steady second, not one per frame (" +
                 refreshes + ")");
         }
 
@@ -153,7 +153,7 @@ namespace LiftoffLyrics.Tests
 
             var alloc = GC.GetAllocatedBytesForCurrentThread() - before;
             Program.Check(alloc == 0 && filled == 0 && into.Count == 0,
-                "1.156.8: 90 steady HUD gap-fill calls allocate zero bytes and find no new gap (" +
+                "1.156.9: 90 steady HUD gap-fill calls allocate zero bytes and find no new gap (" +
                 alloc + " bytes)");
         }
 
@@ -182,7 +182,7 @@ namespace LiftoffLyrics.Tests
                           init.Contains("_controlNote = SafeLogWarning;") &&
                           init.Contains("_buildControlStatus = BuildControlStatus;") &&
                           init.Contains("_applyControlCommand = ApplyControlCommand;"),
-                "1.156.8: the guarded frame steps and control bridge pass cached delegates, with no closure allocated in Tick, StepSong or StepControl");
+                "1.156.9: the guarded frame steps and control bridge pass cached delegates, with no closure allocated in Tick, StepSong or StepControl");
         }
 
         private static void CheckReportWiring()
@@ -197,11 +197,11 @@ namespace LiftoffLyrics.Tests
                           writer.Contains("public bool RefreshDue(double now)") &&
                           writer.Contains("_clock.PhaseDue(now)") &&
                           writer.Contains("_renderedVersion"),
-                "1.156.8: StepReport fills at most once a second and the writer renders only on a change or first-phase tick");
+                "1.156.9: StepReport fills at most once a second and the writer renders only on a change or first-phase tick");
             var prediction = Norm(Read("src", "LiftoffLyrics", "PredictionRuntime.cs"));
             Program.Check(prediction.Contains("_songKeyCache.Key(artist, title)") &&
                           !prediction.Contains("(artist ?? string.Empty) + \" - \""),
-                "1.156.8: PredictionRuntime uses the cached song key instead of rebuilding it every frame");
+                "1.156.9: PredictionRuntime uses the cached song key instead of rebuilding it every frame");
         }
 
         private static void CheckHudPath()
@@ -218,13 +218,13 @@ namespace LiftoffLyrics.Tests
                           !assign.Contains("Mathf.Tan") && assign.Contains("_hudViewHeight") &&
                           !start.Contains("Mathf.Tan") && start.Contains("_hudRotation") &&
                           painter.Contains("_hudViewHeight = 2f * distance * tanHalf;"),
-                "1.156.8: the HUD dock computes camera pose once per frame, syncs the HUD items once, and docked words skip the visibility maths");
+                "1.156.9: the HUD dock computes camera pose once per frame, syncs the HUD items once, and docked words skip the visibility maths");
             var visibility = Between(painter, "private void UpdateVisibility(Camera cam", "private void ApplyOverlapGuard(");
             Program.Check(visibility.Length > 0 &&
                           visibility.IndexOf("if (patch.Docked)", StringComparison.Ordinal) >= 0 &&
                           visibility.IndexOf("if (patch.Docked)", StringComparison.Ordinal) <
                           visibility.IndexOf("var pieceRight", StringComparison.Ordinal),
-                "1.156.8: docked words take the early visibility exit before the piece-axis maths");
+                "1.156.9: docked words take the early visibility exit before the piece-axis maths");
         }
 
         private static void CheckOverlapProjection()
@@ -241,7 +241,7 @@ namespace LiftoffLyrics.Tests
                           !guard.Contains("BoxFor(") &&
                           Between(painter, "private void TrackOverlap(Camera cam)", "public void SetGhostOutline(")
                               .Contains("BoxFor(patch, cam)"),
-                "1.156.8: each live word is projected once per frame and the overlap guard reuses those boxes");
+                "1.156.9: each live word is projected once per frame and the overlap guard reuses those boxes");
         }
 
         private static void CheckLodGate()
@@ -257,7 +257,7 @@ namespace LiftoffLyrics.Tests
                           overload.Contains("WordLodFade.CanSwitch") &&
                           overload.IndexOf("WordLodFade.CanSwitch", StringComparison.Ordinal) <
                           overload.IndexOf("ScreenShare(cam)", StringComparison.Ordinal),
-                "1.156.8: the word LOD fade gate runs before ScreenShare projects the word");
+                "1.156.9: the word LOD fade gate runs before ScreenShare projects the word");
         }
 
         private static void CheckCurveAndFont()
@@ -269,13 +269,13 @@ namespace LiftoffLyrics.Tests
             Program.Check(curve.Length > 0 && curve.Contains("_curveSlots") &&
                           !curve.Contains("new List<LetterSlot>") &&
                           patch.Contains("private readonly List<LetterSlot> _curveSlots"),
-                "1.156.8: curved-letter placement reuses one letter-slot list instead of allocating one per word");
+                "1.156.9: curved-letter placement reuses one letter-slot list instead of allocating one per word");
             Program.Check(font.Length > 0 &&
                           font.Contains("if (cache)") &&
                           font.IndexOf("if (cache)", StringComparison.Ordinal) <
                           font.IndexOf("key = FontKey(", StringComparison.Ordinal) &&
                           !font.Contains("var key = FontKey("),
-                "1.156.8: the uncached bright word layer builds no font cache key");
+                "1.156.9: the uncached bright word layer builds no font cache key");
         }
 
         private static void CheckNeonSign()
@@ -285,7 +285,7 @@ namespace LiftoffLyrics.Tests
                           sign.Contains("RefreshLight(workshop, position, normal, Time.time, firstShow);") &&
                           sign.Contains("private bool _shadowApplied;") &&
                           sign.Contains("_shadowStyle == style && _shadowWall == wallSign"),
-                "1.156.8: a bright word change keeps the existing room light and shadow mode instead of writing every renderer");
+                "1.156.9: a bright word change keeps the existing room light and shadow mode instead of writing every renderer");
         }
 
         private static string Norm(string text)
