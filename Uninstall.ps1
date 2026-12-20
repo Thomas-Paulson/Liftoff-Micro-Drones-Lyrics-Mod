@@ -378,6 +378,14 @@ $removedDirs = 0
 foreach ($relDir in $dirList) {
     $full = Join-Path $gameRoot $relDir
     if (-not (Test-Path -LiteralPath $full -PathType Container)) { continue }
+    # 1.156.25: keep the player's Music and lyrics folders even when this uninstall
+    # emptied them and the installer made them on a clean setup.
+    $dirLeaf = Split-Path -Leaf $full
+    $dirParent = Split-Path -Leaf (Split-Path -Parent $full)
+    if (($dirLeaf -ieq "Music" -or $dirLeaf -ieq "lyrics") -and $dirParent -ieq "LiftoffLyrics") {
+        Write-Host ("Kept      " + $relDir + " (user folder)")
+        continue
+    }
     $children = @(Get-ChildItem -LiteralPath $full -Force -ErrorAction SilentlyContinue)
     if ($children.Count -eq 0) {
         $script:targetForMessage = $full

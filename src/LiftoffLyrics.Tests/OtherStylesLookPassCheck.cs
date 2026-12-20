@@ -5,7 +5,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.24 other styles look pass. One offline check for each rule on Channel, LED,
+    /// 1.156.25 other styles look pass. One offline check for each rule on Channel, LED,
     /// Block, Metal and Off: style idea, real thickness, scene light, every character,
     /// distances, colours and the reported triangle counts.
     /// </summary>
@@ -26,7 +26,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.156.24 other styles look pass: idea, depth, light, glyphs, distance, colours, triangles");
+            Program.Section("1.156.25 other styles look pass: idea, depth, light, glyphs, distance, colours, triangles");
             var fontPath = Path.Combine("tools", "fonts", "ArchivoBlack-Regular.ttf");
             if (!File.Exists(fontPath))
             {
@@ -72,7 +72,7 @@ namespace LiftoffLyrics.Tests
                          sign.Contains("var metalStyle = _shadowStyle == WorldStyle.Metal;") &&
                          sign.Contains("var solidStyle = _shadowStyle == WorldStyle.Block || metalStyle;");
             Program.Check(ideaOk,
-                "1.156.24: each style has one clear idea: Channel thin bright channel, LED dot modules (" +
+                "1.156.25: each style has one clear idea: Channel thin bright channel, LED dot modules (" +
                 ledDots + " dots on O), Block solid face/edge, Metal brushed solid, Off unchanged");
 
             // 2. Real thickness and constant depth over every glyph.
@@ -120,7 +120,7 @@ namespace LiftoffLyrics.Tests
                       wordBuilder.Contains("double depth = 0.06 * capHeight;") &&
                       meshBuilder.Contains("return BuildBeveledLetters(contours, depth,");
             Program.Check(depthOk,
-                "1.156.24: every style has a real side and constant depth over I l i 1 O A B R 8 g e" +
+                "1.156.25: every style has a real side and constant depth over I l i 1 O A B R 8 g e" +
                 (depthOk ? string.Empty : " (" + depthReport + ")"));
 
             // 3. Scene light: LED and Channel stay bright in dark; Block and Metal follow the room.
@@ -149,7 +149,7 @@ namespace LiftoffLyrics.Tests
                 workshop.Contains("TextureWrapMode.Repeat") &&
                 workshop.Contains("BrushedTextures.Release();");
             Program.Check(lightOk,
-                "1.156.24: LED and Channel stay bright in dark, Block and Metal follow room light and dark unlit sides, Metal uses the brushed reflective Standard material");
+                "1.156.25: LED and Channel stay bright in dark, Block and Metal follow room light and dark unlit sides, Metal uses the brushed reflective Standard material");
 
             // 4. Every character: narrow, holes and a long line are solid in every style.
             var glyphOk = true;
@@ -207,7 +207,7 @@ namespace LiftoffLyrics.Tests
             }
 
             Program.Check(glyphOk,
-                "1.156.24: narrow I l i 1, hole letters O A B R 8 g e and the 187-letter line are whole in every style, no thin, flat, cut or broken spot" +
+                "1.156.25: narrow I l i 1, hole letters O A B R 8 g e and the 187-letter line are whole in every style, no thin, flat, cut or broken spot" +
                 (glyphOk ? string.Empty : " (" + glyphFail + ")"));
 
             // 5. Distances: same shape, size and face colour; detail drops Close to Mid to Far.
@@ -242,7 +242,7 @@ namespace LiftoffLyrics.Tests
             }
 
             Program.Check(distanceOk,
-                "1.156.24: Close, Mid and Far keep each style's width, height, outline and face colour; detail drops with distance" +
+                "1.156.25: Close, Mid and Far keep each style's width, height, outline and face colour; detail drops with distance" +
                 (distanceOk ? string.Empty : " (" + distanceFail + ")"));
 
             // 6. Colours: palette, accent and recent colour reach every style; current word brighter.
@@ -268,7 +268,7 @@ namespace LiftoffLyrics.Tests
             }
 
             Program.Check(colourOk && prefixOk,
-                "1.156.24: song palette, accent and recent colour land on every style, and the current word gets a 1.25x material boost with no size jump");
+                "1.156.25: song palette, accent and recent colour land on every style, and the current word gets a 1.25x material boost with no size jump");
 
             // 7. Off is exactly the old look, with nothing from the new styles leaking in.
             var offOk = !WorldStyles.ShowsWords(WorldStyle.Off) && !WorldStyles.IsSign(WorldStyle.Off);
@@ -288,7 +288,7 @@ namespace LiftoffLyrics.Tests
                     !meshBuilder.Contains("WorldStyle.Off") &&
                     !wordBuilder.Contains("case WorldStyle.Off");
             Program.Check(offOk,
-                "1.156.24: Off is still no words, no sign mesh and no shadows; none of the new style geometry or light rules leak into it");
+                "1.156.25: Off is still no words, no sign mesh and no shadows; none of the new style geometry or light rules leak into it");
 
             // 8. Triangles per word at Close, Mid and Far for Channel, LED, Block, Metal and Off.
             var tableOk = true;
@@ -302,13 +302,13 @@ namespace LiftoffLyrics.Tests
                     tableOk = false;
                 }
 
-                Program.Note("1.156.24 " + Styles[s] + " NOTE triangles: Close=" + close +
+                Program.Note("1.156.25 " + Styles[s] + " NOTE triangles: Close=" + close +
                              ", Mid=" + mid + ", Far=" + far);
             }
 
-            Program.Note("1.156.24 Off NOTE triangles: Close=0, Mid=0, Far=0");
+            Program.Note("1.156.25 Off NOTE triangles: Close=0, Mid=0, Far=0");
             Program.Check(tableOk,
-                "1.156.24: triangle table is ordered and complete for Channel, LED, Block, Metal and Off");
+                "1.156.25: triangle table is ordered and complete for Channel, LED, Block, Metal and Off");
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();

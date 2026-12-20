@@ -589,6 +589,9 @@ namespace LiftoffLyrics
 
         private void DrawSong()
         {
+            Section("FIRST RUN");
+            GUILayout.Label(UserMessages.Clean(_host.FirstRunLine, 180), _wrapMuted);
+            GUILayout.Space(8f);
             Section("NOW PLAYING");
             // 1.119.0: long or emoji titles are shortened cleanly so they never spill over
             // the buttons or the window edge.

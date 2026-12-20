@@ -41,6 +41,7 @@ namespace LiftoffLyrics.Desktop
         private Label _lblWatcher;
         private Label _lblLyric;
         private Label _lblTiming;
+        private Label _lblFirstRun;
         private Label _lblMessage;
         private Label _lblOffset;
         private Label _lblOffsetStatus;
@@ -218,7 +219,7 @@ namespace LiftoffLyrics.Desktop
             {
                 Text = "Status",
                 Location = new Point(12, 10),
-                Size = new Size(756, 194)
+                Size = new Size(756, 214)
             };
             Controls.Add(status);
 
@@ -231,16 +232,17 @@ namespace LiftoffLyrics.Desktop
             _lblWatcher = MakeLabel(status, "Watcher: stopped   Listening: off", 360, 104, 380, 20, false);
             _lblLyric = MakeLabel(status, "Lyric line: -", 16, 132, 430, 20, false);
             _lblTiming = MakeLabel(status, "Timing: -", 454, 132, 282, 20, true);
-            _lblMessage = MakeLabel(status, "Status: -", 16, 158, 720, 20, false);
-            foreach (var label in new[] { _lblSong, _lblSource, _lblLyric, _lblTiming, _lblMessage })
+            _lblFirstRun = MakeLabel(status, "First run: -", 16, 158, 720, 20, false);
+            _lblMessage = MakeLabel(status, "Status: -", 16, 184, 720, 20, false);
+            foreach (var label in new[] { _lblSong, _lblSource, _lblLyric, _lblTiming, _lblFirstRun, _lblMessage })
             {
                 label.AutoEllipsis = true;
             }
 
             var tabs = new TabControl
             {
-                Location = new Point(12, 212),
-                Size = new Size(756, 468)
+                Location = new Point(12, 232),
+                Size = new Size(756, 448)
             };
             Controls.Add(tabs);
 
@@ -972,6 +974,7 @@ namespace LiftoffLyrics.Desktop
             _lblWatcher.Text = "Watcher: stopped   Listening: off";
             _lblLyric.Text = "Lyric line: -";
             _lblTiming.Text = "Timing: -";
+            if (_lblFirstRun != null) { _lblFirstRun.Text = "First run: -"; }
             _lblMessage.Text = "Status: -";
             _lblColour.Text = "Current colour: -";
             _lblOffset.Text = "Offset: 0.0 s";
@@ -1049,6 +1052,7 @@ namespace LiftoffLyrics.Desktop
                                "   Listening: " + (status.Listening ? "on" : "off");
             _lblLyric.Text = "Lyric line: " + ValueOrDash(status.LyricLine);
             _lblTiming.Text = "Timing: " + ValueOrDash(status.TimingMode);
+            _lblFirstRun.Text = "First run: " + ValueOrDash(status.FirstRunState);
             var messageLine = "Status: " + ValueOrDash(status.StatusMessage);
             if (!string.IsNullOrEmpty(status.LastError))
             {

@@ -68,6 +68,8 @@ namespace LiftoffLyrics.Core
         public int CueChars = ControlSettings.CueCharsDefault;
         public double DwellShortest = ControlSettings.DwellShortestDefault;
         public double DwellLongest = ControlSettings.DwellLongestDefault;
+        // 1.156.25 first-run state: one short additive line for the app.
+        public string FirstRunState = string.Empty;
     }
 
     /// <summary>
@@ -79,7 +81,7 @@ namespace LiftoffLyrics.Core
     public static class ControlProtocol
     {
         public const int ProtocolVersion = 1;
-        public const string AppVersion = "1.156.24";
+        public const string AppVersion = "1.156.25";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
@@ -346,6 +348,11 @@ namespace LiftoffLyrics.Core
             Line(sb, "cue_chars", status.CueChars.ToString(CultureInfo.InvariantCulture));
             Line(sb, "dwell_shortest", status.DwellShortest.ToString("0.##", CultureInfo.InvariantCulture));
             Line(sb, "dwell_longest", status.DwellLongest.ToString("0.##", CultureInfo.InvariantCulture));
+            // Keep the byte cost of an old status file unchanged when the optional line is empty.
+            if (!string.IsNullOrEmpty(status.FirstRunState))
+            {
+                LineClean(sb, "first_run_state", status.FirstRunState);
+            }
         }
 
         public static bool TryParseStatus(string text, out ControlStatus status, out string problem)
@@ -457,6 +464,7 @@ namespace LiftoffLyrics.Core
             parsed.DwellLongest = SafeRange(Double(map, "dwell_longest"),
                 ControlSettings.DwellLongestMin, ControlSettings.DwellLongestMax,
                 ControlSettings.DwellLongestDefault);
+            parsed.FirstRunState = Value(map, "first_run_state");
             status = parsed;
             return true;
         }
