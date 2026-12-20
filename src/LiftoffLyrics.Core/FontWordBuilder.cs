@@ -976,11 +976,26 @@ namespace LiftoffLyrics.Core
                     }
                     else
                     {
-                        FontMeshBuilder.Append(front, parts.Core, x + 0.02 * capHeight,
-                            y - 0.02 * capHeight, -0.01 * capHeight, scale,
-                            new ColorRGBA(0.04f, 0.05f, 0.06f, 0.35f));
-                        FontMeshBuilder.Append(front, parts.Core, x, y, -0.014 * capHeight, scale,
-                            new ColorRGBA(0.02f, 0.02f, 0.03f, 0.48f));
+                        // 1.156.24: shadow copies drop with distance (2/1/0), and LED dot
+                        // modules carry their own dark returns with no offset shadow copy.
+                        if (style != WorldStyle.Led && (quality < 2 || text.Length <= 32))
+                        {
+                            if (level == WordLodLevel.Close)
+                            {
+                                FontMeshBuilder.Append(front, parts.Core, x + 0.02 * capHeight,
+                                    y - 0.02 * capHeight, -0.01 * capHeight, scale,
+                                    new ColorRGBA(0.04f, 0.05f, 0.06f, 0.35f));
+                                FontMeshBuilder.Append(front, parts.Core, x, y, -0.014 * capHeight, scale,
+                                    new ColorRGBA(0.02f, 0.02f, 0.03f, 0.48f));
+                            }
+                            else if (level == WordLodLevel.Mid)
+                            {
+                                FontMeshBuilder.Append(front, parts.Core, x + 0.02 * capHeight,
+                                    y - 0.02 * capHeight, -0.01 * capHeight, scale,
+                                    new ColorRGBA(0.04f, 0.05f, 0.06f, 0.35f));
+                            }
+                        }
+
                         FontMeshBuilder.Append(front, parts.Core, x, y, 0.0, scale);
                     }
 
@@ -1131,7 +1146,7 @@ namespace LiftoffLyrics.Core
         private static void AddChannelBack(SimpleMesh back, List<double> rowMin, List<double> rowMax,
             List<double> rowBaseline, double capHeight)
         {
-            double depth = 0.12 * capHeight;
+            double depth = 0.06 * capHeight;
             double standOff = 0.03 * capHeight;
             double zBack = -(depth + standOff);
             double zFront = zBack - 0.01 * capHeight;
@@ -1229,6 +1244,14 @@ namespace LiftoffLyrics.Core
                 : (level == WordLodLevel.Close ? 5 : 3);
             var glyph = font.GetGlyph(character);
             var flat = glyph.FlattenedContours(flatness);
+            if (quality >= 2 && style != WorldStyle.Neon)
+            {
+                // Very long lines use the coarsest outline quality. Drop nearly straight
+                // points too, so every one of the 187 letters fits the triangle cap whole.
+                double size = Math.Min(glyph.XMax - glyph.XMin, glyph.YMax - glyph.YMin);
+                flat = SimplifyContours(flat, Math.Max(0.5, 0.04 * size));
+            }
+
             parts = new GlyphParts();
             parts.OutlineFlatness = flatness;
             parts.OutlinePoints = CountPoints(flat);
@@ -1266,49 +1289,57 @@ namespace LiftoffLyrics.Core
                     break;
                 }
                 case WorldStyle.Channel:
-                    if (level == WordLodLevel.Far)
+                    if (level == WordLodLevel.Far || quality >= 2)
                     {
-                        parts.Core = FontMeshBuilder.BuildFlatReturn(flat, 0.12 * capUnits,
-                            new ColorRGBA(0.86f, 0.88f, 0.92f, 1f),
-                            new ColorRGBA(0.34f, 0.36f, 0.42f, 1f));
+                        parts.Core = FontMeshBuilder.BuildFlatReturn(flat, 0.06 * capUnits,
+                            new ColorRGBA(0.98f, 0.99f, 1f, 1f),
+                            new ColorRGBA(0.16f, 0.18f, 0.23f, 1f));
                     }
                     else
                     {
-                        parts.Core = FontMeshBuilder.BuildChannel(flat, 0.12 * capUnits, segments);
+                        parts.Core = FontMeshBuilder.BuildChannel(flat, 0.06 * capUnits, segments,
+                            level == WordLodLevel.Close);
                     }
                     break;
                 case WorldStyle.Block:
-                    if (level == WordLodLevel.Far)
+                    if (level == WordLodLevel.Far || quality >= 2)
                     {
                         parts.Core = FontMeshBuilder.BuildFlatReturn(flat, 0.08 * capUnits,
-                            ColorRGBA.White, ColorRGBA.White);
+                            ColorRGBA.White, new ColorRGBA(0.76f, 0.79f, 0.84f, 1f));
                     }
                     else
                     {
-                        parts.Core = FontMeshBuilder.BuildBlock(flat, 0.08 * capUnits, segments);
+                        parts.Core = FontMeshBuilder.BuildBlock(flat, 0.08 * capUnits, segments,
+                            level == WordLodLevel.Close);
                     }
                     break;
                 case WorldStyle.Led:
-                    if (level == WordLodLevel.Far)
+                {
+                    // Coarse outlines on a very long line also step the dot grid down, so
+                    // every letter stays in the mesh instead of trimming the last ones off.
+                    var dotDetail = level == WordLodLevel.Close
+                        ? 2
+                        : (level == WordLodLevel.Mid ? 1 : 0);
+                    if (quality >= 2)
                     {
-                        parts.Core = FontMeshBuilder.BuildFlatReturn(flat, 0.03 * capUnits,
-                            ColorRGBA.White, ColorRGBA.White);
+                        dotDetail = 0;
                     }
-                    else
-                    {
-                        parts.Core = FontMeshBuilder.BuildLed(flat, 0.03 * capUnits, segments);
-                    }
+
+                    parts.Core = FontMeshBuilder.BuildLed(flat, 0.03 * capUnits, segments, capUnits,
+                        dotDetail);
                     break;
+                }
                 case WorldStyle.Metal:
-                    if (level == WordLodLevel.Far)
+                    if (level == WordLodLevel.Far || quality >= 2)
                     {
                         parts.Core = FontMeshBuilder.BuildFlatReturn(flat, 0.22 * capUnits,
-                            new ColorRGBA(0.82f, 0.85f, 0.90f, 1f),
-                            new ColorRGBA(0.40f, 0.44f, 0.51f, 1f));
+                            new ColorRGBA(0.86f, 0.89f, 0.94f, 1f),
+                            new ColorRGBA(0.42f, 0.46f, 0.54f, 1f));
                     }
                     else
                     {
-                        parts.Core = FontMeshBuilder.BuildMetal(flat, 0.22 * capUnits, segments);
+                        parts.Core = FontMeshBuilder.BuildMetal(flat, 0.22 * capUnits, segments,
+                            level == WordLodLevel.Close);
                     }
                     break;
                 default:
@@ -1334,6 +1365,58 @@ namespace LiftoffLyrics.Core
             {
                 mesh.Triangles.RemoveRange(keep, mesh.Triangles.Count - keep);
             }
+        }
+
+        private static List<List<PointD>> SimplifyContours(List<List<PointD>> contours, double tolerance)
+        {
+            var result = new List<List<PointD>>(contours.Count);
+            for (int c = 0; c < contours.Count; c++)
+            {
+                var contour = contours[c];
+                if (contour == null || contour.Count < 4)
+                {
+                    if (contour != null)
+                    {
+                        result.Add(contour);
+                    }
+
+                    continue;
+                }
+
+                var points = new List<PointD>(contour);
+                for (int pass = 0; pass < 8 && points.Count > 4; pass++)
+                {
+                    var kept = new List<PointD>(points.Count);
+                    int n = points.Count;
+                    for (int i = 0; i < n; i++)
+                    {
+                        var prev = points[(i + n - 1) % n];
+                        var cur = points[i];
+                        var next = points[(i + 1) % n];
+                        double dx = next.X - prev.X;
+                        double dy = next.Y - prev.Y;
+                        double len = Math.Sqrt(dx * dx + dy * dy);
+                        double dist = len < 1e-12
+                            ? Math.Sqrt((cur.X - prev.X) * (cur.X - prev.X) + (cur.Y - prev.Y) * (cur.Y - prev.Y))
+                            : Math.Abs((cur.X - prev.X) * dy - (cur.Y - prev.Y) * dx) / len;
+                        if (dist > tolerance)
+                        {
+                            kept.Add(cur);
+                        }
+                    }
+
+                    if (kept.Count < 3 || kept.Count == points.Count)
+                    {
+                        break;
+                    }
+
+                    points = kept;
+                }
+
+                result.Add(points);
+            }
+
+            return result;
         }
 
         private static int CountPoints(List<List<PointD>> contours)

@@ -1,5 +1,13 @@
 ﻿# Liftoff Lyrics changelog
 
+## 1.156.24 - 2026-12-20
+- Other styles look pass: Channel is a thin bright channel letter (0.06 cap depth, bright face, thin trim, dark return and back plate), LED is a dot-lit sign of real extruded modules over the glyph shape with open holes and dark returns, Block keeps a solid painted face and edge depth (0.08 cap), Metal is a solid metal sign (0.22 cap) with a brushed face and environment reflection, and Off stays the old no-sign look with nothing leaking in.
+- Thickness and depth stay constant over every letter; Far side shading matches Close, and shadow copies drop 2/1/0 with distance while the back face drops at Mid and Far.
+- Light: Channel and LED stay bright in a dark level; Block and Metal follow room light and stay dark on unlit sides; the current word gets a 1.25x material boost on the same mesh with no size jump; palette, accent and recent-word colour land on all styles.
+- Every narrow letter I l i 1, hole letter O A B R 8 g e and the 187-letter line stay whole in every style; very long lines use the coarse outline so every letter fits the triangle cap.
+- Offline `OtherStylesLookPassCheck` covers each rule and reports triangle counts per word (NOTE, cap 0.35 m): Channel Close 5334, Mid 3158, Far 654; LED Close 1760, Mid 900, Far 310; Block Close 3924, Mid 2188, Far 654; Metal Close 5244, Mid 3068, Far 654; Off Close 0, Mid 0, Far 0. These fixes are checked offline only; they were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4920 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.24.md` in the zip and `INSTALL_1.156.23.md` kept in the repository as history.
+
 ## 1.156.23 - 2026-12-20
 - Neon look pass: every letter is a thick round tube with a real glass wall and gas core, with a constant radius of 3.2% of cap height over each contour.
 - Gloss: each tube gets a baked bright highlight line along its length and a dark side; the highlight turns with the word and does not swim or flip.

@@ -187,8 +187,8 @@ namespace LiftoffLyrics.Tests
                 maxZ = Math.Max(maxZ, channelWord.Mesh.Positions[i].Z);
             }
 
-            Program.Check(DistinctColours(channelWord.Mesh) >= 5 && minZ <= -17.0 && maxZ >= -0.01,
-                "channel face, return and inner plate are separate depths in one mesh, colours=" +
+            Program.Check(DistinctColours(channelWord.Mesh) >= 5 && minZ <= -8.0 && maxZ >= -0.01,
+                "channel face, thin return and inner plate are separate depths in one mesh, colours=" +
                 DistinctColours(channelWord.Mesh) + ", z=" + minZ.ToString("0.0") + " to " +
                 maxZ.ToString("0.0"));
 

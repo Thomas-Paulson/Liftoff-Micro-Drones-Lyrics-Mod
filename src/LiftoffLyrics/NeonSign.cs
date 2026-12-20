@@ -66,6 +66,7 @@ namespace LiftoffLyrics
         private WorldStyle _shadowStyle;
         private bool _shadowWall;
         private bool _shadowApplied;
+        private bool _metalActive;
         private readonly float _glowStrength;
         private float _distanceGrow = 1f;
         private float _emphasisWhite;
@@ -322,9 +323,12 @@ namespace LiftoffLyrics
             }
 
             _led = mesh.Led;
+            var metal = style == WorldStyle.Metal && mesh.Glass == null;
             _shownMesh = mesh;
-            _coreFilter.sharedMesh = mesh.Core;
-            _glassFilter.sharedMesh = mesh.Glass;
+            // Metal uses the reflective Standard material on the glass slot so its face gets
+            // the brushed texture, environment reflection and real scene lighting.
+            _coreFilter.sharedMesh = metal ? null : mesh.Core;
+            _glassFilter.sharedMesh = metal ? mesh.Core : mesh.Glass;
             _haloFilter.sharedMesh = mesh.Led ? null : mesh.Halo;
             for (var i = 0; i < _extraGlowFilters.Length; i++)
             {
@@ -614,22 +618,52 @@ namespace LiftoffLyrics
             // A bright room lifts the tube above the room so it reads as a lit sign; the halo
             // stays tight there. A dark room lets the glass sit lower while the halo opens up.
             var neonStyle = _shadowStyle == WorldStyle.Neon && !_led;
+            var channelStyle = _shadowStyle == WorldStyle.Channel;
+            var ledStyle = _shadowStyle == WorldStyle.Led || _led;
+            var metalStyle = _shadowStyle == WorldStyle.Metal;
+            if (_metalActive != metalStyle)
+            {
+                _metalActive = metalStyle;
+                NeonMaterials.MetalMode(_glassMaterial, metalStyle,
+                    metalStyle ? BrushedTextures.Get(64) : null);
+            }
+
+            var solidStyle = _shadowStyle == WorldStyle.Block || metalStyle;
             var lightHue = Hue(_light.Colour);
-            // 1.156.23: the Neon tube is lifted by the room light, so its dark sides stay
-            // dark at night instead of reading as self-lit flat colour. Other styles keep
-            // the old brightness rule.
+            var room = Mathf.Clamp01(luminance);
+            // 1.156.24: each style answers the room light by its own rule. Neon keeps its
+            // exact 1.156.23 curve. LED and Channel stay bright in a dark level; Block and
+            // Metal follow the room and go dark on their unlit sides instead of glowing.
             var sceneGain = neonStyle
                 ? (float)NeonColour.SceneGain(luminance)
-                : 0.85f + 0.35f * Mathf.Clamp01(luminance);
+                : (channelStyle
+                    ? 0.95f + 0.20f * night
+                    : (ledStyle
+                        ? 0.95f + 0.15f * night
+                        : (solidStyle
+                            ? 0.18f + 0.82f * room
+                            : 0.85f + 0.35f * room)));
             var core = _colour * sceneGain;
             core = Color.Lerp(core, core * lightHue * 1.35f, 0.5f * _tint);
-            core *= (float)(_led ? values.DotGain : values.GlassGain);
+            if (!solidStyle)
+            {
+                core *= (float)(_led ? values.DotGain : values.GlassGain);
+            }
+
             if (neonStyle && _layer)
             {
                 // 1.156.23: the current word reads brighter and fuller on the same mesh.
                 core.r *= 1.15f;
                 core.g *= 1.15f;
                 core.b *= 1.15f;
+            }
+            else if (_layer)
+            {
+                // 1.156.24: the other styles get the same material-only bright word step,
+                // with no mesh or size change, so palette, accent and recent colour read.
+                core.r *= 1.25f;
+                core.g *= 1.25f;
+                core.b *= 1.25f;
             }
             if (_emphasisWhite > 0f)
             {
@@ -689,13 +723,23 @@ namespace LiftoffLyrics
                     new ColorRGBA(_light.Colour.r, _light.Colour.g, _light.Colour.b, 1f),
                     _tint, alpha * 0.46);
                 glassTint = new Color(glassRgb.R, glassRgb.G, glassRgb.B, glassRgb.A);
+
+                NeonMaterials.ApplyColour(_glassMaterial, glassTint);
+            }
+            else if (metalStyle)
+            {
+                // Solid metal: song colour, accent and recent colour tint the opaque brushed
+                // face; the Standard material supplies the environment reflection and shading.
+                var metalTint = baseCore;
+                metalTint.a = alpha;
+                NeonMaterials.ApplyColour(_glassMaterial, metalTint);
             }
             else
             {
                 glassTint = Color.Lerp(sky, _light.Colour, 0.45f * _tint);
                 glassTint.a = alpha * 0.58f;
+                NeonMaterials.ApplyColour(_glassMaterial, glassTint);
             }
-            NeonMaterials.ApplyColour(_glassMaterial, glassTint);
 
             // Thin dark backing plate, lit slightly by the room.
             var shade = new Color(0.045f, 0.052f, 0.065f);
@@ -750,7 +794,7 @@ namespace LiftoffLyrics
         /// </summary>
         private void UpdateVisibility(bool visible)
         {
-            _coreRenderer.enabled = visible;
+            _coreRenderer.enabled = visible && _coreFilter.sharedMesh != null;
             _glassRenderer.enabled = visible && _glassFilter.sharedMesh != null;
             _haloRenderer.enabled = visible && !_led && _glowStrength > 0f && _haloFilter.sharedMesh != null;
             _hardwareRenderer.enabled = visible && _hasHardware && _plateEnabled;
