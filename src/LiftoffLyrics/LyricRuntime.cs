@@ -149,6 +149,7 @@ namespace LiftoffLyrics
         private Action _stepGates;
         private Action _stepReport;
         private Camera _preCullCamera;
+        private bool _preCullHooked;
         private Action _stepCamera;
         private Action _stepShutdown;
         private bool _shutdownDone;
@@ -388,6 +389,7 @@ namespace LiftoffLyrics
             InitNeon();
             ConfigureConductor();
             InitWorld();
+            InitHudPreCull();
             HookSceneLoaded();
             InitSelfTest();
             InitMusic();
@@ -653,6 +655,44 @@ namespace LiftoffLyrics
             catch (Exception exception)
             {
                 _guard.Trip(Parts.Song, "conductor setup failed: " + OneLine(exception.Message));
+            }
+        }
+
+        /// <summary>
+        /// 1.156.15: sync docked HUD poses on the camera pre-cull callback, after the headset
+        /// has supplied this frame's head pose. The callback is generic camera work, so the
+        /// flat view uses the same fixed-depth pose and no VR-only path runs there.
+        /// </summary>
+        private void InitHudPreCull()
+        {
+            try
+            {
+                Camera.onPreCull -= OnCameraPreCull;
+                Camera.onPreCull += OnCameraPreCull;
+                _preCullHooked = true;
+            }
+            catch (Exception exception)
+            {
+                _preCullHooked = false;
+                SafeLogWarning("HUD pre-cull pose hook: " + exception.Message);
+            }
+        }
+
+        private void OnCameraPreCull(Camera camera)
+        {
+            if (!_ready || camera == null || _painter == null || _cam == null ||
+                !ReferenceEquals(camera, _cam))
+            {
+                return;
+            }
+
+            try
+            {
+                _painter.UpdateHudPose(camera);
+            }
+            catch (Exception exception)
+            {
+                _isolation.Report(Parts.Paint, exception, _now);
             }
         }
 
@@ -1001,6 +1041,19 @@ namespace LiftoffLyrics
             }
 
             _ready = false;
+            if (_preCullHooked)
+            {
+                try
+                {
+                    Camera.onPreCull -= OnCameraPreCull;
+                }
+                catch (Exception exception)
+                {
+                    SafeLogWarning("Shutdown: HUD pre-cull hook: " + exception.Message);
+                }
+
+                _preCullHooked = false;
+            }
 
             // Every cleanup runs in its own catch: one stuck object never stops the rest of
             // the shutdown or the game's exit.

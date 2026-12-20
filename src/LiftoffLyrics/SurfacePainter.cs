@@ -52,6 +52,11 @@ namespace LiftoffLyrics
         private int _lodFrame;
         private Camera _frameCamera;
         private float _hudViewHeight;
+        private float _hudTanHalfY = 0.5773503f;
+        private float _hudAspect = 1.7777778f;
+        private Vector3 _hudForward = Vector3.forward;
+        private Vector3 _hudRight = Vector3.right;
+        private Vector3 _hudUp = Vector3.up;
         private Quaternion _hudRotation = Quaternion.identity;
 
         /// <summary>Shared stage meter, set by the runtime so scan, score and build costs land in one place.</summary>
@@ -2389,23 +2394,26 @@ namespace LiftoffLyrics
                     ColliderId = hit.ColliderId, Centre = ToCore(hit.Point), Right = ToCore(hit.Right),
                     Up = ToCore(hit.Up), Normal = ToCore(hit.Normal), Width = pageWidth, Height = pageHeight
                 };
-                var cameraClear = true;
+                var view = ScanView.Make(eye, ToCore(cam.transform.forward),
+                    ToCore(cam.transform.up), cam.fieldOfView, cam.aspect);
+                // 1.156.15: every placed word, in every mode, keeps its whole rectangle at
+                // least the near comfort distance from both eyes and past the near plane.
+                // Normal fallback slots down to 0.8 m no longer skip this guard.
+                var clearanceClear = string.IsNullOrEmpty(SurfaceGuard.PlayerClearanceError(eye,
+                    view.Forward, view.Right, cam.nearClipPlane, ToCore(hit.Point),
+                    ToCore(hit.Normal), ToCore(hit.Right), ToCore(hit.Up),
+                    pageWidth, pageHeight));
+                var cameraClear = clearanceClear;
                 if (TricksMode)
                 {
-                    var view = ScanView.Make(eye, ToCore(cam.transform.forward),
-                        ToCore(cam.transform.up), cam.fieldOfView, cam.aspect);
                     // 1.151.0: close backups keep their in-face exception, but every Tricks
                     // piece, including a replacement or fallback, must be in front, clear of
                     // the near plane and far enough from both eyes.
                     var allowInFace = hit.Fallback ||
                                       string.Equals(hit.Kind, "fallback", StringComparison.Ordinal);
-                    cameraClear = string.IsNullOrEmpty(LineSpotRules.CheckCamera(view,
-                                       ToCore(hit.Point), ToCore(hit.Right), ToCore(hit.Up),
-                                       pageWidth, pageHeight, allowInFace)) &&
-                                  string.IsNullOrEmpty(SurfaceGuard.PlayerClearanceError(eye,
-                                       view.Forward, view.Right, cam.nearClipPlane, ToCore(hit.Point),
-                                       ToCore(hit.Normal), ToCore(hit.Right), ToCore(hit.Up),
-                                       pageWidth, pageHeight));
+                    cameraClear = clearanceClear && string.IsNullOrEmpty(LineSpotRules.CheckCamera(view,
+                        ToCore(hit.Point), ToCore(hit.Right), ToCore(hit.Up),
+                        pageWidth, pageHeight, allowInFace));
                 }
 
                 var fits = cameraClear && !box.IsEmpty && ScreenBox.Fits(box, 0.02) && !Conflicts(box) &&
@@ -3997,7 +4005,9 @@ namespace LiftoffLyrics
                 var singleWord = patch.WordsHeld <= 1;
                 if (!patch.Docked)
                 {
-                    var baseChars = patch.Phrase.TextAt(patch.Phrase.TotalWords).Length;
+                    // 1.156.15: read the cached full-text length instead of building a
+                    // substring for every live word on every frame.
+                    var baseChars = patch.FullChars;
                     if (baseChars != patch.ShownChars && _meshBudget.CanBuild &&
                         _meshBudget.TryBeginBuild())
                     {
@@ -5093,6 +5103,7 @@ namespace LiftoffLyrics
                     Quaternion targetRotation;
                     float targetScale;
                     HudPose(cam, patch, out targetPosition, out targetRotation, out targetScale);
+                    patch.SetDockCamera(cam.transform.position, cam.transform.forward);
                     patch.UpdateDock(targetPosition, targetRotation, targetScale, dt);
                     continue;
                 }
@@ -5330,7 +5341,9 @@ namespace LiftoffLyrics
             }
 
             scale = (_hudViewHeight * (float)HudDockRules.CapShare) / Mathf.Max(0.02f, patch.CapHeight);
-            position = cam.ViewportToWorldPoint(new Vector3((float)viewportX, (float)viewportY, distance));
+            position = ToUnity(VrRules.HudPoint(ToCore(cam.transform.position),
+                ToCore(_hudForward), ToCore(_hudRight), ToCore(_hudUp), _hudTanHalfY, _hudAspect,
+                viewportX, viewportY, HudDockRules.DistanceMetres));
             rotation = _hudRotation;
             return true;
         }
@@ -5585,10 +5598,17 @@ namespace LiftoffLyrics
         }
 
         // 1.156.10: one HUD camera frame per UpdateDock, shared by every docked word.
+        // 1.156.15: keep the camera axes and view tangents once, so every HUD point is a
+        // fixed world point at the same stereo depth for the left and the right eye.
         private void PrepareHudView(Camera cam)
         {
             var distance = (float)HudDockRules.DistanceMetres;
             var tanHalf = Mathf.Max(0.05f, Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad));
+            _hudForward = cam.transform.forward;
+            _hudRight = cam.transform.right;
+            _hudUp = cam.transform.up;
+            _hudTanHalfY = tanHalf;
+            _hudAspect = cam.aspect > 0.001f ? cam.aspect : 1f;
             _hudViewHeight = 2f * distance * tanHalf;
             _hudRotation = Quaternion.LookRotation(cam.transform.forward, cam.transform.up);
         }
@@ -5601,12 +5621,42 @@ namespace LiftoffLyrics
                 PrepareHudView(cam);
             }
 
-            var distance = (float)HudDockRules.DistanceMetres;
             scale = (_hudViewHeight * (float)patch.HudCapShare) /
                     Mathf.Max(0.02f, patch.CapHeight);
-            position = cam.ViewportToWorldPoint(new Vector3((float)patch.HudViewportX,
-                (float)patch.HudViewportY, distance));
+            position = ToUnity(VrRules.HudPoint(ToCore(cam.transform.position),
+                ToCore(_hudForward), ToCore(_hudRight), ToCore(_hudUp), _hudTanHalfY, _hudAspect,
+                patch.HudViewportX, patch.HudViewportY, HudDockRules.DistanceMetres));
             rotation = _hudRotation;
+        }
+
+        /// <summary>
+        /// 1.156.15: re-pose every landed HUD word just before the camera renders, after the
+        /// headset has supplied this frame's head pose. The dock slide progress is not
+        /// advanced here; only the world pose is synced, with no allocation and no material
+        /// write. This removes the one-frame HUD lag and jitter in stereo.
+        /// </summary>
+        public void UpdateHudPose(Camera cam)
+        {
+            if (!Enabled || cam == null || TricksMode || _currentLine < 0)
+            {
+                return;
+            }
+
+            PrepareHudView(cam);
+            for (var i = 0; i < _patches.Count; i++)
+            {
+                var patch = _patches[i];
+                if (patch == null || !patch.Active || !patch.Docked || !patch.HudPlaced)
+                {
+                    continue;
+                }
+
+                Vector3 targetPosition;
+                Quaternion targetRotation;
+                float targetScale;
+                HudPose(cam, patch, out targetPosition, out targetRotation, out targetScale);
+                patch.SyncDockPose(targetPosition, targetRotation, targetScale);
+            }
         }
 
         /// <summary>Number of docked words of one line, for the centred lyric-order stack.</summary>

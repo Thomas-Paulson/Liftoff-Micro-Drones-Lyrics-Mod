@@ -1,5 +1,16 @@
 ﻿# Liftoff Lyrics changelog
 
+## 1.156.15 - 2026-12-20
+- Normal placement now uses the same near comfort guard as Tricks placement. A word is not placed if its whole rectangle is closer than 0.50 m to either eye or clips the near plane.
+- Every docked HUD word now uses one fixed world point at 2.0 m depth from the head camera axes. Both eyes see the same world point, and the flat view uses the same point.
+- Docked HUD words are re-posed on the camera pre-cull callback after the headset pose, so the HUD does not lag or jitter when you turn or lean.
+- A dock fly-in stays in front of the face for the whole slide when the head turns. The old world start is pulled forward to the near comfort depth instead of crossing through the head.
+- The frame reveal loop reads a cached full-phrase length instead of building a substring for every live word every frame.
+- A full three-word phrase keeps 2 draw calls in LED and 8 in Neon at Close, Mid and Far LOD.
+- Offline VR checks cover the comfort clearance in all modes, fixed stereo HUD depth, pre-cull head-lock, head-safe fly-in, allocation-free reveal, single world transform, flat view isolation and draw call counts.
+- These fixes are checked offline only. They were not run in a headset or viewed in the game.
+- Full offline suite prints `4775 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.15.md` in the zip and `INSTALL_1.156.14.md` kept in the repository as history.
+
 ## 1.156.14 - 2026-12-20
 - A clean install now makes the Music and lyrics folders only when they are missing. Existing folders and files are kept.
 - Install now stops before any change if BepInEx is missing or not version 5.4, and says to get BepInEx 5.4.23.3 from the official release page. It also prints the BepInEx version when the check passes.
