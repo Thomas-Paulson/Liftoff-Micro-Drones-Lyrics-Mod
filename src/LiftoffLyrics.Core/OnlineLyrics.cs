@@ -545,8 +545,22 @@ namespace LiftoffLyrics.Core
                     return false;
                 }
 
-                return !string.IsNullOrEmpty(existing.Text) && !IsMiss(existing.Text) &&
-                       !IsOnlineHit(existing.Text);
+                if (string.IsNullOrEmpty(existing.Text) || IsMiss(existing.Text) ||
+                    IsOnlineHit(existing.Text))
+                {
+                    return false;
+                }
+
+                // 1.156.38: a non-UTF-8 cache from us is truncated, and a file with no
+                // complete lyric line is not a hand-made lyric file. Let the fresh set replace it.
+                if (existing.Message != null &&
+                    existing.Message.IndexOf("Latin-1", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                    IsOnlineHit(existing.Text))
+                {
+                    return false;
+                }
+
+                return HasLyricContent(existing.Text, path);
             }
             catch (Exception)
             {
@@ -557,10 +571,7 @@ namespace LiftoffLyrics.Core
         /// <summary>The normal .lrc name: "Artist - Song.lrc".</summary>
         public static string FileName(string artist, string title)
         {
-            string cleanArtist;
-            string cleanTitle;
-            TitleClean.ArtistAndTitle(artist, title, out cleanArtist, out cleanTitle);
-            return TitleClean.FileName(cleanArtist, TitleClean.Clean(cleanTitle)) + ".lrc";
+            return TitleClean.CacheFileName(artist, title) + ".lrc";
         }
 
         public static string PathFor(string folder, string artist, string title)
@@ -674,7 +685,7 @@ namespace LiftoffLyrics.Core
             }
         }
 
-        /// <summary>1.156.37: copy a local lyric file to the cache on the background writer.</summary>
+        /// <summary>1.156.38: copy a local lyric file to the cache on the background writer.</summary>
         public static void WriteLocalBackground(string folder, string artist, string title, string path,
             double recordDuration, double trackDuration)
         {
@@ -697,6 +708,43 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
+        /// Read a cache file as UTF-8. A cache is always written as UTF-8; if strict UTF-8
+        /// fails, the file is truncated or damaged and must be fetched again, never shown as
+        /// Latin-1 text.
+        /// </summary>
+        private static bool TryReadCacheText(string path, out string text)
+        {
+            text = null;
+            var read = FileResilience.ReadTextWithLatin1Fallback(path);
+            if (read.State != SafeFileState.Ok)
+            {
+                return false;
+            }
+
+            if (read.Message != null &&
+                read.Message.IndexOf("Latin-1", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return false;
+            }
+
+            text = read.Text;
+            return true;
+        }
+
+        private static bool HasLyricContent(string text, string path)
+        {
+            try
+            {
+                var parsed = LyricFormat.Parse(text, path, 3.0);
+                return parsed != null && parsed.Count > 0;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
         /// Every set already kept for this song. Reads only local files; never the network.
         /// A broken file is skipped, not fatal.
         /// </summary>
@@ -711,14 +759,9 @@ namespace LiftoffLyrics.Core
                 }
 
                 var path = PathFor(folder, artist, title);
-                var read = FileResilience.ReadTextWithLatin1Fallback(path);
-                if (read.State != SafeFileState.Ok)
-                {
-                    return sets;
-                }
-
-                var text = read.Text;
-                if (string.IsNullOrEmpty(text) || IsMiss(text))
+                string text;
+                if (!TryReadCacheText(path, out text) ||
+                    string.IsNullOrEmpty(text) || IsMiss(text) || !HasLyricContent(text, path))
                 {
                     return sets;
                 }
@@ -921,8 +964,18 @@ namespace LiftoffLyrics.Core
             try
             {
                 var path = PathFor(folder, artist, title);
-                var read = FileResilience.ReadTextWithLatin1Fallback(path);
-                return read.State == SafeFileState.Ok ? read.Text : null;
+                string text;
+                if (!TryReadCacheText(path, out text))
+                {
+                    return null;
+                }
+
+                if (IsMiss(text))
+                {
+                    return text;
+                }
+
+                return HasLyricContent(text, path) ? text : null;
             }
             catch (Exception)
             {

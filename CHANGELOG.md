@@ -1,4 +1,14 @@
 
+## 1.156.38 - 2026-12-20
+
+- Bug-fix round for 1.156.37 only. No new feature, no look change and no change to what you see in the game.
+- Windows reserved cache and `.emph` names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`), trailing dots and trailing spaces now get a safe unique fallback name with a short stable hash, and the same file is found again on load. The mod and app use the same `.emph` path rule.
+- Empty or whitespace-only title or artist no longer makes a `.lrc` or `.emph.json` file, and two different songs never share or overwrite one cache file.
+- A truncated UTF-8 lyric cache is rejected and fetched again, never read as Latin-1 with wrong letters or a wrong line. An early truncated cache is replaced by a fresh good set.
+- A slash or underscore inside a name (`AC/DC`, `Hello_World`) stays literal on screen and in the app instead of becoming a spaced dash; `|`, `~` and en dash still clean as before.
+- Two titles by the same artist that clean to the same key (`Hello!` and `Hello?`, `Hello` and `Hello.`, `Hello_World` and `Hello - World`) now get separate cache and `.emph` files and do not overwrite each other.
+- Offline `EmphasisFileCheck` adds checks for reserved and empty names, slash and underscore display, colliding titles, and truncated UTF-8 caches. The real Groq run still passes. Full offline suite prints `5067 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.38.md` in the zip and `INSTALL_1.156.37.md` kept in the repository as history.
+
 ## 1.156.37 - 2026-12-20
 
 - Bug-fix round for 1.156.36 only. No new feature, no look change and no change to what you see in the game.

@@ -3861,7 +3861,7 @@ namespace LiftoffLyrics.Tests
             Equal(cacheFile, "Foster The People - Pumped Up Kicks.lrc",
                 "the cache name is Artist - Song.lrc");
             Check(cacheFile != LyricCache.FileName("Foster The People", "Houdini"), "different songs get different names");
-            Equal(LyricCache.FileName("A/B", "C:D"), "A - B - C_D.lrc", "an unsafe cache name is made safe");
+            Equal(LyricCache.FileName("A/B", "C:D"), "A_B - C_D_bec663fe8df4.lrc", "an unsafe cache name is made safe and unique");
 
             var folder = Path.Combine(_outDir, "cache-test");
             if (Directory.Exists(folder))

@@ -575,7 +575,7 @@ namespace LiftoffLyrics.Core
         /// </summary>
         public IList<string> Refresh()
         {
-            // 1.156.37: a folder stamp cache skips the full folder scan when nothing changed.
+            // 1.156.38: a folder stamp cache skips the full folder scan when nothing changed.
             // A changed folder is rescanned, and a .lrc file is reread only when its own
             // stamp changed, so song start no longer reads every lyric file again.
             var stamps = new List<long>(_folders.Count);
