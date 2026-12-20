@@ -408,10 +408,15 @@ namespace LiftoffLyrics
                 }
 
                 _style = value;
+                // 1.156.17: keep the palette position across a style switch. Clear() resets
+                // the serial for a new song or seek; a style switch must not restart the
+                // song's palette or wipe the colour that is already set.
+                var colourSerial = _colourSerial;
                 _neonMeasure = WorldStyles.IsSign(value) && _workshop != null && _workshop.Ready
                     ? _workshop.MeasureFor(_settings.WordHeight.Value)
                     : null;
                 Clear();
+                _colourSerial = colourSerial;
             }
         }
 

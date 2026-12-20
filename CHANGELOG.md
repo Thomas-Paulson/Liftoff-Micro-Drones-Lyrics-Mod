@@ -1,5 +1,14 @@
 ﻿# Liftoff Lyrics changelog
 
+## 1.156.17 - 2026-12-20
+- A pooled sign now clears its old emphasis on hide and first show, so switching style during a swell restarts the swell cleanly and never leaves a letter stuck large.
+- A style switch now keeps the palette position as well as the set song colour, the accent colour and the recent-word colour; it never wipes or restarts the colour that is set.
+- A style change retires every wall piece and gate, hides both signs and roots in the same frame, and resets the word window, so old signs, old colours and doubled words never stay on screen.
+- Offline style-switch checks cover every sign style on narrow letters, hole letters and a long line; colours and emphasis; fit box and left-to-right wrap; Close, Mid and Far LOD size stability; the old F6 cycle; and 50 switches on one phrase with bounded materials and meshes.
+- 50 style switches on one phrase keep 10 materials and 5 cached word meshes (9 cached Unity meshes; 10 Unity meshes with the lit LED word), with no new glyph builds after warm-up and no leak.
+- These fixes are checked offline only. They were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4805 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.17.md` in the zip and `INSTALL_1.156.16.md` kept in the repository as history.
+
 ## 1.156.16 - 2026-12-20
 - A missing music file, lyric folder, music folder or lyric file now names the missing file or folder in the log and keeps the mod running. Music loading never opens an error dialog.
 - Bad lyric text now loads what it can and logs what it skipped: reversed times, empty lines and blocks, malformed time tags, lines past `[length:]`, stray tags such as `[ar:...]`, BOM and CRLF text, and one huge line shortened safely. A clean lyric file saved as `.lrc` with no time stamps now loads as plain lines.

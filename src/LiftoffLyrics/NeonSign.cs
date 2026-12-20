@@ -311,6 +311,11 @@ namespace LiftoffLyrics
             var firstShow = !_shown;
             if (firstShow)
             {
+                // 1.156.17: a pooled sign starts every fresh show with no old emphasis, so a
+                // style switch during a swell can never leave the new letters stuck large.
+                _emphasisWhite = 0f;
+                _emphasisSwell = 0f;
+                _emphasisGain = 0f;
                 _nextLight = 0.0;
                 _nextReflection = 0.0;
                 _reflectionNight = -1f;
@@ -731,6 +736,12 @@ namespace LiftoffLyrics
         public void Hide()
         {
             _shown = false;
+            // 1.156.17: clear the cached emphasis on hide. A hidden pooled sign must not keep
+            // a swell or white mix for the next phrase or style. Do not call ApplyColours here:
+            // the renderers are off and the next Show sets the new colour and light.
+            _emphasisWhite = 0f;
+            _emphasisSwell = 0f;
+            _emphasisGain = 0f;
             SetVisible(false);
             if (_reflection != null)
             {
