@@ -54,7 +54,8 @@ namespace LiftoffLyrics
             };
             _engine.LineSeen = text =>
             {
-                var line = "Line seen: " + Trim(text);
+                // Never write lyric text into the log or report: only its size is useful here.
+                var line = "Line seen: " + (text ?? string.Empty).Length + " chars";
                 if (Event != null)
                 {
                     Event(line);
@@ -69,7 +70,7 @@ namespace LiftoffLyrics
             {
                 if (Event != null)
                 {
-                    Event("Line placed well: " + Trim(text));
+                    Event("Line placed well: " + (text ?? string.Empty).Length + " chars");
                 }
             };
         }

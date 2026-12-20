@@ -86,7 +86,8 @@ namespace LiftoffLyrics.Core
                     Directory.CreateDirectory(folder);
                 }
 
-                File.WriteAllText(statePath, signature ?? string.Empty, Encoding.UTF8);
+                string error;
+                FileResilience.WriteAtomic(statePath, signature ?? string.Empty, out error);
             }
             catch
             {

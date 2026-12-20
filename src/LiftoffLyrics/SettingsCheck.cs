@@ -124,6 +124,48 @@ namespace LiftoffLyrics
 
             settings.ApplyQuality();
 
+            // Named choices: a blank or bad name falls back to the shipped default and is reported.
+            PresetKind startPreset;
+            var startPresetText = (settings.StartPreset.Value ?? string.Empty).Trim();
+            if (string.Equals(startPresetText, "Off", StringComparison.OrdinalIgnoreCase))
+            {
+                settings.StartPreset.Value = "Off";
+            }
+            else if (!Presets.TryParse(startPresetText, out startPreset))
+            {
+                notes.Add("Start preset: '" + (settings.StartPreset.Value ?? string.Empty) +
+                          "' is not Small, Medium, Large or Off. Medium is used.");
+                settings.StartPreset.Value = Presets.Default.Name;
+            }
+            else
+            {
+                settings.StartPreset.Value = Presets.Get(startPreset).Name;
+            }
+
+            string cleanTextMode;
+            if (!TextModes.TryParse(settings.TextMode.Value, out cleanTextMode))
+            {
+                notes.Add("Text mode: '" + (settings.TextMode.Value ?? string.Empty) +
+                          "' is not Normal or Tricks. Normal is used.");
+                settings.TextMode.Value = TextModes.Normal;
+            }
+            else
+            {
+                settings.TextMode.Value = cleanTextMode;
+            }
+
+            WorldStyle cleanStartStyle;
+            if (!WorldStyles.TryParse(settings.StartStyle.Value, out cleanStartStyle))
+            {
+                notes.Add("Word style: '" + (settings.StartStyle.Value ?? string.Empty) +
+                          "' is not Neon, Channel, LED, Block, Metal or Off. LED is used.");
+                settings.StartStyle.Value = WorldStyles.Name(WorldStyle.Led);
+            }
+            else
+            {
+                settings.StartStyle.Value = WorldStyles.Name(cleanStartStyle);
+            }
+
             // The new neon look settings: clamp numbers and fall back to Normal on a bad name.
             settings.NeonTubeThickness.Value = Float(settings.NeonTubeThickness, ConfigRules.NeonTubeThickness, notes);
             settings.NeonGlowStrength.Value = Float(settings.NeonGlowStrength, ConfigRules.NeonGlowStrength, notes);

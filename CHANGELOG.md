@@ -1,5 +1,18 @@
 # Liftoff Lyrics changelog
 
+## 1.156.5 - 2026-12-19
+- A blank or bad `status.txt` value for plate, shadow, HUD docking, occlusion docking or look quality now falls back to the shipped default instead of turning the switch off.
+- The companion app's placement overlay switch is now saved in config and read back at the next start.
+- The companion app saves its old-timing notice memory through a temp file, so closing it mid-save cannot leave a half-written state file.
+- A blank or bad Start preset, Text mode, Word style or song picker memory value in the config now falls back to its shipped default and is reported instead of being applied as Off or cleaned without a note.
+- `Songs.txt` and `LyricOffsets.txt` keys with mixed case or odd spacing now match the same song, so hand edits still load. A bad `Songs.txt` line is skipped, reported and backed up instead of disappearing silently.
+- A downloaded lyric set or word-timing mark never overwrites a hand-made lyric file with the same name; an online cache file is still replaced as before.
+- Clearing a song offset now removes its old song key and every recording-length key, so no stale offset stays in `LyricOffsets.txt`.
+- Logs and report events no longer contain lyric line or word text; cue, prediction and placement messages use counts and lengths.
+- Install and uninstall replace each file through a temp file and an atomic rename, never a direct copy, and clear read-only first, so no file is left half copied.
+- These fixes are checked offline only. They were not viewed in the Unity game or run on Windows.
+- Full offline suite prints `4680 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.5.md` in the zip and `INSTALL_1.156.4.md` kept in the repository as history.
+
 ## 1.156.4 - 2026-12-19
 - Cross-line old word replacement now allows a word exactly four places old, matching the single-line rule. A word three places old stays protected.
 - A floor hit whose edge falls away near a step keeps the floor kind instead of curved, so a level view still blocks it.

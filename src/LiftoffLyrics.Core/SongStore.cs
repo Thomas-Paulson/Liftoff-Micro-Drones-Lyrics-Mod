@@ -220,7 +220,7 @@ namespace LiftoffLyrics.Core
                         continue;
                     }
 
-                    var key = parts[0].Trim();
+                    var key = TitleClean.StoredKey(parts[0]);
                     if (key.Length == 0)
                     {
                         badLines++;
@@ -228,21 +228,26 @@ namespace LiftoffLyrics.Core
                     }
 
                     var entry = new SongEntry();
+                    var lineBad = false;
                     for (var p = 1; p < parts.Length; p++)
                     {
                         var field = parts[p].Trim();
                         var equals = field.IndexOf('=');
                         if (equals <= 0)
                         {
+                            lineBad = true;
                             continue;
                         }
 
                         var name = field.Substring(0, equals).Trim().ToLowerInvariant();
                         var value = field.Substring(equals + 1).Trim();
-                        Apply(ref entry, name, value);
+                        if (!Apply(ref entry, name, value))
+                        {
+                            lineBad = true;
+                        }
                     }
 
-                    if (!entry.IsEmpty)
+                    if (!lineBad && !entry.IsEmpty)
                     {
                         _values[key] = entry;
                         validLines++;
@@ -250,6 +255,10 @@ namespace LiftoffLyrics.Core
                         {
                             hasTap = true;
                         }
+                    }
+                    else
+                    {
+                        badLines++;
                     }
                 }
 
@@ -290,34 +299,59 @@ namespace LiftoffLyrics.Core
             return _values.Count;
         }
 
-        private static void Apply(ref SongEntry entry, string name, string value)
+        private static bool Apply(ref SongEntry entry, string name, string value)
         {
             if (name == "tap")
             {
                 double seconds;
-                if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) &&
-                    !double.IsNaN(seconds) && !double.IsInfinity(seconds) &&
-                    Math.Abs(seconds) <= MaxTapSeconds)
+                if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) ||
+                    double.IsNaN(seconds) || double.IsInfinity(seconds) ||
+                    Math.Abs(seconds) > MaxTapSeconds)
                 {
-                    entry.TapShift = seconds;
+                    return false;
                 }
+
+                entry.TapShift = seconds;
+                return true;
             }
-            else if (name == "taps")
+
+            if (name == "taps")
             {
                 int taps;
-                if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out taps))
+                if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out taps))
                 {
-                    entry.Taps = Math.Max(0, Math.Min(10000, taps));
+                    return false;
                 }
+
+                entry.Taps = Math.Max(0, Math.Min(10000, taps));
+                return true;
             }
-            else if (name == "style")
+
+            if (name == "style")
             {
-                entry.Style = CleanField(value, 16);
+                var clean = CleanField(value, 16);
+                if (clean.Length == 0)
+                {
+                    return false;
+                }
+
+                entry.Style = clean;
+                return true;
             }
-            else if (name == "colour" || name == "color")
+
+            if (name == "colour" || name == "color")
             {
-                entry.Colour = CleanField(value, 16);
+                var clean = CleanField(value, 16);
+                if (clean.Length == 0)
+                {
+                    return false;
+                }
+
+                entry.Colour = clean;
+                return true;
             }
+
+            return false;
         }
 
         public SongEntry Get(string artist, string title)

@@ -1078,6 +1078,50 @@ namespace LiftoffLyrics.Core
             return (a + "|" + t).Trim();
         }
 
+        /// <summary>Normalize a stored Songs.txt or LyricOffsets.txt key to the lookup key form.
+        /// Mixed case, odd spacing and an optional length bucket keep the same song key.</summary>
+        public static string StoredKey(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                return string.Empty;
+            }
+
+            var parts = key.Trim().Split('|');
+            if (parts.Length == 1)
+            {
+                return Normalize(parts[0]);
+            }
+
+            if (parts.Length == 2)
+            {
+                var pair = Normalize(parts[0]) + "|" + Normalize(parts[1]);
+                return pair.Trim('|').Length == 0 ? string.Empty : pair;
+            }
+
+            if (parts.Length == 3)
+            {
+                double bucket;
+                if (double.TryParse(parts[2].Trim(), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out bucket) &&
+                    !double.IsNaN(bucket) && !double.IsInfinity(bucket) &&
+                    bucket >= OffsetKey.LengthBucketSeconds &&
+                    Math.Abs(bucket % OffsetKey.LengthBucketSeconds) < 1e-9)
+                {
+                    var song = Normalize(parts[0]) + "|" + Normalize(parts[1]);
+                    if (song.Trim('|').Length == 0)
+                    {
+                        return string.Empty;
+                    }
+
+                    return song + "|" +
+                           bucket.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+                }
+            }
+
+            return string.Empty;
+        }
+
         /// <summary>Lower case, letters and digits only, single spaces.</summary>
         public static string Normalize(string text)
         {

@@ -83,8 +83,8 @@ Both hits and misses are kept under
 - **Miss:** the same `Artist - Song.lrc` name with a short `[ll-note:]` line and
   `[ll-miss:]` / `[ll-miss-until:]` / `[ll-lookup:4]` tags. The miss is reused for
   24 hours, so the same song is not asked again for a day. A miss from 1.107.0 or
-  older has no `[ll-lookup:4]` tag and is asked again once with the new search. A miss never overwrites a real lyric
-  file or a cached hit, and the lyric library and `Numpad 6` file cycle skip miss
+  older has no `[ll-lookup:4]` tag and is asked again once with the new search. A miss, a downloaded set or a word-timing mark never overwrites a real lyric
+  file or a cached hit; an online cache file is still replaced. The lyric library and `Numpad 6` file cycle skip miss
   notes. A user's own lyric file in the same folder is not counted as an online
   hit, so a wrong-length file does not block the lookup.
 
