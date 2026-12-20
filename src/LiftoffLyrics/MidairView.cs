@@ -273,15 +273,56 @@ namespace LiftoffLyrics
 
         public void Clear()
         {
-            for (var i = _panels.Count - 1; i >= 0; i--)
-            {
-                Retire(i);
-            }
-
+            HideGates();
             _queue.Reset(null);
             _sheet = new CueSheet();
             _cueIndex = 0;
             _lineIndex = -1;
+        }
+
+        /// <summary>
+        /// 1.156.32: hide every live gate at once and keep the word queue, sheet and line
+        /// cursor untouched, so turning gates off and on never moves or restarts a word.
+        /// </summary>
+        public void HideGates()
+        {
+            for (var i = _panels.Count - 1; i >= 0; i--)
+            {
+                Retire(i);
+            }
+        }
+
+        /// <summary>The layer mask for gate clearance, the same level mask the scan uses.</summary>
+        private static int ClearanceMask
+        {
+            get
+            {
+                var mask = ~0;
+                var ui = LayerMask.NameToLayer("UI");
+                if (ui >= 0)
+                {
+                    mask &= ~(1 << ui);
+                }
+
+                mask &= ~(1 << TextModes.CollisionLayer);
+                return mask;
+            }
+        }
+
+        /// <summary>
+        /// True when the whole gate box has clear air around it: no wall, doorway frame or
+        /// level collider touches it. A gate with no clear space is skipped, never placed badly.
+        /// </summary>
+        private bool HasClearSpace(Vector3 position, Quaternion rotation, CueGatePlan plan)
+        {
+            var rows = plan != null ? Mathf.Max(1, Mathf.Max(plan.LeftRows, plan.RightRows)) : 1;
+            var half = new Vector3(
+                (float)(_layout.PanelWidth * 0.5) + 0.30f,
+                (float)(_layout.RowHeight * rows * 0.5) + 0.20f,
+                0.30f);
+            var hits = Physics.OverlapBox(position, half, rotation, ClearanceMask,
+                QueryTriggerInteraction.Ignore);
+            return hits == null || hits.Length == 0;
         }
 
         public void Update(double now, double songTime, Camera cam, LyricTrack track, int lineIndex)
@@ -290,7 +331,7 @@ namespace LiftoffLyrics
             {
                 if (_panels.Count > 0)
                 {
-                    Clear();
+                    HideGates();
                 }
 
                 return;
@@ -345,6 +386,9 @@ namespace LiftoffLyrics
 
             if (lineIndex != _lineIndex)
             {
+                // A gate in front of a word of the old line must not stay up when the line
+                // has gone. The new line starts with no old gates in front of it.
+                HideGates();
                 _lineIndex = lineIndex;
                 _queue.Reset(track.BuildWindow(lineIndex, 1));
                 _sheet = CueSheet.Build(_queue.Window, 0, _queue.Window.Count, track, Cues);
@@ -366,24 +410,43 @@ namespace LiftoffLyrics
                     break;
                 }
 
-                var distance = NextDistance(camPos, forward);
                 var up = Mathf.Abs(Vector3.Dot(forward, Vector3.up)) > 0.95f ? Vector3.forward : Vector3.up;
-                var position = camPos + forward * distance;
+                var rotation = Quaternion.LookRotation(forward, up);
+                var spacing = Mathf.Max(5f, _settings.MidairSpacing.Value);
+                var placedOne = false;
+                for (var attempt = 0; attempt < 3; attempt++)
+                {
+                    var distance = NextDistance(camPos, forward) + attempt * spacing;
+                    var position = camPos + forward * distance;
+                    if (!HasClearSpace(position, rotation, plan))
+                    {
+                        // No clear air here: skip this spot rather than place a gate in a
+                        // doorway or against a wall. The words stay queued for the next gate.
+                        continue;
+                    }
 
-                var panel = Rent();
-                var showAt = now;
-                var hideAt = now + Mathf.Max(3f, _settings.MidairMaxAge.Value);
-                panel.Style = _style;
-                var revealed = plan.RevealedAt(songTime);
-                panel.Place(position, Quaternion.LookRotation(forward, up), _scale, plan,
-                    revealed, (float)_layout.ColumnCentre, ColourFor(lineIndex),
-                    showAt, hideAt, Mathf.Max(0.05f, _settings.FadeSeconds.Value),
-                    _settings.MidairWordHeight.Value);
+                    var panel = Rent();
+                    var showAt = now;
+                    var hideAt = now + Mathf.Max(3f, _settings.MidairMaxAge.Value);
+                    panel.Style = _style;
+                    var revealed = plan.RevealedAt(songTime);
+                    panel.Place(position, rotation, _scale, plan,
+                        revealed, (float)_layout.ColumnCentre, ColourFor(lineIndex),
+                        showAt, hideAt, Mathf.Max(0.05f, _settings.FadeSeconds.Value),
+                        _settings.MidairWordHeight.Value);
 
-                _panels.Add(panel);
-                _queue.Advance(plan.WordCount);
-                _cueIndex += plan.CuesUsed;
-                placed++;
+                    _panels.Add(panel);
+                    _queue.Advance(plan.WordCount);
+                    _cueIndex += plan.CuesUsed;
+                    placed++;
+                    placedOne = true;
+                    break;
+                }
+
+                if (!placedOne)
+                {
+                    break;
+                }
             }
             }
             catch (Exception)

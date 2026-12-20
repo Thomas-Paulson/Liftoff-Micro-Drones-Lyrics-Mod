@@ -5,8 +5,9 @@ using UnityEngine;
 namespace LiftoffLyrics
 {
     /// <summary>
-    /// The fallback mode: the same words, plain, in front of the eye like an OSD.
-    /// Also shows the timing shift for a moment after a nudge, and nothing else.
+    /// The on-screen lyric line in front of the eye. 1.156.32: it shows the same current
+    /// word and the same colour rules as the world text, stays inside the safe margin at
+    /// every aspect ratio, and keeps clear of the centre HUD area.
     /// </summary>
     internal sealed class OsdView
     {
@@ -19,6 +20,7 @@ namespace LiftoffLyrics
         {
             get { return _root; }
         }
+
         private TextVisual _line;
         private TextVisual _lit;
         private TextVisual _hint;
@@ -27,15 +29,25 @@ namespace LiftoffLyrics
         private Camera _cam;
         private string _hintText = string.Empty;
         private double _hintUntil;
+        private bool _hintShown;
         private string _lineText = string.Empty;
         private int _builtLine = -2;
         private LyricTrack _builtTrack;
         private PhrasePlan _phrase;
-        private int _litWords = -1;
+        private int _litWord = -2;
+        private Color _litColour = Color.white;
+        private string _litText = string.Empty;
         private float _fullWidth = 0.1f;
         private int _fullRows = 1;
         private float _rowHeight = 0.05f;
         private float _width = 0.35f;
+        private float _fitScale = 1f;
+        private double _fitAspect = -1.0;
+        private double _fitFov = -1.0;
+        private double _fitDistance = -1.0;
+        private double _fitOffset = double.NaN;
+        private double _fitWidth = -1.0;
+        private int _fitRows = -1;
         private float _fxSeconds;
         private double _nextFx;
         private readonly StringBuilder _builder = new StringBuilder(128);
@@ -50,6 +62,9 @@ namespace LiftoffLyrics
 
         /// <summary>True while one lyric line is really drawn on screen.</summary>
         public bool Showing { get; private set; }
+
+        /// <summary>One colour for every line, when the song has its own. Null uses the palette.</summary>
+        public Color? SongColour { get; set; }
 
         public string ShaderName
         {
@@ -83,10 +98,16 @@ namespace LiftoffLyrics
             var showHint = now < _hintUntil && _hintText.Length > 0;
             if (_hint != null)
             {
-                _hint.SetVisible(showHint);
-                if (showHint)
+                if (showHint || _hintShown)
                 {
-                    _hint.SetText(_hintText);
+                    _hint.SetVisible(showHint);
+                    if (showHint)
+                    {
+                        _hint.SetText(_hintText);
+                        _hint.SetColor(Color.white);
+                    }
+
+                    _hintShown = showHint;
                 }
             }
 
@@ -100,7 +121,8 @@ namespace LiftoffLyrics
                     _lineText = string.Empty;
                     _builtLine = -2;
                     _phrase = null;
-                    _litWords = -1;
+                    _litWord = -2;
+                    _litText = string.Empty;
                     _line.SetText(string.Empty);
                     _line.SetVisible(false);
                     if (_glow != null) { _glow.Hide(); }
@@ -129,10 +151,26 @@ namespace LiftoffLyrics
 
                 _fxSeconds = (float)songTime;
                 _line.SetColourEffects(TextEffects, lineIndex, _fxSeconds);
-                SetLit(0);
+                _litWord = -2;
+                _litText = string.Empty;
+                if (_lit != null)
+                {
+                    _lit.SetText(string.Empty);
+                    _lit.SetVisible(false);
+                }
+
+                _fitAspect = -1.0;
+                _fitRows = -1;
             }
 
             Showing = _lineText.Length > 0;
+            if (_cam != null)
+            {
+                FitLine(_cam);
+            }
+
+            var normal = LineColour(lineIndex);
+            UpdateBaseColour(normal);
 
             if (TextEffects.ColourCycle && now >= _nextFx)
             {
@@ -141,8 +179,14 @@ namespace LiftoffLyrics
                 _line.SetFxSeconds(_fxSeconds);
             }
 
-            // One extra object for the sung words, rebuilt only when a word is fully lit.
-            SetLit(_phrase != null ? _phrase.FullyLitWordCount(songTime) : 0);
+            // The current word is the same word the world text lights.
+            var word = _phrase != null ? _phrase.CurrentWordAt(songTime) : -1;
+            if (!_settings.BrightCurrentWord.Value)
+            {
+                word = -1;
+            }
+
+            SetLitWord(word, normal, lineIndex);
         }
 
         private string BuildLine(LyricTrack track, int lineIndex)
@@ -186,57 +230,209 @@ namespace LiftoffLyrics
             _phrase = PhrasePlan.Build(words, page, track, rules);
             _fullWidth = Mathf.Max(0.05f, (float)PhrasePlan.WidthOf(text, _rig.OsdMeasure));
             _fullRows = Mathf.Max(1, page.Rows.Count);
-            _litWords = -1;
+            _litWord = -2;
+            _litText = string.Empty;
 
-            var dim = Color.white;
-            dim.a = WordHighlight.PaintedAlpha(0f, _settings.DimLevel);
-            _lineColour = dim;
-            _line.SetColor(dim);
-            SyncGlow(text, dim);
+            var normal = LineColour(lineIndex);
+            normal.a = BaseAlpha;
+            _lineColour = normal;
+            _line.SetColor(normal);
+            SyncGlow(text, normal);
             return text;
         }
 
-        /// <summary>
-        /// Show the first <paramref name="words"/> words on a second text object, centred
-        /// over the dim line. The object is rebuilt only when a word is fully lit.
-        /// </summary>
-        private void SetLit(int words)
+        private Color LineColour(int lineIndex)
+        {
+            var palette = _settings.ActivePaletteColors;
+            var colour = SongColour.HasValue
+                ? SongColour.Value
+                : palette[Mathf.Abs(lineIndex) % palette.Length];
+            colour.a = 1f;
+            return colour;
+        }
+
+        private float BaseAlpha
+        {
+            get
+            {
+                var bright = _settings == null || _settings.BrightCurrentWord.Value;
+                return bright ? WordHighlight.PaintedAlpha(0f, _settings.DimLevel) : 1f;
+            }
+        }
+
+        private void UpdateBaseColour(Color normal)
+        {
+            normal.a = BaseAlpha;
+            if (Mathf.Abs(_lineColour.r - normal.r) < 0.001f &&
+                Mathf.Abs(_lineColour.g - normal.g) < 0.001f &&
+                Mathf.Abs(_lineColour.b - normal.b) < 0.001f &&
+                Mathf.Abs(_lineColour.a - normal.a) < 0.001f)
+            {
+                return;
+            }
+
+            _lineColour = normal;
+            if (_line != null)
+            {
+                _line.SetColor(normal);
+            }
+
+            SyncGlow(_lineText, normal);
+        }
+
+        /// <summary>Show only one word on the bright layer, in the same colour rules as the world.</summary>
+        private void SetLitWord(int word, Color normal, int lineIndex)
         {
             if (_lit == null)
             {
                 return;
             }
 
-            if (_phrase == null)
+            if (_phrase == null || word < 0 || word >= _phrase.TotalWords)
             {
-                _lit.SetVisible(false);
-                _litWords = -1;
+                if (_litWord != -2 || _litText.Length > 0)
+                {
+                    _litWord = -2;
+                    _litText = string.Empty;
+                    _lit.SetText(string.Empty);
+                    _lit.SetVisible(false);
+                }
+
                 return;
             }
 
-            words = words < 0 ? 0 : (words > _phrase.TotalWords ? _phrase.TotalWords : words);
-            if (words == _litWords)
+            var colour = normal;
+            if (_settings != null && _settings.ActiveEmphasis && _phrase.Marks != null &&
+                word < _phrase.Marks.Length && _phrase.Marks[word].IsEmphasised)
+            {
+                colour = Settings.ParseColour(_phrase.Marks[word].ColourHex) ?? normal;
+            }
+
+            if (_settings != null && _settings.ActiveRecent)
+            {
+                colour = Settings.ParseColour(PaletteCheck.MostRecentColour) ?? colour;
+            }
+
+            colour.a = 1f;
+            if (word != _litWord)
+            {
+                _litWord = word;
+                _litText = BuildLitText(word);
+                _lit.SetText(_litText);
+                _lit.SetLocalPosition(Vector3.zero);
+                _lit.SetVisible(_litText.Length > 0);
+            }
+
+            if (Mathf.Abs(_litColour.r - colour.r) > 0.001f ||
+                Mathf.Abs(_litColour.g - colour.g) > 0.001f ||
+                Mathf.Abs(_litColour.b - colour.b) > 0.001f)
+            {
+                _litColour = colour;
+                _lit.SetColor(colour);
+            }
+        }
+
+        private string BuildLitText(int word)
+        {
+            var full = _phrase.TextAt(_phrase.TotalWords);
+            if (string.IsNullOrEmpty(full))
+            {
+                return string.Empty;
+            }
+
+            int start, length;
+            _phrase.WordCharRange(word, out start, out length);
+            _builder.Length = 0;
+            var tmp = _lit.IsTmp;
+            for (var i = 0; i < full.Length; i++)
+            {
+                var c = full[i];
+                if (c == '\n')
+                {
+                    _builder.Append('\n');
+                    continue;
+                }
+
+                var lit = i >= start && i < start + length;
+                if (lit)
+                {
+                    _builder.Append(c);
+                }
+                else if (tmp)
+                {
+                    _builder.Append("<alpha=#00>");
+                    _builder.Append(c);
+                    _builder.Append("<alpha=#FF>");
+                }
+                else
+                {
+                    _builder.Append(' ');
+                }
+            }
+
+            return _builder.ToString();
+        }
+
+        private void FitLine(Camera cam)
+        {
+            if (cam == null || _root == null)
             {
                 return;
             }
 
-            _litWords = words;
-            if (words <= 0)
+            var distance = Mathf.Max(0.15f, _settings.OsdDistance.Value);
+            var fov = cam.fieldOfView > 1f ? cam.fieldOfView : 60f;
+            var aspect = cam.aspect > 0.01f ? cam.aspect : 16f / 9f;
+            var offset = _settings.OsdOffsetY.Value;
+            if (Mathf.Abs((float)(_fitAspect - aspect)) < 0.001f &&
+                Mathf.Abs((float)(_fitFov - fov)) < 0.001f &&
+                Mathf.Abs((float)(_fitDistance - distance)) < 0.001f &&
+                Mathf.Abs((float)(_fitOffset - offset)) < 0.001f &&
+                Mathf.Abs((float)(_fitWidth - _fullWidth)) < 0.001f &&
+                _fitRows == _fullRows)
             {
-                _lit.SetText(string.Empty);
-                _lit.SetVisible(false);
                 return;
             }
 
-            // TMP keeps the full line and makes unsung words transparent; the legacy mesh
-            // uses spaces. Either way the line keeps its rows and widths.
-            var text = _lit.IsTmp ? _phrase.BrightMarkup(words) : _phrase.MaskAt(words);
-            _lit.SetText(text);
-            _lit.SetColor(Color.white);
-            // Keep the bright copy exactly on the dim base. A Z offset changed its
-            // perspective scale and made every letter show a ghost copy behind it.
-            _lit.SetLocalPosition(Vector3.zero);
-            _lit.SetVisible(true);
+            _fitAspect = aspect;
+            _fitFov = fov;
+            _fitDistance = distance;
+            _fitOffset = offset;
+            _fitWidth = _fullWidth;
+            _fitRows = _fullRows;
+
+            var halfHeight = distance * Mathf.Tan(fov * Mathf.Deg2Rad * 0.5f);
+            var halfWidth = halfHeight * aspect;
+            var preferred = 0.5f + offset / (2f * halfHeight);
+            var fit = OsdLayout.Fit(_fullWidth, _rowHeight * _fullRows, distance, fov, aspect, preferred);
+            _fitScale = (float)fit.Scale;
+            _root.transform.localPosition = new Vector3(
+                ((float)fit.CentreX - 0.5f) * 2f * halfWidth,
+                ((float)fit.CentreY - 0.5f) * 2f * halfHeight,
+                distance);
+            ApplyScale();
+        }
+
+        private void ApplyScale()
+        {
+            var scale = Mathf.Max(0.001f, _rig.OsdScale * _fitScale);
+            if (_line != null)
+            {
+                _line.SetScale(scale);
+            }
+
+            if (_lit != null)
+            {
+                _lit.SetScale(scale);
+            }
+
+            if (_hint != null)
+            {
+                _hint.SetScale(scale * 0.55f);
+                _hint.SetLocalPosition(new Vector3(0f, -0.045f * _fitScale, 0.001f));
+            }
+
+            SyncGlow(_lineText, _lineColour);
         }
 
         private void Attach(Camera cam)
@@ -252,9 +448,14 @@ namespace LiftoffLyrics
             _lineColour = Color.white;
             _lineText = string.Empty;
             _phrase = null;
-            _litWords = -1;
+            _litWord = -2;
+            _litText = string.Empty;
             _builtLine = -2;
             _builtTrack = null;
+            _hintShown = false;
+            _fitScale = 1f;
+            _fitAspect = -1.0;
+            _fitRows = -1;
             Showing = false;
 
             if (cam == null)
@@ -262,11 +463,16 @@ namespace LiftoffLyrics
                 return;
             }
 
-            _width = Mathf.Max(0.15f, _settings.OsdDistance.Value * 0.75f);
+            var distance = Mathf.Max(0.15f, _settings.OsdDistance.Value);
+            var fov = cam.fieldOfView > 1f ? cam.fieldOfView : 60f;
+            var aspect = cam.aspect > 0.01f ? cam.aspect : 16f / 9f;
+            var halfHeight = distance * Mathf.Tan(fov * Mathf.Deg2Rad * 0.5f);
+            var safeWidth = 2f * halfHeight * aspect * (1f - 2f * (float)OsdLayout.SafeMarginX);
+            _width = Mathf.Max(0.15f, Mathf.Min(distance * 0.75f, safeWidth));
 
             _root = new GameObject("LiftoffLyrics.Osd");
             _root.transform.SetParent(cam.transform, false);
-            _root.transform.localPosition = new Vector3(0f, _settings.OsdOffsetY.Value, _settings.OsdDistance.Value);
+            _root.transform.localPosition = new Vector3(0f, _settings.OsdOffsetY.Value, distance);
             _root.transform.localRotation = Quaternion.identity;
 
             _line = _rig.Create("line", _root.transform);
@@ -318,14 +524,15 @@ namespace LiftoffLyrics
             }
         }
 
-        private void SyncGlow(string text, Color dimColour)
+        private void SyncGlow(string text, Color lineColour)
         {
             if (_glow == null)
             {
                 return;
             }
 
-            _glow.Sync(text, dimColour, _rig.OsdScale, Vector3.zero, dimColour.a,
+            var scale = Mathf.Max(0.001f, _rig.OsdScale * _fitScale);
+            _glow.Sync(text, lineColour, scale, Vector3.zero, lineColour.a,
                 _line != null && _line.GameObject != null && text.Length > 0);
         }
 
@@ -367,6 +574,12 @@ namespace LiftoffLyrics
 
             _cam = null;
             Showing = false;
+            _lineText = string.Empty;
+            _builtLine = -2;
+            _builtTrack = null;
+            _phrase = null;
+            _litWord = -2;
+            _litText = string.Empty;
         }
     }
 }

@@ -294,6 +294,7 @@ namespace LiftoffLyrics.Tests
             FirstRunPassCheck.Run();
             CueControlsPassCheck.Run();
             PresetLookPassCheck.Run();
+            GateAndOsdPassCheck.Run();
             FaultTolerancePassCheck.Run();
             RepoHygienePassCheck.Run();
 

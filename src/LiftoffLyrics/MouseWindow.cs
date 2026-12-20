@@ -985,6 +985,31 @@ namespace LiftoffLyrics
             EndRow();
 
             BeginRow();
+            if (GUILayout.Button("Gate words: " +
+                                 (_runtime != null && _runtime.WindowMidairOn ? "on" : "off"),
+                    _runtime != null && _runtime.WindowMidairOn ? _buttonActive : _button,
+                    GUILayout.Height(32f)))
+            {
+                if (_runtime != null)
+                {
+                    _runtime.WindowToggleMidair();
+                }
+            }
+
+            if (GUILayout.Button("On-screen lyrics: " +
+                                 (_runtime != null && _runtime.WindowOsdOn ? "on" : "off"),
+                    _runtime != null && _runtime.WindowOsdOn ? _buttonActive : _button,
+                    GUILayout.Height(32f)))
+            {
+                if (_runtime != null)
+                {
+                    _runtime.WindowToggleOsd();
+                }
+            }
+
+            EndRow();
+
+            BeginRow();
             if (GUILayout.Button("Reset all settings to defaults", _button, GUILayout.Height(32f)))
             {
                 if (_runtime != null)

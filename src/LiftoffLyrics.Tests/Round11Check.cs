@@ -187,10 +187,12 @@ namespace LiftoffLyrics.Tests
             var readme = Read("README.md");
             var settings = Read("SETTINGS.md");
             Program.Check(!menu.Contains("On-screen line") && !menu.Contains("ToggleOsd") &&
-                          !runtime.Contains("ToggleOsd") && !runtime.Contains("public string OsdName") &&
-                          !readme.Contains("the on-screen line comes on") &&
-                          !settings.Contains("on-screen line"),
-                "the dead On-screen line menu item is gone and shipped docs no longer promise an on-screen line");
+                          runtime.Contains("WindowToggleOsd()") &&
+                          runtime.Contains("WindowToggleMidair()") &&
+                          !runtime.Contains("public string OsdName") &&
+                          readme.Contains("docs/CONTROLS.md") &&
+                          settings.Contains("Toggle on-screen lyrics"),
+                "the dead On-screen line menu item stays gone and the live Numpad 2 and Numpad 3 toggles are shown in F2 and the app");
         }
 
         private static void CheckReleaseManifest()
@@ -205,10 +207,10 @@ namespace LiftoffLyrics.Tests
                           !manifest.Contains("INSTALL_1.123.0.md") &&
                           !manifest.Contains("INSTALL_1.125.0.md") &&
                           !manifest.Contains("INSTALL_1.126.0.md") &&
-                          manifest.Contains("INSTALL_1.156.31.md") &&
+                          manifest.Contains("INSTALL_1.156.32.md") &&
                           !manifest.Contains("INSTALL_1.141.0.md") &&
                           !manifest.Contains("INSTALL_1.131.0.md") &&
-                          controls.Contains("Round 11 rules audit (1.123.0)") && controls.Contains("The current release is 1.156.31.") &&
+                          controls.Contains("Round 11 rules audit (1.123.0)") && controls.Contains("The current release is 1.156.32.") &&
                           !controls.Contains("INTRO-SYNC-DESIGN.md") &&
                           !settings.Contains("docs/audit-1to1.md") &&
                           !settings.Contains("docs/look-parity.md") &&

@@ -417,8 +417,8 @@ namespace LiftoffLyrics
                 "(.ogg, .wav or .mp3) in the Song folder and its lyric file in the Lyrics folder " +
                 "(or beside the song). The words follow that audio exactly.");
             OsdOnStart = config.Bind(general, "On-screen lyrics at start", false,
-                "No effect. The old on-screen overlay was removed; words show in the world. " +
-                "This entry stays only for old config files.");
+                "Start with the current lyric line on screen in front of you. Off by default; " +
+                "Numpad 2 toggles it during a flight and the choice is saved.");
             // A dense scan: the grid is 24 by 14, so one pass of the whole view costs 336 rays.
             // 600 a second looks again about twice a second, which finds a corner or a curve
             // while he flies at it. Lower it if the frame time falls on a slow machine.
@@ -753,7 +753,7 @@ namespace LiftoffLyrics
             KeyPaint = config.Bind(keys, "Toggle surface paint", KeyCode.Keypad1,
                 "Default Numpad 1. Words on the level.");
             KeyOsd = config.Bind(keys, "Toggle on-screen lyrics", KeyCode.Keypad2,
-                "Default Numpad 2. Removes old on-screen HUD text; words stay in the world.");
+                "Default Numpad 2. Shows or hides the current lyric line on screen, clear of the HUD.");
             KeyMidair = config.Bind(keys, "Toggle midair gates", KeyCode.Keypad3,
                 "Default Numpad 3. Words between the gates.");
             KeyNextFile = config.Bind(keys, "Next lyric file", KeyCode.Keypad6,

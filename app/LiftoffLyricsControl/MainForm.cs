@@ -72,6 +72,8 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkDebugPanel;
         private CheckBox _chkPlacement;
         private CheckBox _chkGhost;
+        private CheckBox _chkGates;
+        private CheckBox _chkOsd;
         private CheckBox _chkRememberTiming;
         private NumericUpDown _numCueWords;
         private NumericUpDown _numCueChars;
@@ -451,7 +453,7 @@ namespace LiftoffLyrics.Desktop
             {
                 Text = "HUD and word behaviour",
                 Location = new Point(10, 214),
-                Size = new Size(728, 196)
+                Size = new Size(728, 270)
             };
             page.Controls.Add(hud);
 
@@ -480,6 +482,10 @@ namespace LiftoffLyrics.Desktop
                 SendSet(ControlSettings.ModeKey, _chkTricks.Checked ? "Tricks" : "Normal");
             };
             Register(hud, _chkTricks);
+            _chkGates = MakeCheck(hud, "Midair gate words (default off, Numpad 3)", 16, 164, 460, 24,
+                ControlSettings.MidairGatesKey);
+            _chkOsd = MakeCheck(hud, "On-screen lyrics (default off, Numpad 2)", 16, 200, 460, 24,
+                ControlSettings.OsdLyricsKey);
         }
 
         private void BuildCuesTab(TabControl tabs)
@@ -1139,6 +1145,8 @@ namespace LiftoffLyrics.Desktop
                 _chkDebugPanel.Checked = status.DebugPanel;
                 _chkPlacement.Checked = status.PlacementOverlay;
                 _chkGhost.Checked = status.GhostLine;
+                _chkGates.Checked = status.MidairGates;
+                _chkOsd.Checked = status.OsdLyrics;
                 _chkRememberTiming.Checked = status.RememberTiming;
                 SetNumber(_numCueWords, status.CueWords);
                 SetNumber(_numCueChars, status.CueChars);
