@@ -969,8 +969,8 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
-            var leftMatch = b.Length > 0 && (b.Contains(a) || a.Contains(b));
-            var rightMatch = b.Length > 0 && (b.Contains(r) || r.Contains(b));
+            var leftMatch = NamePartMatches(b, a);
+            var rightMatch = NamePartMatches(b, r);
             var order = SiteOrder(title, site);
 
             if (leftMatch && !rightMatch)
@@ -1010,6 +1010,27 @@ namespace LiftoffLyrics.Core
                 outArtist = left;
                 outTitle = JoinTitle(right, rest);
             }
+        }
+
+        /// <summary>
+        /// A part matches the reported artist when it is the same text, or when both are at
+        /// least two letters and one contains the other. A one-letter title part such as the
+        /// "I" of "I/O" must not match every artist that has that letter.
+        /// </summary>
+        private static bool NamePartMatches(string artistCompact, string partCompact)
+        {
+            if (artistCompact.Length == 0 || partCompact.Length == 0)
+            {
+                return false;
+            }
+
+            if (string.Equals(artistCompact, partCompact, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            return artistCompact.Length >= 2 && partCompact.Length >= 2 &&
+                   (artistCompact.Contains(partCompact) || partCompact.Contains(artistCompact));
         }
 
         private static List<string> SplitTitleParts(string text)

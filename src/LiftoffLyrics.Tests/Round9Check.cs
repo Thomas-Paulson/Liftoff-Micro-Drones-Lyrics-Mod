@@ -109,7 +109,7 @@ namespace LiftoffLyrics.Tests
                           !desktopBlock.Contains("$lines.Add"),
                 "a failed Desktop copy of verify.txt shows a note and does not fail a healthy install");
 
-            // 1.156.36: Numpad 2 toggles the on-screen lyric line again.
+            // 1.156.37: Numpad 2 toggles the on-screen lyric line again.
             var settingsDoc = Read("SETTINGS.md");
             var controlsDoc = Read("docs", "CONTROLS.md");
             var readme = Read("README.md");

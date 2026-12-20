@@ -8,16 +8,16 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.36: offline checks for named effects, the per-song .emph.json/.emph.txt
+    /// 1.156.37: offline checks for named effects, the per-song .emph.json/.emph.txt
     /// files, safe fallback, AI validation and the app/plugin wiring. No network is used.
     /// </summary>
     internal static class EmphasisFileCheck
     {
         public static void Run()
         {
-            Program.Section("emphasis files (1.156.36): effects, export, validation and fallback");
+            Program.Section("emphasis files (1.156.37): effects, export, validation and fallback");
             var report = new StringBuilder();
-            report.AppendLine("Liftoff Lyrics emphasis file checks 1.156.36");
+            report.AppendLine("Liftoff Lyrics emphasis file checks 1.156.37");
             var root = TempFolder("emph35");
 
             CheckNames();
@@ -33,6 +33,8 @@ namespace LiftoffLyrics.Tests
             CheckFrameCostNoAllocations(root);
             CheckExportParityAndZeroMarks(root);
             CheckKeyAndAiDoublePress(root);
+            CheckLongSongAndLargeLine(root);
+            CheckSpecialNamesAndReload(root);
             if (string.Equals(Environment.GetEnvironmentVariable("LiftoffLyricsRealEmphasis"), "1",
                     StringComparison.Ordinal))
             {
@@ -367,7 +369,7 @@ namespace LiftoffLyrics.Tests
         }
 
         /// <summary>
-        /// Optional real run: three word-timed lyric files in testout/real-1.156.36 call
+        /// Optional real run: three word-timed lyric files in testout/real-1.156.37 call
         /// Groq through the same client the companion app uses. Enabled only when
         /// LiftoffLyricsRealEmphasis=1, so the normal offline suite never touches the network.
         /// </summary>
@@ -899,6 +901,170 @@ namespace LiftoffLyrics.Tests
             return (int)Math.Round((double)value);
         }
 
+        private static void CheckLongSongAndLargeLine(string root)
+        {
+            // 1.156.37: the app's mark cap must match the cap used when the .emph.json loads.
+            var capsMatch = true;
+            for (var words = 1; words <= 400; words++)
+            {
+                capsMatch &= EmphasisEffects.SongCapFor(words) == Math.Max(1, Emphasis.SongCapFor(words));
+            }
+
+            var lrc = "[00:00.00]w0x0 w0x1 w0x2 w0x3 w0x4\n" +
+                      "[00:01.00]w1x0 w1x1 w1x2 w1x3 w1x4\n" +
+                      "[00:02.00]w2x0 w2x1 w2x2 w2x3 w2x4\n" +
+                      "[00:03.00]w3x0 w3x1 w3x2 w3x3 w3x4\n" +
+                      "[00:04.00]w4x0 w4x1 w4x2 w4x3 w4x4\n" +
+                      "[00:05.00]w5x0 w5x1 w5x2 w5x3 w5x4\n";
+            var capPath = Path.Combine(root, "Long - Cap.lrc");
+            var capTrack = LyricFormat.Parse(lrc, capPath, 3.0).Finish();
+            var capSource = EmphasisAi.ParseSource(capPath, lrc);
+            var capContent = "{\"marks\":[" +
+                             "{\"line\":0,\"word\":0,\"time\":0,\"effect\":\"glow\",\"reason\":\"first hook\",\"hue\":0}," +
+                             "{\"line\":1,\"word\":0,\"time\":1,\"effect\":\"pulse\",\"reason\":\"second hook\",\"hue\":0}" +
+                             "]}";
+            List<EmphasisEntry> capEntries;
+            int capRejected;
+            string capProblem;
+            var capValid = EmphasisAi.ValidateMarks(capSource, capContent, out capEntries, out capRejected,
+                out capProblem);
+            string capError;
+            var capWrote = capValid && EmphasisFile.WriteFiles(capPath, "Long - Cap", "Artist", "Title", "ai",
+                EmphasisAi.Model, capEntries, out capError);
+            var capReload = LyricFormat.Parse(lrc, capPath, 3.0).Finish();
+            var capRead = EmphasisFile.LoadForTrack(capReload, capPath);
+            Program.Check(capsMatch && EmphasisEffects.SongCapFor(30) == 1 &&
+                          EmphasisEffects.SongCapFor(50) == 2 && EmphasisEffects.SongCapFor(90) == 4 &&
+                          capValid && capWrote && capEntries.Count == 1 && capRejected == 1 &&
+                          capRead.Valid && capRead.Rejected == 0 &&
+                          capRead.Entries.Count == capEntries.Count &&
+                          capReload.Emphasis.At(0, 0).Fx == EmphasisFx.Glow &&
+                          capReload.Emphasis.At(1, 0).Fx != EmphasisFx.Pulse,
+                "1.156.37: the AI mark cap matches the loaded-file cap for every word count, so a 30-word song accepts one mark in the app and loads it with no mark rejected");
+
+            // A huge line and entity text must number the same words in the app and in the mod.
+            var longLine = "[00:01.00]" +
+                           string.Join(" ", MakeWords(600)) + "\n" +
+                           "[00:03.00]rock &amp; roll &#39;night&#39;\n" +
+                           "[00:05.00]short line here\n";
+            var longPath = Path.Combine(root, "Long - Line.lrc");
+            var longTrack = LyricFormat.Parse(longLine, longPath, 3.0).Finish();
+            var longSource = EmphasisAi.ParseSource(longPath, longLine);
+            var same = longTrack.Lines.Count == 3 && longSource.Lines.Count == 3 &&
+                       EmphasisAi.MaxLineCharacters == LyricTrack.MaxLineCharacters &&
+                       EmphasisAi.MaxWordCharacters == LyricTrack.MaxWordCharacters &&
+                       longTrack.Lines[0].Words.Length < 600 &&
+                       longSource.Lines[0].Words.Length == longTrack.Lines[0].Words.Length;
+            for (var l = 0; l < longTrack.Lines.Count && same; l++)
+            {
+                same &= longTrack.Lines[l].Words.Length == longSource.Lines[l].Words.Length;
+                for (var w = 0; w < longTrack.Lines[l].Words.Length && same; w++)
+                {
+                    same &= longTrack.Lines[l].Words[w] == longSource.Lines[l].Words[w];
+                }
+            }
+
+            var last = longTrack.Lines[0].Words.Length - 1;
+            var longContent = "{\"marks\":[{\"line\":0,\"word\":" + last + ",\"time\":" +
+                              longSource.Lines[0].Times[last].ToString("0.###", CultureInfo.InvariantCulture) +
+                              ",\"effect\":\"glow\",\"reason\":\"long line hook\",\"hue\":0}]}";
+            List<EmphasisEntry> longEntries;
+            int longRejected;
+            string longProblem;
+            var longValid = EmphasisAi.ValidateMarks(longSource, longContent, out longEntries,
+                out longRejected, out longProblem);
+            string longError;
+            var longWrote = longValid && EmphasisFile.WriteFiles(longPath, "Long - Line", "Artist", "Title",
+                "ai", EmphasisAi.Model, longEntries, out longError);
+            var longReload = LyricFormat.Parse(longLine, longPath, 3.0).Finish();
+            var longRead = EmphasisFile.LoadForTrack(longReload, longPath);
+            Program.Check(same && longTrack.Lines[1].Text == "rock & roll 'night'" &&
+                          longValid && longWrote && longRead.Valid && longRead.Rejected == 0 &&
+                          longReload.Emphasis.At(0, last).Fx == EmphasisFx.Glow &&
+                          !longReload.Emphasis.At(0, 0).IsEmphasised &&
+                          longReload.Emphasis.At(0, last).Fx == longRead.Entries[0].Fx,
+                "1.156.37: a 600-word line and HTML entities number the same words in the app and in the mod, and the mark on the last kept word loads on that word");
+        }
+
+        private static void CheckSpecialNamesAndReload(string root)
+        {
+            // 1.156.37: a slash in a one-letter title part must not replace the real artist
+            // in the cache name or the song key.
+            var ioSafe = LyricCache.FileName("Artist", "I/O") == "Artist - I - O.lrc" &&
+                         TitleClean.Key("Artist", "I/O") == "artist|i o";
+
+            // Special characters and spaces: cache names stay safe on Windows and keep
+            // accented or non-ASCII letters, and the .emph files load beside the lyric.
+            var names = new[]
+            {
+                new[] { "A/B", "C:D" }, new[] { "Café", "  \"Night\" / Day: 日本  " },
+                new[] { "  Band  ", "  Lead Trailing  " }, new[] { "Quote\"Band", "Song?*<>|." }
+            };
+            var safe = true;
+            var invalid = "<>:\"/\\|?*\u0000";
+            for (var i = 0; i < names.Length; i++)
+            {
+                var file = LyricCache.FileName(names[i][0], names[i][1]);
+                safe &= file.Length > 4 && file.EndsWith(".lrc", StringComparison.Ordinal) &&
+                        file.IndexOfAny(invalid.ToCharArray()) < 0 &&
+                        !file.StartsWith(" ", StringComparison.Ordinal) &&
+                        !file.StartsWith(".", StringComparison.Ordinal) &&
+                        file.IndexOf("  ", StringComparison.Ordinal) < 0;
+            }
+
+            safe &= LyricCache.FileName("Café", "  日本  ") == "Café - 日本.lrc";
+
+            var lyricPath = Path.Combine(root, "Café - 日本 Song.lrc");
+            var lyric = "[00:01.00]hello bright world\n[00:03.00]second line here\n";
+            File.WriteAllText(lyricPath, lyric);
+            var track = LyricFormat.Parse(lyric, lyricPath, 3.0).Finish();
+            var entries = new List<EmphasisEntry>
+            {
+                Entry(track, 0, 1, EmphasisFx.Glow, "hook", 0)
+            };
+            string error;
+            var wrote = EmphasisFile.WriteFiles(lyricPath, "Café - 日本 Song", "Café", "日本 Song", "ai",
+                EmphasisAi.Model, entries, out error);
+            var reloadPath = EmphasisFile.JsonPathFor(lyricPath);
+            var reloadTxt = EmphasisFile.TxtPathFor(lyricPath);
+            var json = File.Exists(reloadPath) ? File.ReadAllText(reloadPath) : string.Empty;
+            var reload = EmphasisFile.LoadForTrack(track, lyricPath);
+            var reloaded = reload.Valid && reload.Entries.Count == 1 &&
+                           track.Emphasis.At(0, 1).Fx == EmphasisFx.Glow &&
+                           json.Contains("Café") && json.Contains("日本") &&
+                           File.Exists(reloadTxt);
+
+            // A truncated .emph.json falls back to rule-based emphasis, not a crash.
+            var bytes = File.ReadAllBytes(reloadPath);
+            var truncatedOk = true;
+            for (var cut = 0; cut < bytes.Length; cut += 7)
+            {
+                var piece = new byte[cut];
+                Array.Copy(bytes, piece, cut);
+                File.WriteAllBytes(reloadPath, piece);
+                var again = LyricFormat.Parse(lyric, lyricPath, 3.0).Finish();
+                var read = EmphasisFile.LoadForTrack(again, lyricPath);
+                truncatedOk &= !read.Valid && again.Emphasis != null && again.Emphasis.Source == "rules";
+            }
+
+            File.WriteAllBytes(reloadPath, bytes);
+            var restored = EmphasisFile.LoadForTrack(LyricFormat.Parse(lyric, lyricPath, 3.0).Finish(),
+                lyricPath);
+            Program.Check(ioSafe && safe && wrote && reloaded && truncatedOk && restored.Valid,
+                "1.156.37: a slash title keeps its artist in the cache name and key, names with slashes, colons, quotes, non-ASCII and spaces make safe file names, and a truncated .emph.json falls back cleanly");
+        }
+
+        private static string[] MakeWords(int count)
+        {
+            var words = new string[count];
+            for (var i = 0; i < count; i++)
+            {
+                words[i] = "w" + i.ToString(CultureInfo.InvariantCulture);
+            }
+
+            return words;
+        }
+
         private static double GetDouble(Dictionary<string, object> map, string key)
         {
             object value;
@@ -944,7 +1110,7 @@ namespace LiftoffLyrics.Tests
 
         private static void RunRealSongs(StringBuilder report, string key)
         {
-            var root = Path.Combine("testout", "real-1.156.36");
+            var root = Path.Combine("testout", "real-1.156.37");
             report.AppendLine();
             report.AppendLine("Real Groq run (LiftoffLyricsRealEmphasis=1)");
             if (!Directory.Exists(root))

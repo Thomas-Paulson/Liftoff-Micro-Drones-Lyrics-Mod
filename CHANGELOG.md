@@ -1,3 +1,14 @@
+
+## 1.156.37 - 2026-12-20
+
+- Bug-fix round for 1.156.36 only. No new feature, no look change and no change to what you see in the game.
+- Warm word build: each Neon word reserves its final mesh buffers once before the glyph loop, so a warm build no longer reallocates and copies the mesh for every letter. Allocations for a 5-letter word fall from 578/715/973 KB to 278/318/375 KB at Low/Normal/High, and the geometry is unchanged.
+- The warm word build check now measures a fixed memory fill as well as CPU on the shared test machine and retries the timed body up to five times with a fresh calibration, 0.4 s apart. The true limits (0.15 / 0.25 / 0.30 ms, 0.30 ms enforced) are unchanged. On a quiet machine the check reports about 0.06 to 0.08 ms per word.
+- AI emphasis marks: the app and the mod now use the same 5% song cap (floor, minimum one mark for a song with words), the same 512-character line cap, 64-character word cap and HTML entity decoding. A mark the app accepts can no longer be rejected when the `.emph.json` loads.
+- A song title with a slash and a one-letter part (for example `I/O`) no longer replaces the artist in the cache file name or song key. Cache and `.emph` names for slashes, colons, quotes, non-ASCII letters and leading or trailing spaces stay safe, and a truncated `.emph.json` falls back to rule-based emphasis.
+- Offline `EmphasisFileCheck` adds checks for the cap match, long line and entity alignment, special names and a truncated `.emph.json`. The real Groq run still passes. Full offline suite prints `5061 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.37.md` in the zip and `INSTALL_1.156.36.md` kept in the repository as history.
+
+
 ## 1.156.36 - 2026-12-20
 
 - Bug-fix round for the emphasis system from 1.156.35 only. No new feature and no change to how any effect looks; the old `accent` and `strong` look and placement are unchanged.

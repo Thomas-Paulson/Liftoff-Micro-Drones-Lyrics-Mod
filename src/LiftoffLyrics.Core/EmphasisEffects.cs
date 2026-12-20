@@ -107,7 +107,11 @@ namespace LiftoffLyrics.Core
             return sb.ToString();
         }
 
-        /// <summary>At most about 5% of the song's words, minimum one for a short song.</summary>
+        /// <summary>
+        /// At most about 5% of the song's words, minimum one for a short song. This follows
+        /// the same cap as the loaded-file check, so a mark accepted for the app is never
+        /// rejected when the .emph.json loads in the mod.
+        /// </summary>
         public static int SongCapFor(int totalWords)
         {
             if (totalWords <= 0)
@@ -115,7 +119,7 @@ namespace LiftoffLyrics.Core
                 return 0;
             }
 
-            var cap = (int)Math.Floor(totalWords * 0.05 + 0.5);
+            var cap = (int)Math.Floor(totalWords * 0.05);
             if (cap < 1)
             {
                 cap = 1;

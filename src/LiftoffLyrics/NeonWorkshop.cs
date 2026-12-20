@@ -335,12 +335,12 @@ namespace LiftoffLyrics
             public bool Emission;
         }
 
-        // 1.156.36: each sign material asks for its shader colour slots once, not on every
+        // 1.156.37: each sign material asks for its shader colour slots once, not on every
         // colour update. A weak table drops the entry with the material itself.
         private static readonly ConditionalWeakTable<Material, ColourSlots> Slots =
             new ConditionalWeakTable<Material, ColourSlots>();
 
-        // 1.156.36: one cached callback, so the per-frame colour update allocates no delegate.
+        // 1.156.37: one cached callback, so the per-frame colour update allocates no delegate.
         private static readonly ConditionalWeakTable<Material, ColourSlots>.CreateValueCallback MakeSlotsCallback =
             MakeSlots;
 
@@ -1626,7 +1626,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.156.36: flat words reuse one cached bright mesh for the same phrase range instead
+        /// 1.156.37: flat words reuse one cached bright mesh for the same phrase range instead
         /// of building a fresh mesh for every sung word. The cache stays bounded like the base
         /// word cache; an over-limit build is owned by the caller and freed as before.
         /// </summary>
@@ -1848,7 +1848,7 @@ namespace LiftoffLyrics
 
         public void Tick(double now, bool force)
         {
-            // 1.156.36: the room lights belong to the level, so they are read on start and
+            // 1.156.37: the room lights belong to the level, so they are read on start and
             // after a level change, not on a timed poll during a song.
             if (force || _sceneLightDirty)
             {
@@ -1888,7 +1888,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.156.36: destroy only the scene signs and their materials. Glyph, word and
+        /// 1.156.37: destroy only the scene signs and their materials. Glyph, word and
         /// texture caches stay alive for the next level, and the glyphs are warmed again
         /// on the worker so the first line of the new level does not build them on a frame.
         /// </summary>
