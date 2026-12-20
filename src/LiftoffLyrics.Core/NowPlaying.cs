@@ -91,7 +91,7 @@ namespace LiftoffLyrics.Core
         public const string FileName = "nowplaying.txt";
 
         /// <summary>
-        /// 1.156.40: the first line names the watcher version that wrote the file. An old
+        /// 1.156.41: the first line names the watcher version that wrote the file. An old
         /// or unknown watcher file is ignored instead of trusted.
         /// </summary>
         public const string WatcherMarkerPrefix = "# liftofflyrics-watcher=";

@@ -24,9 +24,22 @@ namespace LiftoffLyrics
         {
             try
             {
+                var previous = _file;
+                _file = null;
+                if (previous != null)
+                {
+                    try
+                    {
+                        previous.Shutdown(1500);
+                    }
+                    catch (Exception)
+                    {
+                        // An old log worker that cannot stop must not stop startup.
+                    }
+                }
+
                 if (string.IsNullOrEmpty(pluginFolder))
                 {
-                    _file = null;
                     return;
                 }
 
@@ -67,6 +80,27 @@ namespace LiftoffLyrics
             catch (Exception)
             {
                 _file = null;
+            }
+        }
+
+        /// <summary>
+        /// 1.156.41: write the last queued log lines and stop the log writer on unload, so
+        /// no background thread or open log handle stays alive after the plugin.
+        /// </summary>
+        public static void Close()
+        {
+            var sink = _file;
+            _file = null;
+            if (sink != null)
+            {
+                try
+                {
+                    sink.Shutdown(1500);
+                }
+                catch (Exception)
+                {
+                    // A log worker that cannot stop must not stop shutdown.
+                }
             }
         }
 

@@ -15,6 +15,7 @@ namespace LiftoffLyrics.Core
         private static readonly Queue<Action> Work = new Queue<Action>(32);
         private static Thread _thread;
         private static bool _busy;
+        private static bool _stopping;
         private static bool _failureLogged;
 
         /// <summary>
@@ -61,6 +62,7 @@ namespace LiftoffLyrics.Core
                 Work.Enqueue(write);
                 if (_thread == null)
                 {
+                    _stopping = false;
                     _thread = new Thread(Run);
                     _thread.IsBackground = true;
                     _thread.Name = "LiftoffLyrics file writer";
@@ -92,6 +94,59 @@ namespace LiftoffLyrics.Core
             }
         }
 
+        /// <summary>
+        /// 1.156.41: finish queued writes, stop the worker and join it briefly, so no
+        /// thread or open file lives past the plugin. A later Queue starts a fresh worker.
+        /// </summary>
+        public static bool Shutdown(int timeoutMilliseconds)
+        {
+            var timeout = timeoutMilliseconds < 1 ? 1 : timeoutMilliseconds;
+            var deadline = Environment.TickCount + timeout;
+            Thread thread;
+            lock (Gate)
+            {
+                while (_busy || Work.Count > 0)
+                {
+                    var left = deadline - Environment.TickCount;
+                    if (left <= 0)
+                    {
+                        break;
+                    }
+
+                    Monitor.Wait(Gate, left);
+                }
+
+                _stopping = true;
+                Monitor.PulseAll(Gate);
+                thread = _thread;
+            }
+
+            var joined = true;
+            if (thread != null && thread.IsAlive && thread != Thread.CurrentThread)
+            {
+                try
+                {
+                    var left = deadline - Environment.TickCount;
+                    joined = thread.Join(left < 1 ? 1 : left);
+                }
+                catch (Exception)
+                {
+                    joined = !thread.IsAlive;
+                }
+            }
+
+            lock (Gate)
+            {
+                if (ReferenceEquals(_thread, thread) && (thread == null || !thread.IsAlive))
+                {
+                    _thread = null;
+                    _stopping = false;
+                }
+            }
+
+            return joined || thread == null || !thread.IsAlive;
+        }
+
         private static void Run()
         {
             while (true)
@@ -99,9 +154,21 @@ namespace LiftoffLyrics.Core
                 Action next;
                 lock (Gate)
                 {
-                    while (Work.Count == 0)
+                    while (Work.Count == 0 && !_stopping)
                     {
                         Monitor.Wait(Gate);
+                    }
+
+                    if (Work.Count == 0)
+                    {
+                        if (ReferenceEquals(_thread, Thread.CurrentThread))
+                        {
+                            _thread = null;
+                        }
+
+                        _busy = false;
+                        Monitor.PulseAll(Gate);
+                        return;
                     }
 
                     next = Work.Dequeue();

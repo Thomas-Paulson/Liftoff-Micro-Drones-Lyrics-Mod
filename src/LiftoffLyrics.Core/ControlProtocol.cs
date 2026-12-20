@@ -96,9 +96,9 @@ namespace LiftoffLyrics.Core
     /// </summary>
     public static class ControlProtocol
     {
-        // 1.156.40: protocol 2. An older or unknown protocol is rejected before any change.
+        // 1.156.41: protocol 2. An older or unknown protocol is rejected before any change.
         public const int ProtocolVersion = 2;
-        public const string AppVersion = "1.156.40";
+        public const string AppVersion = "1.156.41";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
