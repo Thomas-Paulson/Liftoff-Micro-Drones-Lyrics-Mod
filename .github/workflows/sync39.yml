@@ -1,0 +1,25 @@
+name: sync39
+on:
+  push:
+    branches: [sync-1-156-39]
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: sync-1-156-39
+          fetch-depth: 0
+      - name: apply
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/sync39.patch "https://tmpfiles.org/dl/1797797360.198792a97face884/wVAPhF5vOd24/sync39.patch"
+          echo "e5d284338ccb636914fdf9bbc1a08a32f951dc87b1719e37a486b438bdea97d6  /tmp/sync39.patch" | sha256sum -c -
+          git apply --binary --index /tmp/sync39.patch
+          git rm -f .github/workflows/sync39.yml
+          git config user.name "Freebuff Sync"
+          git config user.email "noreply@freebuff.com"
+          git commit -m "Fix upgrade migration, backups, write faults, app state and last-good config"
+          git push origin HEAD:main
