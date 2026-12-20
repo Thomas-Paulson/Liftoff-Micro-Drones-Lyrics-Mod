@@ -70,6 +70,10 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkDebugPanel;
         private CheckBox _chkPlacement;
         private CheckBox _chkGhost;
+        private CheckBox _chkRememberTiming;
+        private NumericUpDown _numCueWords;
+        private NumericUpDown _numCueChars;
+        private Label _lblDwell;
         private Label _lblReport;
         private TextBox _txtReport;
 
@@ -243,6 +247,7 @@ namespace LiftoffLyrics.Desktop
             BuildSongTab(tabs);
             BuildLookTab(tabs);
             BuildWordsTab(tabs);
+            BuildCuesTab(tabs);
             BuildDebugTab(tabs);
 
             _lblFooter = MakeLabel(this, string.Empty, 12, 688, 756, 20, false);
@@ -269,6 +274,10 @@ namespace LiftoffLyrics.Desktop
             AddButton(song, "Next playlist", 374, 30, 130, 32, () => SendAction(ControlProtocol.NextPlaylist));
             AddButton(song, "Start listening", 16, 78, 142, 32, () => SendAction(ControlProtocol.StartListening));
             AddButton(song, "Stop listening", 164, 78, 142, 32, () => SendAction(ControlProtocol.StopListening));
+            AddButton(song, "Tap the beat (F1)", 322, 78, 160, 32,
+                () => SendAction(ControlProtocol.TapBeat));
+            AddButton(song, "Song list (F8)", 490, 78, 210, 32,
+                () => SendAction(ControlProtocol.OpenSongList));
 
             var timing = new GroupBox
             {
@@ -466,6 +475,48 @@ namespace LiftoffLyrics.Desktop
             Register(hud, _chkTricks);
         }
 
+        private void BuildCuesTab(TabControl tabs)
+        {
+            var page = new TabPage("Cues");
+            tabs.TabPages.Add(page);
+
+            var cues = new GroupBox
+            {
+                Text = "Timing memory and cues",
+                Location = new Point(10, 10),
+                Size = new Size(728, 240)
+            };
+            page.Controls.Add(cues);
+
+            _chkRememberTiming = MakeCheck(cues, "Remember timing per song (default on)",
+                16, 28, 420, 24, ControlSettings.RememberTimingKey);
+            _chkRememberTiming.Checked = ControlSettings.RememberTimingDefault;
+
+            MakeLabel(cues, "Words per cue (default 3, 1 to 6):", 16, 68, 360, 20, false);
+            _numCueWords = MakeNumber(cues, 390, 64, 110, 0,
+                ControlSettings.CueWordsMin, ControlSettings.CueWordsMax, 1M,
+                ControlSettings.CueWordsDefault, ControlSettings.CueWordsKey);
+
+            MakeLabel(cues, "Max characters per cue (default 15, 6 to 40):", 16, 104, 360, 20, false);
+            _numCueChars = MakeNumber(cues, 390, 100, 110, 0,
+                ControlSettings.CueCharsMin, ControlSettings.CueCharsMax, 1M,
+                ControlSettings.CueCharsDefault, ControlSettings.CueCharsKey);
+
+            MakeLabel(cues, "Word stay time: shortest and longest (seconds):", 16, 142, 420, 20,
+                false);
+            AddButton(cues, "Change word stay time", 16, 176, 220, 32, CycleDwell);
+            _lblDwell = MakeLabel(cues, "Word stay: 1.2 - 8.0 s", 250, 182, 460, 20, false);
+            _lblDwell.AutoEllipsis = true;
+        }
+
+        private void CycleDwell()
+        {
+            var shortest = _lastStatus != null ? _lastStatus.DwellShortest : 1.2;
+            var longest = _lastStatus != null ? _lastStatus.DwellLongest : 8.0;
+            var next = ControlSettings.NextDwellPair((float)shortest, (float)longest);
+            SendSet(ControlSettings.DwellPairKey, next);
+        }
+
         private void BuildDebugTab(TabControl tabs)
         {
             var page = new TabPage("Debug");
@@ -533,7 +584,7 @@ namespace LiftoffLyrics.Desktop
         {
             if (!File.Exists(_reportPath))
             {
-                _lblReport.Text = "logs\\report.txt: not found. Run F10 in the game, then press Numpad Enter to write it.";
+                _lblReport.Text = "logs\\report.txt: not found. Run F10 in the game to write it.";
                 return;
             }
 
@@ -623,6 +674,74 @@ namespace LiftoffLyrics.Desktop
                 Maximum = max,
                 Increment = increment,
                 Value = value
+            };
+            KeyPressEventHandler keyFilter = (sender, e) =>
+            {
+                if (char.IsControl(e.KeyChar))
+                {
+                    return;
+                }
+
+                var separator = CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator;
+                var text = number.Text ?? string.Empty;
+                var ch = e.KeyChar.ToString();
+                var allowed = char.IsDigit(e.KeyChar) ||
+                              (decimals > 0 && ch == separator &&
+                               text.IndexOf(separator, StringComparison.Ordinal) < 0);
+                if (!allowed)
+                {
+                    e.Handled = true;
+                    ShowErrorLine(decimals > 0
+                        ? "Numbers only: digits and one decimal point."
+                        : "Numbers only: digits.");
+                    return;
+                }
+
+                try
+                {
+                    var edit = number.Controls.Count > 0 ? number.Controls[0] as TextBox : null;
+                    var start = edit != null ? edit.SelectionStart : 0;
+                    var length = edit != null ? edit.SelectionLength : 0;
+                    if (start >= 0 && start + length <= text.Length)
+                    {
+                        var candidate = text.Remove(start, length).Insert(start, ch);
+                        string problem;
+                        if (!ControlNumberInput.AllowsTyping(candidate, min, max, decimals,
+                                CultureInfo.CurrentCulture, out problem))
+                        {
+                            e.Handled = true;
+                            ShowErrorLine(problem);
+                        }
+                    }
+                }
+                catch (Exception exception)
+                {
+                    e.Handled = true;
+                    ShowErrorLine("Number refused: " + ControlAppText.OneLine(exception.Message));
+                }
+            };
+            number.KeyPress += keyFilter;
+            if (number.Controls.Count > 0)
+            {
+                number.Controls[0].KeyPress += keyFilter;
+            }
+
+            number.Validating += (sender, e) =>
+            {
+                decimal parsed;
+                string problem;
+                if (!ControlNumberInput.Validate(number.Text, min, max, decimals,
+                        CultureInfo.CurrentCulture, out parsed, out problem))
+                {
+                    e.Cancel = true;
+                    var edit = number.Controls.Count > 0 ? number.Controls[0] as TextBox : null;
+                    if (edit != null)
+                    {
+                        edit.Select(0, edit.Text != null ? edit.Text.Length : 0);
+                    }
+
+                    ShowErrorLine(problem);
+                }
             };
             number.ValueChanged += (sender, args) =>
             {
@@ -820,6 +939,11 @@ namespace LiftoffLyrics.Desktop
             _lblOffsetStatus.Text = "Positive = words later. No song yet.";
             _lblOffsetHint.Text = string.Empty;
             _lblPreset.Text = "Current word size: Medium 0.35 m";
+            if (_lblDwell != null)
+            {
+                _lblDwell.Text = "Word stay: 1.2 - 8.0 s";
+            }
+
             SetInputsEnabled(false);
         }
 
@@ -842,6 +966,11 @@ namespace LiftoffLyrics.Desktop
             _lblOffsetStatus.Text = "Positive = words later. No song yet.";
             _lblOffsetHint.Text = string.Empty;
             _lblPreset.Text = "Current word size: Medium 0.35 m";
+            if (_lblDwell != null)
+            {
+                _lblDwell.Text = "Word stay: 1.2 - 8.0 s";
+            }
+
             SetInputsEnabled(false);
             ShowErrorLine(_pathMessage);
         }
@@ -970,6 +1099,11 @@ namespace LiftoffLyrics.Desktop
                 _chkDebugPanel.Checked = status.DebugPanel;
                 _chkPlacement.Checked = status.PlacementOverlay;
                 _chkGhost.Checked = status.GhostLine;
+                _chkRememberTiming.Checked = status.RememberTiming;
+                SetNumber(_numCueWords, status.CueWords);
+                SetNumber(_numCueChars, status.CueChars);
+                _lblDwell.Text = "Word stay: " + status.DwellShortest.ToString("0.0", _inv) +
+                                 " - " + status.DwellLongest.ToString("0.0", _inv) + " s";
             }
             finally
             {
@@ -1131,8 +1265,8 @@ namespace LiftoffLyrics.Desktop
                 Directory.CreateDirectory(_commandsFolder);
                 _commandCounter++;
                 var stamp = DateTime.UtcNow.Ticks.ToString("D19", _inv);
-                var counter = _commandCounter.ToString("D6", _inv);
-                var baseName = "cmd-" + stamp + "-" + counter;
+                var baseName = ControlProtocol.CommandBaseName(stamp,
+                    Process.GetCurrentProcess().Id, _commandCounter, Guid.NewGuid().ToString("N"));
                 var temp = Path.Combine(_commandsFolder, baseName + ".tmp");
                 var final = Path.Combine(_commandsFolder, baseName + ControlProtocol.CommandExtension);
                 File.WriteAllText(temp, ControlProtocol.FormatCommand(command), new UTF8Encoding(false));

@@ -62,6 +62,12 @@ namespace LiftoffLyrics.Core
         // 1.153.0 emphasis look: additive optional fields, safe defaults when absent.
         public bool EmphasisColour = ControlSettings.EmphasisColourDefault;
         public bool MostRecentColour = ControlSettings.MostRecentColourDefault;
+        // 1.156.12 timing memory and cue controls: additive optional fields.
+        public bool RememberTiming = ControlSettings.RememberTimingDefault;
+        public int CueWords = ControlSettings.CueWordsDefault;
+        public int CueChars = ControlSettings.CueCharsDefault;
+        public double DwellShortest = ControlSettings.DwellShortestDefault;
+        public double DwellLongest = ControlSettings.DwellLongestDefault;
     }
 
     /// <summary>
@@ -92,13 +98,45 @@ namespace LiftoffLyrics.Core
         public const string NextColour = "next_colour";
         public const string Preset = "preset";
         public const string SelfTest = "self_test";
+        public const string TapBeat = "tap_beat";
+        public const string OpenSongList = "open_song_list";
         public const string Set = "set";
 
         private static readonly string[] Actions =
         {
             PreviousSong, NextSong, PlayPause, NextPlaylist, StartListening, StopListening,
-            Nudge, SaveOffset, ResetOffset, AlignHere, NextColour, Preset, SelfTest, Set
+            Nudge, SaveOffset, ResetOffset, AlignHere, NextColour, Preset, SelfTest, TapBeat,
+            OpenSongList, Set
         };
+
+        /// <summary>
+        /// A command file name that another app instance or a fast double click cannot share.
+        /// The stamp stays first so the mod reads commands in time order.
+        /// </summary>
+        public static string CommandBaseName(string stamp, int processId, long counter, string unique)
+        {
+            var clean = new StringBuilder();
+            if (!string.IsNullOrEmpty(unique))
+            {
+                for (var i = 0; i < unique.Length && clean.Length < 8; i++)
+                {
+                    var c = unique[i];
+                    if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))
+                    {
+                        clean.Append(c);
+                    }
+                }
+            }
+
+            if (clean.Length == 0)
+            {
+                clean.Append(Guid.NewGuid().ToString("N").Substring(0, 8));
+            }
+
+            return "cmd-" + (stamp ?? string.Empty) + "-" +
+                   processId.ToString("D5", CultureInfo.InvariantCulture) + "-" +
+                   counter.ToString("D6", CultureInfo.InvariantCulture) + "-" + clean;
+        }
 
         private static readonly string[] StatusKeys =
         {
@@ -301,6 +339,11 @@ namespace LiftoffLyrics.Core
             Line(sb, "surface_faces_player", BoolText(status.SurfaceFacesPlayer));
             Line(sb, "emphasis_colour", BoolText(status.EmphasisColour));
             Line(sb, "most_recent_colour", BoolText(status.MostRecentColour));
+            Line(sb, "remember_timing", BoolText(status.RememberTiming));
+            Line(sb, "cue_words", status.CueWords.ToString(CultureInfo.InvariantCulture));
+            Line(sb, "cue_chars", status.CueChars.ToString(CultureInfo.InvariantCulture));
+            Line(sb, "dwell_shortest", status.DwellShortest.ToString("0.##", CultureInfo.InvariantCulture));
+            Line(sb, "dwell_longest", status.DwellLongest.ToString("0.##", CultureInfo.InvariantCulture));
         }
 
         public static bool TryParseStatus(string text, out ControlStatus status, out string problem)
@@ -400,6 +443,18 @@ namespace LiftoffLyrics.Core
                 ControlSettings.EmphasisColourDefault);
             parsed.MostRecentColour = BoolOr(map, "most_recent_colour",
                 ControlSettings.MostRecentColourDefault);
+            parsed.RememberTiming = BoolOr(map, "remember_timing",
+                ControlSettings.RememberTimingDefault);
+            parsed.CueWords = SafeInt(Int(map, "cue_words"), ControlSettings.CueWordsMin,
+                ControlSettings.CueWordsMax, ControlSettings.CueWordsDefault);
+            parsed.CueChars = SafeInt(Int(map, "cue_chars"), ControlSettings.CueCharsMin,
+                ControlSettings.CueCharsMax, ControlSettings.CueCharsDefault);
+            parsed.DwellShortest = SafeRange(Double(map, "dwell_shortest"),
+                ControlSettings.DwellShortestMin, ControlSettings.DwellShortestMax,
+                ControlSettings.DwellShortestDefault);
+            parsed.DwellLongest = SafeRange(Double(map, "dwell_longest"),
+                ControlSettings.DwellLongestMin, ControlSettings.DwellLongestMax,
+                ControlSettings.DwellLongestDefault);
             status = parsed;
             return true;
         }
@@ -641,6 +696,10 @@ namespace LiftoffLyrics.Core
         public const string SurfaceFacesKey = "surface_faces_player";
         public const string EmphasisColourKey = "emphasis_colour";
         public const string MostRecentColourKey = "most_recent_colour";
+        public const string RememberTimingKey = "remember_timing";
+        public const string CueWordsKey = "cue_words";
+        public const string CueCharsKey = "cue_chars";
+        public const string DwellPairKey = "dwell_pair";
 
         public const double WordHeightDefault = 0.35;
         public const double WordHeightMin = 0.10;
@@ -679,6 +738,118 @@ namespace LiftoffLyrics.Core
         public const bool PlacementOverlayDefault = false;
         public const bool GhostLineDefault = false;
         public const bool SurfaceFacesDefault = false;
+        public const bool RememberTimingDefault = true;
+        public const int CueWordsDefault = 3;
+        public const int CueWordsMin = 1;
+        public const int CueWordsMax = 6;
+        public const int CueCharsDefault = 15;
+        public const int CueCharsMin = 6;
+        public const int CueCharsMax = 40;
+        public const double DwellShortestDefault = 1.2;
+        public const double DwellShortestMin = 0.3;
+        public const double DwellShortestMax = 3.0;
+        public const double DwellLongestDefault = 8.0;
+        public const double DwellLongestMin = 1.0;
+        public const double DwellLongestMax = 8.0;
+        // Same pairs the keyboard settings menu steps through.
+        public static readonly string[] DwellPairs = { "0.8/2.5", "1.2/4.0", "1.8/6.0" };
+        public static readonly int[] CueWordChoices = { 1, 2, 3, 4, 5, 6 };
+        public static readonly int[] CueCharChoices = { 8, 10, 12, 15, 20, 25, 30 };
+
+        public static int NextCueWords(int current)
+        {
+            return NextInt(CueWordChoices, current);
+        }
+
+        public static int NextCueChars(int current)
+        {
+            return NextInt(CueCharChoices, current);
+        }
+
+        public static string NextDwellPair(float shortest, float longest)
+        {
+            var index = 0;
+            var best = double.MaxValue;
+            for (var i = 0; i < DwellPairs.Length; i++)
+            {
+                double s;
+                double l;
+                if (!TryParseDwellPair(DwellPairs[i], out s, out l))
+                {
+                    continue;
+                }
+
+                // Match the keyboard menu: choose the nearest shortest time, then step.
+                var gap = Math.Abs(s - shortest);
+                if (gap < best)
+                {
+                    best = gap;
+                    index = i;
+                }
+            }
+
+            return DwellPairs[(index + 1) % DwellPairs.Length];
+        }
+
+        public static bool TryParseDwellPair(string raw, out double shortest, out double longest)
+        {
+            shortest = 0.0;
+            longest = 0.0;
+            var text = (raw ?? string.Empty).Trim();
+            var at = text.IndexOf('/');
+            if (at <= 0 || at >= text.Length - 1 || text.IndexOf('/', at + 1) >= 0)
+            {
+                return false;
+            }
+
+            double s;
+            double l;
+            if (!TryNumber(text.Substring(0, at), out s) || !TryNumber(text.Substring(at + 1), out l))
+            {
+                return false;
+            }
+
+            for (var i = 0; i < DwellPairs.Length; i++)
+            {
+                double ps;
+                double pl;
+                if (TryParseDwellPairExact(DwellPairs[i], out ps, out pl) &&
+                    Math.Abs(ps - s) < 1e-6 && Math.Abs(pl - l) < 1e-6)
+                {
+                    shortest = ps;
+                    longest = pl;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool TryParseDwellPairExact(string text, out double shortest, out double longest)
+        {
+            shortest = 0.0;
+            longest = 0.0;
+            var at = text.IndexOf('/');
+            return at > 0 && TryNumber(text.Substring(0, at), out shortest) &&
+                   TryNumber(text.Substring(at + 1), out longest);
+        }
+
+        private static int NextInt(int[] values, int current)
+        {
+            var index = 0;
+            var best = int.MaxValue;
+            for (var i = 0; i < values.Length; i++)
+            {
+                var gap = Math.Abs(values[i] - current);
+                if (gap < best)
+                {
+                    best = gap;
+                    index = i;
+                }
+            }
+
+            return values[(index + 1) % values.Length];
+        }
 
         public static bool TryParseStyle(string raw, out string name)
         {
@@ -853,6 +1024,63 @@ namespace LiftoffLyrics.Core
                 return true;
             }
 
+            if (string.Equals(cleanKey, CueWordsKey, StringComparison.Ordinal))
+            {
+                int value;
+                if (!int.TryParse((raw ?? string.Empty).Trim(), NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out value) ||
+                    value < CueWordsMin || value > CueWordsMax)
+                {
+                    problem = "cue_words out of range";
+                    return false;
+                }
+
+                var parsed = New(cleanKey);
+                parsed.IsInt = true;
+                parsed.IntValue = value;
+                parsed.NumberValue = value;
+                parsed.TextValue = value.ToString(CultureInfo.InvariantCulture);
+                setting = parsed;
+                return true;
+            }
+
+            if (string.Equals(cleanKey, CueCharsKey, StringComparison.Ordinal))
+            {
+                int value;
+                if (!int.TryParse((raw ?? string.Empty).Trim(), NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out value) ||
+                    value < CueCharsMin || value > CueCharsMax)
+                {
+                    problem = "cue_chars out of range";
+                    return false;
+                }
+
+                var parsed = New(cleanKey);
+                parsed.IsInt = true;
+                parsed.IntValue = value;
+                parsed.NumberValue = value;
+                parsed.TextValue = value.ToString(CultureInfo.InvariantCulture);
+                setting = parsed;
+                return true;
+            }
+
+            if (string.Equals(cleanKey, DwellPairKey, StringComparison.Ordinal))
+            {
+                double shortest;
+                double longest;
+                if (!TryParseDwellPair(raw, out shortest, out longest))
+                {
+                    problem = "dwell_pair is not an allowed pair";
+                    return false;
+                }
+
+                var parsed = New(cleanKey);
+                parsed.TextValue = shortest.ToString("0.0", CultureInfo.InvariantCulture) + "/" +
+                                   longest.ToString("0.0", CultureInfo.InvariantCulture);
+                setting = parsed;
+                return true;
+            }
+
             if (IsBoolKey(cleanKey))
             {
                 bool value;
@@ -905,7 +1133,8 @@ namespace LiftoffLyrics.Core
                    string.Equals(key, GhostLineKey, StringComparison.Ordinal) ||
                    string.Equals(key, SurfaceFacesKey, StringComparison.Ordinal) ||
                    string.Equals(key, EmphasisColourKey, StringComparison.Ordinal) ||
-                   string.Equals(key, MostRecentColourKey, StringComparison.Ordinal);
+                   string.Equals(key, MostRecentColourKey, StringComparison.Ordinal) ||
+                   string.Equals(key, RememberTimingKey, StringComparison.Ordinal);
         }
 
         private static ControlSetting New(string key)
