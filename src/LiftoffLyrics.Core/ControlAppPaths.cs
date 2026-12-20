@@ -499,7 +499,11 @@ namespace LiftoffLyrics.Core
                 if (!ControlProtocol.TryParseStatus(raw, out status, out problem))
                 {
                     result.State = ControlStatusReadState.Invalid;
-                    result.Message = ControlAppText.OneLine("status file is not complete: " + problem);
+                    // 1.156.40: a protocol mismatch is one plain message with both versions,
+                    // not a generic corrupt-file line.
+                    result.Message = problem.StartsWith("protocol mismatch: ", StringComparison.Ordinal)
+                        ? ControlAppText.OneLine(problem.Substring("protocol mismatch: ".Length))
+                        : ControlAppText.OneLine("status file is not complete: " + problem);
                     return result;
                 }
 

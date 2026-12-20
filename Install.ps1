@@ -349,6 +349,24 @@ foreach ($legacyFolder in $legacyFolders) {
         if ($legacyChild -ne $null) { $legacyPaths.Add($legacyChild.FullName) }
     }
 }
+# 1.156.40: files from older releases that are not in the current release (old helpers,
+# old DLLs or EXEs, temp or partial files, a leftover sync script) must not stay loadable.
+# They are backed up and removed. User files and folders are protected above.
+if (Test-Path -LiteralPath $pluginDir -PathType Container) {
+    foreach ($oldFile in @(Get-ChildItem -LiteralPath $pluginDir -File -ErrorAction SilentlyContinue)) {
+        if ($oldFile -eq $null) { continue }
+        $oldRel = Get-RelativePath $gameRoot $oldFile.FullName
+        if ($seenRel.Contains($oldRel) -or (Test-ProtectedRelativePath $oldRel)) { continue }
+        $oldExt = $oldFile.Extension.ToLowerInvariant()
+        $oldStale = ($oldFile.Name -match '(?i)^sync') -or
+                    ($oldExt -in ".dll", ".exe", ".ps1", ".bat", ".cmd", ".bundle", ".manifest",
+                        ".tmp", ".temp", ".partial", ".part", ".new", ".old", ".yml", ".yaml") -or
+                    ($oldFile.Name -match '(?i)\.(tmp|temp|partial|part|new|old)$')
+        if ($oldStale -and -not ($legacyPaths -contains $oldFile.FullName)) {
+            $legacyPaths.Add($oldFile.FullName)
+        }
+    }
+}
 $installedDocsDir = Join-Path $gameRoot $docsRel
 if (Test-Path -LiteralPath $installedDocsDir -PathType Container) {
     foreach ($oldDoc in @(Get-ChildItem -LiteralPath $installedDocsDir -Recurse -File -ErrorAction SilentlyContinue |

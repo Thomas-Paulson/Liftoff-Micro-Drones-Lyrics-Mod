@@ -131,7 +131,7 @@ namespace LiftoffLyrics.Tests
             var commands = Path.Combine(folder, "control", "commands");
             Directory.CreateDirectory(commands);
             var samePath = Path.Combine(commands, "start.cmd");
-            File.WriteAllText(samePath, "protocol=1\naction=nudge\nvalue=0.1\n");
+            File.WriteAllText(samePath, "protocol=2\naction=nudge\nvalue=0.1\n");
             File.SetLastWriteTimeUtc(samePath, DateTime.UtcNow.AddMilliseconds(-500));
             var bridge = new ControlBridge(folder);
             var applied = 0;

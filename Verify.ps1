@@ -317,6 +317,20 @@ else {
     Add-Check $false "Package app version" ($packageAppVersion + " does not match package " + $packageVersion)
 }
 
+$installedSourceCheckVersion = Get-FileVersion (Join-Path $pluginFolder "SourceCheck.exe")
+if ([string]::IsNullOrEmpty($packageVersion)) {
+    Add-Check $false "SourceCheck version" "package version not known"
+}
+elseif ([string]::IsNullOrEmpty($installedSourceCheckVersion)) {
+    Add-Check $false "SourceCheck version" "installed SourceCheck.exe version not read"
+}
+elseif ((Get-NormalizedVersion $installedSourceCheckVersion) -eq (Get-NormalizedVersion $packageVersion)) {
+    Add-Check $true "SourceCheck version" ($installedSourceCheckVersion + " matches package " + $packageVersion)
+}
+else {
+    Add-Check $false "SourceCheck version" ($installedSourceCheckVersion + " does not match package " + $packageVersion)
+}
+
 $shader = Find-ShaderBundle $GameRoot
 if (-not [string]::IsNullOrEmpty($shader)) {
     Add-Check $true "Shader bundle" ("present at " + $shader)
@@ -355,6 +369,26 @@ if (-not [string]::IsNullOrEmpty($source)) {
     else {
         # 1.120.0: a file with no Result line is not a pass; SourceCheck may have stopped early.
         Add-Check $false "SourceCheck result" ("no Result line in " + $source + "; run Collect.bat and send sourcecheck.txt")
+    }
+    # 1.156.40: an old SourceCheck.exe wrote an old report; it is not trusted.
+    $sourceVersion = ""
+    try {
+        $sourceFirstLine = Get-Content -LiteralPath $source -TotalCount 1 -ErrorAction SilentlyContinue
+        if ($sourceFirstLine -match "Liftoff Lyrics SourceCheck\s+([^\s]+)") { $sourceVersion = $matches[1] }
+    }
+    catch {
+    }
+    if ([string]::IsNullOrEmpty($packageVersion)) {
+        Add-Check $false "SourceCheck report version" "package version not known"
+    }
+    elseif ([string]::IsNullOrEmpty($sourceVersion)) {
+        Add-Check $false "SourceCheck report version" ("no version line in " + $source + "; run the new SourceCheck.exe and send sourcecheck.txt")
+    }
+    elseif ((Get-NormalizedVersion $sourceVersion) -eq (Get-NormalizedVersion $packageVersion)) {
+        Add-Check $true "SourceCheck report version" ($sourceVersion + " matches package " + $packageVersion)
+    }
+    else {
+        Add-Check $false "SourceCheck report version" ("old report " + $sourceVersion + " does not match package " + $packageVersion + "; run the new SourceCheck.exe and send sourcecheck.txt")
     }
 }
 else {

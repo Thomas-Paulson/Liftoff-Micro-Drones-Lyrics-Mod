@@ -36,41 +36,42 @@ namespace LiftoffLyrics.Tests
                 "a set command carries its key and value");
 
             Program.Check(ControlProtocol.TryParseCommand(
-                "protocol=1\naction=preset\nvalue=Large\n", out parsed, out problem) &&
+                "protocol=2\naction=preset\nvalue=Large\n", out parsed, out problem) &&
                           parsed.Action == ControlProtocol.Preset && parsed.Value == "Large",
                 "a preset command is accepted");
 
             Program.Check(ControlProtocol.TryParseCommand(
-                "protocol=1\naction=start_listening\n", out parsed, out problem) &&
+                "protocol=2\naction=start_listening\n", out parsed, out problem) &&
                           parsed.Action == ControlProtocol.StartListening,
                 "start listening is a known command");
             Program.Check(ControlProtocol.TryParseCommand(
-                "protocol=1\naction=stop_listening\n", out parsed, out problem) &&
+                "protocol=2\naction=stop_listening\n", out parsed, out problem) &&
                           parsed.Action == ControlProtocol.StopListening,
                 "stop listening is a known command");
 
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\naction=nudge\nvalue=0.1\n",
-                              out parsed, out problem) && problem.Length > 0,
-                "a command with the wrong protocol is ignored");
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\naction=fly_away\n",
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\naction=nudge\nvalue=0.1\n",
+                              out parsed, out problem) && problem.Length > 0 &&
+                          parsed == null,
+                "an older protocol command is ignored before any change");
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\naction=fly_away\n",
                               out parsed, out problem),
                 "an unknown action is ignored");
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\naction=set\nkey=word_height\n",
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\naction=set\nkey=word_height\n",
                               out parsed, out problem),
                 "a set command with no value is ignored");
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\naction=nudge\n",
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\naction=nudge\n",
                               out parsed, out problem),
                 "a nudge command with no value is ignored");
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\naction=set\nkey=word_height\n",
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\naction=set\nkey=word_height\n",
                               out parsed, out problem) && parsed == null,
                 "a half-written command leaves no partial command");
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\nnot a line\n",
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\nnot a line\n",
                               out parsed, out problem),
                 "a command file with a bad line is ignored");
             Program.Check(!ControlProtocol.TryParseCommand("", out parsed, out problem) &&
                           !ControlProtocol.TryParseCommand(null, out parsed, out problem),
                 "a missing or empty command file is ignored");
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\n", out parsed, out problem),
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\n", out parsed, out problem),
                 "a command with no action is ignored");
 
             // Status from the mod to the app.
@@ -166,7 +167,7 @@ namespace LiftoffLyrics.Tests
             }
 
             ControlStatus oldRead;
-            Program.Check(ControlProtocol.ProtocolVersion == 1 &&
+            Program.Check(ControlProtocol.ProtocolVersion == 2 &&
                           ControlProtocol.TryParseStatus(oldStatus.ToString(), out oldRead, out problem) &&
                           oldRead.LastError == string.Empty && oldRead.StatusMessage == string.Empty &&
                           oldRead.TimingMode == string.Empty && oldRead.OffsetHint == string.Empty &&
@@ -175,7 +176,7 @@ namespace LiftoffLyrics.Tests
                           statusText.Contains("status_message=no lyrics found for this song") &&
                           statusText.Contains("timing_mode=word timing") &&
                           statusText.Contains("offset_hint=Length differs; align if line one is off."),
-                "the new status keys are optional and protocol 1 is unchanged");
+                "the new status keys are optional and protocol 2 is unchanged");
 
             // 1.110.0: the companion app shows whether the current line uses line timing
             // or exact word timing.
@@ -208,10 +209,10 @@ namespace LiftoffLyrics.Tests
             var cut = statusText.Substring(0, statusText.Length / 2);
             Program.Check(!ControlProtocol.TryParseStatus(cut, out read, out problem) && read == null,
                 "a half-written status file is ignored, not partly applied");
-            Program.Check(!ControlProtocol.TryParseStatus(statusText.Replace("protocol=1", "protocol=9"),
+            Program.Check(!ControlProtocol.TryParseStatus(statusText.Replace("protocol=2", "protocol=9"),
                               out read, out problem),
                 "a status with the wrong protocol is ignored");
-            Program.Check(!ControlProtocol.TryParseStatus("protocol=1\nversion=1.69.0\n",
+            Program.Check(!ControlProtocol.TryParseStatus("protocol=2\nversion=1.69.0\n",
                               out read, out problem),
                 "a status missing its keys is ignored");
             Program.Check(!ControlProtocol.TryParseStatus("", out read, out problem) &&
@@ -596,7 +597,7 @@ namespace LiftoffLyrics.Tests
 
             var protocol = Text("src", "LiftoffLyrics.Core", "ControlProtocol.cs");
             Program.Check(Has(protocol,
-                    "public const int ProtocolVersion = 1",
+                    "public const int ProtocolVersion = 2",
                     "public string LastError",
                     "public string StatusMessage",
                     "public string TimingMode",
@@ -614,17 +615,17 @@ namespace LiftoffLyrics.Tests
 
             var installer = Text("Install.ps1");
             var readme = Text("README.md");
-            var installDoc = Text("INSTALL_1.156.39.md");
+            var installDoc = Text("INSTALL_1.156.40.md");
             var testingDoc = Text("docs", "TESTING.md");
             Program.Check(Has(installer, "LiftoffLyricsControl.exe",
                               "Join-Path $pluginRel \"LiftoffLyricsControl.exe\"") &&
-                          Has(readme, "# Liftoff Lyrics 1.156.39", "LiftoffLyrics-1.156.39.zip",
+                          Has(readme, "# Liftoff Lyrics 1.156.40", "LiftoffLyrics-1.156.40.zip",
                               "BepInEx 5.4", "INSTALL.bat", "LiftoffLyricsControl.exe",
                               "docs/CONTROLS.md", "docs/TROUBLESHOOTING.md",
                               "docs/TESTING.md", "CHANGELOG.md") &&
                           !readme.Contains("SteamVR") && !readme.Contains("Quest 3") &&
-                          Has(installDoc, "# Liftoff Lyrics 1.156.39 - install and quick try",
-                              "LiftoffLyrics-1.156.39.zip",
+                          Has(installDoc, "# Liftoff Lyrics 1.156.40 - install and quick try",
+                              "LiftoffLyrics-1.156.40.zip",
                               "Round 29 bug hunt 16 fixes (1.141.0)", "Round29Check", "4356 checks, 0 failed.",
                               "Round 28 bug hunt 15 fixes (1.140.0)", "Round28Check", "4352 checks, 0 failed.",
                               "Round 27 bug hunt 14 fixes (1.139.0)", "Round27Check", "4349 checks, 0 failed.",
@@ -780,9 +781,9 @@ namespace LiftoffLyrics.Tests
                               "Test the lyric clock on Windows",
                               "22 checks, 0 failed."),
                 "the installer and 1.106.0 docs carry the focused bug pass, the updated Windows test sheet, non-word line skipping and checks, fault isolation and the complete F10 diagnostics report, the app, several music sources at once, lyric file formats and clean words, placement focus check and eye band, song match for messy browser titles, end of song and stopping music, steady frame cost and hour soak, look-around dock fade and latch, HUD line wrap and safe view margin, long-song clock drift and sleep resume, lyric clock edge cases, bad or missing files, full-song soak, lyric file tolerances, retire safety, simulated player, phrase page movement, phrase page, phrase spacing, phrase placement, local placement, music source proof, stage cost re-measure, rule audit, installer safety, diagnostics report and earlier features");
-            Program.Check(Has(testingDoc, "# Liftoff Lyrics 1.156.39 - Windows test sheet",
-                              "Expected offline result for 1.156.39", "5096 checks, 0 failed.", "4356 checks, 0 failed.",
-                              "## Release check (1.156.39)",
+            Program.Check(Has(testingDoc, "# Liftoff Lyrics 1.156.40 - Windows test sheet",
+                              "Expected offline result for 1.156.40", "5112 checks, 0 failed.", "4356 checks, 0 failed.",
+                              "## Release check (1.156.40)",
                               "## First test after the blind cloud rounds",
                               "## 50. Round 29 bug hunt 16 fixes (1.141.0)", "Round29Check",
                               "## 49. Round 28 bug hunt 15 fixes (1.140.0)", "Round28Check",

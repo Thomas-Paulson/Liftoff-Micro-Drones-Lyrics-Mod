@@ -51,13 +51,13 @@ namespace LiftoffLyrics.Tests
             clockBridge.Tick(1000.0, null, delegate { clockApplied++; return true; }, clockNotes.Add);
             Directory.CreateDirectory(clockCommands);
             var oldPath = Path.Combine(clockCommands, "old.cmd");
-            File.WriteAllText(oldPath, "protocol=1\naction=nudge\nvalue=0.1\n");
+            File.WriteAllText(oldPath, "protocol=2\naction=nudge\nvalue=0.1\n");
             File.SetLastWriteTimeUtc(oldPath, now.AddMinutes(-5));
             clockBridge.Tick(1000.6, null, delegate { clockApplied++; return true; }, clockNotes.Add);
             var oldIgnored = clockApplied == 0 && !File.Exists(oldPath);
             now = now.AddMinutes(-10);
             var freshPath = Path.Combine(clockCommands, "fresh.cmd");
-            File.WriteAllText(freshPath, "protocol=1\naction=nudge\nvalue=0.1\n");
+            File.WriteAllText(freshPath, "protocol=2\naction=nudge\nvalue=0.1\n");
             File.SetLastWriteTimeUtc(freshPath, now.AddSeconds(-0.5));
             clockBridge.Tick(990.0, null, delegate { clockApplied++; return true; }, clockNotes.Add);
             Program.Check(oldIgnored && clockApplied == 1 && !File.Exists(freshPath) &&
@@ -109,7 +109,7 @@ namespace LiftoffLyrics.Tests
                           !desktopBlock.Contains("$lines.Add"),
                 "a failed Desktop copy of verify.txt shows a note and does not fail a healthy install");
 
-            // 1.156.39: Numpad 2 toggles the on-screen lyric line again.
+            // 1.156.40: Numpad 2 toggles the on-screen lyric line again.
             var settingsDoc = Read("SETTINGS.md");
             var controlsDoc = Read("docs", "CONTROLS.md");
             var readme = Read("README.md");

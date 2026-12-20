@@ -507,7 +507,7 @@ namespace LiftoffLyrics.Tests
             var read = ControlStatusReader.Read(statusPath, 1000.0);
 
             var commandPath = Path.Combine(commands, "locked.cmd");
-            File.WriteAllText(commandPath, "protocol=1\naction=nudge\nvalue=0.1\n");
+            File.WriteAllText(commandPath, "protocol=2\naction=nudge\nvalue=0.1\n");
             var applied = 0;
             using (var hold = new FileStream(commandPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {

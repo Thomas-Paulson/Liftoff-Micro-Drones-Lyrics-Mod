@@ -900,7 +900,15 @@ namespace LiftoffLyrics.Desktop
                         return;
                     case ControlStatusReadState.Invalid:
                         KeepCurrentOrStale(now);
-                        ShowStatusError("Status file is corrupt: " + ControlAppText.OneLine(result.Message));
+                        if (result.Message.StartsWith("Protocol ", StringComparison.Ordinal))
+                        {
+                            ShowStatusError("Plugin and app do not match. " + ControlAppText.OneLine(result.Message));
+                        }
+                        else
+                        {
+                            ShowStatusError("Status file is corrupt: " + ControlAppText.OneLine(result.Message));
+                        }
+
                         return;
                     case ControlStatusReadState.Unreadable:
                         KeepCurrentOrStale(now);
@@ -1115,7 +1123,11 @@ namespace LiftoffLyrics.Desktop
             _lastStatus = status;
             _lblGame.Text = "Game running";
             _lblGame.ForeColor = Color.ForestGreen;
-            _lblVersion.Text = "Version: " + ValueOrDash(status.Version);
+            var pluginVersion = ValueOrDash(status.Version);
+            var versionMismatch = !string.Equals(status.Version, ControlProtocol.AppVersion,
+                StringComparison.Ordinal);
+            _lblVersion.Text = "Version: " + pluginVersion + "   App: " + ControlProtocol.AppVersion +
+                               (versionMismatch ? "   VERSION MISMATCH" : string.Empty);
             _lblSong.Text = "Song: " + ValueOrDash(status.Song);
             _lblSource.Text = "Source: " + ValueOrDash(status.Source) +
                               (string.IsNullOrEmpty(status.SourceDetail)
@@ -1177,6 +1189,13 @@ namespace LiftoffLyrics.Desktop
                     : status.SettingsError;
                 ShowStatusError("Setting not saved: " + ControlAppText.OneLine(saveError) +
                                 ". It works now but will be lost when the game closes.");
+            }
+
+            // 1.156.40: always show the plugin and app versions; never hide a mismatch.
+            if (versionMismatch)
+            {
+                ShowStatusError("Version mismatch: plugin is " + pluginVersion + ", app is " +
+                                ControlProtocol.AppVersion + ". Use one release for both.");
             }
 
             if (!wasConnected)
@@ -1382,6 +1401,7 @@ namespace LiftoffLyrics.Desktop
                     Process.GetCurrentProcess().Id, _commandCounter, Guid.NewGuid().ToString("N"));
                 var temp = Path.Combine(_commandsFolder, baseName + ".tmp");
                 var final = Path.Combine(_commandsFolder, baseName + ControlProtocol.CommandExtension);
+                command.AppVersion = ControlProtocol.AppVersion;
                 File.WriteAllText(temp, ControlProtocol.FormatCommand(command), new UTF8Encoding(false));
                 File.Move(temp, final);
                 if (_statusErrorText.Length == 0)

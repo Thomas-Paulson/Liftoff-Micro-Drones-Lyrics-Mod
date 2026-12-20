@@ -305,7 +305,7 @@ namespace LiftoffLyrics.Tests
             Program.Check(garbage.State == ControlStatusReadState.Invalid && garbage.Status == null,
                 "a garbage status.txt is reported as corrupt, not applied");
 
-            File.WriteAllBytes(statusPath, Encoding.Unicode.GetBytes("protocol=1\nversion=1.89.0\n"));
+            File.WriteAllBytes(statusPath, Encoding.Unicode.GetBytes("protocol=2\nversion=1.89.0\n"));
             var wrong = ControlStatusReader.Read(statusPath, now);
             Program.Check(wrong.State == ControlStatusReadState.Invalid && wrong.Status == null,
                 "a wrong-encoding status.txt is reported as corrupt, not applied");
@@ -379,7 +379,7 @@ namespace LiftoffLyrics.Tests
             Program.Check(hugeRead.State == ControlStatusReadState.Stale && hugeRead.Status == null,
                 "a status with huge numbers is reported as stale, not applied");
 
-            Program.Check(!ControlProtocol.TryParseStatus("protocol=1\nversion=1.89.0\0\n",
+            Program.Check(!ControlProtocol.TryParseStatus("protocol=2\nversion=1.89.0\0\n",
                               out parsed, out problem),
                 "a status with a broken character is rejected");
         }
@@ -388,13 +388,13 @@ namespace LiftoffLyrics.Tests
         {
             ControlCommand parsed;
             string problem;
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\naction=nudge\nvalue=1000000\n",
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\naction=nudge\nvalue=1000000\n",
                               out parsed, out problem),
                 "a command with a huge nudge is rejected");
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\naction=preset\nvalue=Huge\n",
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\naction=preset\nvalue=Huge\n",
                               out parsed, out problem),
                 "a command with an unknown preset is rejected");
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\naction=nudge\nvalue=0.1\0\n",
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\naction=nudge\nvalue=0.1\0\n",
                               out parsed, out problem),
                 "a command with a broken character is rejected");
 
@@ -403,7 +403,7 @@ namespace LiftoffLyrics.Tests
             var commands = Path.Combine(control, "commands");
             Directory.CreateDirectory(commands);
             var oldPath = Path.Combine(commands, "old.cmd");
-            File.WriteAllText(oldPath, "protocol=1\naction=fly_away\n");
+            File.WriteAllText(oldPath, "protocol=2\naction=fly_away\n");
             File.SetLastWriteTimeUtc(oldPath, DateTime.UtcNow.AddMinutes(-5));
             var notes = new List<string>();
             var bridge = new ControlBridge(pluginFolder);
@@ -417,7 +417,7 @@ namespace LiftoffLyrics.Tests
             var commands2 = Path.Combine(pluginFolder2, "control", "commands");
             Directory.CreateDirectory(commands2);
             var badValuePath = Path.Combine(commands2, "bad-value.cmd");
-            File.WriteAllText(badValuePath, "protocol=1\naction=preset\nvalue=Large\n");
+            File.WriteAllText(badValuePath, "protocol=2\naction=preset\nvalue=Large\n");
             var notes2 = new List<string>();
             var bridge2 = new ControlBridge(pluginFolder2);
             bridge2.Tick(1000.0, () => MakeStatus(1000.0), command => false, notes2.Add);
