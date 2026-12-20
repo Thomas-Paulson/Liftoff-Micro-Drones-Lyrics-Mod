@@ -337,10 +337,11 @@ namespace LiftoffLyrics
                 "self-check turn Harmony patches on, only when every hook target reports PASS. " +
                 "If one target is NOT FOUND or a patch throws, all patches are removed and polling stays active.");
             MusicOnStart = config.Bind(general, "Play the song in the Music folder at start", false,
-                "Off by default: the mod does not start music when the game loads. Put one song file " +
+                "Off by default: the mod waits for Numpad - or the settings menu (Numpad 0) to play the " +
+                "song in the Music folder. On: the first song file in the Music folder starts when the " +
+                "game loads, and its lyric file with the same name is used. Put one song file " +
                 "(.ogg, .wav or .mp3) in the Song folder and its lyric file in the Lyrics folder " +
-                "(or beside the song) with the same name. Press Numpad - or use the settings menu " +
-                "(Numpad 0) to play it. The words follow that audio exactly.");
+                "(or beside the song). The words follow that audio exactly.");
             OsdOnStart = config.Bind(general, "On-screen lyrics at start", false,
                 "No effect. The old on-screen overlay was removed; words show in the world. " +
                 "This entry stays only for old config files.");

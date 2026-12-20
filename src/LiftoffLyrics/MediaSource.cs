@@ -23,6 +23,12 @@ namespace LiftoffLyrics
     {
         private const string WatcherScript = "MediaWatcher.ps1";
 
+        /// <summary>1.156.28: the source order in one clear log line.</summary>
+        public const string SourceOrderLine = "Media: source order: local media player position, then Windows media session, then local file in Music, then Steam music setting.";
+
+        /// <summary>1.156.28: one line that says which sources were checked when none has a song.</summary>
+        public const string NoSourceLine = "Media: no player found. Checked the local media player position, Windows media session, MediaWatcher.ps1, browser window titles, the local Music folder and the Steam music setting.";
+
         private readonly Settings _settings;
         private readonly ManualLogSource _log;
         private readonly string _folder;
@@ -40,6 +46,8 @@ namespace LiftoffLyrics
         private SourceRoute _route;
         private bool _positionLive;
         private string _lastLoggedSource = string.Empty;
+        private string _lastPicked = string.Empty;
+        private bool _loggedNoSource;
         private string _lastSongKey = string.Empty;
         private bool _manual;
         private bool _listening;
@@ -185,6 +193,10 @@ namespace LiftoffLyrics
             _startTried = true;
             _startedAt = 0.0;
             _listening = _settings.ReadMediaDirectly.Value || _settings.StartMediaWatcher.Value;
+            if (_log != null)
+            {
+                _log.Info(SourceOrderLine);
+            }
 
             if (_settings.ReadMediaDirectly.Value)
             {
@@ -206,6 +218,10 @@ namespace LiftoffLyrics
             _listening = true;
             _startedAt = 0.0;
             _nextPoll = 0.0;
+            if (_log != null)
+            {
+                _log.Info(SourceOrderLine);
+            }
             if (_settings.ReadMediaDirectly.Value && (_direct == null || !_direct.Running))
             {
                 try
@@ -348,10 +364,13 @@ namespace LiftoffLyrics
                 {
                     chosen = new NowPlayingSnapshot();
                     route = SourceRoute.None;
-                    if (string.IsNullOrEmpty(ModeLine))
+                    if (!_loggedNoSource)
                     {
-                        SetMode("Media: no player found yet. Play a song in Spotify, a browser or VLC.");
+                        _loggedNoSource = true;
+                        SetMode(NoSourceLine);
                     }
+
+                    _lastPicked = string.Empty;
                 }
             }
 
@@ -363,6 +382,26 @@ namespace LiftoffLyrics
             {
                 _lastSongKey = key;
                 _manual = false;
+            }
+
+            if (chosen.HasTitle)
+            {
+                var picked = (string.IsNullOrEmpty(chosen.SourceLabel) ? chosen.Source : chosen.SourceLabel) + "|" + key;
+                if (picked != _lastPicked)
+                {
+                    _lastPicked = picked;
+                    if (_log != null)
+                    {
+                        _log.Info("Media: picked " +
+                                  (string.IsNullOrEmpty(chosen.SourceLabel) ? chosen.Source : chosen.SourceLabel) +
+                                  " (" + (usedScript ? "MediaWatcher.ps1" : "direct read") + ", " +
+                                  chosen.EffectivePlaybackState + ").");
+                    }
+                }
+            }
+            else
+            {
+                _lastPicked = string.Empty;
             }
 
             _snapshot = chosen;

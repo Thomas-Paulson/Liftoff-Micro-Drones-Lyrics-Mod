@@ -1,3 +1,17 @@
+## 1.156.28 - 2026-12-20
+
+- Music source pass. Look, placement, styles and saved keys are unchanged; the music source setting now works.
+- Source order is clear and logged: local media player position, then Windows media session, then local file in Music, then the Steam music setting. The source in use appears in the status and the report.
+- YouTube in a browser: the media session gives title, position and playing state. When the position is missing or stale for 3 s, the mod runs on its own clock from the last good position and says so in the log.
+- A source that reports nothing for 3 s keeps the words moving on our own clock; no freeze, jump or clear. The song ends cleanly after a longer 5 s grace with no report.
+- Pausing the browser and starting a local file hands the words to the new source cleanly, with no burst and no backwards jump.
+- Pause and seek in the media session move the words with the player; a forward seek goes straight to the due line and does not fire every word in between.
+- Noisy media session titles with a channel name or live stream tag still match the lyric file on artist and title; a miss reports the closest names.
+- Two players open at once: the playing one is picked, and the log and status say which player was picked.
+- No source at all: the mod stays quiet and cheap, and logs once which sources it checked.
+- The saved setting `Play the song in the Music folder at start` is now honored (off by default).
+- Offline `MusicSourcePassCheck` covers each fix. Full offline suite prints `4948 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.28.md` in the zip and `INSTALL_1.156.27.md` kept in the repository as history.
+
 ## 1.156.27 - 2026-12-20
 
 - Test and proof tools pass. No look, placement rule, timing, style or saved key changed.

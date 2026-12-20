@@ -9,33 +9,35 @@ says why one route is skipped, and shows how to run `SourceCheck.exe` for proof.
 Every route logs the one it used (`route=` in `sourcecheck.txt`, the `Source:` line in the
 Numpad 5 panel, and one line in `LogOutput.log`).
 
-1. **Windows media session (WinRT).** The same session the Windows volume flyout shows:
+The plugin logs this order once on start: `Media: source order: local media player position,
+then Windows media session, then local file in Music, then Steam music setting.`
+
+1. **Local media player position.** The song file in the Music folder played by the mod
+   itself gives its exact position from the audio player. It always wins while it plays.
+2. **Windows media session (WinRT).** The same session the Windows volume flyout shows:
    GlobalSystemMediaTransportControls. It gives the title, artist, album, playback status,
    the position when the player reports one, and the source app. One reader covers Spotify,
    Chrome, Edge, Firefox, YouTube Music, VLC and any other player that reports to Windows.
    It is polled at most twice a second (0.5 s). A timeline that never updates and stays at
-   0:00 is not a position, so that player runs on our own clock.
-   * In the game the plugin first tries WinRT directly from C#. That call is guarded; if
-     the runtime cannot read the WinRT object, the plugin starts `MediaWatcher.ps1`, which
-     reads the same Windows session and writes `nowplaying.txt` next to the plugin.
-   * `SourceCheck.exe` reads the session with typed WinRT from .NET Framework. It is the
-     same session and the same parsing rules as the plugin.
-2. **Browser or player window title.** When the media session gives no title, the mod reads
-   the window titles of open browsers (Chrome, Edge, Firefox, Brave, Opera, Vivaldi) and
-   desktop players (VLC, foobar2000, Winamp, MusicBee, AIMP, iTunes, MediaMonkey, Spotify).
-   It strips ` - YouTube`, ` ▶ `, ` | Spotify` and the YouTube Music suffix. YouTube, YouTube
-   Music and Spotify titles are read song first; VLC and the other desktop players are read
-   artist first. A dash inside a name stays (`Jay-Z - 99 Problems`) and an idle player window
-   that names only itself is not a song. This route gives title and artist only, no position
-   and no length; the best exact-name lyric set is used, and the 3 s rule applies again
-   when a player reports the length.
-3. **Audio tap: skipped.** Measuring the song from the loopback audio device was considered
-   and skipped on purpose. A full WASAPI loopback capture is heavy for a frame-budgeted
-   game plugin, needs native COM audio code, and records every sound the PC makes: the
-   game's own audio is mixed into the same stream, so the "first sound" cannot be trusted
-   as the start of the song. Instead the mod runs its own clock from the last position the
-   player gave (or 0:00) and resyncs on the next position.
-4. **Manual keys.** They work with every route above:
+   0:00 is not a position, so that player runs on our own clock. In the game the plugin first
+   tries WinRT directly from C#. `MediaWatcher.ps1` reads the same Windows session and
+   writes `nowplaying.txt` next to the plugin; its fresh playback position wins over the
+   direct read for the same song. `SourceCheck.exe` reads the same session and rules.
+   * When the media session gives no title, the mod reads browser and player window titles,
+     strips ` - YouTube`, ` ▶ `, ` | Spotify` and the YouTube Music suffix, and keeps only
+     artist and title. That route gives no position and no length.
+3. **Local file in Music.** A loaded local song keeps its place when paused, and yields
+   when another player is playing now.
+4. **Steam music setting.** The saved setting `Play the song in the Music folder at start`
+   starts the first local song when the game loads when it is on (off by default).
+
+With two players open at once, the mod picks the playing one and logs which player it
+picked. With no source at all it stays quiet and cheap, and logs once which sources it
+checked. **Audio tap: skipped.** Measuring the song from the loopback audio device was
+considered and skipped on purpose: a full WASAPI loopback capture is heavy, records every
+sound the PC makes and mixes the game's own audio into the stream.
+
+**Manual keys.** They work with every route above:
    * `Numpad -` starts the song from 0:00 when there is no local song file (and plays or
      pauses the file when there is one).
    * `Numpad +` moves the whole song so line one starts now.
@@ -50,9 +52,16 @@ Numpad 5 panel, and one line in `LogOutput.log`).
   the lyric time, and the follow rule glides ahead or back by up to 0.15 s so the words do
   not stutter. A jump of 2 s or more, or any jump backwards, is a seek: the words jump
   with it.
-* **Own clock:** when no player gives a position, the mod runs on its own clock from the
-  last known position (0:00 at the start) and resyncs as soon as a new position arrives.
+* **Own clock:** when no player gives a position, or the position is stale for 3 s, the mod
+  runs on its own clock from the last good position (0:00 at the start), logs that it did,
+  and resyncs as soon as a live position arrives.
+* **Silent source:** a source that reports nothing for 3 s keeps the words moving on our
+  own clock with no freeze, jump or clear. The song ends cleanly after a 5 s grace.
 * **Pause:** the words hold exactly where they are, with a live position or on our own clock.
+* **Seek:** a forward seek goes straight to the due line and does not fire every word in
+  between.
+* **Source switch:** pausing the browser and starting a local file hands the words to the
+  new source with no burst and no backwards jump.
 * **Manual start:** `Numpad -` (or `Numpad +`) switches to the manual clock. The words run
   from the place you set, and the player's later reports do not pull them back; the next
   song returns to the player.
@@ -108,8 +117,8 @@ to itself.
 ### What the proof looks like when it works
 
 ```
-Liftoff Lyrics SourceCheck 1.156.27 - what the mod sees, without the game
-Routes in order: 1. Windows media session (WinRT)   2. browser or player window title   3. manual keys in the game
+Liftoff Lyrics SourceCheck 1.156.28 - what the mod sees, without the game
+Routes in order: 1. local media player position   2. Windows media session (WinRT) and window title   3. local file in Music   4. Steam music setting   (manual keys work with all)
 Audio tap: skipped. Windows loopback capture is heavy and mixes the game's own sound with the music.
 Media session: open.
 

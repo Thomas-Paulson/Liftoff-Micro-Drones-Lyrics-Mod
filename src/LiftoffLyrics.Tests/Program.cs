@@ -137,6 +137,7 @@ namespace LiftoffLyrics.Tests
             ControlsDocCheck.Run();
             TroubleshootingDocCheck.Run();
             MusicSourceCheck.Run();
+            MusicSourcePassCheck.Run();
             TestReferencePlacement();
             TestVrRules();
             TestScanSchedule();

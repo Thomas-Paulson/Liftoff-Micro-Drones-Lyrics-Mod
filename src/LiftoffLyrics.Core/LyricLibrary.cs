@@ -36,7 +36,7 @@ namespace LiftoffLyrics.Core
             "prod", "produced", "by", "topic", "vevo", "spotify", "youtube", "soundcloud", "deezer",
             "tidal", "live", "acoustic", "instrumental", "karaoke", "cover", "remix", "mix", "mono",
             "stereo", "deluxe", "bonus", "edition", "from", "movie", "ost", "soundtrack", "original",
-            "tv", "size", "the", "a", "an", "of", "x"
+            "tv", "size", "stream", "streaming", "channel", "the", "a", "an", "of", "x"
         };
 
         /// <summary>

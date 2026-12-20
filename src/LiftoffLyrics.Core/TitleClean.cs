@@ -16,6 +16,7 @@ namespace LiftoffLyrics.Core
         private static readonly string[] InlineNoise =
         {
             "official music video", "official lyric video", "official visualizer", "official video",
+            "live stream", "live stream replay", "official live stream",
             "official audio", "official hd", "lyric video", "lyrics video", "with lyrics",
             "audio only", "high quality", "full song", "new song", "music video", "out now",
             "free download", "video official", "audio official"
@@ -25,6 +26,7 @@ namespace LiftoffLyrics.Core
         private static readonly HashSet<string> NoiseWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "official", "video", "audio", "lyric", "lyrics", "music", "hd", "hq", "uhd", "4k", "8k",
+            "stream", "streaming", "channel",
             "1080p", "720p", "mv", "m", "v", "visualizer", "visualiser", "remaster", "remastered",
             "explicit", "clean", "version", "extended", "radio", "edit", "clip", "premiere", "premier",
             "video", "only", "free", "download", "quality", "high", "full"
@@ -171,6 +173,12 @@ namespace LiftoffLyrics.Core
             }
 
             var lower = trimmed.ToLowerInvariant();
+            if (lower == "live stream" || lower == "live streaming" ||
+                lower == "official live stream" || lower == "stream")
+            {
+                return true;
+            }
+
             for (var i = 0; i < InlineNoise.Length; i++)
             {
                 if (lower.StartsWith(InlineNoise[i], StringComparison.Ordinal))
