@@ -1,3 +1,10 @@
+## 1.156.44 - 2026-12-20
+
+- Companion app and bridge check: `RoundOneOneFiveSix44Check` now starts the real control app headless (the net8.0 build of the app project) and the real plugin `ControlBridge` in separate processes. It covers starting the app before the game, closing and restarting the game with no stale version, closing the app while the game runs with one plain log line, killing the app mid-write with partial temp cleanup, two app copies, and a sweep for leftover processes, open handles and temp files.
+- Fixed: a second app copy could fight the first and repeat a command. One instance lock per plugin folder now lets one copy run; the second shows one plain line and exits. The app writes a heartbeat file so closing it while the game runs logs one plain line, drops a leftover status after the game closes and waits for the new status after a quick restart. The bridge removes abandoned `.tmp` command files older than two seconds.
+- No look change and no new player-visible feature.
+- Full offline suite prints `5185 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.44.md`; `INSTALL_1.156.43.md` stays as history.
+
 ## 1.156.43 - 2026-12-20
 
 - Bug-fix round only. No new feature, no look change and no change to what you see in the game.

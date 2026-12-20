@@ -88,6 +88,12 @@ namespace LiftoffLyrics.Tests
 
         private static int Main(string[] args)
         {
+            if (args != null && args.Length > 0 &&
+                string.Equals(args[0], "--control44-game", StringComparison.Ordinal))
+            {
+                return RoundOneOneFiveSix44Check.RunGameHost(args);
+            }
+
             Directory.CreateDirectory(_outDir);
             if (args != null && Array.IndexOf(args, "--real-emphasis") >= 0)
             {
@@ -312,6 +318,7 @@ namespace LiftoffLyrics.Tests
             RoundOneOneFiveSix41Check.Run();
             RoundOneOneFiveSix42Check.Run();
             RoundOneOneFiveSix43Check.Run();
+            RoundOneOneFiveSix44Check.Run();
 
             WriteProofs();
 

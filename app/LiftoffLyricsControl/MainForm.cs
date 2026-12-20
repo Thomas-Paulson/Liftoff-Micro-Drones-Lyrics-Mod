@@ -24,6 +24,8 @@ namespace LiftoffLyrics.Desktop
         private readonly string _commandsFolder;
         private readonly string _statusPath;
         private readonly string _reportPath;
+        private readonly ControlAppConnectionGate _connectionGate = new ControlAppConnectionGate();
+        private readonly ControlAppPresence _presence;
         private readonly Timer _timer = new Timer();
         private readonly List<Control> _inputs = new List<Control>(32);
         private readonly CultureInfo _inv = CultureInfo.InvariantCulture;
@@ -118,6 +120,7 @@ namespace LiftoffLyrics.Desktop
                 _pathMessage = ControlAppText.OneLine("Plugin folder not found: " + exception.Message);
             }
 
+            _presence = new ControlAppPresence(_controlFolder);
             Text = "Liftoff Lyrics Control " + ControlProtocol.AppVersion;
             try
             {
@@ -151,6 +154,7 @@ namespace LiftoffLyrics.Desktop
                     }
                     else
                     {
+                        _presence.Start(UnixNow());
                         PollStatus();
                     }
 
@@ -161,7 +165,11 @@ namespace LiftoffLyrics.Desktop
                     ShowErrorLine("Startup error: " + ControlAppText.OneLine(exception.Message));
                 }
             };
-            FormClosed += (sender, args) => _timer.Stop();
+            FormClosed += (sender, args) =>
+            {
+                _timer.Stop();
+                _presence.Close();
+            };
         }
 
         protected override void OnLoad(EventArgs e)
@@ -860,6 +868,16 @@ namespace LiftoffLyrics.Desktop
                 // 1.156.39: a fresh status file from a crashed game must not keep a
                 // stale "Game running" state. Check the game process on every poll.
                 var gameRunning = IsGameProcessRunning();
+                if (_pluginFound)
+                {
+                    _presence.Touch(now);
+                }
+
+                if (!gameRunning)
+                {
+                    _connectionGate.SawGameAbsent(now);
+                }
+
                 var result = ControlStatusReader.Read(_statusPath, now);
                 if (result == null)
                 {
@@ -875,6 +893,12 @@ namespace LiftoffLyrics.Desktop
                         {
                             ShowNotConnected(false);
                             ShowStatusError("Game is not running; the status file is left from the last session.");
+                            return;
+                        }
+
+                        if (_connectionGate.IsOldSession(result.Status))
+                        {
+                            ShowNotConnected(true);
                             return;
                         }
 
@@ -1191,7 +1215,7 @@ namespace LiftoffLyrics.Desktop
                                 ". It works now but will be lost when the game closes.");
             }
 
-            // 1.156.43: always show the plugin and app versions; never hide a mismatch.
+            // 1.156.44: always show the plugin and app versions; never hide a mismatch.
             if (versionMismatch)
             {
                 ShowStatusError("Version mismatch: plugin is " + pluginVersion + ", app is " +

@@ -21,6 +21,7 @@ namespace LiftoffLyrics
         private readonly string _folder;
         private readonly string _commandsFolder;
         private readonly string _statusPath;
+        private readonly string _presencePath;
         private readonly UTF8Encoding _utf8 = new UTF8Encoding(false);
         private readonly HashSet<string> _done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly StringBuilder _statusBuffer = new StringBuilder(1024);
@@ -41,6 +42,8 @@ namespace LiftoffLyrics
         private bool _commandErrorLogged;
         private bool _invalidCommandLogged;
         private bool _applyErrorLogged;
+        private bool _appWasPresent;
+        private bool _appCloseLogged;
 
         public ControlBridge(string pluginFolder, Func<DateTime> utcNow = null)
         {
@@ -48,6 +51,7 @@ namespace LiftoffLyrics
             _folder = Path.Combine(root, ControlProtocol.FolderName);
             _commandsFolder = Path.Combine(_folder, ControlProtocol.CommandsFolderName);
             _statusPath = Path.Combine(_folder, ControlProtocol.StatusFileName);
+            _presencePath = Path.Combine(_folder, ControlProtocol.PresenceFileName);
             _utcNow = utcNow ?? (() => DateTime.UtcNow);
             _startedUtc = _utcNow();
         }
@@ -87,6 +91,8 @@ namespace LiftoffLyrics
                 return;
             }
 
+            CleanupPartialCommands();
+            CheckAppPresence(note);
             ProcessCommands(applyCommand, note);
 
             ReportStatusError(note);
@@ -267,6 +273,101 @@ namespace LiftoffLyrics
                 }
 
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// 1.156.44: remove a command temp file left by an app that died mid-write.
+        /// A young temp is left alone so a live app can finish its move; a stale one
+        /// cannot belong to a writer and is deleted. A partial .cmd is already ignored.
+        /// </summary>
+        private void CleanupPartialCommands()
+        {
+            string[] temps;
+            try
+            {
+                temps = Directory.GetFiles(_commandsFolder, "*.tmp");
+            }
+            catch (Exception)
+            {
+                return;
+            }
+
+            if (temps == null || temps.Length == 0)
+            {
+                return;
+            }
+
+            var now = _utcNow();
+            for (var i = 0; i < temps.Length; i++)
+            {
+                try
+                {
+                    var age = (now - File.GetLastWriteTimeUtc(temps[i])).TotalSeconds;
+                    if (age >= ControlProtocol.AbandonedTempSeconds)
+                    {
+                        File.Delete(temps[i]);
+                    }
+                }
+                catch (Exception)
+                {
+                    // A temp still held by a live writer is tried again next poll.
+                }
+            }
+        }
+
+        /// <summary>
+        /// 1.156.44: one plain log line when the app heartbeat disappears. A clean
+        /// app exit deletes app.txt; a crash leaves a stale file that is removed here.
+        /// The game keeps running in both cases.
+        /// </summary>
+        private void CheckAppPresence(Action<string> note)
+        {
+            var present = false;
+            try
+            {
+                if (File.Exists(_presencePath))
+                {
+                    var age = (_utcNow() - File.GetLastWriteTimeUtc(_presencePath)).TotalSeconds;
+                    if (age >= -60.0 && age <= ControlProtocol.AppPresenceStaleSeconds)
+                    {
+                        present = true;
+                    }
+                    else if (age > ControlProtocol.AppPresenceStaleSeconds)
+                    {
+                        try
+                        {
+                            File.Delete(_presencePath);
+                        }
+                        catch (Exception)
+                        {
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            if (present)
+            {
+                _appWasPresent = true;
+                _appCloseLogged = false;
+                return;
+            }
+
+            if (_appWasPresent)
+            {
+                _appWasPresent = false;
+                if (!_appCloseLogged)
+                {
+                    _appCloseLogged = true;
+                    LastProblem = ControlProtocol.AppClosedNote;
+                    if (note != null)
+                    {
+                        note(LastProblem);
+                    }
+                }
             }
         }
 

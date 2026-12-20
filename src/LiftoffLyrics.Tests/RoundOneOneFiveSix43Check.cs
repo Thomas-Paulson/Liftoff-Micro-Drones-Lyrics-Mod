@@ -8,7 +8,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.43 messy-library check. Builds 2000 real-length song files in nested
+    /// 1.156.44 messy-library check. Builds 2000 real-length song files in nested
     /// folders plus every messy name and lyric case from the round, scans with the
     /// real playlist, catalog, library and conductor code, and proves each case or
     /// reports exactly what breaks. It also records scan time and the frame proof.
@@ -44,8 +44,8 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.156.43 messy music library and lyric check");
-            var root = Path.Combine("testout", "messy-1.156.43");
+            Program.Section("1.156.44 messy music library and lyric check");
+            var root = Path.Combine("testout", "messy-1.156.44");
             if (Directory.Exists(root))
             {
                 Directory.Delete(root, true);
@@ -171,7 +171,7 @@ namespace LiftoffLyrics.Tests
                          all.Files.Count == expectedTotal && regularFound == RegularSongs &&
                          allPaths.Count == expectedTotal && catalog.Count == expectedTotal;
             Program.Check(scanOk,
-                "1.156.43: one recursive scan finds 2000 nested regular songs plus all " + cases.Count +
+                "1.156.44: one recursive scan finds 2000 nested regular songs plus all " + cases.Count +
                 " special song files and the fake audio file (" + expectedTotal + " total) in " +
                 playlistWatch.ElapsedMilliseconds + " ms (catalog " + catalogWatch.ElapsedMilliseconds +
                 " ms); no errors or notes");
@@ -216,7 +216,7 @@ namespace LiftoffLyrics.Tests
             }
 
             Program.Check(libraryOk,
-                "1.156.43: the lyric library lists the " + expectedLyrics.Count +
+                "1.156.44: the lyric library lists the " + expectedLyrics.Count +
                 " real lyric files and ignores the mismatched .emph.txt (listed=" +
                 library.Files.Count + ", .emph.txt=" + emphTxtInLibrary + ")");
 
@@ -244,7 +244,7 @@ namespace LiftoffLyrics.Tests
                                 Math.Abs(nudges.Get("Dupe Artist", "Twice Song", 190.0) - 0.75) < 0.001 &&
                                 Math.Abs(nudges.Get("Song With No Offset", "No Offset", 200.0)) < 0.001;
             Program.Check(offsetCasesOk,
-                "1.156.43: offsets are kept per recording (same title and artist at 180 s = +2.25, at 240 s = +1.75; duplicate copy = +0.75; unknown song = 0)");
+                "1.156.44: offsets are kept per recording (same title and artist at 180 s = +2.25, at 240 s = +1.75; duplicate copy = +0.75; unknown song = 0)");
 
             // 6. Each messy case must scan, play one song, choose its own lyric, show
             // words at its line times, use only its own offset and emphasis.
@@ -390,7 +390,7 @@ namespace LiftoffLyrics.Tests
                 }
 
                 Program.Check(ok,
-                    "1.156.43 messy case '" + c.Id + "': scanned, plays and chooses '" +
+                    "1.156.44 messy case '" + c.Id + "': scanned, plays and chooses '" +
                     c.ExpectedLyricName + "', line " + firstIndex + "->" + lastIndex +
                     ", offset " + conductor.Clock.Offset.ToString("0.00") +
                     ", lyric='" + (track != null ? track.Lines[0].Text : "(none)") + "'" +
@@ -412,7 +412,7 @@ namespace LiftoffLyrics.Tests
             }
 
             Program.Check(passedCases == cases.Count,
-                "1.156.43: every messy case passed (" + passedCases + "/" + cases.Count + ")");
+                "1.156.44: every messy case passed (" + passedCases + "/" + cases.Count + ")");
 
             // 7. The mismatched .emph.txt itself never changes the plan and stays ignored.
             var otherLyricPath = Path.Combine(lyrics, "Other Artist - Plain Song.lrc");
@@ -428,7 +428,7 @@ namespace LiftoffLyrics.Tests
                               otherTrack.Emphasis.Source != "file" &&
                               otherTrack.Emphasis.At(0, 1).Fx != EmphasisFx.Strong;
             Program.Check(markedFileOk && markedAgainOk && otherNoLeak && emphTxtInLibrary == 0,
-                "1.156.43: a mismatched .emph.txt is ignored and never listed; the valid .emph.json marks only its own song and does not leak to the plain song");
+                "1.156.44: a mismatched .emph.txt is ignored and never listed; the valid .emph.json marks only its own song and does not leak to the plain song");
 
             // 8. The fake audio file is listed without crashing, has no duration, and the
             // Unity load path logs one plain warning and stops without a crash. Unity
@@ -455,7 +455,7 @@ namespace LiftoffLyrics.Tests
                               !localMusicSource.Contains("throw;");
             Program.Check(allPaths.Contains(Path.GetFullPath(fakePath)) && catalog.Count > 0 && fakeInCatalog &&
                           fakeDuration <= 0.0 && fakeGuardOk,
-                "1.156.43: a non-audio file with a .mp3 extension stays in the scan with no length; on play the load path logs one plain 'Music: could not read ...' line and yields without a crash (source-verified; Unity playback not available headless)");
+                "1.156.44: a non-audio file with a .mp3 extension stays in the scan with no length; on play the load path logs one plain 'Music: could not read ...' line and yields without a crash (source-verified; Unity playback not available headless)");
 
             // 9. Frame proof: the folder scan runs once at start and only on explicit
             // rescan/pick events, never every frame. StepMusic is gated to 0.5 s or
@@ -512,13 +512,13 @@ namespace LiftoffLyrics.Tests
             }
 
             Program.Check(frameOk && extraScans == 0,
-                "1.156.43: the 2000-song scan does not repeat per frame: it runs once in Start/Begin, StepMusic only polls at 0.5 s or slower, Update never scans, and 1200 idle frames add 0 scans (source-verified)");
+                "1.156.44: the 2000-song scan does not repeat per frame: it runs once in Start/Begin, StepMusic only polls at 0.5 s or slower, Update never scans, and 1200 idle frames add 0 scans (source-verified)");
             Program.Note("frame proof: scan calls at start = 1; extra scans over 1200 idle frames = " + extraScans +
                          "; rescans are explicit picker/next actions only.");
 
             // 10. Write the report.
             var report = new StringBuilder();
-            report.AppendLine("Liftoff Lyrics 1.156.43 messy library check (headless)");
+            report.AppendLine("Liftoff Lyrics 1.156.44 messy library check (headless)");
             report.AppendLine("Regular songs: " + RegularSongs + " in nested folders; special song cases: " +
                               cases.Count + "; fake non-audio .mp3: 1; total audio-extension files: " + expectedTotal);
             report.AppendLine("Old top-level view of Music root: " + topAudio + " files in " +
@@ -538,8 +538,8 @@ namespace LiftoffLyrics.Tests
                               extraScans + ", source=" + (frameOk ? "pass" : "fail"));
             report.AppendLine();
             report.Append(caseDetail.ToString());
-            File.WriteAllText(Path.Combine("testout", "messy-library-1.156.43.txt"), report.ToString());
-            Program.Note("wrote testout/messy-library-1.156.43.txt");
+            File.WriteAllText(Path.Combine("testout", "messy-library-1.156.44.txt"), report.ToString());
+            Program.Note("wrote testout/messy-library-1.156.44.txt");
         }
 
         private static string Read(params string[] parts)
