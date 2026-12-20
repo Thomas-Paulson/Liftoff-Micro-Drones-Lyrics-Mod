@@ -281,7 +281,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.156.32: hide every live gate at once and keep the word queue, sheet and line
+        /// 1.156.33: hide every live gate at once and keep the word queue, sheet and line
         /// cursor untouched, so turning gates off and on never moves or restarts a word.
         /// </summary>
         public void HideGates()

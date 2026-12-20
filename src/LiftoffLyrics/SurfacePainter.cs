@@ -3047,14 +3047,13 @@ namespace LiftoffLyrics
             var heightScale = (float)emphasis.HeightScale;
             var baseHeight = heightScale > 1.0001f ? normalHeight * heightScale : normalHeight;
             // 1.156.21: the normal fallback stays inside the configured placement distance.
+            // 1.156.33: always filter the near fallback list, so a minimum distance above
+            // the backup slots never lets a word land closer than the setting allows.
             double[] airDistances = farAir ? FallbackPlacement.TricksDistances : null;
             if (!farAir)
             {
                 var reach = LocalPlacement.Reach(_settings.MaxDistance.Value);
-                if (reach < FallbackPlacement.NearDistance - 1e-6)
-                {
-                    airDistances = FallbackPlacement.NearDistancesWithin(_settings.MinDistance.Value, reach);
-                }
+                airDistances = FallbackPlacement.NearDistancesWithin(_settings.MinDistance.Value, reach);
             }
 
             for (var tryIndex = 0; tryIndex < 4; tryIndex++)
@@ -4660,7 +4659,11 @@ namespace LiftoffLyrics
             var rest = hit;
             if (wrapRow)
             {
-                rest.Point = hit.Point - hit.Up * (float)ReferencePlacement.WrapRowPitch(cap);
+                // 1.156.33: move the surface point with the wrapped row, so hit tests,
+                // occlusion and the curve centre stay on the row that is really drawn.
+                var wrapDown = hit.Up * (float)ReferencePlacement.WrapRowPitch(cap);
+                rest.Point = hit.Point - wrapDown;
+                rest.SurfacePoint = hit.SurfacePoint - wrapDown;
             }
             else
             {

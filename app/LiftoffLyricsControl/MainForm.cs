@@ -65,11 +65,11 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkShadow;
         private CheckBox _chkHud;
         private CheckBox _chkOcclusion;
-        private CheckBox _chkFaces;
         private CheckBox _chkEmphasis;
         private CheckBox _chkRecent;
         private CheckBox _chkTricks;
         private CheckBox _chkDebugPanel;
+        private CheckBox _chkDiagnosticLog;
         private CheckBox _chkPlacement;
         private CheckBox _chkGhost;
         private CheckBox _chkGates;
@@ -463,12 +463,10 @@ namespace LiftoffLyrics.Desktop
             _chkOcclusion = MakeCheck(hud, "Occlusion docking over 35% hidden (default on)", 16, 62,
                 500, 24, ControlSettings.OcclusionDockingKey);
             _chkOcclusion.Checked = true;
-            _chkFaces = MakeCheck(hud, "Surface words face the player (default off)", 16, 96,
-                500, 24, ControlSettings.SurfaceFacesKey);
             _chkTricks = new CheckBox
             {
                 Text = "Tricks mode: fixed words, collision, no HUD, 10 s (default off)",
-                Location = new Point(16, 130),
+                Location = new Point(16, 96),
                 Size = new Size(680, 24),
                 UseVisualStyleBackColor = true
             };
@@ -482,9 +480,9 @@ namespace LiftoffLyrics.Desktop
                 SendSet(ControlSettings.ModeKey, _chkTricks.Checked ? "Tricks" : "Normal");
             };
             Register(hud, _chkTricks);
-            _chkGates = MakeCheck(hud, "Midair gate words (default off, Numpad 3)", 16, 164, 460, 24,
+            _chkGates = MakeCheck(hud, "Midair gate words (default off, Numpad 3)", 16, 130, 460, 24,
                 ControlSettings.MidairGatesKey);
-            _chkOsd = MakeCheck(hud, "On-screen lyrics (default off, Numpad 2)", 16, 200, 460, 24,
+            _chkOsd = MakeCheck(hud, "On-screen lyrics (default off, Numpad 2)", 16, 164, 460, 24,
                 ControlSettings.OsdLyricsKey);
         }
 
@@ -540,25 +538,27 @@ namespace LiftoffLyrics.Desktop
             {
                 Text = "Debug switches",
                 Location = new Point(10, 10),
-                Size = new Size(728, 190)
+                Size = new Size(728, 226)
             };
             page.Controls.Add(debug);
 
             _chkDebugPanel = MakeCheck(debug, "Diagnostic panel (default off)", 16, 28, 360, 24,
                 ControlSettings.DebugPanelKey);
-            _chkPlacement = MakeCheck(debug, "Placement overlay (default off)", 16, 64, 360, 24,
+            _chkPlacement = MakeCheck(debug, "Placement overlay (default off)", 16, 62, 360, 24,
                 ControlSettings.PlacementOverlayKey);
-            _chkGhost = MakeCheck(debug, "Ghost line (default off)", 16, 100, 360, 24,
+            _chkGhost = MakeCheck(debug, "Ghost line (default off)", 16, 96, 360, 24,
                 ControlSettings.GhostLineKey);
-            AddButton(debug, "Placement self-test", 16, 138, 190, 32,
+            _chkDiagnosticLog = MakeCheck(debug, "Diagnostic log (default off; adds detail for 120 s)",
+                16, 130, 460, 24, ControlSettings.DiagnosticLogKey);
+            AddButton(debug, "Placement self-test", 16, 174, 190, 32,
                 () => SendAction(ControlProtocol.SelfTest));
-            AddButton(debug, "Reset all settings to defaults", 220, 138, 260, 32,
+            AddButton(debug, "Reset all settings to defaults", 220, 174, 260, 32,
                 () => SendAction(ControlProtocol.ResetSettings));
 
             var report = new GroupBox
             {
                 Text = "Report",
-                Location = new Point(10, 210),
+                Location = new Point(10, 246),
                 Size = new Size(728, 250)
             };
             page.Controls.Add(report);
@@ -1138,11 +1138,11 @@ namespace LiftoffLyrics.Desktop
                 _chkRecent.Checked = status.MostRecentColour;
                 _chkHud.Checked = status.HudDocking;
                 _chkOcclusion.Checked = status.OcclusionDocking;
-                _chkFaces.Checked = status.SurfaceFacesPlayer;
                 string modeName;
                 _chkTricks.Checked = ControlSettings.TryParseMode(status.Mode, out modeName) &&
                                      modeName == "Tricks";
                 _chkDebugPanel.Checked = status.DebugPanel;
+                _chkDiagnosticLog.Checked = status.DiagnosticLog;
                 _chkPlacement.Checked = status.PlacementOverlay;
                 _chkGhost.Checked = status.GhostLine;
                 _chkGates.Checked = status.MidairGates;

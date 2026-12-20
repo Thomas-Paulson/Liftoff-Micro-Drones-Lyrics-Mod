@@ -15,7 +15,7 @@ namespace LiftoffLyrics.Core
     }
 
     /// <summary>
-    /// 1.156.32: keep the on-screen lyric line inside the safe margin at every aspect
+    /// 1.156.33: keep the on-screen lyric line inside the safe margin at every aspect
     /// ratio and out of the centre HUD area. Pure maths, so the offline suite can prove it.
     /// </summary>
     public static class OsdLayout
@@ -49,7 +49,7 @@ namespace LiftoffLyrics.Core
             var width = Math.Max(0.001, naturalWidthMetres);
             var height = Math.Max(0.001, naturalHeightMetres);
 
-            var top = !(preferredViewportY > HudTop) && preferredViewportY > 0.5;
+            var top = preferredViewportY > 0.5;
             var bandBottom = top ? HudTop : SafeMarginY;
             var bandTop = top ? 1.0 - SafeMarginY : HudBottom;
             var bandHeight = Math.Max(0.001, halfHeight * 2.0 * (bandTop - bandBottom));

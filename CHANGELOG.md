@@ -1,3 +1,15 @@
+## 1.156.33 - 2026-12-20
+
+- Flat-screen gameplay pass over placement, wrap, HUD docking and gap fill, per-song look and presets, midair gates and the on-screen line, keys, docs and the companion app.
+- Near air fallback now always respects the configured minimum and maximum placement distance, even with a high minimum or close backup slots.
+- A wrapped continuation row moves its surface point with its centre, so hit tests, occlusion and the curve centre stay on that row.
+- The on-screen line height preference picks the top band when set in the upper half and the bottom band when set in the lower half, still inside the safe area and clear of the HUD.
+- The companion app style list and parser now accept `Off`, and a rejected style name names `Off` in the error. The core default style name is `LED`, the same as the protocol and settings default.
+- The companion app now has the `Diagnostic log` switch, sends `diagnostic_log`, and the mod runs the same 120 s session as F2 and reports its live state back.
+- The dead surface-turn setting is no longer offered as a live app switch. Config and `SETTINGS.md` say it is a legacy no-effect key; old configs still load it.
+- `SETTINGS.md` says `On-screen lyrics at start` really starts the on-screen line hidden or shown, matching the runtime.
+- Offline `FlatGameplayPassCheck` covers each fix. Full offline suite prints `4997 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.33.md` in the zip and `INSTALL_1.156.32.md` kept in the repository as history.
+
 ## 1.156.32 - 2026-12-20
 
 - Extras pass for midair gates (Numpad 3) and on-screen lyrics (Numpad 2). Look, placement rules, timing, styles, cue controls, presets and saved keys are unchanged.

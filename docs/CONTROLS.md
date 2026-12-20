@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.156.32.
+The current release is 1.156.33.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.156.32.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.156.33.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -575,7 +575,7 @@ the one next step) and last message.
 - Number boxes: `Word height`, `Max visible words`, `Max search distance` and `Fade out`.
 - `HUD docking`: move words to the screen edge when they leave the view.
 - `Occlusion docking over 35% hidden`: move words to the screen edge when more than 35% is hidden.
-- `Surface words face the player`: turn wall words to face you.
+- `Surface words face the player`: legacy no-effect setting kept for old configs. Wall words already turn to face you.
 - `Tricks mode`: fixed words with collision, no HUD and a 10 s hold.
 - `Midair gate words`: the same as Numpad 3. Turning it off hides the gates at once and never restarts the word.
 - `On-screen lyrics`: the same as Numpad 2. Shows or hides the current lyric line clear of the HUD.
