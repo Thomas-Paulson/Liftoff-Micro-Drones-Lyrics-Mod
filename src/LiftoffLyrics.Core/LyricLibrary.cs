@@ -688,6 +688,15 @@ namespace LiftoffLyrics.Core
                     {
                         track.Title = Path.GetFileNameWithoutExtension(path);
                     }
+
+                    if (!string.IsNullOrEmpty(track.LoadNote))
+                    {
+                        var note = "Lyric file " + Path.GetFileName(path) + ": " + track.LoadNote + ".";
+                        LastProblem = string.IsNullOrEmpty(LastProblem)
+                            ? note
+                            : LastProblem.TrimEnd('.') + "; " + track.LoadNote + ".";
+                        NoteOnce("parse|" + path, "Lyrics: " + LastProblem);
+                    }
                 }
 
                 return track;

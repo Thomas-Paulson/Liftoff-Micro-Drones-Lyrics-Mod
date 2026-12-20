@@ -211,23 +211,33 @@ namespace LiftoffLyrics.Core
             if (extension.EndsWith(".lrc") || extension.EndsWith(".lrcx"))
             {
                 track = LrcParser.Parse(content);
-                if (track.Count == 0 &&
-                    (content.IndexOf("[ll-source:", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                     content.IndexOf("[ll-id:", StringComparison.OrdinalIgnoreCase) >= 0))
+                if (track.Count == 0)
                 {
                     // 1.108.0: a cached plain lyric from lyrics.ovh or LRCLIB has the .lrc
                     // name and header tags but no time stamps. Show its lines in order.
-                    // A garbage .lrc without these cached-lyric headers stays empty.
-                    var plain = PlainText.Parse(content, plainLineSeconds);
-                    if (plain.Count > 0)
+                    // 1.156.16: a normal lyric file saved as .lrc with no time stamps also
+                    // loads as plain lines, so it never leaves a blank screen. A broken
+                    // .lrc with an unclosed tag stays empty and reports what it skipped.
+                    var cachedPlain =
+                        content.IndexOf("[ll-source:", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        content.IndexOf("[ll-id:", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (cachedPlain || ClosedTagsOnly(content))
                     {
-                        plain.Title = track.Title;
-                        plain.Artist = track.Artist;
-                        plain.Album = track.Album;
-                        plain.LengthSeconds = track.LengthSeconds;
-                        plain.SourceName = track.SourceName;
-                        plain.SourceId = track.SourceId;
-                        track = plain;
+                        var plain = PlainText.Parse(content, plainLineSeconds);
+                        if (plain.Count > 0)
+                        {
+                            plain.Title = track.Title;
+                            plain.Artist = track.Artist;
+                            plain.Album = track.Album;
+                            plain.LengthSeconds = track.LengthSeconds;
+                            plain.SourceName = track.SourceName;
+                            plain.SourceId = track.SourceId;
+                            plain.SkippedEmpty = track.SkippedEmpty;
+                            plain.SkippedPastEnd = track.SkippedPastEnd;
+                            plain.ShortenedLines = track.ShortenedLines;
+                            plain.LoadedAsPlain = true;
+                            track = plain;
+                        }
                     }
                 }
             }
@@ -265,7 +275,68 @@ namespace LiftoffLyrics.Core
             }
 
             track.SourcePath = fileName ?? string.Empty;
-            return track.Finish();
+            track = track.Finish();
+            track.LoadNote = DescribeLoad(track);
+            return track;
+        }
+
+        /// <summary>True when every "[" on a line has a closing "]".</summary>
+        private static bool ClosedTagsOnly(string content)
+        {
+            var lines = Lines(content);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var line = lines[i].Trim().TrimStart('\uFEFF');
+                if (line.Length > 0 && line[0] == '[' && line.IndexOf(']') < 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>One short log phrase for lines the loader skipped or shortened.</summary>
+        private static string DescribeLoad(LyricTrack track)
+        {
+            if (track == null)
+            {
+                return string.Empty;
+            }
+
+            var parts = new List<string>(6);
+            if (track.LoadedAsPlain)
+            {
+                parts.Add("no time stamps; loaded as plain lines");
+            }
+
+            if (track.SkippedUntimed > 0)
+            {
+                parts.Add("skipped " + track.SkippedUntimed + " line(s) with no time stamp");
+            }
+
+            if (track.SkippedBadTime > 0)
+            {
+                parts.Add("skipped " + track.SkippedBadTime + " malformed line(s)");
+            }
+
+            if (track.SkippedEmpty > 0)
+            {
+                parts.Add("skipped " + track.SkippedEmpty + " empty line(s)");
+            }
+
+            if (track.SkippedPastEnd > 0)
+            {
+                parts.Add("skipped " + track.SkippedPastEnd + " line(s) past the song end");
+            }
+
+            if (track.ShortenedLines > 0)
+            {
+                parts.Add("shortened " + track.ShortenedLines + " long line(s) to " +
+                           LyricTrack.MaxLineCharacters + " characters");
+            }
+
+            return string.Join("; ", parts.ToArray());
         }
 
         internal static string[] Lines(string content)
@@ -380,7 +451,8 @@ namespace LiftoffLyrics.Core
             var lines = LyricFormat.Lines(content);
             for (var i = 0; i < lines.Length; i++)
             {
-                var rest = lines[i].Trim().TrimStart('\uFEFF');
+                var raw = lines[i].Trim().TrimStart('\uFEFF');
+                var rest = raw;
                 if (rest.Length == 0)
                 {
                     continue;
@@ -410,6 +482,18 @@ namespace LiftoffLyrics.Core
 
                 if (times.Count == 0)
                 {
+                    if (rest.Trim().Length > 0)
+                    {
+                        if (raw.Length > 0 && raw[0] == '[')
+                        {
+                            track.SkippedBadTime++;
+                        }
+                        else
+                        {
+                            track.SkippedUntimed++;
+                        }
+                    }
+
                     continue;
                 }
 
@@ -420,6 +504,7 @@ namespace LiftoffLyrics.Core
                     // 1.99.0: a timed line with no words (empty, or only word/format tags)
                     // is not a lyric line. 1.104.0: symbols, dashes, labels and repeat
                     // counts are not words either. Their time is left in the gap.
+                    track.SkippedEmpty++;
                     continue;
                 }
 
@@ -450,7 +535,14 @@ namespace LiftoffLyrics.Core
             for (var i = 0; i < starts.Count; i++)
             {
                 // [offset:+500] moves the words later by 500 ms.
-                var line = new TimedLine { Start = starts[i] + offsetSeconds, Text = texts[i] };
+                var start = starts[i] + offsetSeconds;
+                if (track.LengthSeconds > 0.0 && start > track.LengthSeconds + 1e-6)
+                {
+                    track.SkippedPastEnd++;
+                    continue;
+                }
+
+                var line = new TimedLine { Start = start, Text = texts[i] };
                 var raw = rawWordTimes[i];
                 if (raw != null)
                 {
@@ -785,6 +877,7 @@ namespace LiftoffLyrics.Core
             double end;
             if (!TryParseTime(timing.Substring(0, split).Trim(), out start))
             {
+                track.SkippedBadTime++;
                 return;
             }
 
@@ -816,6 +909,7 @@ namespace LiftoffLyrics.Core
             var text = Collapse(sb.ToString());
             if (!LyricLineFilter.HasRealWords(text))
             {
+                track.SkippedEmpty++;
                 return;
             }
 

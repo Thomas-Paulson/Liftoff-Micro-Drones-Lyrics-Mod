@@ -155,6 +155,26 @@ namespace LiftoffLyrics.Core
         /// <summary>Used when a file has no timings or a line has no end.</summary>
         public double FallbackLineSeconds = 3.4;
 
+        /// <summary>1.156.16: bad lines that were dropped while loading, for the log.</summary>
+        public int SkippedUntimed;
+        public int SkippedEmpty;
+        public int SkippedBadTime;
+        public int SkippedPastEnd;
+
+        /// <summary>1.156.16: long lines cut to MaxLineCharacters while loading.</summary>
+        public int ShortenedLines;
+
+        /// <summary>1.156.16: a plain text file or a lyric file with no time stamps.</summary>
+        public bool LoadedAsPlain;
+
+        /// <summary>1.156.16: one short line about what the loader dropped or shortened.</summary>
+        public string LoadNote = string.Empty;
+
+        public int SkippedLines
+        {
+            get { return SkippedUntimed + SkippedEmpty + SkippedBadTime + SkippedPastEnd; }
+        }
+
         /// <summary>Emphasis marks for this song, analysed once in Finish and cached here.</summary>
         public EmphasisPlan Emphasis;
 
@@ -251,6 +271,7 @@ namespace LiftoffLyrics.Core
                 {
                     line.Text = line.Text.Substring(0,
                         SafeCutLength(line.Text, MaxLineCharacters)).TrimEnd();
+                    ShortenedLines++;
                 }
                 if (!LyricLineFilter.HasRealWords(line.Text))
                 {
