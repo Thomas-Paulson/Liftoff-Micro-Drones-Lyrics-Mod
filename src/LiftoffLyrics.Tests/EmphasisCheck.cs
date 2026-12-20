@@ -549,8 +549,9 @@ namespace LiftoffLyrics.Tests
                           clear.Contains("_sign.SetEmphasis(0f, 0f, 0f)") &&
                           clear.Contains("_baseColour = _hudColour") &&
                           clear.Contains("_colour = _hudColour") &&
-                          prep.Contains("ClearEmphasis();"),
-                "the emphasis swell uses the shared smooth frame clock and changes only colour and alpha; HUD words drop emphasis and return to the normal palette with no movement");
+                          !update.Contains("|| Docked") &&
+                          !prep.Contains("ClearEmphasis();"),
+                "the emphasis swell uses the shared smooth frame clock and changes only colour and alpha; docked words keep the same emphasis and colour rules as world words with no movement");
 
             var refreshStart = painter.IndexOf("public void RefreshTextLook()", StringComparison.Ordinal);
             var refreshEnd = painter.IndexOf("private EmphasisMark EmphasisFor", refreshStart, StringComparison.Ordinal);
@@ -575,7 +576,8 @@ namespace LiftoffLyrics.Tests
                           restore.Contains("_sign.SetColour(_colour);") &&
                           restore.Contains("_brightSign.SetColour(_colour);") &&
                           !restore.Contains("Position =") && !restore.Contains("localScale =") &&
-                          refresh.Contains("else if (patch.Active && !patch.Docked && !patch.FadingGhost &&") &&
+                          !restore.Contains("|| Docked") &&
+                          refresh.Contains("else if (patch.Active && !patch.FadingGhost &&") &&
                           refresh.Contains("!patch.EmphasisMarkInUse.IsEmphasised") &&
                           refresh.Contains("patch.RestoreEmphasis(emphasis, emphasisLocalWord);"),
                 "turning emphasis colour back on restores the emphasis colour and base on placed words still on screen without moving letters, and keeps an active swell while the setting stays on");

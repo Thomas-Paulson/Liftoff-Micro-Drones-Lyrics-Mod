@@ -1,4 +1,14 @@
-# Liftoff Lyrics changelog
+﻿# Liftoff Lyrics changelog
+
+## 1.156.13 - 2026-12-20
+- A shrunk long word at the start of the HUD line now anchors the wrapped rows by its real height, so the lowest row stays inside the safe margin instead of sitting under the edge.
+- HUD trim now checks the song clock and never fades out the docked phrase that holds the word being sung.
+- A word that is too far away or too small on screen now docks to the HUD instead of shrinking to a dot. A readable word stays in the world.
+- Docked text now keeps the same palette colour, accent colour, recent-word colour and emphasis swell rules as world text, including text-look changes after docking.
+- Offline HUD docking checks cover the safe margin, sung-word trim protection, distant and tiny docking, docked look rules, and the dock latch at 10 and 90 fps at 0.5x and 2x playback.
+- A 4-6 word cue hidden as one piece has more words than the 3-word HUD limit and is not split for the HUD; that risky case was skipped.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `4759 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.13.md` in the zip and `INSTALL_1.156.12.md` kept in the repository as history.
 
 ## 1.156.12 - 2026-12-20
 - The F2 control window now fits a tiny or high-DPI screen: narrow layout, wrapped text, stacked buttons, a short Close button and readable key hints. The card scrolls to the end.
