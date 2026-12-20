@@ -1103,7 +1103,17 @@ namespace LiftoffLyrics
             _frameSeconds = frameStep.ClampedSeconds;
             try
             {
-                UpdateCore(now, songTime, playing, cam, queue, track, lineIndex);
+                try
+                {
+                    UpdateCore(now, songTime, playing, cam, queue, track, lineIndex);
+                }
+                catch (Exception)
+                {
+                    // 1.156.30: one bad paint frame clears every touched word before the
+                    // guarded step logs it, so nothing half-built or stuck stays on screen.
+                    ResetAfterFault();
+                    throw;
+                }
             }
             finally
             {
@@ -1113,6 +1123,66 @@ namespace LiftoffLyrics
                 {
                     _worstFrameMs = ms;
                 }
+            }
+        }
+
+        /// <summary>
+        /// 1.156.30: safe recovery after a fault in one frame. Clears all placed words, the
+        /// line gate, ghost and docking state, and never throws. Used by the painter itself
+        /// and by the runtime after the guarded step logs the fault.
+        /// </summary>
+        public void ResetAfterFault()
+        {
+            try
+            {
+                Clear();
+            }
+            catch (Exception)
+            {
+                // Fall through to the minimal cleanup below.
+            }
+
+            try
+            {
+                for (var i = _patches.Count - 1; i >= 0; i--)
+                {
+                    try
+                    {
+                        Retire(i);
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+
+                _placed.Clear();
+                _lineGate.Clear();
+                _letters.Clear();
+                _arrivals.Clear();
+                _dockTargets.Clear();
+                _hudChain.Clear();
+                _hudItems.Clear();
+                _cacheHits.Clear();
+                _cacheScene.Clear();
+                _lastPlacement = new LinePlacement();
+                _placedLine = -1;
+                _recordedLine = -1;
+                _currentLine = -1;
+                _currentLineText = string.Empty;
+                _seenLine = -1;
+                _pageAnchor = new PhrasePageAnchor();
+                _pageAnchorPatch = null;
+                _lastPlacedPatch = null;
+                _mostRecentPatch = null;
+                _lineHeldIndex = -1;
+                _lineHeldSince = -1.0;
+                ClearGhostOutline();
+                _window.Reset(Mathf.Clamp(_settings.MaxVisibleWords.Value, 1, 24),
+                    Mathf.Max(0.01f, _settings.FadeSeconds.Value));
+            }
+            catch (Exception)
+            {
+                // Fault cleanup never becomes a fault of its own.
             }
         }
 

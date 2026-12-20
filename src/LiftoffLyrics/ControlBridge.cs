@@ -346,6 +346,22 @@ namespace LiftoffLyrics
                 {
                     continue;
                 }
+                catch (Exception exception)
+                {
+                    // 1.156.30: one unreadable command file never stops the other commands
+                    // or the frame; the next poll tries the link again.
+                    if (!_commandErrorLogged)
+                    {
+                        _commandErrorLogged = true;
+                        LastProblem = "Control command could not be read: " + exception.Message + ".";
+                        if (note != null)
+                        {
+                            note(LastProblem);
+                        }
+                    }
+
+                    continue;
+                }
 
                 ControlCommand command;
                 string problem;
@@ -396,6 +412,7 @@ namespace LiftoffLyrics
                 }
 
                 var rejected = false;
+                var applyThrew = false;
                 try
                 {
                     if (!applyCommand(command))
@@ -412,10 +429,17 @@ namespace LiftoffLyrics
                             }
                         }
                     }
+                    else
+                    {
+                        _applyErrorLogged = false;
+                    }
                 }
                 catch (Exception exception)
                 {
+                    // 1.156.30: a fault in the link is caught here, logged once, and the next
+                    // command still runs. The fault path does not write a backup file.
                     rejected = true;
+                    applyThrew = true;
                     if (!_applyErrorLogged)
                     {
                         _applyErrorLogged = true;
@@ -429,7 +453,7 @@ namespace LiftoffLyrics
 
                 try
                 {
-                    if (rejected)
+                    if (rejected && !applyThrew)
                     {
                         FileResilience.BackupBad(path);
                     }

@@ -1,3 +1,16 @@
+## 1.156.30 - 2026-12-20
+
+- Fault tolerance pass. Look, placement rules, timing, styles, cue controls and saved keys are unchanged.
+- Every frame step is guarded: a fault in placement, docking, the wall painter, gate words, the clock, the HUD, the diagnostic step or the frame meter is caught, logged once with the subsystem name, and the frame carries on.
+- Three faults in a row turn only that subsystem off for the rest of the level. One plain line says so, the Numpad 5 panel opens, and the rest of the mod keeps working. A new level resets it.
+- A failed frame clears every word it touched: wall words, gate words, Canvas words and the on-screen line, so no half-built, stuck or forever word is left behind.
+- The log writes one line per new fault, not one per frame. When the same fault returns after the quiet window, the line names the repeat count.
+- A fault in the companion app link is caught without stalling the game or the words, writes no backup file, and the next command recovers the link.
+- A fault while loading a song or a lyric file leaves the previous song, track, word queue and clock usable. A song is never left half-loaded.
+- Fault handling writes no file, keeps its error table capped at 128 keys, and stays fast under a burst of faults.
+- Shutdown after any fault destroys every part inside its own catch, writes no shutdown fault file, and ends the log cleanly with `Liftoff Lyrics shutdown: complete.` and `Liftoff Lyrics shutdown finished cleanly.`
+- Offline `FaultTolerancePassCheck` covers each rule. Full offline suite prints `4973 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.30.md` in the zip and `INSTALL_1.156.29.md` kept in the repository as history.
+
 ## 1.156.29 - 2026-12-20
 
 - Cue controls pass. Look, placement, styles and timing behaviour are unchanged; the cue controls now work at the low end, the high end and when changed mid-song.
