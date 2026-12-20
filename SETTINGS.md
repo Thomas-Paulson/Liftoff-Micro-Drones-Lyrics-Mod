@@ -1,4 +1,4 @@
-﻿# Settings and files
+# Settings and files
 
 Everything a person can change, and every file the plugin keeps. The quick start is in
 [QUICKSTART.md](QUICKSTART.md).
@@ -18,7 +18,7 @@ One table lists every F key and every numpad key. The default keys are shown.
 | `F7` | Write the report | Same as `Numpad Enter`. Writes the game-root report and the `logs\report-<song>-<time>.txt` fault report. |
 | `F8` | Song picker | Type to search. `Tab` sorts title, artist or length. `Enter` plays. `Esc` closes. |
 | `F9` | Placement debug overlay (reason box) | Off by default. Shows the nearest word score and the model cell, direction, confidence and why. |
-| `F10` | Placement self-test screen | Runs 11 checks near you. Each line ends with PASS or FAIL and prints the calm and clean limits (1-15 m, area 4 m, fade 0.25 s, gaps 0.25/0.5 m, face 1.5 m/40 deg, curve 10/25 deg). Total at the bottom. `Numpad Enter` copies to `logs\selftest-<time>.txt`. `F10` or `Esc` closes and clears its words. |
+| `F10` | Placement self-test screen | Opens the screen and writes `logs\report.txt`. Runs 11 checks near you. Each line ends with PASS or FAIL and prints the calm and clean limits (1-15 m, area 4 m, fade 0.25 s, gaps 0.25/0.5 m, face 1.5 m/40 deg, curve 10/25 deg). Total at the bottom. `Numpad Enter` copies to `logs\selftest-<time>.txt` and updates `logs\report.txt`. `F10` or `Esc` closes and clears its words. |
 | `F11` | No default action | Free unless set in section `9 - Keys`. |
 | `F12` | No default action | Free unless set in section `9 - Keys`. Old configs with F6 on both style and later move later to F12. |
 | `Numpad 0` | Settings menu | `Numpad 8` next, `Numpad 7` back, `Numpad +` changes the value, `Numpad 9`, `Numpad 0` or `Escape` closes and saves. |
@@ -70,6 +70,7 @@ Every setting and its default is in this one table.
 | Max surfaces with words | 1 - General | 1 to 24 | 14 |
 | Visible words | 1 - General | 1 to 24 | 12 (or the current line, if it has fewer words) |
 | Profile frames | 1 - General | on or off | false (off) |
+| Diagnostic log | 1 - General | on or off | false (off; adds detail for 120 s, then turns itself off) |
 | New surfaces per scan | 1 - General | 1 to 3 | 2 |
 | Placement debug overlay at start | 1 - General | on or off | false (off) |
 | Predictive placement | 1 - General | on or off | true (on) |
@@ -338,6 +339,8 @@ All in `BepInEx\plugins\LiftoffLyrics`:
 | `prediction\` | one `.pred` cache file per song and map: 2 m cell visits, moves and good line spots |
 | `ArchivoBlack-Regular.ttf` | the outline font every drawing style uses |
 | `NeonGlyphs.txt` | the old tube shapes, used only when the font is missing |
+| `logs\report.txt` | the F10 support report: version, BepInEx and game version, VR or flat, song, lyric file, style, rate, offset, placed words, frame rate, last 200 log lines and F10 checks; no user name, full path, Steam id, IP or headset serial |
+| `logs\LiftoffLyrics.log` | the mod log, capped at 256 KB; rolls to one old copy `logs\LiftoffLyrics.log.old` |
 | `logs\report-<song>-<time>.txt` | the last five `F7` fault reports |
 | `logs\selftest-<time>.txt` | the F10 placement self-test result, written by `Numpad Enter` on the open screen |
 

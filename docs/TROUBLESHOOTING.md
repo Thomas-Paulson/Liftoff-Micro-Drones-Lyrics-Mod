@@ -158,9 +158,9 @@ Then press `Numpad 1` to turn the level words on or off.
 5. In the control app, open `Words & HUD` and turn `HUD docking` and
    `Occlusion docking over 35% hidden` off. Then words stay on the wall when
    they leave your view or are partly hidden. With docking on, the docked word
-   sits centre-left and slides smoothly from its wall spot to the HUD. If it pops in or sits top-left, check that the installed plugin and control app are 1.156.17.
-   If a HUD line is missing a word from the gap (for example `with` in `Never a frown with golden brown`), check that the installed plugin is 1.156.17.
-   If duplicate HUD words show or a word hidden by an object does not dock, check that the installed plugin is 1.156.17.
+   sits centre-left and slides smoothly from its wall spot to the HUD. If it pops in or sits top-left, check that the installed plugin and control app are 1.156.18.
+   If a HUD line is missing a word from the gap (for example `with` in `Never a frown with golden brown`), check that the installed plugin is 1.156.18.
+   If duplicate HUD words show or a word hidden by an object does not dock, check that the installed plugin is 1.156.18.
    If an extra intro makes the words early, press `F3` once when the first sung line starts (or click `Align first line to now`); `Numpad 9` undoes it if needed. With `Remember timing per song` on, the mod saves the offset for this audio length, so the album version and a long-intro video of the same song keep separate offsets; with it off, it applies live only and is not saved. Old song-only lines still work as a fallback.
    If the app shows `Length differs; align if line one is off.`, the audio and timed lyric lengths differ by more than 3 s and no offset is active; press `F3` once at the first sung line if the words are early. The line is a quiet hint only and does not change timing.
    The control app shows `Timing:` with `word timing` or `line timing` beside the lyric
@@ -275,14 +275,20 @@ control app `Debug` tab says
 no `liftofflyrics-report.txt`.
 
 **Check first:** Check the folder `BepInEx\plugins\LiftoffLyrics\logs`. Press
-`F10` in a level, then press `Numpad Enter` or `Enter` while the self-test
-screen is open. That writes `logs\selftest-<time>.txt` and updates
-`logs\report.txt`.
+`F10` in a level. That opens the placement self-test and writes
+`logs\report.txt` at once. While the screen is open, `Numpad Enter` or `Enter`
+saves `logs\selftest-<time>.txt` and updates `logs\report.txt`.
 
 **Fix:**
 
 1. Load a level first. `F10` opens the placement self-test screen. The mod
-   writes `logs\report.txt` when the screen opens.
+   writes `logs\report.txt` when the screen opens. The report has the mod
+   version, BepInEx version, game version, VR or flat, song, lyric file name,
+   style, playback rate, offset, placed word count, frame rate average, the last
+   200 log lines and the F10 checks. It is about 64 KB at most; the oldest log
+   lines drop first. It never includes the Windows user name, full folder
+   paths, Steam id, IP address or headset serial; song and lyric names are file
+   names only.
 2. While the screen is open, press `Numpad Enter` or `Enter` to save
    `logs\selftest-<time>.txt` and update `logs\report.txt`.
 3. Close the self-test screen with `F10` or `Esc`. Then press `F7` or
@@ -297,12 +303,19 @@ screen is open. That writes `logs\selftest-<time>.txt` and updates
    - `Self-test: could not write logs\selftest-<time>.txt:`
    - `Failsafe: no piece drawn 30 s after a song was detected; wrote`
 5. If the log says it could not write, clear the Read-only tick on the `logs`
-   folder and on `logs\report.txt`, check free disk space, and try again.
+   folder and on `logs\report.txt`, check free disk space, and try again. The
+   mod logs what failed and what to do, and keeps running.
 6. If `logs\report.txt.bad-<time>` exists, the old report was corrupt. The mod
    saved a copy and wrote a fresh one. Send the `.bad-<time>` file too.
 7. In the control app `Debug` tab, press `Show report` or `Open report` to
    check `logs\report.txt`. If the app cannot find the plugin folder, put the
    app back in `BepInEx\plugins\LiftoffLyrics\`.
+8. Normal play logs one start line and errors only. For a fault, open F2
+   `Debug` and turn `Diagnostic log` on (or set `Diagnostic log = true` in
+   `BepInEx\config\com.freebuff.liftofflyrics.cfg` and restart). It adds
+   detail for 120 seconds and turns itself off. The mod log is
+   `logs\LiftoffLyrics.log`; it is capped at 256 KB and rolls to one old copy,
+   `logs\LiftoffLyrics.log.old`.
 
 ## Files to send
 

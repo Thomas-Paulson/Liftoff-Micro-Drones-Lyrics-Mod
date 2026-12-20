@@ -11,6 +11,33 @@ namespace LiftoffLyrics
     internal static class ModLog
     {
         public const string Prefix = LiftoffLyrics.Core.LogPrefix.Value;
+        public const string FileName = "LiftoffLyrics.log";
+
+        private static RotatingLogFile _file;
+
+        /// <summary>1.156.18: set while the short diagnostic session is on.</summary>
+        public static bool Diagnostic { get; set; }
+
+        /// <summary>1.156.18: one capped log file with one old copy, beside the reports.</summary>
+        public static void SetLogFile(string pluginFolder)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(pluginFolder))
+                {
+                    _file = null;
+                    return;
+                }
+
+                _file = new RotatingLogFile(
+                    System.IO.Path.Combine(pluginFolder, "logs", FileName),
+                    RotatingLogFile.DefaultMaxBytes);
+            }
+            catch (Exception)
+            {
+                _file = null;
+            }
+        }
 
         private static string WithPrefix(string text)
         {
@@ -41,14 +68,25 @@ namespace LiftoffLyrics
 
         private static void Write(ManualLogSource log, LogLevel level, string text)
         {
-            if (log == null)
-            {
-                return;
-            }
-
+            var prefixed = WithPrefix(text);
             try
             {
-                log.Log(level, WithPrefix(text));
+                if (level == LogLevel.Info && !LogPolicy.InfoAllowed(prefixed, Diagnostic))
+                {
+                    return;
+                }
+
+                if (log != null)
+                {
+                    log.Log(level, prefixed);
+                }
+
+                var sink = _file;
+                if (sink != null)
+                {
+                    sink.Write(DateTime.Now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) +
+                               " " + level + ": " + prefixed);
+                }
             }
             catch (Exception)
             {

@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.156.17.
+The current release is 1.156.18.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.156.17.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.156.18.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -497,7 +497,7 @@ These are the default keys. You can change them in
 | `F7` | Write the report files now. Numpad Enter does the same when the self-test screen is closed. |
 | `F8` | Open the song picker. |
 | `F9` | Show or hide the placement debug overlay. It starts off. |
-| `F10` | Open the placement self-test screen. Press F10 or Esc to close it. Press Numpad Enter or Enter to save `logs\selftest-<time>.txt`. |
+| `F10` | Open the placement self-test screen and write `logs\report.txt`. Press F10 or Esc to close it. Press Numpad Enter or Enter to save `logs\selftest-<time>.txt` and update `logs\report.txt`. |
 | `Numpad 0` | Open or close the settings menu. |
 | `Numpad 1` | Turn words on the level on or off. |
 | `Numpad 2` | Remove old on-screen HUD text. The words stay on the level; there is no on-screen overlay. |
@@ -589,6 +589,7 @@ Small or high-DPI F2 window: the control window uses short labels, stacked butto
 `Debug` tab:
 
 - `Diagnostic panel`, `Placement overlay`, `Ghost line`: turn these debug views on or off.
-- `Placement self-test`: run the F10 self-test from the app.
-- `Show report`: show `logs\report.txt` in the app.
+- `Diagnostic log`: add detail to `logs\LiftoffLyrics.log` for 120 seconds, then turn itself off. Normal play logs one start line and errors only. The file is capped at 256 KB and rolls to one old copy.
+- `Placement self-test`: run the F10 self-test from the app. F10 in the game also writes `logs\report.txt`.
+- `Show report`: show `logs\report.txt` in the app. When it is missing, the app says `Run F10 in the game to write it.`
 - `Open report`: open `logs\report.txt` in the default text app.

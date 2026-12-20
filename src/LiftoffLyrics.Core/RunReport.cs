@@ -431,8 +431,20 @@ namespace LiftoffLyrics.Core
     /// </summary>
     public sealed class RecentLog
     {
-        private readonly List<string> _lines = new List<string>(RunReport.MaxLogLines);
+        private readonly List<string> _lines;
         private readonly object _lock = new object();
+        private readonly int _maxLines;
+
+        public RecentLog() : this(RunReport.MaxLogLines)
+        {
+        }
+
+        /// <summary>1.156.18: the F10 report keeps the last 200 lines; the old F7 report keeps 20.</summary>
+        public RecentLog(int maxLines)
+        {
+            _maxLines = maxLines > 0 ? maxLines : RunReport.MaxLogLines;
+            _lines = new List<string>(_maxLines);
+        }
 
         public int Count
         {
@@ -468,7 +480,7 @@ namespace LiftoffLyrics.Core
                     _lines.Add(prefix + line);
                 }
 
-                while (_lines.Count > RunReport.MaxLogLines)
+                while (_lines.Count > _maxLines)
                 {
                     _lines.RemoveAt(0);
                 }

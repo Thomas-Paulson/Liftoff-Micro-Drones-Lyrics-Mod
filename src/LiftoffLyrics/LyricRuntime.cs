@@ -65,6 +65,8 @@ namespace LiftoffLyrics
         private static readonly double CostMsPerTick = 1000.0 / Stopwatch.Frequency;
         private readonly FrameCostTracker _cost = new FrameCostTracker();
         private readonly FrameProfiler _profiler = new FrameProfiler();
+        private readonly FrameRateMeter _frameRate = new FrameRateMeter();
+        private readonly DiagnosticTimer _diagnostic = new DiagnosticTimer();
         private readonly StageCostProfiler _stages = new StageCostProfiler();
         private readonly ClosedUiCostMeter _closedUi = new ClosedUiCostMeter();
         private WorldStyle _style = WorldStyle.Led;
@@ -1343,6 +1345,7 @@ namespace LiftoffLyrics
         {
             try
             {
+                _frameRate.Add(Time.unscaledDeltaTime);
                 BeginFrameCost();
                 var started = Stopwatch.GetTimestamp();
                 try
@@ -1442,6 +1445,7 @@ namespace LiftoffLyrics
             }
 
             _now = Time.time;
+            StepDiagnostic(_now);
             _isolation.Run(Parts.Scene, _now, _stepScene);
 
             // The report key works every frame, including when other parts are off: it
@@ -1545,7 +1549,7 @@ namespace LiftoffLyrics
                 try
                 {
                     _log.Error("Part '" + part + "' is off: " + reason +
-                                  ". The game and the other parts carry on.");
+                                  ". The game and the other parts carry on. Restart the game or reload the level to try that part again.");
                 }
                 catch (Exception)
                 {
@@ -5205,6 +5209,43 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
+        /// 1.156.18: diagnostic detail is on for a short time, from the config or the F2
+        /// switch, and turns itself off and clears the config flag when the time ends.
+        /// </summary>
+        private void StepDiagnostic(double now)
+        {
+            if (_settings == null)
+            {
+                return;
+            }
+
+            var wanted = _settings.DiagnosticLog.Value;
+            if (wanted && !_diagnostic.Active)
+            {
+                _diagnostic.Set(true, now);
+                ModLog.Diagnostic = true;
+            }
+            else if (!wanted && _diagnostic.Active)
+            {
+                _diagnostic.Off();
+                ModLog.Diagnostic = false;
+            }
+            else if (_diagnostic.Tick(now))
+            {
+                ModLog.Diagnostic = false;
+                try
+                {
+                    _settings.DiagnosticLog.Value = false;
+                    _settings.Source.Save();
+                }
+                catch (Exception)
+                {
+                    // A read-only config file must not stop the game; the session is off.
+                }
+            }
+        }
+
+        /// <summary>
         /// 1.101.0: every field the F10 report needs, filled from the live runtime. No full
         /// paths, no file lists and no lyric text, so the report stays short and safe to send.
         /// </summary>
@@ -5219,6 +5260,10 @@ namespace LiftoffLyrics
                     : new List<string>()
             };
 
+            facts.BepInExVersion = BepInExVersionText();
+            facts.GameVersion = string.IsNullOrEmpty(Application.version) ? "unknown" : Application.version;
+            facts.Style = WorldStyles.Name(_style);
+            facts.FrameRate = _frameRate.Label();
             var platform = Application.platform.ToString();
             var os = SystemInfo.operatingSystem ?? string.Empty;
             facts.Platform = platform + (os.Length > 0 ? " - " + os : string.Empty) +
@@ -5235,6 +5280,8 @@ namespace LiftoffLyrics
             }
 
             facts.MusicSource = source;
+            var rate = _conductor != null ? _conductor.PlaybackRate : 1.0;
+            facts.PlaybackRate = rate.ToString("0.00", CultureInfo.InvariantCulture) + "x";
             var external = _externalSnapshot;
             var useLocal = UseLocalSource();
             if (useLocal)
@@ -5361,7 +5408,21 @@ namespace LiftoffLyrics
             facts.WallWords = wall;
             facts.AirWords = air;
             facts.HudWords = hud;
+            facts.PlacedWords = wall + air + hud;
             return facts;
+        }
+
+        private static string BepInExVersionText()
+        {
+            try
+            {
+                var version = typeof(BepInEx.BaseUnityPlugin).Assembly.GetName().Version;
+                return version != null ? version.ToString() : string.Empty;
+            }
+            catch (Exception)
+            {
+                return string.Empty;
+            }
         }
 
         private static string FormatSecondsOffset(double seconds)
@@ -5397,13 +5458,15 @@ namespace LiftoffLyrics
                 }
                 else
                 {
-                    SafeLogWarning("Report: could not write logs\\report.txt: " + OneLine(error) + ".");
+                    SafeLogWarning("Report: could not write logs\\report.txt: " + OneLine(error) +
+                                   ". Check the disk has free space and logs\\report.txt is not locked, then press F10 again.");
                 }
             }
             catch (Exception exception)
             {
                 SafeLogWarning("Report: could not write logs\\report.txt: " +
-                               OneLine(exception.Message) + ".");
+                               OneLine(exception.Message) +
+                               ". Check the disk has free space and logs\\report.txt is not locked, then press F10 again.");
             }
         }
 
@@ -6269,6 +6332,36 @@ namespace LiftoffLyrics
             get { return _ghostOn; }
         }
 
+        /// <summary>1.156.18: true while the short diagnostic log session is on.</summary>
+        public bool WindowDiagnosticLogOn
+        {
+            get { return _diagnostic.Active; }
+        }
+
+        public void WindowToggleDiagnosticLog()
+        {
+            var next = !_diagnostic.Active;
+            _diagnostic.Set(next, _now);
+            ModLog.Diagnostic = _diagnostic.Active;
+            if (_settings != null)
+            {
+                try
+                {
+                    _settings.DiagnosticLog.Value = next;
+                    _settings.Source.Save();
+                }
+                catch (Exception)
+                {
+                    // The switch still works for this session when the config is read-only.
+                }
+            }
+
+            _hintText = _diagnostic.Active
+                ? "diagnostic log on for " + LogPolicy.DiagnosticSeconds + " s"
+                : "diagnostic log off";
+            _hintUntil = _now + 1.4;
+        }
+
         public void WindowTogglePlacementDebug()
         {
             TogglePlacementDebug(_now);
@@ -6819,7 +6912,7 @@ namespace LiftoffLyrics
 
         private void ShowErrorNow(string message)
         {
-            var line = UserMessages.Clean(message, UserMessages.MaxLength);
+            var line = UserMessages.Clean(UserMessages.WithAction(message), UserMessages.MaxLength);
             if (line.Length == 0)
             {
                 return;
