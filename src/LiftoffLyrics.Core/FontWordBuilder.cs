@@ -858,7 +858,9 @@ namespace LiftoffLyrics.Core
             double scale = capHeight / capUnits;
             double tracking = capHeight * TrackingShare;
             double space = SpaceWidth(font, capHeight);
-            double rowStep = capHeight * lineSpacing;
+            // 1.156.21: a wrapped row always keeps a real gap under the row above, even
+            // at the lowest row-spacing setting.
+            double rowStep = capHeight * Math.Max(lineSpacing, LetterRow.MinRowSpacing);
             var profile = look.Profile;
             var neonWallZ = Math.Max(0.0005, capHeight * 0.0020);
             var shadowFront = style == WorldStyle.Neon && look.Shadow ? new SimpleMesh() : null;
@@ -1378,7 +1380,7 @@ namespace LiftoffLyrics.Core
     /// Word width as the outline font lays it out, in metres. The surface fitter uses this so
     /// the room left for a word matches the mesh that will be drawn on the wall.
     /// </summary>
-    public sealed class FontWordMeasure : IWordMeasure
+    public sealed class FontWordMeasure : IWordMeasure, IRowMeasure
     {
         private readonly TrueTypeFont _font;
         private readonly double _capHeight;
@@ -1397,6 +1399,11 @@ namespace LiftoffLyrics.Core
         public double Measure(string word)
         {
             return FontWordBuilder.Measure(_font, word, _capHeight);
+        }
+
+        public double RowWidth(string row)
+        {
+            return FontWordBuilder.Measure(_font, row, _capHeight);
         }
     }
 }

@@ -415,7 +415,7 @@ namespace LiftoffLyrics.Core
     /// Word width as the neon table sees it, in metres. Used instead of the text measure when
     /// the words are tubes, so the surface fitter leaves room for the real sign.
     /// </summary>
-    public sealed class NeonMeasure : IWordMeasure
+    public sealed class NeonMeasure : IWordMeasure, IRowMeasure
     {
         private readonly NeonGlyphSet _set;
         private readonly double _capHeight;
@@ -434,6 +434,11 @@ namespace LiftoffLyrics.Core
         public double Measure(string word)
         {
             return string.IsNullOrEmpty(word) ? 0.0 : _set.MeasureText(word) * _capHeight;
+        }
+
+        public double RowWidth(string row)
+        {
+            return Measure(row);
         }
     }
 }

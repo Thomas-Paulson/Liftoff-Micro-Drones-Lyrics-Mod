@@ -101,18 +101,32 @@ namespace LiftoffLyrics.Core
             var frame = new SurfaceFrame();
             frame.Away = normal * -1.0;
 
-            var up = Vec3.ProjectOnPlane(Vec3.Up, normal);
-            if (up.SqrLength < 0.04)
+            // 1.156.21: screen-vertical on the surface = the direction in the plane that
+            // is perpendicular to the camera's right axis. For a level wall this is world
+            // up; for a slanted surface it removes the roll so the sign always looks upright
+            // to the player, and on the floor it points along the view forward.
+            var camUp = Vec3.Cross(camForward, camRight);
+            if (camUp.SqrLength < 1e-8)
             {
-                // 1.154.0: floor or ceiling. Follow the camera's forward projection even when it
-                // gets short near straight down, so its yaw stays steady and the text does not turn
-                // 90 degrees at the old threshold. Only at true straight down (zero projection) use
-                // the camera up, which points the same way along the floor, so the text stays upright.
+                camUp = Vec3.Up;
+            }
+
+            var up = Vec3.Cross(normal, camRight);
+            if (up.SqrLength > 1e-8 && Vec3.Dot(up, camUp) < 0.0)
+            {
+                // Keep the surface up pointing toward the top of the view: on a level wall
+                // this is world up, on the floor it points along the camera forward.
+                up = up * -1.0;
+            }
+
+            if (up.SqrLength < 1e-8)
+            {
+                up = Vec3.ProjectOnPlane(Vec3.Up, normal);
+            }
+
+            if (up.SqrLength < 1e-8)
+            {
                 up = Vec3.ProjectOnPlane(camForward, normal);
-                if (up.SqrLength < 1e-8)
-                {
-                    up = Vec3.ProjectOnPlane(Vec3.Cross(camForward, camRight), normal);
-                }
             }
 
             if (up.SqrLength < 1e-8)

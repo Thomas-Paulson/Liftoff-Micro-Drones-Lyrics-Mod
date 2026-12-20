@@ -1006,7 +1006,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>Destroy every sign, mesh, material and halo, then start in a new scene.</summary>
-        /// <summary>1.156.20: a camera change drops the cached HUD view so the next pose is fresh.</summary>
+        /// <summary>1.156.21: a camera change drops the cached HUD view so the next pose is fresh.</summary>
         public void ForgetHudPose()
         {
             _hudViewHeight = 0f;
@@ -2470,7 +2470,6 @@ namespace LiftoffLyrics
             _meshBudget.TryBeginBuild();
             _lodBudget.TryReserve(1);
 
-            queue.Advance(page.WordCount);
             var wordHit = hit;
             wordHit.CapHeight = cap;
             wordHit.RowHeight = row;
@@ -2501,6 +2500,9 @@ namespace LiftoffLyrics
                 return false;
             }
 
+            // Advance only once the piece is really up, so a refused word is retried and
+            // the current cue is always placed before the next one.
+            queue.Advance(page.WordCount);
             _wordSerial = nextWord;
             patch.InWindow = true;
             _lastPlacedPatch = patch;
@@ -2775,9 +2777,7 @@ namespace LiftoffLyrics
                 return false;
             }
 
-            queue.Advance(1);
             var splitCount = Occlusion.NextSplit(queue.SplitDepth);
-            queue.SplitDepth = 0;
 
             var leftPage = new TextPage
             {
@@ -2854,6 +2854,10 @@ namespace LiftoffLyrics
                 return false;
             }
 
+            // Advance only after both split halves are up; a refused split must not skip
+            // the current word or leave the queue waiting on the next one.
+            queue.Advance(1);
+            queue.SplitDepth = 0;
             rightPatch.InWindow = true;
             _wordSerial = nextWord + 1;
             _lastPlacedPatch = rightPatch;
@@ -2941,6 +2945,17 @@ namespace LiftoffLyrics
             var emphasis = EmphasisFor(track, token);
             var heightScale = (float)emphasis.HeightScale;
             var baseHeight = heightScale > 1.0001f ? normalHeight * heightScale : normalHeight;
+            // 1.156.21: the normal fallback stays inside the configured placement distance.
+            double[] airDistances = farAir ? FallbackPlacement.TricksDistances : null;
+            if (!farAir)
+            {
+                var reach = LocalPlacement.Reach(_settings.MaxDistance.Value);
+                if (reach < FallbackPlacement.NearDistance - 1e-6)
+                {
+                    airDistances = FallbackPlacement.NearDistancesWithin(_settings.MinDistance.Value, reach);
+                }
+            }
+
             for (var tryIndex = 0; tryIndex < 4; tryIndex++)
             {
                 var view = ScanView.Make(ToCore(cam.transform.position), ToCore(cam.transform.forward),
@@ -2953,7 +2968,7 @@ namespace LiftoffLyrics
                 var data = FallbackPlacement.NearPlayer(view, word, measure, baseHeight,
                     _settings.LineSpacing.Value, tryIndex, "no good spot", _boxes,
                     _wordShapes, _scanner.WorldFor(cam), default(ScreenBox),
-                    farAir ? FallbackPlacement.TricksDistances : null,
+                    airDistances,
                     farAir ? double.MaxValue : PhrasePagePlacement.ReadableBandMetres,
                     farAir ? FallbackPlacement.TricksMaxElevationDegrees : 0.0,
                     farAir ? FallbackPlacement.CloseAirPullback : FallbackPlacement.DefaultAirPullback);
@@ -5733,8 +5748,6 @@ namespace LiftoffLyrics
             }
 
             var camPos = cam.transform.position;
-            var camUp = cam.transform.up;
-            var surfaceFacesPlayer = _settings != null && _settings.SurfaceFacesPlayer.Value;
             for (var i = 0; i < _patches.Count; i++)
             {
                 var patch = _patches[i];
@@ -5743,20 +5756,25 @@ namespace LiftoffLyrics
                     continue;
                 }
 
-                // 1.143.0: wall words keep the wall angle and do not rotate. Turn on
-                // "Surface text faces the player" in the companion app to let them turn.
-                if (patch.ColliderId > 0 && !surfaceFacesPlayer)
+                // 1.156.21: floor and ceiling text stays on its plane, the right pose for
+                // looking down or up. Every other sign stands upright and faces the player.
+                if (string.Equals(patch.SurfaceType, "floor", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(patch.SurfaceType, "ceiling", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
 
+                // Yaw only: keep the sign vertical with world up so it has no roll or tilt,
+                // even when it was placed on a slanted surface. Flat away keeps the back
+                // turned from the player; a sign never shows its back.
                 var away = patch.Position - camPos;
-                if (away.sqrMagnitude < 0.0004f)
+                var flatAway = new Vector3(away.x, 0f, away.z);
+                if (flatAway.sqrMagnitude < 0.0004f)
                 {
                     continue;
                 }
 
-                var target = Quaternion.LookRotation(away, camUp);
+                var target = Quaternion.LookRotation(flatAway, Vector3.up);
                 if (Quaternion.Angle(patch.Rotation, target) > 0.15f)
                 {
                     patch.FacePlayer(target);
@@ -5890,7 +5908,7 @@ namespace LiftoffLyrics
             var baseHeight = (float)(_settings.WordHeight.Value > 0.0001f
                 ? _settings.WordHeight.Value
                 : LetterHeight.Reference);
-            var lineSpacing = Mathf.Max(1.0f, _settings.LineSpacing.Value);
+            var lineSpacing = Mathf.Max((float)LetterRow.MinRowSpacing, _settings.LineSpacing.Value);
             for (var attempt = 0; attempt < 3; attempt++)
             {
                 var factor = attempt == 0 ? 1.45f : (attempt == 1 ? 1.15f : 1.0f);

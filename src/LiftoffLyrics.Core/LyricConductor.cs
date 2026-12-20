@@ -266,7 +266,7 @@ namespace LiftoffLyrics.Core
             _ticked = true;
             if (_dropNextDelta)
             {
-                // 1.156.20: the first frame after a focus change is not song time.
+                // 1.156.21: the first frame after a focus change is not song time.
                 _dropNextDelta = false;
                 _clockStep.Reset();
                 return;

@@ -904,7 +904,12 @@ namespace LiftoffLyrics
         /// <summary>Metres between row origins.</summary>
         public float RowHeight
         {
-            get { return Mathf.Max(0.01f, WordHeight.Value * LineSpacing.Value); }
+            get
+            {
+                // 1.156.21: keep a real gap between wrapped rows at every allowed spacing.
+                var spacing = Math.Max(LineSpacing.Value, (float)LetterRow.MinRowSpacing);
+                return Mathf.Max(0.01f, WordHeight.Value * spacing);
+            }
         }
 
         /// <summary>One colour from six or eight hex digits, or null when it is not hex.</summary>

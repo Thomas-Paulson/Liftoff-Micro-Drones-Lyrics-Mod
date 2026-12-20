@@ -40,6 +40,9 @@ namespace LiftoffLyrics.Core
         /// <summary>Space between two letters, as a share of the letter height.</summary>
         public const double TrackingShare = 0.04;
 
+        /// <summary>1.156.21: smallest row pitch, as a share of cap height, so wrapped rows never touch.</summary>
+        public const double MinRowSpacing = 1.10;
+
         /// <summary>Smallest gap before two letter boxes count as clear of each other.</summary>
         public const double ClearGapShare = 0.03;
 

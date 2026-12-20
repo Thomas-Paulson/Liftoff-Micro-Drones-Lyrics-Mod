@@ -111,7 +111,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.156.20: destroy every texture this window made. The styles are marked for a
+        /// 1.156.21: destroy every texture this window made. The styles are marked for a
         /// fresh start, so no texture object lives past plugin shutdown.
         /// </summary>
         public void Dispose()

@@ -11,6 +11,17 @@ namespace LiftoffLyrics.Core
         double SpaceWidth { get; }
     }
 
+    /// <summary>
+    /// 1.156.21: optional exact width of a full row, spaces and tracking included. A real
+    /// font row can be slightly wider than separate word widths plus SpaceWidth because
+    /// the mesh adds tracking after every space too; the fitter uses this so a wrapped row
+    /// never runs past its box.
+    /// </summary>
+    public interface IRowMeasure
+    {
+        double RowWidth(string row);
+    }
+
     /// <summary>Simple character-count measure. Used by the tests and as a fallback.</summary>
     public sealed class FixedWidthMeasure : IWordMeasure
     {
@@ -39,7 +50,7 @@ namespace LiftoffLyrics.Core
     /// of the surface it will stand on. The words on a far wall are bigger, so they are also
     /// wider, and the fitter must read the same size the painter will draw.
     /// </summary>
-    public sealed class ScaledWordMeasure : IWordMeasure
+    public sealed class ScaledWordMeasure : IWordMeasure, IRowMeasure
     {
         private IWordMeasure _inner;
         private double _factor;
@@ -64,6 +75,39 @@ namespace LiftoffLyrics.Core
         public double Measure(string word)
         {
             return _inner == null ? 0.0 : _inner.Measure(word) * _factor;
+        }
+
+        public double RowWidth(string row)
+        {
+            if (_inner == null)
+            {
+                return 0.0;
+            }
+
+            var exact = _inner as IRowMeasure;
+            if (exact != null)
+            {
+                return exact.RowWidth(row) * _factor;
+            }
+
+            if (string.IsNullOrEmpty(row))
+            {
+                return 0.0;
+            }
+
+            var parts = row.Split(' ');
+            var width = 0.0;
+            for (var i = 0; i < parts.Length; i++)
+            {
+                if (i > 0)
+                {
+                    width += _inner.SpaceWidth * _factor;
+                }
+
+                width += _inner.Measure(parts[i]) * _factor;
+            }
+
+            return width;
         }
     }
 
@@ -155,6 +199,7 @@ namespace LiftoffLyrics.Core
             var rowLimit = capacity.RowLimit;
             var width = capacity.Width * (tolerance <= 0.0 ? 1.0 : tolerance);
             var space = Math.Max(0.0, measure.SpaceWidth);
+            var rowMeasure = measure as IRowMeasure;
             var rows = new List<string>(rowLimit);
             var rowWords = new List<int>(rowLimit);
             var rowWidths = new List<double>(rowLimit);
@@ -192,9 +237,17 @@ namespace LiftoffLyrics.Core
 
                 line = token.Line;
                 var wordWidth = measure.Measure(token.Text);
-                var added = row.Count == 0 ? wordWidth : space + wordWidth;
+                var rowWidthWithWord = row.Count == 0
+                    ? wordWidth
+                    : rowWidth + space + wordWidth;
+                if (rowMeasure != null)
+                {
+                    rowWidthWithWord = row.Count == 0
+                        ? rowMeasure.RowWidth(token.Text)
+                        : rowMeasure.RowWidth(WordSplitter.Join(row, 0, row.Count) + " " + token.Text);
+                }
 
-                if (row.Count > 0 && rowWidth + added > width)
+                if (row.Count > 0 && rowWidthWithWord > width)
                 {
                     rows.Add(WordSplitter.Join(row, 0, row.Count));
                     rowWords.Add(row.Count);
@@ -211,7 +264,7 @@ namespace LiftoffLyrics.Core
                 }
 
                 row.Add(token.Text);
-                rowWidth += added;
+                rowWidth = rowWidthWithWord;
                 i++;
             }
 
