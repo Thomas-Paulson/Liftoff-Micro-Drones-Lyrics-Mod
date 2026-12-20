@@ -104,6 +104,7 @@ namespace LiftoffLyrics.Core
             public SimpleMesh Glass;
             public SimpleMesh Gas;
             public SimpleMesh Silhouette;
+            public SimpleMesh Glow;
             public double OutlineFlatness;
             public int OutlinePoints;
         }
@@ -966,19 +967,11 @@ namespace LiftoffLyrics.Core
                             }
                         }
 
-                        if (letterGlow != null && parts.Silhouette != null && parts.Silhouette.Positions.Count > 0)
+                        if (letterGlow != null && parts.Glow != null && parts.Glow.Positions.Count > 0)
                         {
-                            var layers = Math.Max(1, profile.GlowLayers);
-                            for (var layer = 0; layer < layers; layer++)
-                            {
-                                var grow = 1.12 + layer * 0.15;
-                                // 1.155.0: glow strength is applied once, by the halo material in
-                                // NeonSign.ApplyColours. Baking it here as well squared the setting
-                                // in font mode (0.5 gave 0.25x glow, 2.0 gave 4x).
-                                var alpha = (float)(0.26 / (layer + 1));
-                                AppendGrown(letterGlow, parts.Silhouette, x, y, letterGlowZ,
-                                    scale, grow, new ColorRGBA(1f, 1f, 1f, alpha));
-                            }
+                            // 1.156.23: the glow is a soft band around the tube, with zero alpha at
+                            // its outer edge, so it has no hard or square edge at any size.
+                            FontMeshBuilder.Append(letterGlow, parts.Glow, x, y, letterGlowZ, scale);
                         }
                     }
                     else
@@ -1255,6 +1248,21 @@ namespace LiftoffLyrics.Core
                     NeonSignLook.SplitParts(parts.Core, out parts.Glass, out parts.Gas,
                         out splitGlass, out splitGas);
                     parts.Silhouette = NeonSignLook.BuildSilhouette(flat);
+                    parts.Glow = new SimpleMesh();
+                    if (look.CleanGlow > 0.0)
+                    {
+                        var layers = Math.Max(1, profile.GlowLayers);
+                        for (var layer = 0; layer < layers; layer++)
+                        {
+                            // 1.155.0: glow strength is applied once, by the halo material in
+                            // NeonSign.ApplyColours. Baking it here as well squared the setting
+                            // in font mode (0.5 gave 0.25x glow, 2.0 gave 4x).
+                            var alpha = (float)(0.26 / (layer + 1));
+                            var reach = (NeonSignLook.SoftGlowWidth +
+                                         layer * NeonSignLook.SoftGlowWidthStep) * capUnits;
+                            NeonSignLook.AppendSoftGlow(parts.Glow, flat, radius, reach, alpha);
+                        }
+                    }
                     break;
                 }
                 case WorldStyle.Channel:

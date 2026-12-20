@@ -661,6 +661,75 @@ namespace LiftoffLyrics.Core
             return mesh;
         }
 
+        /// <summary>1.156.23: width of the soft glow band around the tube, in cap heights, for each layer.</summary>
+        public const double SoftGlowWidth = 0.09;
+        public const double SoftGlowWidthStep = 0.08;
+
+        /// <summary>
+        /// 1.156.23: soft letter-shaped glow around the tube. A three-vertex ring strip follows
+        /// each contour: zero alpha at the outer edge, full alpha at the tube centre. The strip
+        /// has no hard outer edge and no square corners, and it is wide near the tube.
+        /// </summary>
+        public static void AppendSoftGlow(SimpleMesh target, IList<List<PointD>> contours,
+            double tubeRadius, double reach, double peakAlpha)
+        {
+            if (target == null || contours == null || contours.Count == 0 || peakAlpha <= 0.0)
+            {
+                return;
+            }
+
+            var outer = Math.Max(0.0001, tubeRadius) + Math.Max(0.0001, reach);
+            var normal = new Point3D(0, 0, 1);
+            var fill = (float)Math.Min(1.0, peakAlpha);
+            for (var c = 0; c < contours.Count; c++)
+            {
+                var contour = contours[c];
+                if (contour == null || contour.Count < 3)
+                {
+                    continue;
+                }
+
+                var n = contour.Count;
+                var first = target.Positions.Count;
+                for (var i = 0; i < n; i++)
+                {
+                    var p = contour[i];
+                    var prev = contour[(i + n - 1) % n];
+                    var next = contour[(i + 1) % n];
+                    var tx = next.X - prev.X;
+                    var ty = next.Y - prev.Y;
+                    var len = Math.Sqrt(tx * tx + ty * ty);
+                    if (len < 1e-12)
+                    {
+                        tx = 1.0;
+                        ty = 0.0;
+                        len = 1.0;
+                    }
+
+                    var nx = -ty / len;
+                    var ny = tx / len;
+                    var u = (double)i / n;
+                    target.Add(new Point3D(p.X - nx * outer, p.Y - ny * outer, 0.0), normal,
+                        new PointD(u, 0.0), new ColorRGBA(1f, 1f, 1f, 0f));
+                    target.Add(new Point3D(p.X, p.Y, 0.0), normal,
+                        new PointD(u, 0.5), new ColorRGBA(1f, 1f, 1f, fill));
+                    target.Add(new Point3D(p.X + nx * outer, p.Y + ny * outer, 0.0), normal,
+                        new PointD(u, 1.0), new ColorRGBA(1f, 1f, 1f, 0f));
+                }
+
+                for (var i = 0; i < n; i++)
+                {
+                    var j = (i + 1) % n;
+                    var a = first + i * 3;
+                    var b = first + j * 3;
+                    target.AddTriangle(a, b, a + 1);
+                    target.AddTriangle(a + 1, b, b + 1);
+                    target.AddTriangle(a + 1, b + 1, a + 2);
+                    target.AddTriangle(a + 2, b + 1, b + 2);
+                }
+            }
+        }
+
         /// <summary>
         /// A soft wall shadow: the backing plate and the tubes flattened to the wall plane with
         /// a small offset, one or more copies for a soft edge.
