@@ -307,6 +307,7 @@ namespace LiftoffLyrics.Tests
             HitchPassCheck.Run();
             FaultTolerancePassCheck.Run();
             RepoHygienePassCheck.Run();
+            RoundOneOneFiveSix39Check.Run();
 
             WriteProofs();
 

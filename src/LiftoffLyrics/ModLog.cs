@@ -14,6 +14,7 @@ namespace LiftoffLyrics
         public const string FileName = "LiftoffLyrics.log";
 
         private static RotatingLogFile _file;
+        private static ManualLogSource _source;
 
         /// <summary>1.156.18: set while the short diagnostic session is on.</summary>
         public static bool Diagnostic { get; set; }
@@ -32,6 +33,36 @@ namespace LiftoffLyrics
                 _file = new RotatingLogFile(
                     System.IO.Path.Combine(pluginFolder, "logs", FileName),
                     RotatingLogFile.DefaultMaxBytes);
+                _file.OnError = delegate(string line)
+                {
+                    // 1.156.39: one plain line in the BepInEx log when the log file is
+                    // locked, read-only or on a full disk. The game keeps playing.
+                    try
+                    {
+                        var log = _source;
+                        if (log != null)
+                        {
+                            log.Log(LogLevel.Warning, WithPrefix(line));
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
+                };
+                BackgroundFileWriter.OnError = delegate(string line)
+                {
+                    try
+                    {
+                        var log = _source;
+                        if (log != null)
+                        {
+                            log.Log(LogLevel.Warning, WithPrefix(line));
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
+                };
             }
             catch (Exception)
             {
@@ -71,6 +102,11 @@ namespace LiftoffLyrics
             var prefixed = WithPrefix(text);
             try
             {
+                if (log != null)
+                {
+                    _source = log;
+                }
+
                 if (level == LogLevel.Info && !LogPolicy.InfoAllowed(prefixed, Diagnostic))
                 {
                     return;

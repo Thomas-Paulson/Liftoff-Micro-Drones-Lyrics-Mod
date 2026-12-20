@@ -1,6 +1,8 @@
 # Liftoff Lyrics one-click installer. Double-click INSTALL.bat, or drag the game folder
 # onto INSTALL.bat. Everything this script changes is inside the game folder. Anything
 # it replaces is saved first in BepInEx\LiftoffLyrics-backup-<date>\.
+# A second install on the same day gets a -2, -3 ... suffix and never overwrites an
+# earlier backup. After a good install only the newest 5 backup folders are kept.
 
 param(
     [string]$GameDir = "",
@@ -97,6 +99,23 @@ function Get-BackupFolderName {
     return $name
 }
 
+function Get-BackupSortKey {
+    param([string]$Name)
+    if ([string]::IsNullOrWhiteSpace($Name)) { return [long]0 }
+    $trimmed = $Name.Trim().TrimEnd('/', '\')
+    $slash = $trimmed.LastIndexOfAny(@('/', '\'))
+    if ($slash -ge 0) { $trimmed = $trimmed.Substring($slash + 1) }
+    if (-not $trimmed.StartsWith('LiftoffLyrics-backup-', [System.StringComparison]::OrdinalIgnoreCase)) { return [long]0 }
+    $rest = $trimmed.Substring('LiftoffLyrics-backup-'.Length)
+    if ($rest -notmatch '^(\d{8})-(\d{6})(?:-(\d+))?$') { return [long]0 }
+    $suffix = 1
+    if ($Matches.Count -gt 3 -and $Matches[3]) {
+        $suffix = 0
+        if (-not [int]::TryParse($Matches[3], [ref]$suffix) -or $suffix -lt 1) { return [long]0 }
+    }
+    return [long]::Parse($Matches[1] + $Matches[2], [System.Globalization.CultureInfo]::InvariantCulture) * 100000L + $suffix
+}
+
 function Test-ProtectedRelativePath {
     param([string]$Relative)
     if ([string]::IsNullOrWhiteSpace($Relative)) { return $false }
@@ -107,6 +126,9 @@ function Test-ProtectedRelativePath {
     if ($norm.StartsWith($prefix)) { $inside = $norm.Substring($prefix.Length) }
     if ($inside -eq 'lyricoffsets.txt' -or $inside -eq 'songs.txt') { return $true }
     foreach ($name in @('music', 'lyrics', 'logs', 'control')) {
+        if ($inside -eq $name -or $inside.StartsWith($name + '\')) { return $true }
+    }
+    foreach ($name in @('cache', 'songs')) {
         if ($inside -eq $name -or $inside.StartsWith($name + '\')) { return $true }
     }
     return $false
@@ -230,6 +252,19 @@ $musicDir = Join-Path $gameRoot $musicRel
 $existingMusic = @()
 if (Test-Path -LiteralPath $musicDir -PathType Container) {
     $existingMusic = @(Get-ChildItem -LiteralPath $musicDir -File -ErrorAction SilentlyContinue)
+}
+# Old default folders are kept and the game migrates them safely on first start.
+# Count their files so example.lrc is not added over an existing old library.
+foreach ($oldDirName in @('Cache', 'Lyrics')) {
+    $oldDir = Join-Path $gameRoot (Join-Path $pluginRel $oldDirName)
+    if (Test-Path -LiteralPath $oldDir -PathType Container) {
+        $existingLyrics += @(Get-ChildItem -LiteralPath $oldDir -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Extension -in '.lrc', '.srt', '.vtt', '.txt', '.json' })
+    }
+}
+$oldSongsDir = Join-Path $gameRoot (Join-Path $pluginRel 'Songs')
+if (Test-Path -LiteralPath $oldSongsDir -PathType Container) {
+    $existingMusic += @(Get-ChildItem -LiteralPath $oldSongsDir -Recurse -File -ErrorAction SilentlyContinue)
 }
 $sampleSource = Join-Path $payload "example.lrc"
 $samplePayload = Join-Path (Join-Path $payload "lyrics") "example.lrc"
@@ -563,6 +598,39 @@ $backupDetail = Get-RelativePath $gameRoot $backupDir
 if ($fullBackupCopied) { $backupDetail = $backupDetail + " (full plugin folder copy)" } else { $backupDetail = $backupDetail + " (manifest only; no old plugin folder)" }
 Write-Pass "Backup folder" $backupDetail
 Write-Pass "Kept folders" "Music, lyrics, LyricOffsets.txt, Songs.txt, logs, control, BepInEx\config"
+# 1.156.39: keep the newest 5 backup folders. The backup made by this run is always
+# kept, even if the clock moved back and its date looks older.
+try {
+    $backupKeepCount = 5
+    $allBackupDirs = @(Get-ChildItem -LiteralPath $bepDir -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like "LiftoffLyrics-backup-*" -and (Get-BackupSortKey $_.Name) -gt 0 })
+    $keptBackupNames = New-Object 'System.Collections.Generic.List[string]'
+    $keptBackupNames.Add($backupName)
+    $sortedBackups = @($allBackupDirs | Sort-Object @{ Expression = { Get-BackupSortKey $_.Name }; Descending = $true }, Name)
+    foreach ($candidate in $sortedBackups) {
+        if ($keptBackupNames.Count -ge $backupKeepCount) { break }
+        if (-not $keptBackupNames.Contains($candidate.Name)) { $keptBackupNames.Add($candidate.Name) }
+    }
+    $removedBackups = 0
+    foreach ($candidate in $sortedBackups) {
+        if ($keptBackupNames.Contains($candidate.Name)) { continue }
+        try {
+            Remove-Item -LiteralPath $candidate.FullName -Recurse -Force
+            $removedBackups++
+        }
+        catch {
+        }
+    }
+    if ($removedBackups -gt 0) {
+        Write-Pass "Old backups" ("removed " + $removedBackups + " older backup(s); newest " + $backupKeepCount + " backup folders are kept")
+    }
+    else {
+        Write-Pass "Old backups" ("none to remove; newest " + $backupKeepCount + " backup folders are kept")
+    }
+}
+catch {
+    Write-Pass "Old backups" "none removed; newest 5 backup folders are kept"
+}
 if ($legacyRemoved -gt 0) { Write-Pass "Old leftovers" ($legacyRemoved.ToString() + " old file(s) moved to backup") }
 Write-Pass "Done" ("Liftoff Lyrics " + $installedVersion + " installed in " + $gameRoot)
 Write-Host "Next: start Liftoff Micro Drones and play a song. Double-click LiftoffLyricsControl.exe to open the desktop control app."
