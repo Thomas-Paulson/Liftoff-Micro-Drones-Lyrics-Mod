@@ -7,14 +7,14 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.43 hitch pass: the ray cache must give exactly the same placement, and the
+    /// 1.156.44 hitch pass: the ray cache must give exactly the same placement, and the
     /// background writers, log sink, folder cache and scene cache changes must stay wired.
     /// </summary>
     internal static class HitchPassCheck
     {
         public static void Run()
         {
-            Program.Section("1.156.43 hitch pass: placements unchanged and slow work moved off frame");
+            Program.Section("1.156.44 hitch pass: placements unchanged and slow work moved off frame");
             PlacementParity();
             BackgroundWriters();
             SourceGuards();
@@ -23,7 +23,7 @@ namespace LiftoffLyrics.Tests
         private static void PlacementParity()
         {
             var font = TrueTypeFont.Load(Path.Combine("tools", "fonts", "ArchivoBlack-Regular.ttf"));
-            Program.Check(font != null, "the real font loads for the 1.156.43 placement parity check");
+            Program.Check(font != null, "the real font loads for the 1.156.44 placement parity check");
             if (font == null)
             {
                 return;
@@ -109,7 +109,7 @@ namespace LiftoffLyrics.Tests
             }
 
             Program.Check(same && checkedSpots > 0 && hits > 0,
-                "1.156.43: the cached ray world gives exactly the same placement result as 1.156.43 input on every scripted view (" +
+                "1.156.44: the cached ray world gives exactly the same placement result as 1.156.44 input on every scripted view (" +
                 checkedSpots + " result(s), " + hits + " cached ray answer(s))");
 
             // The same ray asked twice must give the same answer and count as a cache hit.
@@ -121,7 +121,7 @@ namespace LiftoffLyrics.Tests
             Program.Check(found1 && found2 && probe.Hits == 1 && first.Id == second.Id &&
                           first.Point.X == second.Point.X && first.Point.Y == second.Point.Y &&
                           first.Point.Z == second.Point.Z,
-                "1.156.43: the ray cache returns the exact stored hit and counts the repeated ray");
+                "1.156.44: the ray cache returns the exact stored hit and counts the repeated ray");
         }
 
         private static void BackgroundWriters()
@@ -145,7 +145,7 @@ namespace LiftoffLyrics.Tests
                 var bgText = File.Exists(backgroundPath) ? File.ReadAllText(backgroundPath) : string.Empty;
                 Program.Check(syncOk && flushed && syncText.Length > 0 && syncText == bgText &&
                               bgText.Contains(PredictionStore.Header),
-                    "1.156.43: the background prediction writer writes the exact same cache text and format as the old save");
+                    "1.156.44: the background prediction writer writes the exact same cache text and format as the old save");
 
                 var logPath = Path.Combine(root, "logs", "test.log");
                 var log = new RotatingLogFile(logPath, 8192);
@@ -154,7 +154,7 @@ namespace LiftoffLyrics.Tests
                 var logFlushed = log.Flush(3000);
                 var logText = File.Exists(logPath) ? File.ReadAllText(logPath) : string.Empty;
                 Program.Check(logFlushed && logText.Contains("one") && logText.Contains("two"),
-                    "1.156.43: the log file sink queues lines and writes them in order on its background thread");
+                    "1.156.44: the log file sink queues lines and writes them in order on its background thread");
             }
             finally
             {
@@ -202,7 +202,7 @@ namespace LiftoffLyrics.Tests
             Program.Check(scanner.Contains("Dictionary<int, bool> _visibleCache") &&
                           scanner.Contains("CachedRayWorld(new UnityRayWorld") &&
                           scanner.Contains("_visibleCache.Clear()"),
-                "1.156.43: scan renderer lookups are cached per collider and every scan uses the exact ray cache");
+                "1.156.44: scan renderer lookups are cached per collider and every scan uses the exact ray cache");
             var reset = Between(workshop, "public void ResetForSceneChange()", "public void Dispose()");
             Program.Check(reset.Length > 0 && !reset.Contains("ReleaseAll()") &&
                           !reset.Contains("Glyphs.Clear()") && !reset.Contains("ReleaseFontMeshes()") &&
@@ -210,14 +210,14 @@ namespace LiftoffLyrics.Tests
                           workshop.Contains("MakeSlotsCallback =") &&
                           workshop.Contains("Slots.GetValue(material, MakeSlotsCallback)") &&
                           workshop.Contains("if (force || _sceneLightDirty)"),
-                "1.156.43: level reset destroys only scene signs, keeps glyph and word caches, warms glyphs again, and scene lights refresh only on level change; shader colour slots are cached");
+                "1.156.44: level reset destroys only scene signs, keeps glyph and word caches, warms glyphs again, and scene lights refresh only on level change; shader colour slots are cached");
             Program.Check(painter.Contains("Word faded: \" + (trim.Text") == false &&
                           painter.Contains("Word faded: \" + (patch.Text") == false &&
                           painter.Contains("Word docked to HUD:") == false &&
                           painter.Contains("PrefetchAhead(track, startLine)") == false &&
                           painter.Contains("DropLateCues(queue, track, songTime)") == false &&
                           painter.Contains("_patches[i].RefreshLight(now)") == false,
-                "1.156.43: no per-word dock or fade log line, no dead prefetch call, no dead DropLateCues call and no timed sign light refresh");
+                "1.156.44: no per-word dock or fade log line, no dead prefetch call, no dead DropLateCues call and no timed sign light refresh");
             Program.Check(runtime.Contains("LyricCache.WriteLocalBackground(") &&
                           predictor.Contains("_engine.SaveBackground()") &&
                           library.Contains("_folderStamps") && library.Contains("_missStamps") &&
@@ -227,7 +227,7 @@ namespace LiftoffLyrics.Tests
                           bridge.Contains("PollSeconds = 0.5") &&
                           media.Contains("_nextFilePoll = now + 1.0") &&
                           media.Contains("_nextWindowPoll = now + 2.0"),
-                "1.156.43: lyric copy and prediction saves use background writers, the folder scan and miss reads are cached, the report and log file write off frame, and media/control polls are slower");
+                "1.156.44: lyric copy and prediction saves use background writers, the folder scan and miss reads are cached, the report and log file write off frame, and media/control polls are slower");
         }
     }
 }

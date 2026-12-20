@@ -349,7 +349,7 @@ foreach ($legacyFolder in $legacyFolders) {
         if ($legacyChild -ne $null) { $legacyPaths.Add($legacyChild.FullName) }
     }
 }
-# 1.156.43: files from older releases that are not in the current release (old helpers,
+# 1.156.44: files from older releases that are not in the current release (old helpers,
 # old DLLs or EXEs, temp or partial files, a leftover sync script) must not stay loadable.
 # They are backed up and removed. User files and folders are protected above.
 if (Test-Path -LiteralPath $pluginDir -PathType Container) {

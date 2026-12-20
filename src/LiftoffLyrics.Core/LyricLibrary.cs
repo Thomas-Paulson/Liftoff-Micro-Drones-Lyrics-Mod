@@ -132,7 +132,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.156.43: "01. Song" and "01 - Song" are track-number prefixes, not the title.
+        /// 1.156.44: "01. Song" and "01 - Song" are track-number prefixes, not the title.
         /// Only a short leading number with a dot, dash, colon, underscore or bracket is
         /// removed, so titles like "99 Problems" and years like "1999. Song" stay whole.
         /// </summary>
@@ -265,7 +265,7 @@ namespace LiftoffLyrics.Core
 
             if (a.Length == 0 && trackTitle.Length >= 3 && file.EndsWith(" " + trackTitle, StringComparison.Ordinal))
             {
-                // 1.156.43: a title at the end of a longer file name is a contained
+                // 1.156.44: a title at the end of a longer file name is a contained
                 // match, so an exact "Song.lrc" wins over "Other Song.lrc" ties.
                 return Make(RankContained, "title at end of file name", fileName);
             }
@@ -697,7 +697,7 @@ namespace LiftoffLyrics.Core
                         var fileName = Path.GetFileName(paths[i]) ?? string.Empty;
                         if (fileName.EndsWith(EmphasisFile.TxtSuffix, StringComparison.OrdinalIgnoreCase))
                         {
-                            // 1.156.43: the human-readable emphasis export is not a lyric file.
+                            // 1.156.44: the human-readable emphasis export is not a lyric file.
                             continue;
                         }
 

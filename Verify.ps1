@@ -370,7 +370,7 @@ if (-not [string]::IsNullOrEmpty($source)) {
         # 1.120.0: a file with no Result line is not a pass; SourceCheck may have stopped early.
         Add-Check $false "SourceCheck result" ("no Result line in " + $source + "; run Collect.bat and send sourcecheck.txt")
     }
-    # 1.156.43: an old SourceCheck.exe wrote an old report; it is not trusted.
+    # 1.156.44: an old SourceCheck.exe wrote an old report; it is not trusted.
     $sourceVersion = ""
     try {
         $sourceFirstLine = Get-Content -LiteralPath $source -TotalCount 1 -ErrorAction SilentlyContinue

@@ -80,9 +80,22 @@ namespace LiftoffLyrics.Desktop
                     location = ControlAppPaths.FindPluginFolder(AppDomain.CurrentDomain.BaseDirectory, gameRoots);
                 }
 
-                form = new MainForm(location);
-                Application.Run(form);
-                return 0;
+                // 1.156.44: one copy per plugin folder. The second copy shows one
+                // plain line and exits without touching commands or status.
+                using (var instance = ControlAppInstanceLock.Acquire(
+                    location != null && location.Found ? location.PluginFolder : AppDomain.CurrentDomain.BaseDirectory))
+                {
+                    if (!instance.IsOwner)
+                    {
+                        MessageBox.Show(ControlProtocol.AlreadyOpenMessage, "Liftoff Lyrics Control",
+                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return 0;
+                    }
+
+                    form = new MainForm(location);
+                    Application.Run(form);
+                    return 0;
+                }
             }
             catch (Exception exception)
             {

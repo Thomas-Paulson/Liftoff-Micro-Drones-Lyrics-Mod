@@ -268,7 +268,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.156.43: every song and playlist file in this folder and its subfolders.
+        /// 1.156.44: every song and playlist file in this folder and its subfolders.
         /// Files are in a fixed case-insensitive full-path order. A subfolder that
         /// cannot be read is skipped with one plain note; folder links are skipped so
         /// a loop cannot hang the scan. The root folder read still goes to the caller.

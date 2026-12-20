@@ -95,7 +95,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.156.43: finish queued writes, stop the worker and join it briefly, so no
+        /// 1.156.44: finish queued writes, stop the worker and join it briefly, so no
         /// thread or open file lives past the plugin. A later Queue starts a fresh worker.
         /// </summary>
         public static bool Shutdown(int timeoutMilliseconds)
