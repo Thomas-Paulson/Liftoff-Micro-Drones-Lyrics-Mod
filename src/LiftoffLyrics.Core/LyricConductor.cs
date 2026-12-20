@@ -115,6 +115,8 @@ namespace LiftoffLyrics.Core
         private bool _offsetTouched;
         private double _audioLength;
         private double _holdingSince = -1.0;
+        private double _missingSince = -1.0;
+        private string _positionNotice = string.Empty;
         private double _playbackRate = 1.0;
         private double _finishingStop = -1.0;
 
@@ -135,8 +137,11 @@ namespace LiftoffLyrics.Core
             return rate;
         }
 
-        /// <summary>1.96.0: a closed player or empty title ends the words after this hold.</summary>
+        /// <summary>1.96.0: an advert or placeholder title ends the words after this hold.</summary>
         public const double HeldEndSeconds = 1.5;
+
+        /// <summary>1.156.28: a source that reports nothing keeps the words moving for this long.</summary>
+        public const double NoReportEndSeconds = 5.0;
 
         /// <summary>Seconds per line for .txt files with no time stamps.</summary>
         public double PlainLineSeconds = 3.4;
@@ -148,7 +153,7 @@ namespace LiftoffLyrics.Core
         public const double PausedSeekSeconds = 0.25;
 
         /// <summary>A session older than this is not believed: the words keep their own time.</summary>
-        public double StaleSeconds = 4.0;
+        public double StaleSeconds = 3.0;
 
         public int LookaheadLines = 2;
 
@@ -204,6 +209,12 @@ namespace LiftoffLyrics.Core
         public bool UsingMediaPosition
         {
             get { return _usingMediaPosition; }
+        }
+
+        /// <summary>1.156.28: why the words run on our own clock, or empty when live.</summary>
+        public string PositionNotice
+        {
+            get { return _positionNotice; }
         }
 
         /// <summary>True when the session shows nothing useful: the current words stay put.</summary>
@@ -321,11 +332,51 @@ namespace LiftoffLyrics.Core
             _ticked = false;
             UpdateCleanNames(snapshot);
 
-            if (string.IsNullOrEmpty(snapshot.Title) || IsPlaceholder(_cleanTitle))
+            if (string.IsNullOrEmpty(snapshot.Title))
             {
-                // A short blip from another app, an advert or an empty title must not wipe
-                // the words. Hold what is on the walls and keep our own time. 1.96.0: a
-                // player that stays closed ends the song and lets the words fade away.
+                // 1.156.28: a source that reports nothing does not freeze the words. Keep
+                // them moving on our own clock from the last good position, with no jump
+                // and no clear, for the short grace, then end the song as before.
+                _holding = false;
+                _holdingSince = -1.0;
+                _usingMediaPosition = false;
+                if (_track == null)
+                {
+                    _missingSince = -1.0;
+                    return ConductorEvent.None;
+                }
+
+                if (_missingSince < 0.0)
+                {
+                    _missingSince = unixNow;
+                    _positionNotice = "no player report; own clock from the last good position " +
+                                      _clock.Position.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s";
+                }
+
+                if (unixNow - _missingSince > NoReportEndSeconds)
+                {
+                    return EndSong();
+                }
+
+                if (!_paused && !_clock.Running)
+                {
+                    _clock.Start(_clock.Position);
+                }
+
+                if (!_paused && !ticked)
+                {
+                    AdvanceClock(deltaSeconds);
+                    UpdateLines();
+                }
+
+                return ConductorEvent.None;
+            }
+
+            _missingSince = -1.0;
+            if (IsPlaceholder(_cleanTitle))
+            {
+                // An advert or another placeholder holds the current song and stops the
+                // clock, so the words stay put until the real song comes back.
                 _holding = true;
                 if (_holdingSince < 0.0)
                 {
@@ -468,7 +519,13 @@ namespace LiftoffLyrics.Core
 
             if (!snapshot.IsFresh(unixNow, StaleSeconds))
             {
-                // The watcher stopped writing. Keep the words moving on our own clock.
+                // The watcher stopped writing. Keep the words moving on our own clock and
+                // say in the log that the position is stale.
+                if (_usingMediaPosition || _positionNotice.Length == 0)
+                {
+                    _positionNotice = "player position stale for 3 s; own clock from the last good position";
+                }
+
                 _usingMediaPosition = false;
                 if (!_paused && !ticked)
                 {
@@ -599,6 +656,12 @@ namespace LiftoffLyrics.Core
             {
                 // A browser title names the song but gives no place in it. Run on our own
                 // clock from the last known position; a later report resyncs it.
+                if (_usingMediaPosition || _positionNotice.Length == 0)
+                {
+                    _positionNotice = "no player position; own clock from the last good position " +
+                                      _clock.Position.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s";
+                }
+
                 _usingMediaPosition = false;
                 if (!ticked)
                 {
@@ -627,6 +690,7 @@ namespace LiftoffLyrics.Core
                 _clock.Start(reported);
                 _clock.Settle(gameNow, 1.0);
                 _usingMediaPosition = true;
+                _positionNotice = string.Empty;
                 RestartFromClock();
                 return ConductorEvent.Seek;
             }
@@ -635,6 +699,7 @@ namespace LiftoffLyrics.Core
             // and never a step back.
             _clock.Follow(reported, gameNow);
             _usingMediaPosition = true;
+            _positionNotice = string.Empty;
             UpdateLines();
             return ConductorEvent.None;
         }
@@ -1098,6 +1163,8 @@ namespace LiftoffLyrics.Core
             _finishingStop = -1.0;
             _playbackRate = PlaybackRateOf(snapshot);
             _holdingSince = -1.0;
+            _missingSince = -1.0;
+            _positionNotice = string.Empty;
             _queue.Reset(null);
             _clock.ResetOffset();
             _clock.ClearTapShift();

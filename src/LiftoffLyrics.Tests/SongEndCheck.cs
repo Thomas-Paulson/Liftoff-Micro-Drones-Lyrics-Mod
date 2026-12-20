@@ -218,7 +218,8 @@ namespace LiftoffLyrics.Tests
                 HasPosition = false,
                 UpdatedUnix = 11.0
             }, 11.0, 11.0, 0.4);
-            var heldShort = evt == ConductorEvent.None && flow.Holding && flow.HasSong &&
+            var timeAtSilence = flow.Time;
+            var heldShort = evt == ConductorEvent.None && !flow.Holding && flow.HasSong &&
                             flow.Queue.Remaining > 0;
             evt = flow.Poll(new NowPlayingSnapshot
             {
@@ -227,7 +228,8 @@ namespace LiftoffLyrics.Tests
                 HasPosition = false,
                 UpdatedUnix = 12.0
             }, 12.0, 12.0, 0.4);
-            heldShort = heldShort && evt == ConductorEvent.None && flow.Holding;
+            heldShort = heldShort && evt == ConductorEvent.None && !flow.Holding &&
+                        flow.Time >= timeAtSilence;
             evt = flow.Poll(new NowPlayingSnapshot
             {
                 Title = string.Empty,
@@ -235,12 +237,21 @@ namespace LiftoffLyrics.Tests
                 HasPosition = false,
                 UpdatedUnix = 13.0
             }, 13.0, 13.0, 0.4);
+            heldShort = heldShort && evt == ConductorEvent.None && flow.HasSong &&
+                        flow.Queue.Remaining > 0;
+            evt = flow.Poll(new NowPlayingSnapshot
+            {
+                Title = string.Empty,
+                Playing = false,
+                HasPosition = false,
+                UpdatedUnix = 17.0
+            }, 17.0, 17.0, 0.4);
             Program.Check(heldShort && evt == ConductorEvent.Ended && !flow.HasSong &&
                           flow.Queue.Remaining == 0 && flow.LineIndex == -1 &&
                           flow.Title.Length == 0 && !flow.Holding,
-                "1.96.0: a closed player holds briefly, then ends the song and clears the words and queue");
-            Program.Note("closed player: short hold=" + heldShort + ", event=" + evt);
-            report.AppendLine("closed: short hold=" + heldShort + ", event=" + evt + ", queue=0");
+                "1.156.28: a silent player keeps the words moving for 3 s, then ends the song and clears the words and queue");
+            Program.Note("closed player: moving for 3 s=" + heldShort + ", event=" + evt);
+            report.AppendLine("closed: moving for 3 s=" + heldShort + ", event=" + evt + ", queue=0");
         }
 
         private static LyricConductor NewConductor(LyricTrack track)

@@ -51,6 +51,7 @@ namespace LiftoffLyrics
         private int _colourIndex = -1;
         private WorldStyle _normalStyle = WorldStyle.Led;
         private string _loggedMode = string.Empty;
+        private string _loggedPositionNote = string.Empty;
         private string _lyricPath = string.Empty;
         private string _loggedSong = string.Empty;
         private bool _paintOn;
@@ -857,8 +858,8 @@ namespace LiftoffLyrics
             _guard.Run(Parts.Music, () =>
             {
                 var music = new LocalMusic(this, _settings.SongFolderPath, _log);
-                // Music never starts by itself when the game loads: the user starts it.
-                music.Start(false);
+                // 1.156.28: the saved music setting decides whether the local song starts at load.
+                music.Start(_settings.MusicOnStart.Value);
                 _music = music;
                 if (!music.HasFiles && _library != null && _library.Files.Count == 0)
                 {
@@ -8470,6 +8471,18 @@ namespace LiftoffLyrics
             _lastDuration = snapshot.Duration;
             var before = _conductor.SongKey;
             var evt = _conductor.Poll(snapshot, unixNow, now, SongFrameSeconds());
+            if (_conductor.PositionNotice != _loggedPositionNote)
+            {
+                _loggedPositionNote = _conductor.PositionNotice;
+                if (_loggedPositionNote.Length > 0)
+                {
+                    SafeLogInfo("Source: " + _loggedPositionNote + ".");
+                }
+                else if (_conductor.UsingMediaPosition)
+                {
+                    SafeLogInfo("Source: player position live again; the words follow the player.");
+                }
+            }
 
             if (evt == ConductorEvent.Ended)
             {
