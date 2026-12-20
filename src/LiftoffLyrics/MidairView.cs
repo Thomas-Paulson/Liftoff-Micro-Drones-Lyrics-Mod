@@ -70,7 +70,7 @@ namespace LiftoffLyrics
             Clear();
             _rowHeight = Mathf.Max(0.05f, _settings.MidairWordHeight.Value * _settings.LineSpacing.Value);
             _layout = GateLayout.Create(_settings.MidairColumnWidth.Value, _settings.MidairGapWidth.Value,
-                _rowHeight, Mathf.Clamp(_settings.MidairRows.Value, 1, 3));
+                _rowHeight, Mathf.Clamp(_settings.MidairRows.Value, 1, 4));
             _scale = _rig.ScaleForMetres(_rowHeight);
             _neonMeasure = WorldStyles.IsSign(_style) && _workshop != null && _workshop.Ready
                 ? _workshop.MeasureFor(_settings.MidairWordHeight.Value)

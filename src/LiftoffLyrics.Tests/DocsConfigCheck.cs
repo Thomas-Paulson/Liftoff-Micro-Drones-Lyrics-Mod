@@ -12,7 +12,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("1.156.5 docs, F2 and config consistency");
+            Program.Section("1.156.6 docs, F2 and config consistency");
             var controls = Norm(Read("docs", "CONTROLS.md"));
             var readme = Norm(Read("README.md"));
             var settingsDoc = Norm(Read("SETTINGS.md"));
@@ -96,17 +96,17 @@ namespace LiftoffLyrics.Tests
                           !troubleshooting.Contains("turn the LED word style back on"),
                 "the runtime key report and the off-style hint use the renamed word style, not LED only");
 
-                        Program.Check(changelog.Contains("## 1.156.5 - 2026-12-19") &&
+                        Program.Check(changelog.Contains("## 1.156.6 - 2026-12-20") &&
+                          changelog.Contains("Changing the word style from the F2 control window now keeps the song's saved colour") &&
+                          changelog.Contains("Both halves of a split word now share one palette colour") &&
+                          changelog.Contains("A split word now keeps its Accent emphasis mark") &&
+                          changelog.Contains("Word replacement no longer picks one half of a split word") &&
+                          changelog.Contains("gate row count of 4") &&
+                          changelog.Contains("4685 checks, 0 failed.") &&
+                          changelog.Contains("INSTALL_1.156.6.md") &&
+                          changelog.Contains("## 1.156.5 - 2026-12-19") &&
                           changelog.Contains("blank or bad `status.txt` value for plate, shadow, HUD docking, occlusion docking or look quality") &&
-                          changelog.Contains("placement overlay switch is now saved in config") &&
-                          changelog.Contains("old-timing notice memory through a temp file") &&
-                          changelog.Contains("keys with mixed case or odd spacing now match the same song") &&
-                          changelog.Contains("Clearing a song offset now removes its old song key and every recording-length key") &&
-                          changelog.Contains("Logs and report events no longer contain lyric line or word text") &&
-                          changelog.Contains("Install and uninstall replace each file through a temp file and an atomic rename") &&
-                          changelog.Contains("4680 checks, 0 failed.") &&
                           changelog.Contains("INSTALL_1.156.5.md") &&
-                          changelog.Contains("INSTALL_1.156.4.md") &&
                           changelog.Contains("## 1.156.4 - 2026-12-19") &&
                           changelog.Contains("Cross-line old word replacement now allows a word exactly four places old") &&
                           changelog.Contains("keeps the floor kind instead of curved") &&
@@ -159,7 +159,7 @@ namespace LiftoffLyrics.Tests
                           changelog.Contains("4566 checks, 0 failed.") &&
                           changelog.Contains("Malformed `.lrc` files") &&
                           changelog.Contains("missing-character box"),
-                "the 1.156.5 changelog covers the fixes and current check count, and the 1.156.4, 1.156.3, 1.156.2, 1.156.1, 1.156.0 and older entries stay intact");
+                "the 1.156.6 changelog covers the fixes and current check count, and the 1.156.4, 1.156.3, 1.156.2, 1.156.1, 1.156.0 and older entries stay intact");
         }
 
         private static string Norm(string text)

@@ -270,6 +270,7 @@ namespace LiftoffLyrics.Tests
             BugHunt1563Check.Run();
             BugHunt1564Check.Run();
             BugHunt1565Check.Run();
+            BugHunt1566Check.Run();
 
             WriteProofs();
 

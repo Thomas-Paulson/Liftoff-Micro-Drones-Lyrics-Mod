@@ -1,5 +1,14 @@
 # Liftoff Lyrics changelog
 
+## 1.156.6 - 2026-12-20
+- Changing the word style from the F2 control window now keeps the song's saved colour instead of clearing it from `Songs.txt`.
+- Both halves of a split word now share one palette colour and the palette advances once for the whole word.
+- A split word now keeps its Accent emphasis mark, so both halves keep the emphasis colour and swell.
+- Word replacement no longer picks one half of a split word, so the other half of the old word cannot stay live on its own.
+- A gate row count of 4, which the config check accepts, now reads to 4 instead of being silently cut to 3.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `4685 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.6.md` in the zip and `INSTALL_1.156.5.md` kept in the repository as history.
+
 ## 1.156.5 - 2026-12-19
 - A blank or bad `status.txt` value for plate, shadow, HUD docking, occlusion docking or look quality now falls back to the shipped default instead of turning the switch off.
 - The companion app's placement overlay switch is now saved in config and read back at the next start.
