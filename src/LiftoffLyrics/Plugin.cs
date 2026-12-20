@@ -17,7 +17,7 @@ namespace LiftoffLyrics
     {
         public const string PluginGuid = "com.freebuff.liftofflyrics";
         public const string PluginName = "Liftoff Lyrics";
-        public const string PluginVersion = "1.156.38";
+        public const string PluginVersion = "1.156.39";
 
         private LyricRuntime _runtime;
         private GameObject _host;
@@ -150,9 +150,22 @@ namespace LiftoffLyrics
                         // A config that cannot be cleared is replaced below if it still fails.
                     }
                 }
-                else if (prepared.State == SettingsFileState.OldVersion && !string.IsNullOrEmpty(prepared.Message))
+                else if ((prepared.State == SettingsFileState.OldVersion || prepared.RestoredFromLastGood) &&
+                         !string.IsNullOrEmpty(prepared.Message))
                 {
                     SettingsLoadNote = "Settings: " + prepared.Message;
+                    if (prepared.RestoredFromLastGood)
+                    {
+                        try
+                        {
+                            // Read the restored file again; the damaged text was already
+                            // loaded into the config object before the check ran.
+                            Config.Reload();
+                        }
+                        catch (Exception)
+                        {
+                        }
+                    }
                 }
             }
             catch (Exception exception)

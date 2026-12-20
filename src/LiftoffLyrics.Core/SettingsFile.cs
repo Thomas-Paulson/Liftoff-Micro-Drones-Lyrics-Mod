@@ -20,6 +20,8 @@ namespace LiftoffLyrics.Core
         public string VersionText = string.Empty;
         public string BackupPath = string.Empty;
         public string Message = string.Empty;
+        /// <summary>1.156.39: true when the damaged file was replaced by the last good copy.</summary>
+        public bool RestoredFromLastGood;
     }
 
     /// <summary>
@@ -32,6 +34,13 @@ namespace LiftoffLyrics.Core
         public const int CurrentVersion = 1;
         public const string GeneralSection = "1 - General";
         public const string VersionKey = "Settings version";
+        public const string LastGoodSuffix = ".good";
+
+        /// <summary>The last complete settings copy, written after every good save.</summary>
+        public static string LastGoodPathFor(string path)
+        {
+            return string.IsNullOrEmpty(path) ? string.Empty : path + LastGoodSuffix;
+        }
 
         public static SettingsFileResult Prepare(string path, Action<string> log)
         {
@@ -58,12 +67,24 @@ namespace LiftoffLyrics.Core
 
                 if (read.State == SafeFileState.Empty)
                 {
+                    SettingsFileResult restored;
+                    if (TryRestoreLastGood(path, log, out restored))
+                    {
+                        return restored;
+                    }
+
                     return Reset(path, SettingsFileState.Corrupt, -1, string.Empty,
                         "The settings file is empty. Defaults are used.", log);
                 }
 
                 if (read.State != SafeFileState.Ok)
                 {
+                    SettingsFileResult restored;
+                    if (TryRestoreLastGood(path, log, out restored))
+                    {
+                        return restored;
+                    }
+
                     return Reset(path, SettingsFileState.Corrupt, -1, string.Empty,
                         "Could not read the settings file (" + read.Message +
                         "). Defaults are used.", log);
@@ -99,6 +120,12 @@ namespace LiftoffLyrics.Core
                             : string.Empty,
                         Message = reason + " Known values are kept; new settings get their default."
                     };
+                }
+
+                SettingsFileResult lastGood;
+                if (TryRestoreLastGood(path, log, out lastGood))
+                {
+                    return lastGood;
                 }
 
                 return Reset(path, state, version, version >= 0
@@ -331,6 +358,92 @@ namespace LiftoffLyrics.Core
             }
 
             return result;
+        }
+
+        private static bool TryRestoreLastGood(string path, Action<string> log,
+            out SettingsFileResult result)
+        {
+            result = null;
+            try
+            {
+                var goodPath = LastGoodPathFor(path);
+                if (string.IsNullOrEmpty(goodPath) || !File.Exists(goodPath))
+                {
+                    return false;
+                }
+
+                var read = FileResilience.ReadText(goodPath);
+                if (read.State != SafeFileState.Ok)
+                {
+                    return false;
+                }
+
+                int version;
+                string reason;
+                var state = Inspect(read.Text, out version, out reason);
+                if (state != SettingsFileState.Current &&
+                    !(state == SettingsFileState.OldVersion && version <= CurrentVersion))
+                {
+                    return false;
+                }
+
+                var badBackup = Backup(path, ".bad-");
+                if (string.IsNullOrEmpty(badBackup))
+                {
+                    return false;
+                }
+
+                try
+                {
+                    if (File.Exists(path))
+                    {
+                        if (FileResilience.IsReadOnly(path))
+                        {
+                            return false;
+                        }
+
+                        File.Delete(path);
+                    }
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
+
+                string error;
+                if (!FileResilience.WriteAtomicShared(path, read.Text, out error))
+                {
+                    return false;
+                }
+
+                result = new SettingsFileResult
+                {
+                    State = state,
+                    NeedsDefaults = false,
+                    VersionSeen = version,
+                    VersionText = version >= 0 ? version.ToString(CultureInfo.InvariantCulture) : string.Empty,
+                    BackupPath = badBackup,
+                    RestoredFromLastGood = true,
+                    Message = "The settings file was half-written or damaged. The last good settings file is used; the damaged file is kept as " +
+                              Path.GetFileName(badBackup) + "."
+                };
+                if (log != null)
+                {
+                    try
+                    {
+                        log(result.Message);
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         private static string Backup(string path, string tag)

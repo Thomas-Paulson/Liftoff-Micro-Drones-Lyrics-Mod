@@ -1,4 +1,15 @@
 
+## 1.156.39 - 2026-12-20
+
+- Bug-fix round for 1.156.38 only. No new feature, no look change and no change to what you see in the game.
+- Upgrade over an old install: old `Cache`, `Songs` and `Lyrics` folders, old `.emph` files and old cache names move once on the first start into `lyrics` and `Music`, with no duplicate music and no deleted lyrics; offsets, songs list, logs, control and config stay.
+- Backup: same-day backups get a new suffix and never overwrite an earlier one; after a good Verify the newest 5 dated backup folders are kept.
+- Write faults: a read-only plugin folder, a full disk or a locked log file fails fast, logs one plain line and the game keeps playing; the app does not crash.
+- App state: the app checks the real game process, so a closed or crashed game does not show a stale running state, and a failed config write is shown as "Setting not saved".
+- Half-written config restores the last good `.good` copy, keeps the damaged file as `.bad-<time>` and logs one plain line; a half-written control command is ignored without resetting settings.
+- `INSTALL_1.156.39.md` gives exact non-coder install and upgrade steps, paths, backup rule and what to do when the mod does not show.
+- Full offline suite prints `5096 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.39.md` and keeps `INSTALL_1.156.38.md` as history.
+
 ## 1.156.38 - 2026-12-20
 
 - Bug-fix round for 1.156.37 only. No new feature, no look change and no change to what you see in the game.

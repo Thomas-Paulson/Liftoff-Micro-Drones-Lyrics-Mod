@@ -160,6 +160,8 @@ namespace LiftoffLyrics
         private Action _stepShutdown;
         private bool _shutdownDone;
         private bool _configSaveWarned;
+        private bool _settingsSaved = true;
+        private string _settingsSaveError = string.Empty;
 
         private string _lastHold = string.Empty;
         private double _holdSince = -1.0;
@@ -402,6 +404,7 @@ namespace LiftoffLyrics
             _guard.Note(Parts.Failsafe, "on (30 s after a song is detected)");
             _guard.Note(Parts.Proof, "ready (" + KeyName(_settings.KeyProof.Value) + " runs 120 idle frames and the 12 s demo)");
 
+            MigrateLegacyLayout();
             InitHolder();
             InitHooks();
             InitShader();
@@ -430,6 +433,34 @@ namespace LiftoffLyrics
 
             RecordEvent("Plugin started: style " + WorldStyles.Name(_style) +
                         ", size " + (_presets != null ? _presets.Label : "none"));
+        }
+
+        /// <summary>
+        /// 1.156.39: move old default folders and old cache/emph names once before the
+        /// library, lookup and song memory read them. A fault logs one line and never
+        /// stops startup.
+        /// </summary>
+        private void MigrateLegacyLayout()
+        {
+            try
+            {
+                if (_plugin == null || _settings == null)
+                {
+                    return;
+                }
+
+                var result = LegacyLayout.Migrate(_plugin.PluginFolder, _settings.LyricsFolderPath,
+                    _settings.CacheFolderPath, _settings.SongFolderPath);
+                if (!string.IsNullOrEmpty(result.Message))
+                {
+                    SafeLogWarning(result.Message);
+                }
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Layout: old layout migration could not run (" + OneLine(exception.Message) +
+                               "); no file was removed.");
+            }
         }
 
         private void InitHolder()
@@ -7735,6 +7766,10 @@ namespace LiftoffLyrics
             string error;
             if (!SettingsStore.Save(_settings, out error))
             {
+                _settingsSaved = false;
+                _settingsSaveError = string.IsNullOrEmpty(error)
+                    ? "the file could not be written"
+                    : error;
                 if (!_configSaveWarned && _log != null)
                 {
                     _configSaveWarned = true;
@@ -7746,6 +7781,8 @@ namespace LiftoffLyrics
             }
 
             _configSaveWarned = false;
+            _settingsSaved = true;
+            _settingsSaveError = string.Empty;
         }
 
         // ------------------------------------------------- desktop control app file bridge
@@ -8154,6 +8191,15 @@ namespace LiftoffLyrics
                 !string.IsNullOrEmpty(_controlBridge.LastProblem))
             {
                 status.LastError = _controlBridge.LastProblem;
+            }
+
+            // 1.156.39: the app must not treat a value as saved when the config write failed.
+            status.SettingsSaved = _settingsSaved;
+            status.SettingsError = _settingsSaveError;
+            if (!_settingsSaved)
+            {
+                status.LastError = "Setting not saved: " + _settingsSaveError +
+                                   ". Changes work now but will be lost when the game closes.";
             }
 
             status.StatusMessage = BuildStatusMessage();

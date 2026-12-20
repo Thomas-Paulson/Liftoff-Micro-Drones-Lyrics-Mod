@@ -122,12 +122,14 @@ namespace LiftoffLyrics
                     {
                         _writeError = error ?? string.Empty;
                         _writeFailed = true;
+                        BackgroundFileWriter.ReportError(error);
                     }
                 }
                 catch (Exception exception)
                 {
                     _writeError = exception.Message;
                     _writeFailed = true;
+                    BackgroundFileWriter.ReportError(exception.Message);
                 }
             });
         }

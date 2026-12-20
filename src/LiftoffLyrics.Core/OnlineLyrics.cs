@@ -698,11 +698,15 @@ namespace LiftoffLyrics.Core
             {
                 try
                 {
-                    WriteLocal(folder, artist, title, path, recordDuration, trackDuration);
+                    if (!WriteLocal(folder, artist, title, path, recordDuration, trackDuration))
+                    {
+                        BackgroundFileWriter.ReportError("a lyric cache copy could not be written");
+                    }
                 }
-                catch (Exception)
+                catch (Exception exception)
                 {
                     // A copy that fails costs nothing: the song still plays.
+                    BackgroundFileWriter.ReportError(exception.Message);
                 }
             });
         }
@@ -758,7 +762,7 @@ namespace LiftoffLyrics.Core
                     return sets;
                 }
 
-                var path = PathFor(folder, artist, title);
+                var path = LegacyLayout.EnsureCachePath(folder, artist, title);
                 string text;
                 if (!TryReadCacheText(path, out text) ||
                     string.IsNullOrEmpty(text) || IsMiss(text) || !HasLyricContent(text, path))
@@ -951,7 +955,7 @@ namespace LiftoffLyrics.Core
         {
             try
             {
-                return File.Exists(PathFor(folder, artist, title));
+                return File.Exists(LegacyLayout.EnsureCachePath(folder, artist, title));
             }
             catch (Exception)
             {
@@ -963,7 +967,7 @@ namespace LiftoffLyrics.Core
         {
             try
             {
-                var path = PathFor(folder, artist, title);
+                var path = LegacyLayout.EnsureCachePath(folder, artist, title);
                 string text;
                 if (!TryReadCacheText(path, out text))
                 {

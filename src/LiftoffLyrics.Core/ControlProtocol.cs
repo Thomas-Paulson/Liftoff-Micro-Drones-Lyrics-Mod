@@ -67,7 +67,7 @@ namespace LiftoffLyrics.Core
         // 1.153.0 emphasis look: additive optional fields, safe defaults when absent.
         public bool EmphasisColour = ControlSettings.EmphasisColourDefault;
         public bool MostRecentColour = ControlSettings.MostRecentColourDefault;
-        // 1.156.38 AI emphasis setting and the current lyric file path for the app action.
+        // 1.156.39 AI emphasis setting and the current lyric file path for the app action.
         public bool AiEmphasis = ControlSettings.AiEmphasisDefault;
         public string LyricPath = string.Empty;
         // 1.156.13 timing memory and cue controls: additive optional fields.
@@ -82,6 +82,9 @@ namespace LiftoffLyrics.Core
         public string Palette = string.Empty;
         public double FitBox = ControlSettings.FitBoxDefault;
         public bool HasSavedLook;
+        // 1.156.39: false when a setting changed in memory but the config write failed.
+        public bool SettingsSaved = true;
+        public string SettingsError = string.Empty;
     }
 
     /// <summary>
@@ -93,7 +96,7 @@ namespace LiftoffLyrics.Core
     public static class ControlProtocol
     {
         public const int ProtocolVersion = 1;
-        public const string AppVersion = "1.156.38";
+        public const string AppVersion = "1.156.39";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
@@ -389,6 +392,13 @@ namespace LiftoffLyrics.Core
             {
                 LineClean(sb, "lyric_path", status.LyricPath);
             }
+
+            // 1.156.39: emitted only on failure so a saved status stays the same size.
+            if (!status.SettingsSaved)
+            {
+                Line(sb, "settings_saved", "off");
+                LineClean(sb, "settings_error", status.SettingsError);
+            }
             if (!string.IsNullOrEmpty(status.Palette))
             {
                 LineClean(sb, "palette", status.Palette);
@@ -513,6 +523,8 @@ namespace LiftoffLyrics.Core
             parsed.MostRecentColour = BoolOr(map, "most_recent_colour",
                 ControlSettings.MostRecentColourDefault);
             parsed.AiEmphasis = BoolOr(map, "ai_emphasis", ControlSettings.AiEmphasisDefault);
+            parsed.SettingsSaved = BoolOr(map, "settings_saved", true);
+            parsed.SettingsError = Value(map, "settings_error");
             parsed.LyricPath = Value(map, "lyric_path");
             parsed.Palette = Value(map, "palette");
             parsed.FitBox = SafeRange(Double(map, "fit_box"), ControlSettings.FitBoxMin,

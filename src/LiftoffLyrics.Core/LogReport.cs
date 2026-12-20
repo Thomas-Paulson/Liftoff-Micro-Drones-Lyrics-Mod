@@ -164,6 +164,7 @@ namespace LiftoffLyrics.Core
         private readonly Queue<string> _queued = new Queue<string>(64);
         private Thread _queueThread;
         private bool _queueBusy;
+        private bool _failureLogged;
         private readonly string _path;
 
         public RotatingLogFile(string path, int maxBytes)
@@ -185,6 +186,12 @@ namespace LiftoffLyrics.Core
         public int MaxBytes { get; private set; }
 
         public string LastError { get; private set; }
+
+        /// <summary>
+        /// 1.156.39: called once for a run of failed writes, so a locked log file or a
+        /// full disk still leaves one plain line in the BepInEx log and the game keeps going.
+        /// </summary>
+        public Action<string> OnError { get; set; }
 
         /// <summary>1.156.38: hand one line to the background log writer.</summary>
         public void QueueWrite(string line)
@@ -330,11 +337,30 @@ namespace LiftoffLyrics.Core
                         stream.Flush();
                     }
 
+                    _failureLogged = false;
                     return true;
                 }
                 catch (Exception exception)
                 {
                     LastError = exception.Message;
+                    if (!_failureLogged)
+                    {
+                        _failureLogged = true;
+                        var callback = OnError;
+                        if (callback != null)
+                        {
+                            try
+                            {
+                                callback("Log file could not be written (" + LastError +
+                                         "); the game keeps running.");
+                            }
+                            catch (Exception)
+                            {
+                                // A logger that fails must not stop the game or the log worker.
+                            }
+                        }
+                    }
+
                     return false;
                 }
             }

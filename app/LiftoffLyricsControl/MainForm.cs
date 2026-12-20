@@ -857,6 +857,9 @@ namespace LiftoffLyrics.Desktop
                 }
 
                 var now = UnixNow();
+                // 1.156.39: a fresh status file from a crashed game must not keep a
+                // stale "Game running" state. Check the game process on every poll.
+                var gameRunning = IsGameProcessRunning();
                 var result = ControlStatusReader.Read(_statusPath, now);
                 if (result == null)
                 {
@@ -868,10 +871,17 @@ namespace LiftoffLyrics.Desktop
                 {
                     case ControlStatusReadState.Ok:
                         ClearStatusError();
+                        if (!gameRunning)
+                        {
+                            ShowNotConnected(false);
+                            ShowStatusError("Game is not running; the status file is left from the last session.");
+                            return;
+                        }
+
                         ApplyStatusSafely(result.Status);
                         return;
                     case ControlStatusReadState.Missing:
-                        if (_connected && _lastStatus != null &&
+                        if (gameRunning && _connected && _lastStatus != null &&
                             now - _lastStatus.UpdatedUnix <= ControlProtocol.StatusStaleSeconds)
                         {
                             return;
@@ -926,6 +936,12 @@ namespace LiftoffLyrics.Desktop
 
         private void KeepCurrentOrStale(double now)
         {
+            if (!IsGameProcessRunning())
+            {
+                ShowNotConnected(false);
+                return;
+            }
+
             if (_connected && _lastStatus != null &&
                 now - _lastStatus.UpdatedUnix <= ControlProtocol.StatusStaleSeconds)
             {
@@ -973,6 +989,7 @@ namespace LiftoffLyrics.Desktop
 
         private void ShowNotConnected(bool gameRunning)
         {
+            ClearStatusError();
             _connected = false;
             _lastStatus = null;
             if (gameRunning)
@@ -1149,6 +1166,17 @@ namespace LiftoffLyrics.Desktop
                                     "   Fit box: " + status.FitBox.ToString("0.00", _inv) + " m" +
                                     "   Song look: " +
                                     (status.HasSavedLook ? "saved for this song" : "no saved look; start preset");
+            }
+
+            // 1.156.39: say plainly when a setting changed in memory but the config
+            // write failed; never let the app look like the value was saved.
+            if (!status.SettingsSaved)
+            {
+                var saveError = string.IsNullOrEmpty(status.SettingsError)
+                    ? "the settings file could not be written"
+                    : status.SettingsError;
+                ShowStatusError("Setting not saved: " + ControlAppText.OneLine(saveError) +
+                                ". It works now but will be lost when the game closes.");
             }
 
             if (!wasConnected)
@@ -1356,7 +1384,10 @@ namespace LiftoffLyrics.Desktop
                 var final = Path.Combine(_commandsFolder, baseName + ControlProtocol.CommandExtension);
                 File.WriteAllText(temp, ControlProtocol.FormatCommand(command), new UTF8Encoding(false));
                 File.Move(temp, final);
-                _lblFooter.Text = string.Empty;
+                if (_statusErrorText.Length == 0)
+                {
+                    _lblFooter.Text = string.Empty;
+                }
             }
             catch (Exception exception)
             {

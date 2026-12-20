@@ -210,11 +210,15 @@ namespace LiftoffLyrics.Core
                 string error;
                 try
                 {
-                    SaveText(path, BuildText(songKey, mapKey, snapshot), out error);
+                    if (!SaveText(path, BuildText(songKey, mapKey, snapshot), out error))
+                    {
+                        BackgroundFileWriter.ReportError(error);
+                    }
                 }
-                catch (Exception)
+                catch (Exception exception)
                 {
                     // A failed cache write is never allowed to stop the background worker.
+                    BackgroundFileWriter.ReportError(exception.Message);
                 }
             });
         }

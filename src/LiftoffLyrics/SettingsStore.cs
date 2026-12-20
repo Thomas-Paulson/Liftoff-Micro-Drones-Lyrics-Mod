@@ -67,6 +67,17 @@ namespace LiftoffLyrics
                     return false;
                 }
 
+                // 1.156.39: keep the last complete file so a half-written config on the
+                // next start is replaced by these good settings instead of defaults.
+                var goodPath = SettingsFileGuard.LastGoodPathFor(path);
+                string goodError;
+                if (!FileResilience.WriteAtomicShared(goodPath, text, out goodError))
+                {
+                    error = "the last good settings copy could not be saved: " +
+                            (string.IsNullOrEmpty(goodError) ? "the file could not be written" : goodError);
+                    return false;
+                }
+
                 return true;
             }
             catch (Exception exception)
