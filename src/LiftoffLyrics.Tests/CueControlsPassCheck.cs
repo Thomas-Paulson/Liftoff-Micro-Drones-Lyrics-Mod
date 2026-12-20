@@ -7,7 +7,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.34 cue controls pass: one offline check for each cue control rule.
+    /// 1.156.35 cue controls pass: one offline check for each cue control rule.
     /// Words per cue, characters per cue, word stay time, timing memory per song,
     /// cross surface sync, limit interactions, range text and refusals, save/reset/report.
     /// </summary>
@@ -130,7 +130,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.156.34 cue controls pass: words, characters, stay time, timing memory, sync, limits, ranges, save/report");
+            Program.Section("1.156.35 cue controls pass: words, characters, stay time, timing memory, sync, limits, ranges, save/report");
 
             var cueing = Read("src", "LiftoffLyrics.Core", "Cueing.cs");
             var painter = Read("src", "LiftoffLyrics", "SurfacePainter.cs");
@@ -176,7 +176,7 @@ namespace LiftoffLyrics.Tests
                             painter.Contains("activeCues.MaxWords") &&
                             painter.Contains("_frontCueMaxWords = -1");
             Program.Check(wordOk && clamped && nextCueOk,
-                "1.156.34: words per cue stays between 1 and the limit for every value, and a mid-song change takes effect on the next cue without a clear");
+                "1.156.35: words per cue stays between 1 and the limit for every value, and a mid-song change takes effect on the next cue without a clear");
 
             // 2. Max characters per cue splits at word boundaries; a long single word stays whole and is logged.
             var split = Build("aa bb cc dd ee ff", CueRules.For(6, 6));
@@ -199,7 +199,7 @@ namespace LiftoffLyrics.Tests
                               painter.Contains("LogWord(\"Word shortened: '") &&
                               painter.Contains("LogShortenedWords(phrase);");
             Program.Check(splitOk && shortenedOk,
-                "1.156.34: max characters per cue splits at word boundaries with no empty cue, and a single longer word stays whole and is marked shortened in the log");
+                "1.156.35: max characters per cue splits at word boundaries with no empty cue, and a single longer word stays whole and is marked shortened in the log");
 
             // 3. Word stay time: configured time is respected, own-time word is not removed early, bad values clamp with a note.
             var notes = new List<string>();
@@ -231,7 +231,7 @@ namespace LiftoffLyrics.Tests
                           painter.Contains("songTime - patch.SongShowAt < least") &&
                           painter.Contains("LineLife.InOwnTime(patch.Timing, songTime)");
             Program.Check(dwellOk,
-                "1.156.34: word stay time keeps the configured shortest and longest times, never removes a word in its own time early, and a zero or very long value clamps with a logged note");
+                "1.156.35: word stay time keeps the configured shortest and longest times, never removes a word in its own time early, and a zero or very long value clamps with a logged note");
 
             // 4. Timing memory per song: on keeps timing, off uses the file timing, neither loses the saved offset.
             var songs = new MemorySongs();
@@ -282,7 +282,7 @@ namespace LiftoffLyrics.Tests
                               conductorSource.Contains("public void ClearLiveTimingNow()") &&
                               conductorSource.Contains("public void ApplySavedTimingNow()");
             Program.Check(onTap && offShift && kept && onAgain && toggleWired,
-                "1.156.34: timing memory on keeps the saved timing, off uses file timing again, and switching never loses a saved offset");
+                "1.156.35: timing memory on keeps the saved timing, off uses file timing again, and switching never loses a saved offset");
 
             // 5. F2, app and keyboard all show the same values and write the same settings.
             var f2Ok = mouse.Contains("_settings.MaxVisibleWords.Value") &&
@@ -307,7 +307,7 @@ namespace LiftoffLyrics.Tests
                            protocol.Contains("\"dwell_shortest\"") && protocol.Contains("\"dwell_longest\"") &&
                            protocol.Contains("\"remember_timing\"") && protocol.Contains("\"max_visible_words\"");
             Program.Check(f2Ok && appOk && menuOk && statusOk,
-                "1.156.34: a cue control changed in F2, the app or the keyboard writes the same setting and shows the same value in all three places");
+                "1.156.35: a cue control changed in F2, the app or the keyboard writes the same setting and shows the same value in all three places");
 
             // 6. Limits interact: small characters with high word count stays readable and the current word is shown.
             var mixed = Build("ab cd ef gh ij kl mn op", CueRules.For(6, 6));
@@ -331,7 +331,7 @@ namespace LiftoffLyrics.Tests
             }
 
             Program.Check(mixedOk,
-                "1.156.34: a small character limit with a high word count still makes readable non-empty cues and every current word is in a cue");
+                "1.156.35: a small character limit with a high word count still makes readable non-empty cues and every current word is in a cue");
 
             // 7. Every control states its range in F2 and the app, and bad values are refused with the allowed range named.
             var rangeTextOk = mouse.Contains("Max visible words (1 to 24)") &&
@@ -356,7 +356,7 @@ namespace LiftoffLyrics.Tests
             var dwellMessage = refusedDwell && bad.Contains("0.8/2.5") && bad.Contains("1.2/4.0") &&
                                bad.Contains("1.8/6.0") && bad.Contains("0.3 to 3.0") && bad.Contains("1.0 to 8.0");
             Program.Check(rangeTextOk && visibleMessage && wordsMessage && charsMessage && dwellMessage,
-                "1.156.34: each cue control states its range in F2 and the app, and a value outside the range is refused with a message naming the allowed range");
+                "1.156.35: each cue control states its range in F2 and the app, and a value outside the range is refused with a message naming the allowed range");
 
             // 8. Saved, reloaded, reset by defaults reset, and shown in the report.
             var settingsSource = Read("src", "LiftoffLyrics", "Settings.cs");
@@ -375,7 +375,7 @@ namespace LiftoffLyrics.Tests
                            runtime.Contains("report.Pass(\"Dwell\"") &&
                            runtime.Contains("report.Pass(\"Timing memory\"");
             Program.Check(saveOk && reportOk,
-                "1.156.34: every cue control is saved, reloaded, reset by the defaults reset, and its current value appears in the report");
+                "1.156.35: every cue control is saved, reloaded, reset by the defaults reset, and its current value appears in the report");
         }
 
         private static SongLines Build(string line, CueRules rules)

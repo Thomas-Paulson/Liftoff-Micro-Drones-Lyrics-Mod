@@ -67,6 +67,9 @@ namespace LiftoffLyrics.Core
         // 1.153.0 emphasis look: additive optional fields, safe defaults when absent.
         public bool EmphasisColour = ControlSettings.EmphasisColourDefault;
         public bool MostRecentColour = ControlSettings.MostRecentColourDefault;
+        // 1.156.35 AI emphasis setting and the current lyric file path for the app action.
+        public bool AiEmphasis = ControlSettings.AiEmphasisDefault;
+        public string LyricPath = string.Empty;
         // 1.156.13 timing memory and cue controls: additive optional fields.
         public bool RememberTiming = ControlSettings.RememberTimingDefault;
         public int CueWords = ControlSettings.CueWordsDefault;
@@ -90,7 +93,7 @@ namespace LiftoffLyrics.Core
     public static class ControlProtocol
     {
         public const int ProtocolVersion = 1;
-        public const string AppVersion = "1.156.34";
+        public const string AppVersion = "1.156.35";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
@@ -375,6 +378,17 @@ namespace LiftoffLyrics.Core
             Line(sb, "surface_faces_player", BoolText(status.SurfaceFacesPlayer));
             Line(sb, "emphasis_colour", BoolText(status.EmphasisColour));
             Line(sb, "most_recent_colour", BoolText(status.MostRecentColour));
+            // AI emphasis is off by default: emit only when on so the default status text
+            // and its allocation budget stay the same as before.
+            if (status.AiEmphasis)
+            {
+                Line(sb, "ai_emphasis", "on");
+            }
+
+            if (!string.IsNullOrEmpty(status.LyricPath))
+            {
+                LineClean(sb, "lyric_path", status.LyricPath);
+            }
             if (!string.IsNullOrEmpty(status.Palette))
             {
                 LineClean(sb, "palette", status.Palette);
@@ -498,6 +512,8 @@ namespace LiftoffLyrics.Core
                 ControlSettings.EmphasisColourDefault);
             parsed.MostRecentColour = BoolOr(map, "most_recent_colour",
                 ControlSettings.MostRecentColourDefault);
+            parsed.AiEmphasis = BoolOr(map, "ai_emphasis", ControlSettings.AiEmphasisDefault);
+            parsed.LyricPath = Value(map, "lyric_path");
             parsed.Palette = Value(map, "palette");
             parsed.FitBox = SafeRange(Double(map, "fit_box"), ControlSettings.FitBoxMin,
                 ControlSettings.FitBoxMax, ControlSettings.FitBoxDefault);
@@ -759,6 +775,7 @@ namespace LiftoffLyrics.Core
         public const string SurfaceFacesKey = "surface_faces_player";
         public const string EmphasisColourKey = "emphasis_colour";
         public const string MostRecentColourKey = "most_recent_colour";
+        public const string AiEmphasisKey = "ai_emphasis";
         public const string RememberTimingKey = "remember_timing";
         public const string CueWordsKey = "cue_words";
         public const string CueCharsKey = "cue_chars";
@@ -793,6 +810,7 @@ namespace LiftoffLyrics.Core
         public const string ModeDefault = "Normal";
         public const bool EmphasisColourDefault = true;
         public const bool MostRecentColourDefault = false;
+        public const bool AiEmphasisDefault = false;
         public const double FitBoxDefault = 2.8;
         public const double FitBoxMin = 0.5;
         public const double FitBoxMax = 12.0;
@@ -1203,6 +1221,7 @@ namespace LiftoffLyrics.Core
                    string.Equals(key, SurfaceFacesKey, StringComparison.Ordinal) ||
                    string.Equals(key, EmphasisColourKey, StringComparison.Ordinal) ||
                    string.Equals(key, MostRecentColourKey, StringComparison.Ordinal) ||
+                   string.Equals(key, AiEmphasisKey, StringComparison.Ordinal) ||
                    string.Equals(key, RememberTimingKey, StringComparison.Ordinal);
         }
 

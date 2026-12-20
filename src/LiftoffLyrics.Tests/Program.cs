@@ -86,9 +86,16 @@ namespace LiftoffLyrics.Tests
                 what + "  (got '" + actual + "', want '" + expected + "')");
         }
 
-        private static int Main()
+        private static int Main(string[] args)
         {
             Directory.CreateDirectory(_outDir);
+            if (args != null && Array.IndexOf(args, "--real-emphasis") >= 0)
+            {
+                EmphasisFileCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
 
             BuildCheck.Run();
             TestLrc();
@@ -274,6 +281,7 @@ namespace LiftoffLyrics.Tests
             QualityCheck.Run(AppContext.BaseDirectory);
             BadInputCheck.Run();
             EmphasisCheck.Run();
+            EmphasisFileCheck.Run();
             BugHunt1563Check.Run();
             BugHunt1564Check.Run();
             BugHunt1565Check.Run();

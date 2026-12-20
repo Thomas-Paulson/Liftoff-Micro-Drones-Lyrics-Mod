@@ -67,6 +67,8 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkOcclusion;
         private CheckBox _chkEmphasis;
         private CheckBox _chkRecent;
+        private CheckBox _chkAiEmphasis;
+        private Label _lblAiStatus;
         private CheckBox _chkTricks;
         private CheckBox _chkDebugPanel;
         private CheckBox _chkDiagnosticLog;
@@ -330,7 +332,7 @@ namespace LiftoffLyrics.Desktop
             {
                 Text = "Word look",
                 Location = new Point(10, 10),
-                Size = new Size(728, 288)
+                Size = new Size(728, 330)
             };
             page.Controls.Add(look);
 
@@ -396,15 +398,21 @@ namespace LiftoffLyrics.Desktop
             _chkRecent = MakeCheck(look, "Most recent word colour (default off)", 270, 200, 330, 24,
                 ControlSettings.MostRecentColourKey);
             _chkRecent.Checked = ControlSettings.MostRecentColourDefault;
+            _chkAiEmphasis = MakeCheck(look, "AI emphasis (uses Groq) (default off)", 16, 232, 340, 24,
+                ControlSettings.AiEmphasisKey);
+            _chkAiEmphasis.Checked = ControlSettings.AiEmphasisDefault;
+            AddLocalButton(look, "Make AI marks", 470, 230, 150, 28, RunMakeAiMarks);
+            _lblAiStatus = MakeLabel(look, "AI marks: off", 16, 268, 696, 20, false);
+            _lblAiStatus.AutoEllipsis = true;
             _lblLookInfo = MakeLabel(look,
                 "Palette: -   Fit box: -   Song look: no saved look; start preset",
-                16, 232, 696, 20, false);
+                16, 298, 696, 20, false);
             _lblLookInfo.AutoEllipsis = true;
 
             var size = new GroupBox
             {
                 Text = "Word size",
-                Location = new Point(10, 306),
+                Location = new Point(10, 348),
                 Size = new Size(728, 112)
             };
             page.Controls.Add(size);
@@ -519,6 +527,33 @@ namespace LiftoffLyrics.Desktop
             _lblDwell = MakeLabel(cues, "Word stay: 1.2 - 8.0 s (shortest 0.3 to 3.0, longest 1.0 to 8.0)",
                 250, 182, 460, 20, false);
             _lblDwell.AutoEllipsis = true;
+        }
+
+        private void RunMakeAiMarks()
+        {
+            if (_lastStatus == null)
+            {
+                _lblAiStatus.Text = "AI marks: no status from the plugin yet.";
+                return;
+            }
+
+            if (!_lastStatus.AiEmphasis)
+            {
+                _lblAiStatus.Text = "AI marks: turn on AI emphasis (uses Groq) first.";
+                return;
+            }
+
+            string message;
+            try
+            {
+                EmphasisAi.MakeMarksFromFile(_lastStatus.LyricPath, out message);
+            }
+            catch (Exception)
+            {
+                message = "Make AI marks failed; rule-based emphasis is used.";
+            }
+
+            _lblAiStatus.Text = (message ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ');
         }
 
         private void CycleDwell()
@@ -1136,6 +1171,7 @@ namespace LiftoffLyrics.Desktop
                 _chkShadow.Checked = status.Shadow;
                 _chkEmphasis.Checked = status.EmphasisColour;
                 _chkRecent.Checked = status.MostRecentColour;
+                _chkAiEmphasis.Checked = status.AiEmphasis;
                 _chkHud.Checked = status.HudDocking;
                 _chkOcclusion.Checked = status.OcclusionDocking;
                 string modeName;

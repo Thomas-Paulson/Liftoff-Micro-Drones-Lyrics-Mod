@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using LiftoffLyrics.Core;
 using UnityEngine;
@@ -1215,6 +1216,37 @@ namespace LiftoffLyrics
                 ? Phrase.WordTimes[_emphasisLocalWord]
                 : SongShowAt;
             var elapsed = songTime - start;
+            if (_emphasis.Fx != EmphasisFx.None)
+            {
+                // File or AI effect: the same tube and halo materials, with named looks
+                // (glow, dim, colour, pulse, flicker, bright tube, outline, size swell).
+                var seed = _emphasisLocalWord * 31 + (int)Math.Floor(start * 7.0);
+                var fxTarget = EmphasisEffect.FxLevel(_emphasis.Fx, elapsed, seed);
+                var fxShown = SmoothFrameClock.StepFade(_emphasisShown, fxTarget, hitch, frameSeconds,
+                    EmphasisEffect.LandRiseSeconds);
+                _emphasisShown = (float)fxShown;
+                var fxGain = (float)EmphasisEffect.FxGain(_emphasis.Fx, fxShown);
+                var fxWhite = (float)_emphasis.GasWhiteMix;
+                var fxDim = (float)EmphasisEffect.FxDim(_emphasis.Fx, fxShown);
+                var fxGlow = (float)EmphasisEffect.FxGlow(_emphasis.Fx, fxShown);
+                var fxOutline = (float)EmphasisEffect.FxOutline(_emphasis.Fx, fxShown);
+                var fxColourMix = (float)EmphasisEffect.FxColourMix(_emphasis.Fx, fxShown);
+                var fxColour = Settings.ParseColour(_emphasis.ColourHex) ?? Color.white;
+                if (_sign != null)
+                {
+                    _sign.SetEmphasisFx(fxWhite, _emphasisShown, fxGain, fxDim, fxGlow, fxOutline,
+                        fxColourMix, fxColour);
+                }
+
+                if (_brightSign != null)
+                {
+                    _brightSign.SetEmphasisFx(fxWhite, _emphasisShown, fxGain, fxDim, fxGlow, fxOutline,
+                        fxColourMix, fxColour);
+                }
+
+                return;
+            }
+
             var target = EmphasisEffect.SwellAt(_emphasis.Kind, elapsed, _emphasis.HoldSeconds);
             var shown = SmoothFrameClock.StepFade(_emphasisShown, target, hitch, frameSeconds,
                 EmphasisEffect.RiseSeconds(_emphasis.Kind));

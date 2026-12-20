@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.156.34.
+The current release is 1.156.35.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.156.34.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.156.35.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -483,6 +483,14 @@ Run it once against `LiftoffLyrics-1.103.0.zip`.
   or old `status.txt`. An old or invalid `.cmd` file is ignored, backed up,
   logged once and removed after 10 s.
 
+## Emphasis effects and files (1.156.35)
+
+- Named effects: `accent`, `strong`, `glow`, `dim`, `colour` (hue 0 to 359), `pulse`, `flicker`, `bright_tube`, `outline` and `size_swell`. The old `accent` and `strong` look stays the same. Words never move after placement.
+- Every song can have a file beside the lyrics: `Artist - Song.emph.json` lists every marked word with its line, word index, time, effect, reason and hue. `Artist - Song.emph.txt` is the same list as one readable line per word.
+- The mod loads the `.emph.json` at song start. If the file is missing, is wrong, or has a bad entry, it skips bad entries and uses the rule-based emphasis; the song never fails.
+- `AI emphasis (uses Groq)` starts off. Turn it on, then press `Make AI marks`: the companion app reads the numbered words, calls Groq `openai/gpt-oss-20b` with a strict JSON schema, validates each mark and writes both files. It makes one call per new song and reuses the saved file after that. The plugin never calls the network.
+- Key: use the `Groq_Key` environment variable if set, or create `%APPDATA%\LiftoffLyrics\groq.key` with only the key inside. The key is never written to the repo, `Settings.cfg`, logs, cache files or error text. `*.key` and `groq.key` are in `.gitignore`.
+
 ## Keys in the game
 
 These are the default keys. You can change them in
@@ -567,6 +575,8 @@ the one next step) and last message.
 - `Backing plate`, `Shadow and spill`: turn the glass backing plate or wall shadow on or off.
 - `Emphasis colour, gold (default on)`: turn the gold and warm-white emphasis look and swell on or off. Off gives the old look. The F2 window calls this `Accent colour, gold` and has the same on/off switch.
 - `Most recent word colour (default off)`: colour only the newest word warm white until the next one lands.
+- `AI emphasis (uses Groq) (default off)`: turn on the app action that asks Groq for named emphasis marks. The plugin never calls the network.
+- `Make AI marks`: read the numbered words of the current song, ask Groq for marks, validate them and write the `.emph.json` and `.emph.txt` next to the lyrics.
 - `Tube thickness`, `Glow strength`: change the LED look numbers.
 - `Small`, `Medium`, `Large`: set the word size preset.
 
