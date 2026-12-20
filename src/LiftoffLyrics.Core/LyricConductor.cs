@@ -385,8 +385,11 @@ namespace LiftoffLyrics.Core
                             if (manualHasPosition)
                             {
                                 _clock.Seek(manualReported);
-                                _finishingStop = manualReported;
                             }
+
+                            // Compare cues on the shifted clock time, not the raw player
+                            // position, so a saved offset cannot let later words fire.
+                            _finishingStop = _clock.Time;
                         }
 
                         if (!_clock.Running)
@@ -466,8 +469,11 @@ namespace LiftoffLyrics.Core
                         if (hasPosition)
                         {
                             _clock.Seek(reported);
-                            _finishingStop = reported;
                         }
+
+                        // Stop later words on the shifted clock time, with or without a
+                        // player position, and keep the last line that is already on screen.
+                        _finishingStop = _clock.Time;
                     }
 
                     if (!_clock.Running)

@@ -1,5 +1,16 @@
 ﻿# Liftoff Lyrics changelog
 
+## 1.156.16 - 2026-12-20
+- A missing music file, lyric folder, music folder or lyric file now names the missing file or folder in the log and keeps the mod running. Music loading never opens an error dialog.
+- Bad lyric text now loads what it can and logs what it skipped: reversed times, empty lines and blocks, malformed time tags, lines past `[length:]`, stray tags such as `[ar:...]`, BOM and CRLF text, and one huge line shortened safely. A clean lyric file saved as `.lrc` with no time stamps now loads as plain lines.
+- SRT files now skip and log empty cue blocks and malformed cue times while the good cues load.
+- A 10-minute song and a 400-character line load without a slow hang, and the clock keeps up at the end of the song.
+- A lyric file that cannot be opened or read is named and skipped while the other lyric files and songs still load.
+- A song that stops or ends mid-line now trims later words on the shifted clock, including when no player position is present, and keeps the last line showing.
+- Offline loading-pass checks cover missing and unreadable files, bad lyric text, plain fallback, SRT skips, long songs and lines, word timing and offsets, song switching and mid-line stops.
+- These fixes are checked offline only. They were not run in Windows PowerShell or viewed in the Unity game.
+- Full offline suite prints `4794 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.16.md` in the zip and `INSTALL_1.156.15.md` kept in the repository as history.
+
 ## 1.156.15 - 2026-12-20
 - Normal placement now uses the same near comfort guard as Tricks placement. A word is not placed if its whole rectangle is closer than 0.50 m to either eye or clips the near plane.
 - Every docked HUD word now uses one fixed world point at 2.0 m depth from the head camera axes. Both eyes see the same world point, and the flat view uses the same point.
