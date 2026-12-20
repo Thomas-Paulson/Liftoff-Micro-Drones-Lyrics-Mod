@@ -17,22 +17,140 @@ namespace LiftoffLyrics.Core
 
         public static string JsonPathFor(string lyricPath)
         {
-            if (string.IsNullOrWhiteSpace(lyricPath))
-            {
-                return string.Empty;
-            }
-
-            return Path.ChangeExtension(lyricPath.Trim(), ".emph.json");
+            return EmphasisPathFor(lyricPath, ".emph.json");
         }
 
         public static string TxtPathFor(string lyricPath)
+        {
+            return EmphasisPathFor(lyricPath, ".emph.txt");
+        }
+
+        private static string EmphasisPathFor(string lyricPath, string suffix)
         {
             if (string.IsNullOrWhiteSpace(lyricPath))
             {
                 return string.Empty;
             }
 
-            return Path.ChangeExtension(lyricPath.Trim(), ".emph.txt");
+            var trimmed = lyricPath.Trim();
+            string folder;
+            string name;
+            try
+            {
+                folder = Path.GetDirectoryName(trimmed);
+                name = Path.GetFileName(trimmed);
+            }
+            catch (Exception)
+            {
+                return Path.ChangeExtension(trimmed, suffix);
+            }
+
+            if (string.IsNullOrEmpty(name))
+            {
+                return string.Empty;
+            }
+
+            var stem = Path.GetFileNameWithoutExtension(name);
+            bool changed;
+            var safeStem = SafeStem(stem, out changed);
+            if (changed)
+            {
+                safeStem = safeStem + "_" + ShortHash(name);
+            }
+
+            var result = safeStem + suffix;
+            return string.IsNullOrEmpty(folder) ? result : Path.Combine(folder, result);
+        }
+
+        private static readonly string[] ReservedNames =
+        {
+            "CON", "PRN", "AUX", "NUL",
+            "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+            "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+        };
+
+        private static bool ReservedName(string stem)
+        {
+            var name = (stem ?? string.Empty).Trim(' ', '.');
+            var dot = name.IndexOf('.');
+            if (dot >= 0)
+            {
+                name = name.Substring(0, dot).Trim(' ', '.');
+            }
+
+            if (name.Length == 0)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < ReservedNames.Length; i++)
+            {
+                if (string.Equals(name, ReservedNames[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static string SafeStem(string rawStem, out bool changed)
+        {
+            var raw = rawStem ?? string.Empty;
+            var sb = new StringBuilder(raw.Length);
+            changed = false;
+            for (var i = 0; i < raw.Length; i++)
+            {
+                var ch = raw[i];
+                if (char.IsSurrogate(ch))
+                {
+                    changed = true;
+                    continue;
+                }
+
+                if (ch == '\\' || ch == '/' || ch == ':' || ch == '*' || ch == '?' || ch == '"' ||
+                    ch == '<' || ch == '>' || ch == '|' || ch < 32)
+                {
+                    sb.Append('_');
+                    changed = true;
+                    continue;
+                }
+
+                sb.Append(ch);
+            }
+
+            var stem = sb.ToString().Trim(' ', '.');
+            if (stem.Length != sb.Length)
+            {
+                changed = true;
+            }
+
+            if (stem.Length == 0)
+            {
+                stem = "song";
+                changed = true;
+            }
+
+            if (ReservedName(stem))
+            {
+                stem = "_" + stem;
+                changed = true;
+            }
+
+            return stem;
+        }
+
+        private static string ShortHash(string text)
+        {
+            ulong hash = 14695981039346656037UL;
+            var bytes = Encoding.UTF8.GetBytes(text ?? string.Empty);
+            for (var i = 0; i < bytes.Length; i++)
+            {
+                hash ^= bytes[i];
+                hash *= 1099511628211UL;
+            }
+
+            return hash.ToString("x16", CultureInfo.InvariantCulture).Substring(0, 12);
         }
 
         public static string BuildJson(string song, string artist, string title, string source,

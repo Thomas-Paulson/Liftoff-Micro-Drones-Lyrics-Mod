@@ -31,22 +31,12 @@ namespace LiftoffLyrics.Core
 
         public static string JsonPathFor(string lyricPath)
         {
-            if (string.IsNullOrWhiteSpace(lyricPath))
-            {
-                return string.Empty;
-            }
-
-            return Path.ChangeExtension(lyricPath.Trim(), JsonSuffix);
+            return EmphasisExport.JsonPathFor(lyricPath);
         }
 
         public static string TxtPathFor(string lyricPath)
         {
-            if (string.IsNullOrWhiteSpace(lyricPath))
-            {
-                return string.Empty;
-            }
-
-            return Path.ChangeExtension(lyricPath.Trim(), TxtSuffix);
+            return EmphasisExport.TxtPathFor(lyricPath);
         }
 
         /// <summary>Word start time used in the file and in the checks.</summary>

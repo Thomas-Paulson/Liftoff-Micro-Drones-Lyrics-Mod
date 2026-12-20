@@ -186,7 +186,7 @@ namespace LiftoffLyrics.Core
 
         public string LastError { get; private set; }
 
-        /// <summary>1.156.37: hand one line to the background log writer.</summary>
+        /// <summary>1.156.38: hand one line to the background log writer.</summary>
         public void QueueWrite(string line)
         {
             lock (_queueLock)

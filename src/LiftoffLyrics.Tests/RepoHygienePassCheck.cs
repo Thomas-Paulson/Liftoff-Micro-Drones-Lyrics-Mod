@@ -6,7 +6,7 @@ using System.Text;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.37 docs and repo hygiene pass. Guards the short clean README,
+    /// 1.156.38 docs and repo hygiene pass. Guards the short clean README,
     /// removed generated and duplicate files, ignored output, no full lyrics,
     /// no machine or cloud paths, and current install and release docs.
     /// </summary>
@@ -14,18 +14,18 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("1.156.37 docs and repo hygiene pass");
+            Program.Section("1.156.38 docs and repo hygiene pass");
 
             var readme = Read("README.md");
             var readmeOk = readme.Length > 0 && readme.Length < 2000 &&
-                           readme.Contains("# Liftoff Lyrics 1.156.37") &&
-                           readme.Contains("LiftoffLyrics-1.156.37.zip") &&
+                           readme.Contains("# Liftoff Lyrics 1.156.38") &&
+                           readme.Contains("LiftoffLyrics-1.156.38.zip") &&
                            readme.Contains("[Controls](docs/CONTROLS.md)") &&
                            !readme.Contains("VR") && !readme.Contains("1.156.25") &&
                            !readme.Contains("Round 29") && !readme.Contains("Full offline suite prints") &&
                            !readme.Contains("## 1.15");
             Program.Check(readmeOk,
-                "1.156.37: README is a short current player page with no VR mention or changelog text");
+                "1.156.38: README is a short current player page with no VR mention or changelog text");
 
             var gone = new[]
             {
@@ -53,7 +53,7 @@ namespace LiftoffLyrics.Tests
             }
 
             Program.Check(removedOk,
-                "1.156.37: generated previews, old duplicated guides, old audit reports, big reference lists and the full-lyrics fixture are out of the repo");
+                "1.156.38: generated previews, old duplicated guides, old audit reports, big reference lists and the full-lyrics fixture are out of the repo");
 
             var ignore = Read(".gitignore");
             var ignoreOk = Has(ignore, "docs/preview/", "docs/previews/", "PROOF.md", "PERFORMANCE.md",
@@ -76,7 +76,7 @@ namespace LiftoffLyrics.Tests
             }
 
             Program.Check(ignoreOk && binaryOk,
-                "1.156.37: .gitignore covers generated output and binaries, and no DLL, PDB or ZIP is tracked outside ignored folders" +
+                "1.156.38: .gitignore covers generated output and binaries, and no DLL, PDB or ZIP is tracked outside ignored folders" +
                 (badBinary.Length > 0 ? " (found " + badBinary + ")" : string.Empty));
 
             var machineSlash = "T:" + "\\" + "Steam" + "Library";
@@ -113,7 +113,7 @@ namespace LiftoffLyrics.Tests
             }
 
             Program.Check(scanBad.Length == 0,
-                "1.156.37: no repo text file references a machine path, cloud or sandbox path, temp URL or token" +
+                "1.156.38: no repo text file references a machine path, cloud or sandbox path, temp URL or token" +
                 (scanBad.Length > 0 ? " (found in " + scanBad + ")" : string.Empty));
 
             var sample = Read("samples/example.lrc");
@@ -156,26 +156,26 @@ namespace LiftoffLyrics.Tests
                            sample.Contains("numpad seven or numpad eight") &&
                            !sample.Contains("f ten") && !sample.Contains("f five") && !sample.Contains("f six");
             Program.Check(fixtureLyricsOk && sampleOk,
-                "1.156.37: no full song lyrics file is in fixtures or samples, and the short sample lyric names only current keys");
+                "1.156.38: no full song lyrics file is in fixtures or samples, and the short sample lyric names only current keys");
 
             var controls = Read("docs", "CONTROLS.md");
             var trouble = Read("docs", "TROUBLESHOOTING.md");
             var routes = Read("docs", "source-routes.md");
             var manifest = Read("RELEASE-FILES.txt");
             var manifestLines = manifest.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-            var docsOk = File.Exists("INSTALL_1.156.37.md") && File.Exists("INSTALL_1.156.25.md") &&
-                         Has(Read("INSTALL_1.156.37.md"), "# Liftoff Lyrics 1.156.37 - install and quick try",
-                             "LiftoffLyrics-1.156.37.zip", "## What changed in 1.156.37",
-                             "FlatGameplayPassCheck", "HitchPassCheck", "5061 checks, 0 failed.", "INSTALL_1.156.37.md", "INSTALL_1.156.25.md") &&
+            var docsOk = File.Exists("INSTALL_1.156.38.md") && File.Exists("INSTALL_1.156.25.md") &&
+                         Has(Read("INSTALL_1.156.38.md"), "# Liftoff Lyrics 1.156.38 - install and quick try",
+                             "LiftoffLyrics-1.156.38.zip", "## What changed in 1.156.38",
+                             "FlatGameplayPassCheck", "HitchPassCheck", "5067 checks, 0 failed.", "INSTALL_1.156.38.md", "INSTALL_1.156.25.md") &&
                          Has(Read("INSTALL_1.156.25.md"), "# Liftoff Lyrics 1.156.25 - install and quick try") &&
-                         Has(controls, "The current release is 1.156.37.", "Unzip `LiftoffLyrics-1.156.37.zip`") &&
-                         Has(trouble, "installed plugin and control app are 1.156.37", "installed plugin is 1.156.37") &&
-                         Has(routes, "SourceCheck 1.156.37") &&
-                         manifestLines.Length == 29 && Has(manifest, "INSTALL_1.156.37.md") &&
+                         Has(controls, "The current release is 1.156.38.", "Unzip `LiftoffLyrics-1.156.38.zip`") &&
+                         Has(trouble, "installed plugin and control app are 1.156.38", "installed plugin is 1.156.38") &&
+                         Has(routes, "SourceCheck 1.156.38") &&
+                         manifestLines.Length == 29 && Has(manifest, "INSTALL_1.156.38.md") &&
                          !manifest.Contains("INSTALL_1.156.25.md") &&
                          !manifest.Contains("docs/TESTING.md") && !manifest.Contains("unity-shader");
             Program.Check(docsOk,
-                "1.156.37: current docs, install notes and the 29-entry release list name 1.156.37, and the older install note stays as history");
+                "1.156.38: current docs, install notes and the 29-entry release list name 1.156.38, and the older install note stays as history");
         }
 
         private static List<string> Walk(string root)

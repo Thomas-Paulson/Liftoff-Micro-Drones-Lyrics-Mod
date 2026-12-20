@@ -97,7 +97,7 @@ namespace LiftoffLyrics
         }
         private readonly List<SurfaceHitData> _found = new List<SurfaceHitData>(4);
         private readonly List<Vec3> _takenCore = new List<Vec3>(12);
-        // 1.156.37: one renderer lookup per collider for a whole frame, instead of a
+        // 1.156.38: one renderer lookup per collider for a whole frame, instead of a
         // GetComponentInChildren/GetComponentInParent walk for every ray hit.
         private readonly Dictionary<int, bool> _visibleCache = new Dictionary<int, bool>(128);
 
@@ -532,7 +532,7 @@ namespace LiftoffLyrics
             return new CachedRayWorld(new UnityRayWorld(ScanMask, cam.transform.root, this));
         }
 
-        /// <summary>1.156.37: cache the drawn check per collider inside one scene.</summary>
+        /// <summary>1.156.38: cache the drawn check per collider inside one scene.</summary>
         private bool VisibleCached(Collider collider)
         {
             if (collider == null)

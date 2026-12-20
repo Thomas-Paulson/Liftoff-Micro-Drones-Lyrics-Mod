@@ -5,7 +5,7 @@ using System.Threading;
 namespace LiftoffLyrics.Core
 {
     /// <summary>
-    /// 1.156.37: one background worker for small file writes that must not hold a game
+    /// 1.156.38: one background worker for small file writes that must not hold a game
     /// frame. The order of queued work is kept, and Flush waits for pending work so a
     /// shutdown does not lose the last report or cache.
     /// </summary>

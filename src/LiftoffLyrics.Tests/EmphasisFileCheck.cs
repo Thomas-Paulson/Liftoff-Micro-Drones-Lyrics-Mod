@@ -8,16 +8,16 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.37: offline checks for named effects, the per-song .emph.json/.emph.txt
+    /// 1.156.38: offline checks for named effects, the per-song .emph.json/.emph.txt
     /// files, safe fallback, AI validation and the app/plugin wiring. No network is used.
     /// </summary>
     internal static class EmphasisFileCheck
     {
         public static void Run()
         {
-            Program.Section("emphasis files (1.156.37): effects, export, validation and fallback");
+            Program.Section("emphasis files (1.156.38): effects, export, validation and fallback");
             var report = new StringBuilder();
-            report.AppendLine("Liftoff Lyrics emphasis file checks 1.156.37");
+            report.AppendLine("Liftoff Lyrics emphasis file checks 1.156.38");
             var root = TempFolder("emph35");
 
             CheckNames();
@@ -35,6 +35,7 @@ namespace LiftoffLyrics.Tests
             CheckKeyAndAiDoublePress(root);
             CheckLongSongAndLargeLine(root);
             CheckSpecialNamesAndReload(root);
+            CheckCacheAndTitleSafety(root);
             if (string.Equals(Environment.GetEnvironmentVariable("LiftoffLyricsRealEmphasis"), "1",
                     StringComparison.Ordinal))
             {
@@ -369,7 +370,7 @@ namespace LiftoffLyrics.Tests
         }
 
         /// <summary>
-        /// Optional real run: three word-timed lyric files in testout/real-1.156.37 call
+        /// Optional real run: three word-timed lyric files in testout/real-1.156.38 call
         /// Groq through the same client the companion app uses. Enabled only when
         /// LiftoffLyricsRealEmphasis=1, so the normal offline suite never touches the network.
         /// </summary>
@@ -903,7 +904,7 @@ namespace LiftoffLyrics.Tests
 
         private static void CheckLongSongAndLargeLine(string root)
         {
-            // 1.156.37: the app's mark cap must match the cap used when the .emph.json loads.
+            // 1.156.38: the app's mark cap must match the cap used when the .emph.json loads.
             var capsMatch = true;
             for (var words = 1; words <= 400; words++)
             {
@@ -940,7 +941,7 @@ namespace LiftoffLyrics.Tests
                           capRead.Entries.Count == capEntries.Count &&
                           capReload.Emphasis.At(0, 0).Fx == EmphasisFx.Glow &&
                           capReload.Emphasis.At(1, 0).Fx != EmphasisFx.Pulse,
-                "1.156.37: the AI mark cap matches the loaded-file cap for every word count, so a 30-word song accepts one mark in the app and loads it with no mark rejected");
+                "1.156.38: the AI mark cap matches the loaded-file cap for every word count, so a 30-word song accepts one mark in the app and loads it with no mark rejected");
 
             // A huge line and entity text must number the same words in the app and in the mod.
             var longLine = "[00:01.00]" +
@@ -983,14 +984,15 @@ namespace LiftoffLyrics.Tests
                           longReload.Emphasis.At(0, last).Fx == EmphasisFx.Glow &&
                           !longReload.Emphasis.At(0, 0).IsEmphasised &&
                           longReload.Emphasis.At(0, last).Fx == longRead.Entries[0].Fx,
-                "1.156.37: a 600-word line and HTML entities number the same words in the app and in the mod, and the mark on the last kept word loads on that word");
+                "1.156.38: a 600-word line and HTML entities number the same words in the app and in the mod, and the mark on the last kept word loads on that word");
         }
 
         private static void CheckSpecialNamesAndReload(string root)
         {
-            // 1.156.37: a slash in a one-letter title part must not replace the real artist
-            // in the cache name or the song key.
-            var ioSafe = LyricCache.FileName("Artist", "I/O") == "Artist - I - O.lrc" &&
+            // 1.156.38: a slash in a one-letter title part must not replace the real artist
+            // in the cache name or the song key. 1.156.38: the slash stays literal on screen;
+            // the cache name replaces it and adds a short stable hash.
+            var ioSafe = LyricCache.FileName("Artist", "I/O") == "Artist - I_O_b790b99adb75.lrc" &&
                          TitleClean.Key("Artist", "I/O") == "artist|i o";
 
             // Special characters and spaces: cache names stay safe on Windows and keep
@@ -1051,7 +1053,254 @@ namespace LiftoffLyrics.Tests
             var restored = EmphasisFile.LoadForTrack(LyricFormat.Parse(lyric, lyricPath, 3.0).Finish(),
                 lyricPath);
             Program.Check(ioSafe && safe && wrote && reloaded && truncatedOk && restored.Valid,
-                "1.156.37: a slash title keeps its artist in the cache name and key, names with slashes, colons, quotes, non-ASCII and spaces make safe file names, and a truncated .emph.json falls back cleanly");
+                "1.156.38: a slash title keeps its artist in the cache name and key, names with slashes, colons, quotes, non-ASCII and spaces make safe file names, and a truncated .emph.json falls back cleanly");
+        }
+
+        private static void CheckCacheAndTitleSafety(string root)
+        {
+            var folder = Path.Combine(root, "safety38");
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, true);
+            }
+
+            Directory.CreateDirectory(folder);
+
+            // 1) Windows reserved names, trailing dots and trailing spaces get a safe name,
+            // stay unique, and the same cache file is found again on the next load.
+            var reserved = new[]
+            {
+                "CON", "con", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5",
+                "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5",
+                "LPT6", "LPT7", "LPT8", "LPT9", "CON.foo", "CON.lrc", "Trail.", "Trail ",
+                "...", "   "
+            };
+            var reservedSafe = true;
+            var reservedRoundTrip = true;
+            var reservedStable = true;
+            var reservedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < reserved.Length; i++)
+            {
+                var file = LyricCache.FileName(string.Empty, reserved[i]);
+                var stem = file.EndsWith(".lrc", StringComparison.Ordinal)
+                    ? file.Substring(0, file.Length - 4)
+                    : file;
+                reservedSafe &= stem.Length > 0 && !stem.StartsWith(".", StringComparison.Ordinal) &&
+                                !TitleClean.IsReservedDeviceName(stem) &&
+                                !stem.EndsWith(".", StringComparison.Ordinal) &&
+                                !stem.EndsWith(" ", StringComparison.Ordinal);
+                reservedNames.Add(file);
+                reservedStable &= LyricCache.FileName(string.Empty, reserved[i]) == file;
+                var lyric = "[00:01.00]line for " + i.ToString(CultureInfo.InvariantCulture) + "\n";
+                reservedRoundTrip &= LyricCache.Write(folder, string.Empty, reserved[i], lyric);
+            }
+
+            reservedSafe &= reservedNames.Count == reserved.Length;
+            for (var i = 0; i < reserved.Length; i++)
+            {
+                var lyric = "[00:01.00]line for " + i.ToString(CultureInfo.InvariantCulture) + "\n";
+                reservedRoundTrip &= LyricCache.Read(folder, string.Empty, reserved[i]) == lyric;
+            }
+
+            Program.Check(reservedSafe && reservedRoundTrip && reservedStable,
+                "1.156.38: Windows reserved cache names and names ending in a dot or space get a safe unique name, and the same file is read again");
+
+            // 2) An empty or whitespace-only artist or title never makes ".lrc" or ".emph.json"
+            // and never overwrites another song's cache.
+            var emptyCases = new[]
+            {
+                new[] { "Band", "" }, new[] { "", "Band" }, new[] { "   ", "Band" },
+                new[] { "Band", "   " }, new[] { "", "" }, new[] { "...", "Band" },
+                new[] { "Band", "..." }
+            };
+            var emptySafe = true;
+            var emptyNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < emptyCases.Length; i++)
+            {
+                var file = LyricCache.FileName(emptyCases[i][0], emptyCases[i][1]);
+                var stem = file.EndsWith(".lrc", StringComparison.Ordinal)
+                    ? file.Substring(0, file.Length - 4)
+                    : file;
+                emptySafe &= stem.Length > 0 && !stem.StartsWith(".", StringComparison.Ordinal) &&
+                             !TitleClean.IsReservedDeviceName(stem);
+                emptyNames.Add(file);
+            }
+
+            // "Band" with no title and no artist with title "Band" are two different songs.
+            emptySafe &= emptyNames.Count >= 5 &&
+                         LyricCache.FileName("Band", "") != LyricCache.FileName("", "Band");
+            var emptyRoundTrip = LyricCache.Write(folder, "Band", "", "[00:01.00]artist only song\n") &&
+                                 LyricCache.Write(folder, "", "Band", "[00:01.00]title only song\n") &&
+                                 LyricCache.Read(folder, "Band", "") == "[00:01.00]artist only song\n" &&
+                                 LyricCache.Read(folder, "", "Band") == "[00:01.00]title only song\n";
+            var dotLrc = Path.Combine(folder, ".lrc");
+            var emptyJson = EmphasisFile.JsonPathFor(dotLrc);
+            var emptyTxt = EmphasisFile.TxtPathFor(dotLrc);
+            var emptyEmphSafe = !string.Equals(Path.GetFileName(emptyJson), ".emph.json",
+                                   StringComparison.OrdinalIgnoreCase) &&
+                               !Path.GetFileName(emptyJson).StartsWith(".", StringComparison.Ordinal) &&
+                               !Path.GetFileName(emptyTxt).StartsWith(".", StringComparison.Ordinal) &&
+                               emptyJson.EndsWith(".emph.json", StringComparison.Ordinal) &&
+                               emptyJson == EmphasisExport.JsonPathFor(dotLrc);
+            Program.Check(emptySafe && emptyRoundTrip && emptyEmphSafe,
+                "1.156.38: an empty or whitespace-only title or artist never makes .lrc or .emph.json and never overwrites another song's cache");
+
+            // 3) A slash or underscore inside a name stays literal on screen and in the app.
+            string rawArtist;
+            string rawTitle;
+            TitleClean.ArtistAndTitle("AC/DC", "Back in Black", out rawArtist, out rawTitle);
+            string underArtist;
+            string underTitle;
+            TitleClean.ArtistAndTitle("Band", "Hello_World", out underArtist, out underTitle);
+            string slashArtist;
+            string slashTitle;
+            TitleClean.ArtistAndTitle("Band", "Hello/World", out slashArtist, out slashTitle);
+            var slashOk = rawArtist == "AC/DC" && rawTitle == "Back in Black" &&
+                          underArtist == "Band" && underTitle == "Hello_World" &&
+                          slashArtist == "Band" && slashTitle == "Hello/World" &&
+                          TitleClean.Clean("Hello_World") == "Hello_World" &&
+                          TitleClean.Clean("Hello/World") == "Hello/World" &&
+                          TitleClean.CleanArtist("AC/DC") == "AC/DC" &&
+                          TitleClean.Clean("Hello|World") == "Hello - World" &&
+                          TitleClean.Clean("Hello \u2013 World") == "Hello - World" &&
+                          TitleClean.Key("AC/DC", "Back in Black") == "ac dc|back in black" &&
+                          TitleClean.Key("Band", "Hello_World") == TitleClean.Key("Band", "Hello - World");
+
+            Program.Check(slashOk,
+                "1.156.38: a slash or underscore in a title or artist stays literal on screen while other separators still clean");
+
+            // 4) Two titles by the same artist that clean to the same key do not share one
+            // cache file or one .emph file, and neither write overwrites the other.
+            var collisionPairs = new[]
+            {
+                new[] { "Hello!", "Hello?" }, new[] { "Hello", "Hello." },
+                new[] { "Hello?", "Hello*" }, new[] { "Hello_World", "Hello - World" },
+                new[] { "Hello/World", "Hello - World" }, new[] { "Song (Live)", "Song [Live]" }
+            };
+            var collisionOk = true;
+            var collisionCount = 0;
+            for (var p = 0; p < collisionPairs.Length; p++)
+            {
+                var a = collisionPairs[p][0];
+                var b = collisionPairs[p][1];
+                var keyA = TitleClean.Key("Band", a);
+                var keyB = TitleClean.Key("Band", b);
+                var fileA = LyricCache.FileName("Band", a);
+                var fileB = LyricCache.FileName("Band", b);
+                collisionOk &= keyA == keyB && fileA != fileB &&
+                               EmphasisFile.JsonPathFor(Path.Combine(folder, fileA)) !=
+                               EmphasisFile.JsonPathFor(Path.Combine(folder, fileB));
+                var sub = Path.Combine(folder, "pair" + p.ToString(CultureInfo.InvariantCulture));
+                Directory.CreateDirectory(sub);
+                var textA = "[00:01.00]first song words\n";
+                var textB = "[00:01.00]second song words\n";
+                var writeOk = LyricCache.Write(sub, "Band", a, textA) &&
+                              LyricCache.Write(sub, "Band", b, textB);
+                collisionOk &= writeOk &&
+                               LyricCache.Read(sub, "Band", a) == textA &&
+                               LyricCache.Read(sub, "Band", b) == textB &&
+                               LyricCache.ReadAll(sub, "Band", a).Count == 1 &&
+                               LyricCache.ReadAll(sub, "Band", b).Count == 1;
+                collisionCount++;
+            }
+
+            // The .emph files of a colliding pair also stay separate and load on their own path.
+            var lyricA = Path.Combine(folder, "pairEmph", LyricCache.FileName("Band", "Hello!"));
+            var lyricB = Path.Combine(folder, "pairEmph", LyricCache.FileName("Band", "Hello?"));
+            Directory.CreateDirectory(Path.Combine(folder, "pairEmph"));
+            var emphText = "[00:01.00]hello bright world\n[00:03.00]second line here\n";
+            var trackA = LyricFormat.Parse(emphText, lyricA, 3.0).Finish();
+            var trackB = LyricFormat.Parse(emphText, lyricB, 3.0).Finish();
+            var entriesA = new List<EmphasisEntry> { Entry(trackA, 0, 1, EmphasisFx.Glow, "hook", 0) };
+            var entriesB = new List<EmphasisEntry> { Entry(trackB, 0, 0, EmphasisFx.Pulse, "beat", 0) };
+            string emphError;
+            var emphWrote = EmphasisFile.WriteFiles(lyricA, "Hello!", "Band", "Hello!", "ai",
+                                EmphasisAi.Model, entriesA, out emphError) &&
+                            EmphasisFile.WriteFiles(lyricB, "Hello?", "Band", "Hello?", "ai",
+                                EmphasisAi.Model, entriesB, out emphError);
+            var jsonA = EmphasisFile.JsonPathFor(lyricA);
+            var jsonB = EmphasisFile.JsonPathFor(lyricB);
+            var reloadA = EmphasisFile.LoadForTrack(trackA, lyricA);
+            var reloadB = EmphasisFile.LoadForTrack(trackB, lyricB);
+            collisionOk &= emphWrote && jsonA != jsonB && File.Exists(jsonA) && File.Exists(jsonB) &&
+                           reloadA.Valid && reloadB.Valid && reloadA.Entries.Count == 1 &&
+                           reloadB.Entries.Count == 1 &&
+                           reloadA.Entries[0].Effect == "glow" && reloadB.Entries[0].Effect == "pulse";
+            Program.Check(collisionOk && collisionCount == collisionPairs.Length,
+                "1.156.38: titles that clean to the same key get separate cache and .emph files and writes do not overwrite each other");
+
+            // 5) A Windows reserved or empty lyric name gets a safe .emph path, stays stable,
+            // and writes and loads through the same fallback path.
+            var conLyric = Path.Combine(folder, "CON.lrc");
+            var conJson = EmphasisFile.JsonPathFor(conLyric);
+            var conName = Path.GetFileName(conJson);
+            var conStem = conName.EndsWith(".emph.json", StringComparison.Ordinal)
+                ? conName.Substring(0, conName.Length - ".emph.json".Length)
+                : conName;
+            var conTrack = LyricFormat.Parse(emphText, conLyric, 3.0).Finish();
+            var conEntries = new List<EmphasisEntry> { Entry(conTrack, 0, 1, EmphasisFx.Glow, "hook", 0) };
+            string conError;
+            var conWrote = EmphasisFile.WriteFiles(conLyric, "CON", "", "CON", "ai",
+                EmphasisAi.Model, conEntries, out conError);
+            var conReload = EmphasisFile.LoadForTrack(conTrack, conLyric);
+            var conOk = conJson == EmphasisExport.JsonPathFor(conLyric) &&
+                        EmphasisFile.JsonPathFor(conLyric) == conJson &&
+                        EmphasisFile.TxtPathFor(conLyric) == EmphasisExport.TxtPathFor(conLyric) &&
+                        !Path.GetFileName(conJson).StartsWith(".", StringComparison.Ordinal) &&
+                        !TitleClean.IsReservedDeviceName(conStem) && conWrote &&
+                        File.Exists(conJson) && conReload.Valid && conReload.Entries.Count == 1;
+            Program.Check(conOk,
+                "1.156.38: a reserved or empty .emph path gets a safe stable name and loads again from the same path");
+
+            // 6) A truncated UTF-8 lyric cache is rejected and fetched again, never read as
+            // Latin-1 with wrong letters or a wrong line; a complete UTF-8 cache still loads.
+            var truncFolder = Path.Combine(folder, "trunc");
+            Directory.CreateDirectory(truncFolder);
+            var lyricText = "[ti:Caf\u00e9]\n[ar:Band]\n[length:12.0]\n[ll-source:test]\n" +
+                            "[00:01.00]caf\u00e9 line\n[00:02.50]second line\n";
+            var wroteCache = LyricCache.Write(truncFolder, "Band", "Caf\u00e9", lyricText);
+            var cachePath = LyricCache.PathFor(truncFolder, "Band", "Caf\u00e9");
+            var cacheBytes = File.ReadAllBytes(cachePath);
+            var textBytes = Encoding.UTF8.GetBytes(lyricText);
+            var cutAt = -1;
+            for (var i = 0; i < textBytes.Length - 1; i++)
+            {
+                // Cut inside the first "\u00e9" (two bytes) of "caf\u00e9 line".
+                if (textBytes[i] == 0xC3 && textBytes[i + 1] == 0xA9 && i > 60)
+                {
+                    cutAt = i + 1;
+                    break;
+                }
+            }
+
+            var truncated = new byte[cutAt > 0 ? cutAt : cacheBytes.Length / 2];
+            Array.Copy(cacheBytes, truncated, truncated.Length);
+            File.WriteAllBytes(cachePath, truncated);
+            var rawTrunc = FileResilience.ReadTextWithLatin1Fallback(cachePath);
+            var truncRejected = wroteCache && cutAt > 0 &&
+                                rawTrunc.Message != null &&
+                                rawTrunc.Message.IndexOf("Latin-1", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                                LyricCache.Read(truncFolder, "Band", "Caf\u00e9") == null &&
+                                LyricCache.ReadAll(truncFolder, "Band", "Caf\u00e9").Count == 0;
+            File.WriteAllBytes(cachePath, cacheBytes);
+            var validAgain = LyricCache.Read(truncFolder, "Band", "Caf\u00e9") == lyricText &&
+                             LyricCache.ReadAll(truncFolder, "Band", "Caf\u00e9").Count == 1;
+
+            // An early truncated cache (a valid UTF-8 prefix with no lyric line) is replaced
+            // by a fresh good set instead of being protected as a hand-made lyric file.
+            File.WriteAllBytes(cachePath, new[] { cacheBytes[0] });
+            var candidate = new LyricCandidate
+            {
+                Id = "good", Artist = "Band", Title = "Caf\u00e9", Duration = 180.0,
+                Timed = true, Lines = 1, Source = "test", Text = "[00:01.00]good line\n"
+            };
+            var replaced = LyricCache.WriteSet(truncFolder, "Band", "Caf\u00e9", candidate, 180.0, true);
+            var afterReplace = LyricCache.Read(truncFolder, "Band", "Caf\u00e9");
+            var replaceOk = replaced && afterReplace != null && afterReplace.IndexOf("good line", StringComparison.Ordinal) >= 0 &&
+                            afterReplace.IndexOf("caf\u00c3", StringComparison.Ordinal) < 0 &&
+                            LyricCache.ReadAll(truncFolder, "Band", "Caf\u00e9").Count == 1;
+            Program.Check(truncRejected && validAgain && replaceOk,
+                "1.156.38: a truncated UTF-8 lyric cache is rejected, valid UTF-8 loads, and an early truncated cache is replaced by a fresh set");
         }
 
         private static string[] MakeWords(int count)
@@ -1110,7 +1359,7 @@ namespace LiftoffLyrics.Tests
 
         private static void RunRealSongs(StringBuilder report, string key)
         {
-            var root = Path.Combine("testout", "real-1.156.37");
+            var root = Path.Combine("testout", "real-1.156.38");
             report.AppendLine();
             report.AppendLine("Real Groq run (LiftoffLyricsRealEmphasis=1)");
             if (!Directory.Exists(root))

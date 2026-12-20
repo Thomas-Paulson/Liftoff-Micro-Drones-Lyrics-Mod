@@ -900,7 +900,7 @@ namespace LiftoffLyrics.Core
             int row = 0;
             EnsureRow(rowMin, rowMax, rowBaseline, row, yCursor);
 
-            // 1.156.37: reserve the final word mesh size once before the glyph loop. Append
+            // 1.156.38: reserve the final word mesh size once before the glyph loop. Append
             // otherwise grows every list again for each letter, which copies the earlier
             // vertices and allocates several times the final mesh as garbage.
             if (style == WorldStyle.Neon)

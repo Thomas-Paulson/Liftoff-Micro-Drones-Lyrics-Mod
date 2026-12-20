@@ -336,7 +336,7 @@ namespace LiftoffLyrics
                 });
             }
 
-            // 1.156.37: the watcher file poll and the window-title fallback run slower than
+            // 1.156.38: the watcher file poll and the window-title fallback run slower than
             // the media snapshot poll, so the frame thread does less folder and window work.
             var script = _fileSnapshot;
             if (now >= _nextFilePoll)
