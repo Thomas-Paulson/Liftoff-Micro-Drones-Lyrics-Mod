@@ -348,7 +348,7 @@ namespace LiftoffLyrics
                 }
                 catch (Exception exception)
                 {
-                    // 1.156.30: one unreadable command file never stops the other commands
+                    // 1.156.31: one unreadable command file never stops the other commands
                     // or the frame; the next poll tries the link again.
                     if (!_commandErrorLogged)
                     {
@@ -436,7 +436,7 @@ namespace LiftoffLyrics
                 }
                 catch (Exception exception)
                 {
-                    // 1.156.30: a fault in the link is caught here, logged once, and the next
+                    // 1.156.31: a fault in the link is caught here, logged once, and the next
                     // command still runs. The fault path does not write a backup file.
                     rejected = true;
                     applyThrew = true;

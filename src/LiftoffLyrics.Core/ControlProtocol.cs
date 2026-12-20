@@ -70,6 +70,10 @@ namespace LiftoffLyrics.Core
         public double DwellLongest = ControlSettings.DwellLongestDefault;
         // 1.156.25 first-run state: one short additive line for the app.
         public string FirstRunState = string.Empty;
+        // 1.156.31 presets and per-song look: additive optional fields.
+        public string Palette = string.Empty;
+        public double FitBox = ControlSettings.FitBoxDefault;
+        public bool HasSavedLook;
     }
 
     /// <summary>
@@ -81,7 +85,7 @@ namespace LiftoffLyrics.Core
     public static class ControlProtocol
     {
         public const int ProtocolVersion = 1;
-        public const string AppVersion = "1.156.30";
+        public const string AppVersion = "1.156.31";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
@@ -335,14 +339,36 @@ namespace LiftoffLyrics.Core
             // an older status file without them.
             LineClean(sb, "last_error", status.LastError);
             LineClean(sb, "status_message", status.StatusMessage);
-            LineClean(sb, "timing_mode", status.TimingMode);
-            LineClean(sb, "offset_hint", status.OffsetHint);
-            LineClean(sb, "offset_notice", status.OffsetNotice);
+            if (!string.IsNullOrEmpty(status.TimingMode))
+            {
+                LineClean(sb, "timing_mode", status.TimingMode);
+            }
+
+            if (!string.IsNullOrEmpty(status.OffsetHint))
+            {
+                LineClean(sb, "offset_hint", status.OffsetHint);
+            }
+
+            if (!string.IsNullOrEmpty(status.OffsetNotice))
+            {
+                LineClean(sb, "offset_notice", status.OffsetNotice);
+            }
             LineClean(sb, "style", status.Style);
             LineClean(sb, "mode", status.Mode);
             Line(sb, "surface_faces_player", BoolText(status.SurfaceFacesPlayer));
             Line(sb, "emphasis_colour", BoolText(status.EmphasisColour));
             Line(sb, "most_recent_colour", BoolText(status.MostRecentColour));
+            if (!string.IsNullOrEmpty(status.Palette))
+            {
+                LineClean(sb, "palette", status.Palette);
+            }
+
+            if (Math.Abs(status.FitBox - ControlSettings.FitBoxDefault) > 0.0001)
+            {
+                Line(sb, "fit_box", status.FitBox.ToString("0.00", CultureInfo.InvariantCulture));
+            }
+
+            Line(sb, "saved_look", BoolText(status.HasSavedLook));
             Line(sb, "remember_timing", BoolText(status.RememberTiming));
             Line(sb, "cue_words", status.CueWords.ToString(CultureInfo.InvariantCulture));
             Line(sb, "cue_chars", status.CueChars.ToString(CultureInfo.InvariantCulture));
@@ -452,6 +478,10 @@ namespace LiftoffLyrics.Core
                 ControlSettings.EmphasisColourDefault);
             parsed.MostRecentColour = BoolOr(map, "most_recent_colour",
                 ControlSettings.MostRecentColourDefault);
+            parsed.Palette = Value(map, "palette");
+            parsed.FitBox = SafeRange(Double(map, "fit_box"), ControlSettings.FitBoxMin,
+                ControlSettings.FitBoxMax, ControlSettings.FitBoxDefault);
+            parsed.HasSavedLook = BoolOr(map, "saved_look", false);
             parsed.RememberTiming = BoolOr(map, "remember_timing",
                 ControlSettings.RememberTimingDefault);
             parsed.CueWords = SafeInt(Int(map, "cue_words"), ControlSettings.CueWordsMin,
@@ -740,6 +770,9 @@ namespace LiftoffLyrics.Core
         public const string ModeDefault = "Normal";
         public const bool EmphasisColourDefault = true;
         public const bool MostRecentColourDefault = false;
+        public const double FitBoxDefault = 2.8;
+        public const double FitBoxMin = 0.5;
+        public const double FitBoxMax = 12.0;
         public const bool PlateDefault = true;
         public const bool ShadowDefault = true;
         public const bool HudDockingDefault = true;

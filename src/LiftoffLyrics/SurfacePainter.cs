@@ -164,7 +164,7 @@ namespace LiftoffLyrics
             get
             {
                 var rules = TricksMode ? CueRules.Tricks() : Cues;
-                rules.Emphasis = _settings == null || _settings.EmphasisColour.Value;
+                rules.Emphasis = _settings == null || _settings.ActiveEmphasis;
                 return rules;
             }
         }
@@ -1109,7 +1109,7 @@ namespace LiftoffLyrics
                 }
                 catch (Exception)
                 {
-                    // 1.156.30: one bad paint frame clears every touched word before the
+                    // 1.156.31: one bad paint frame clears every touched word before the
                     // guarded step logs it, so nothing half-built or stuck stays on screen.
                     ResetAfterFault();
                     throw;
@@ -1127,7 +1127,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.156.30: safe recovery after a fault in one frame. Clears all placed words, the
+        /// 1.156.31: safe recovery after a fault in one frame. Clears all placed words, the
         /// line gate, ghost and docking state, and never throws. Used by the painter itself
         /// and by the runtime after the guarded step logs the fault.
         /// </summary>
@@ -4176,8 +4176,8 @@ namespace LiftoffLyrics
         /// <summary>Push the current text look into every piece already on a wall.</summary>
         public void RefreshTextLook()
         {
-            var emphasisOn = _settings == null || _settings.EmphasisColour.Value;
-            var recentOn = _settings != null && _settings.MostRecentColour.Value;
+            var emphasisOn = _settings == null || _settings.ActiveEmphasis;
+            var recentOn = _settings != null && _settings.ActiveRecent;
             for (var i = 0; i < _patches.Count; i++)
             {
                 var patch = _patches[i];
@@ -4251,7 +4251,7 @@ namespace LiftoffLyrics
 
         private EmphasisMark EmphasisFor(LyricTrack track, WordToken token)
         {
-            if (_settings != null && !_settings.EmphasisColour.Value)
+            if (_settings != null && !_settings.ActiveEmphasis)
             {
                 return default(EmphasisMark);
             }
@@ -4263,7 +4263,7 @@ namespace LiftoffLyrics
         {
             localWord = -1;
             if (phrase == null || phrase.Marks == null ||
-                (_settings != null && !_settings.EmphasisColour.Value))
+                (_settings != null && !_settings.ActiveEmphasis))
             {
                 return default(EmphasisMark);
             }
@@ -4289,7 +4289,7 @@ namespace LiftoffLyrics
 
         private void MarkMostRecent(PaintPatch patch)
         {
-            if (patch == null || _settings == null || !_settings.MostRecentColour.Value)
+            if (patch == null || _settings == null || !_settings.ActiveRecent)
             {
                 return;
             }
@@ -4424,7 +4424,7 @@ namespace LiftoffLyrics
             }
 
             var rows = Mathf.Max(1, _settings.MaxRowsPerSurface.Value);
-            var capacity = new SurfaceCapacity(_settings.MaxBlockWidth.Value, _settings.RowHeight * rows,
+            var capacity = new SurfaceCapacity(_settings.ActiveMaxBlockWidth, _settings.RowHeight * rows,
                 _settings.RowHeight, rows);
 
             // Signs are built at the height the last wall carried, so the prefetch matches the
@@ -5128,7 +5128,7 @@ namespace LiftoffLyrics
         /// <summary>Piece colour, cycled for each new group and toned by the room light.</summary>
         private Color ColourFor(int colourIndex, Vector3 normal)
         {
-            var palette = _settings.PaletteColors;
+            var palette = _settings.ActivePaletteColors;
             var baseColour = SongColour.HasValue
                 ? SongColour.Value
                 : palette[Mathf.Abs(colourIndex) % palette.Length];

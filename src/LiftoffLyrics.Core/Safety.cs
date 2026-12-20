@@ -79,10 +79,10 @@ namespace LiftoffLyrics.Core
     {
         public const double RepeatSeconds = 10.0;
 
-        /// <summary>1.156.30: three faults in a row turn that subsystem off for the rest of the level.</summary>
+        /// <summary>1.156.31: three faults in a row turn that subsystem off for the rest of the level.</summary>
         public const int DisableAfter = 3;
 
-        /// <summary>1.156.30: hard cap for remembered error keys, so a fault path cannot grow without limit.</summary>
+        /// <summary>1.156.31: hard cap for remembered error keys, so a fault path cannot grow without limit.</summary>
         public const int MaxSeenEntries = 128;
 
         private sealed class Seen
@@ -109,10 +109,10 @@ namespace LiftoffLyrics.Core
         /// <summary>Called with one complete warning line when a fault is reported.</summary>
         public Action<string> OnWarning;
 
-        /// <summary>1.156.30: called once when a subsystem turns itself off for the level.</summary>
+        /// <summary>1.156.31: called once when a subsystem turns itself off for the level.</summary>
         public Action<string, string> OnDisabled;
 
-        /// <summary>1.156.30: called on each caught fault so the runtime can clear touched words.</summary>
+        /// <summary>1.156.31: called on each caught fault so the runtime can clear touched words.</summary>
         public Action<string> OnFault;
 
         public int LoggedCount { get; private set; }

@@ -509,8 +509,8 @@ namespace LiftoffLyrics.Tests
                           whole.Contains("height = Mathf.Max(height * heightScale"),
                 "Strong chooses the taller letter height before the fit box, letter layout and placement");
 
-            Program.Check(painter.Contains("rules.Emphasis = _settings == null || _settings.EmphasisColour.Value") &&
-                          painter.Contains("if (_settings != null && !_settings.EmphasisColour.Value)") &&
+            Program.Check(painter.Contains("rules.Emphasis = _settings == null || _settings.ActiveEmphasis") &&
+                          painter.Contains("if (_settings != null && !_settings.ActiveEmphasis)") &&
                           painter.Contains("return default(EmphasisMark);") &&
                           painter.Contains("EmphasisFor(track, token).IsStrong") &&
                           painter.Contains("Emphasis.LineHeightScale(Emphasis.For(track), lineIndex)") &&

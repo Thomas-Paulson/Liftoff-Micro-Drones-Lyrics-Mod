@@ -1,3 +1,16 @@
+## 1.156.31 - 2026-12-20
+
+- Presets and per-song look pass. Look, placement rules, timing, cue controls and saved keys are unchanged; each song now keeps his whole look.
+- Per-song look: style, accent colour, palette, recent-word colour, emphasis and fit box are saved in Songs.txt for each song and come back on the next play and after a restart.
+- Numpad Divide cycles Small -> Medium -> Large once in a fixed order, wraps cleanly, and shows the preset name on screen and in the status.
+- Changing a preset updates the look at once and keeps the words already on screen. It never touches timing, offset or cue controls.
+- A song with no saved look uses the start preset. The first look change gives that song its own entry.
+- Songs.txt stays readable and ordered with one line per song. Duplicate lines merge, and a broken line is skipped with a log note without losing the good lines.
+- A renamed or removed song file keeps its Songs.txt entry marked unused and never applies it to a different song.
+- Presets are saved, reloaded and reset by the defaults reset, and F2 and the app show their current values.
+- The status and the report show the current preset and whether this song has a saved look.
+- Offline `PresetLookPassCheck` covers each rule. Full offline suite prints `4981 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.31.md` in the zip and `INSTALL_1.156.30.md` kept in the repository as history.
+
 ## 1.156.30 - 2026-12-20
 
 - Fault tolerance pass. Look, placement rules, timing, styles, cue controls and saved keys are unchanged.

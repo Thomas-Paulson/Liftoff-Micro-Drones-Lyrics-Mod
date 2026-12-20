@@ -293,6 +293,7 @@ namespace LiftoffLyrics.Tests
             OtherStylesLookPassCheck.Run();
             FirstRunPassCheck.Run();
             CueControlsPassCheck.Run();
+            PresetLookPassCheck.Run();
             FaultTolerancePassCheck.Run();
             RepoHygienePassCheck.Run();
 

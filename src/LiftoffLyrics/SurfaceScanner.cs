@@ -112,7 +112,7 @@ namespace LiftoffLyrics
                 MinDistance = _settings.MinDistance.Value,
                 MaxDistance = _settings.MaxDistance.Value,
                 SurfaceMargin = _settings.SurfaceMargin.Value,
-                MaxBlockWidth = _settings.MaxBlockWidth.Value,
+                MaxBlockWidth = _settings.ActiveMaxBlockWidth,
                 MinBlockWidth = _settings.MinBlockWidth.Value,
                 RowHeight = _settings.RowHeight,
                 WordHeight = _settings.WordHeight.Value,

@@ -232,6 +232,80 @@ namespace LiftoffLyrics
 
         public Color[] PaletteColors;
 
+        // 1.156.31: live per-song look overrides. The config entries above stay the start look;
+        // a song with a saved look applies its own palette, emphasis, recent colour and fit box
+        // here without changing the saved start settings.
+        private string _lookPaletteText;
+        private Color[] _lookPaletteColors;
+        private bool? _lookEmphasis;
+        private bool? _lookRecent;
+        private float? _lookFitBox;
+
+        public string ActivePaletteText
+        {
+            get { return string.IsNullOrEmpty(_lookPaletteText) ? Palette.Value : _lookPaletteText; }
+        }
+
+        public Color[] ActivePaletteColors
+        {
+            get { return _lookPaletteColors != null ? _lookPaletteColors : PaletteColors; }
+        }
+
+        public bool ActiveEmphasis
+        {
+            get { return _lookEmphasis.HasValue ? _lookEmphasis.Value : EmphasisColour.Value; }
+        }
+
+        public bool ActiveRecent
+        {
+            get { return _lookRecent.HasValue ? _lookRecent.Value : MostRecentColour.Value; }
+        }
+
+        public float ActiveMaxBlockWidth
+        {
+            get { return _lookFitBox.HasValue ? _lookFitBox.Value : MaxBlockWidth.Value; }
+        }
+
+        public void ApplySongLookOverrides(string palette, bool hasEmphasis, bool emphasis,
+            bool hasRecent, bool recent, bool hasFitBox, float fitBox)
+        {
+            _lookPaletteText = string.Empty;
+            _lookPaletteColors = null;
+            if (!string.IsNullOrEmpty(palette) && PaletteCheck.IsColour(palette.Split(',')[0]))
+            {
+                _lookPaletteText = palette;
+                _lookPaletteColors = ParsePalette(palette);
+            }
+
+            _lookEmphasis = hasEmphasis ? (bool?)emphasis : null;
+            _lookRecent = hasRecent ? (bool?)recent : null;
+            _lookFitBox = hasFitBox ? (float?)fitBox : null;
+        }
+
+        public void SetEmphasisOverride(bool value)
+        {
+            _lookEmphasis = value;
+        }
+
+        public void SetRecentOverride(bool value)
+        {
+            _lookRecent = value;
+        }
+
+        public void SetFitBoxOverride(float value)
+        {
+            _lookFitBox = value;
+        }
+
+        public void ClearSongLookOverrides()
+        {
+            _lookPaletteText = string.Empty;
+            _lookPaletteColors = null;
+            _lookEmphasis = null;
+            _lookRecent = null;
+            _lookFitBox = null;
+        }
+
         /// <summary>Every key the mod reads, for the clash check and the report.</summary>
         public List<KeyValuePair<string, ConfigEntry<KeyCode>>> KeyList()
         {
@@ -865,6 +939,7 @@ namespace LiftoffLyrics
 
             KeysMigrated = false;
             ApplyQuality();
+            ClearSongLookOverrides();
             PaletteColors = ParsePalette(Palette.Value);
             ResolveFolders();
         }
