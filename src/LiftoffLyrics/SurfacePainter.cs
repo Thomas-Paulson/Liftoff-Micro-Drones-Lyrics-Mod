@@ -1006,6 +1006,13 @@ namespace LiftoffLyrics
         }
 
         /// <summary>Destroy every sign, mesh, material and halo, then start in a new scene.</summary>
+        /// <summary>1.156.20: a camera change drops the cached HUD view so the next pose is fresh.</summary>
+        public void ForgetHudPose()
+        {
+            _hudViewHeight = 0f;
+            _lastDockNow = 0.0;
+        }
+
         public void ResetForSceneChange(int sceneHandle)
         {
             Dispose();

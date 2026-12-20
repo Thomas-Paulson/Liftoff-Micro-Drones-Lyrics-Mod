@@ -110,6 +110,35 @@ namespace LiftoffLyrics
             }
         }
 
+        /// <summary>
+        /// 1.156.20: destroy every texture this window made. The styles are marked for a
+        /// fresh start, so no texture object lives past plugin shutdown.
+        /// </summary>
+        public void Dispose()
+        {
+            Open = false;
+            _stylesReady = false;
+            DestroyTexture(ref _windowTex);
+            DestroyTexture(ref _cardTex);
+            DestroyTexture(ref _buttonTex);
+            DestroyTexture(ref _buttonHoverTex);
+            DestroyTexture(ref _buttonDownTex);
+            DestroyTexture(ref _accentTex);
+            DestroyTexture(ref _accentHoverTex);
+            DestroyTexture(ref _accentDownTex);
+            DestroyTexture(ref _trackTex);
+            DestroyTexture(ref _thumbTex);
+        }
+
+        private static void DestroyTexture(ref Texture2D texture)
+        {
+            if (texture != null)
+            {
+                UnityEngine.Object.Destroy(texture);
+                texture = null;
+            }
+        }
+
         public void Draw()
         {
             if (!Open || _settings == null || _host == null)

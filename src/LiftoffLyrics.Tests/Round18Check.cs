@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -264,7 +264,7 @@ namespace LiftoffLyrics.Tests
         private static void CheckInstallDocsListSongs()
         {
             var installTxt = Read("INSTALL.txt");
-            var installDoc = Read("INSTALL_1.156.19.md");
+            var installDoc = Read("INSTALL_1.156.20.md");
             var ok = installTxt.Contains("keeps your Music, lyrics, LyricOffsets.txt, Songs.txt, logs, control and BepInEx config files") &&
                      installTxt.Contains("Music, lyrics, LyricOffsets.txt and Songs.txt if you want them") &&
                      installDoc.Contains("Keep your existing `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs` and `control`") &&
