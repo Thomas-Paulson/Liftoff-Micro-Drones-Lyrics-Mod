@@ -8122,6 +8122,10 @@ namespace LiftoffLyrics
             status.SurfaceFacesPlayer = _settings.SurfaceFacesPlayer.Value;
             status.EmphasisColour = _settings.EmphasisColour.Value;
             status.MostRecentColour = _settings.MostRecentColour.Value;
+            status.AiEmphasis = _settings.AiEmphasis.Value;
+            status.LyricPath = !string.IsNullOrEmpty(_lyricPath)
+                ? _lyricPath
+                : (_conductor.Track != null ? _conductor.Track.SourcePath ?? string.Empty : string.Empty);
             // 1.156.31: the live per-song look values and whether this song has its own entry.
             status.EmphasisColour = _settings.ActiveEmphasis;
             status.MostRecentColour = _settings.ActiveRecent;
@@ -8457,6 +8461,12 @@ namespace LiftoffLyrics
                         _painter.RefreshTextLook();
                     }
 
+                    return true;
+                case ControlSettings.AiEmphasisKey:
+                    _settings.AiEmphasis.Value = setting.BoolValue;
+                    Changed("AI emphasis " + (setting.BoolValue ? "on" : "off"));
+                    SafeLogInfo("Control: AI emphasis " +
+                                (setting.BoolValue ? "on" : "off") + ".");
                     return true;
                 case ControlSettings.MostRecentColourKey:
                     _settings.MostRecentColour.Value = setting.BoolValue;
@@ -9598,6 +9608,7 @@ namespace LiftoffLyrics
                 }
 
                 cached.SourcePath = set.Path;
+                EmphasisFile.LoadForTrack(cached, set.Path);
                 var source = string.IsNullOrEmpty(cached.SourceName) ? set.Source : cached.SourceName;
                 var id = string.IsNullOrEmpty(cached.SourceId) ? set.Id : cached.SourceId;
                 var duration = LyricPick.KnownLength(cached);

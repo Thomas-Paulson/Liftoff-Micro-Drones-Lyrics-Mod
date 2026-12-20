@@ -1,11 +1,11 @@
-# Liftoff Lyrics 1.156.34
+# Liftoff Lyrics 1.156.35
 
 Lyrics as 3D neon signs in the world around you, in time with the song, for Liftoff: Micro Drones.
 
 ## Quick start
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.156.34.zip` and run `INSTALL.bat`.
+2. Unzip `LiftoffLyrics-1.156.35.zip` and run `INSTALL.bat`.
 3. Start the game and play a song.
 4. Open the control app: `BepInEx\plugins\LiftoffLyrics\LiftoffLyricsControl.exe`.
 

@@ -25,3 +25,7 @@ docs/previews/
 *.dll
 *.pdb
 *.zip
+
+# API keys must never enter the repo
+*.key
+groq.key

@@ -143,6 +143,9 @@ namespace LiftoffLyrics
         /// <summary>Off by default. Only the most recent word takes the chosen colour, until the next lands.</summary>
         public readonly ConfigEntry<bool> MostRecentColour;
 
+        /// <summary>Off by default. Allows the companion app to make AI emphasis marks with Groq. The plugin itself never calls the network.</summary>
+        public readonly ConfigEntry<bool> AiEmphasis;
+
         public readonly ConfigEntry<float> OutlineWidth;
         public readonly ConfigEntry<float> SceneLightTint;
 
@@ -611,6 +614,10 @@ namespace LiftoffLyrics
                 "Off by default. Every word keeps its normal colour except the single most recent word, " +
                 "which uses " + PaletteCheck.MostRecentColour + " until the next word lands. No movement " +
                 "and no extra glow. A bad value uses the default, off.");
+            AiEmphasis = config.Bind(style, "AI emphasis (uses Groq)", false,
+                "Off by default. On: the companion app can make AI emphasis marks for the current song " +
+                "with Groq and save the .emph.json and .emph.txt next to the lyrics. The plugin never " +
+                "calls the network; it only reads those files. A bad value uses the default, off.");
             OutlineWidth = config.Bind(style, "Outline width", 0.18f,
                 "Dark outline around the letters, as a fraction of the glyph. 0 turns it off. " +
                 "0.18 gives the painted look; 0.10 is thin, 0.30 is heavy.");

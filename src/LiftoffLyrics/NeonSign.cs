@@ -72,6 +72,11 @@ namespace LiftoffLyrics
         private float _emphasisWhite;
         private float _emphasisSwell;
         private float _emphasisGain;
+        private float _emphasisDim;
+        private float _emphasisGlow;
+        private float _emphasisOutline;
+        private float _emphasisColourMix;
+        private Color _emphasisColour = Color.white;
         private bool _disposed;
         private static int _refreshCounter;
         private readonly double _refreshPhase;
@@ -317,6 +322,11 @@ namespace LiftoffLyrics
                 _emphasisWhite = 0f;
                 _emphasisSwell = 0f;
                 _emphasisGain = 0f;
+                _emphasisDim = 0f;
+                _emphasisGlow = 0f;
+                _emphasisOutline = 0f;
+                _emphasisColourMix = 0f;
+                _emphasisColour = Color.white;
                 _nextLight = 0.0;
                 _nextReflection = 0.0;
                 _reflectionNight = -1f;
@@ -415,12 +425,33 @@ namespace LiftoffLyrics
         /// </summary>
         public void SetEmphasis(float whiteMix, float swell, float gain)
         {
+            SetEmphasisFx(whiteMix, swell, gain, 0f, 0f, 0f, 0f, Color.white, true);
+        }
+
+        /// <summary>
+        /// Extended emphasis: the same materials, with dim, glow, outline and colour mix.
+        /// The legacy three-value call resets the extended values to zero, so a word
+        /// without an effect pays nothing and a pooled sign never keeps an old look.
+        /// </summary>
+        public void SetEmphasisFx(float whiteMix, float swell, float gain, float dim, float glow,
+            float outline, float colourMix, Color colour, bool legacy = false)
+        {
             whiteMix = Mathf.Clamp01(whiteMix);
             swell = Mathf.Clamp01(swell);
             gain = Mathf.Clamp01(gain);
+            dim = Mathf.Clamp01(dim);
+            glow = Mathf.Clamp01(glow);
+            outline = Mathf.Clamp01(outline);
+            colourMix = Mathf.Clamp01(colourMix);
             if (Mathf.Abs(whiteMix - _emphasisWhite) < 0.001f &&
                 Mathf.Abs(swell - _emphasisSwell) < 0.001f &&
-                Mathf.Abs(gain - _emphasisGain) < 0.001f)
+                Mathf.Abs(gain - _emphasisGain) < 0.001f &&
+                Mathf.Abs(dim - _emphasisDim) < 0.001f &&
+                Mathf.Abs(glow - _emphasisGlow) < 0.001f &&
+                Mathf.Abs(outline - _emphasisOutline) < 0.001f &&
+                Mathf.Abs(colourMix - _emphasisColourMix) < 0.001f &&
+                Mathf.Abs(colour.r - _emphasisColour.r) + Mathf.Abs(colour.g - _emphasisColour.g) +
+                Mathf.Abs(colour.b - _emphasisColour.b) < 0.002f)
             {
                 return;
             }
@@ -428,6 +459,11 @@ namespace LiftoffLyrics
             _emphasisWhite = whiteMix;
             _emphasisSwell = swell;
             _emphasisGain = gain;
+            _emphasisDim = dim;
+            _emphasisGlow = glow;
+            _emphasisOutline = outline;
+            _emphasisColourMix = colourMix;
+            _emphasisColour = colour;
             ApplyColours();
         }
 
@@ -665,6 +701,12 @@ namespace LiftoffLyrics
                 core.g *= 1.25f;
                 core.b *= 1.25f;
             }
+            if (_emphasisColourMix > 0f)
+            {
+                core = Color.Lerp(core, new Color(_emphasisColour.r, _emphasisColour.g,
+                    _emphasisColour.b, core.a), _emphasisColourMix);
+            }
+
             if (_emphasisWhite > 0f)
             {
                 core = Color.Lerp(core, new Color(1f, 1f, 1f, core.a), _emphasisWhite);
@@ -673,6 +715,18 @@ namespace LiftoffLyrics
             if (_emphasisSwell > 0f && _emphasisGain > 0f)
             {
                 core *= 1f + _emphasisGain * _emphasisSwell;
+            }
+
+            if (_emphasisDim > 0f)
+            {
+                core *= 1f - 0.45f * _emphasisDim;
+            }
+
+            if (_emphasisOutline > 0f)
+            {
+                // A darker tube centre with a fuller halo reads as an outline on the
+                // existing materials; the word keeps its exact place and mesh.
+                core *= 1f - 0.40f * _emphasisOutline;
             }
 
             core.a = alpha;
@@ -708,6 +762,22 @@ namespace LiftoffLyrics
             {
                 baseHalo.a = Mathf.Min(1f, baseHalo.a * 1.30f);
             }
+
+            if (_emphasisGlow > 0f)
+            {
+                baseHalo.a = Mathf.Min(1f, baseHalo.a * (1f + 0.85f * _emphasisGlow));
+            }
+
+            if (_emphasisOutline > 0f)
+            {
+                baseHalo.a = Mathf.Min(1f, baseHalo.a * (1f + 1.20f * _emphasisOutline));
+            }
+
+            if (_emphasisDim > 0f)
+            {
+                baseHalo.a *= 1f - 0.50f * _emphasisDim;
+            }
+
             NeonMaterials.ApplyColour(_haloMaterial, baseHalo);
 
             // Outer glass: cool sky reflection tint mixed with the room's light. In Neon
@@ -835,6 +905,11 @@ namespace LiftoffLyrics
             _emphasisWhite = 0f;
             _emphasisSwell = 0f;
             _emphasisGain = 0f;
+            _emphasisDim = 0f;
+            _emphasisGlow = 0f;
+            _emphasisOutline = 0f;
+            _emphasisColourMix = 0f;
+            _emphasisColour = Color.white;
             SetVisible(false);
             if (_reflection != null)
             {

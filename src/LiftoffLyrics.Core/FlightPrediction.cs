@@ -374,7 +374,7 @@ namespace LiftoffLyrics.Core
             _cells.Clear();
         }
 
-        /// <summary>1.156.34: independent copy for a background cache save.</summary>
+        /// <summary>1.156.35: independent copy for a background cache save.</summary>
         public PredictionCache Clone()
         {
             var copy = new PredictionCache();
@@ -724,7 +724,7 @@ namespace LiftoffLyrics.Core
             return ok;
         }
 
-        /// <summary>1.156.34: snapshot the cache and save it on the background writer.</summary>
+        /// <summary>1.156.35: snapshot the cache and save it on the background writer.</summary>
         public bool SaveBackground()
         {
             if (!Enabled || string.IsNullOrEmpty(FilePath))

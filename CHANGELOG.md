@@ -1,3 +1,14 @@
+## 1.156.35 - 2026-12-20
+
+- Full emphasis system with named effects. The old `accent` and `strong` look stays exactly the same, and words never move once placed.
+- Effect names: `accent`, `strong`, `glow`, `dim`, `colour` (chosen hue 0 to 359), `pulse`, `flicker`, `bright_tube`, `outline`, `size_swell`. Each effect changes the word on screen through the existing `PaintPatch` and `NeonSign` materials. There are no per-word new materials and no extra cost when a word has no effect. `size_swell` changes letter height before placement only.
+- One emphasis file per song beside the lyrics: `Artist - Song.emph.json` with line, word, time, effect, reason and hue, plus `Artist - Song.emph.txt` with one readable line per marked word. The mod loads the JSON at song start. A missing, wrong, unknown-version or partly bad file skips bad entries and keeps rule-based emphasis at those words; it never fails the song.
+- New setting `AI emphasis (uses Groq)` is off by default. The companion app has one action, `Make AI marks`: it reads the numbered words, calls Groq `openai/gpt-oss-20b` with a strict JSON schema and low reasoning effort, validates every mark (line and word in range, known effect name, hue, time, no glue words, one mark per line, about 5% cap) and writes both files. The `.emph.json` is the per-song cache, so one call is made per new song. The plugin never calls the network.
+- Key handling: use the `Groq_Key` environment variable if set, otherwise read `%APPDATA%\LiftoffLyrics\groq.key`. The key is not put in the repo, `Settings.cfg`, logs, cache files, error text or `RELEASE-FILES`; `*.key` and `groq.key` are in `.gitignore`.
+- Offline `EmphasisFileCheck` covers parsing, export format, bad entries and fallback, missing/wrong files, AI validation, prompt contents, key safety and effect-per-word output, and checks that the app controls and plugin wiring are present.
+- Real Groq proof uses LRCLIB word-sync records for Creep (id 7243962) and Feel Good Inc (id 8182942). Golden Brown (id 7950487) had no word-sync record on LRCLIB, so its word times were derived from the line start and end times by syllable share and written as enhanced LRC word tags. Tables for all three songs are in `testout/real-1.156.35/` (not shipped).
+- Full offline suite prints `5035 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.35.md` in the zip and `INSTALL_1.156.34.md` kept in the repository as history.
+
 ## 1.156.34 - 2026-12-20
 
 - Random flat-screen hitch pass. Look, placement, timing and feel are unchanged, and nothing is switched on by default.

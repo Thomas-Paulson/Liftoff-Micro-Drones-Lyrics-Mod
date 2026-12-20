@@ -28,6 +28,9 @@ namespace LiftoffLyrics.Core
     {
         public EmphasisTier Tier;
         public EmphasisKind Kind;
+        public EmphasisFx Fx;
+        public int Hue;
+        public string Reason;
         public int Score;
 
         /// <summary>True for a long hold or a pause before the word.</summary>
@@ -52,20 +55,88 @@ namespace LiftoffLyrics.Core
             get { return Tier == EmphasisTier.Strong; }
         }
 
+        public string EffectName
+        {
+            get
+            {
+                if (Fx != EmphasisFx.None)
+                {
+                    return EmphasisEffects.Name(Fx);
+                }
+
+                return Tier == EmphasisTier.Strong ? "strong" :
+                    (Tier == EmphasisTier.Accent ? "accent" : "none");
+            }
+        }
+
         public string ColourHex
         {
-            get { return EmphasisEffect.ColourHex(Kind, Tier); }
+            get
+            {
+                if (Fx == EmphasisFx.Accent || Fx == EmphasisFx.Strong)
+                {
+                    return PaletteCheck.EmphasisGold;
+                }
+
+                if (Fx == EmphasisFx.Colour)
+                {
+                    return EmphasisEffect.HueHex(Hue);
+                }
+
+                if (Fx != EmphasisFx.None)
+                {
+                    return string.Empty;
+                }
+
+                return EmphasisEffect.ColourHex(Kind, Tier);
+            }
         }
 
         /// <summary>Letter height multiplier chosen before placement. 1 for normal and Accent words.</summary>
         public double HeightScale
         {
-            get { return EmphasisEffect.HeightScale(Kind, Tier); }
+            get
+            {
+                if (Fx == EmphasisFx.SizeSwell)
+                {
+                    return EmphasisEffect.SizeSwellScale;
+                }
+
+                if (Fx == EmphasisFx.Strong)
+                {
+                    return EmphasisEffect.FileStrongScale;
+                }
+
+                if (Fx != EmphasisFx.None)
+                {
+                    return 1.0;
+                }
+
+                return EmphasisEffect.HeightScale(Kind, Tier);
+            }
         }
 
         public double GasWhiteMix
         {
-            get { return EmphasisEffect.GasWhiteMix(Kind, Tier); }
+            get
+            {
+                if (Fx == EmphasisFx.Strong)
+                {
+                    return EmphasisEffect.FileStrongGasWhiteMix;
+                }
+
+                if (Fx == EmphasisFx.BrightTube)
+                {
+                    return EmphasisEffect.BrightTubeGasWhiteMix;
+                }
+
+                if (Fx != EmphasisFx.None)
+                {
+                    return 0.0;
+                }
+
+                return EmphasisEffect.GasWhiteMix(Kind, Tier);
+            }
         }
     }
 
@@ -78,6 +149,7 @@ namespace LiftoffLyrics.Core
         public int EmphasisedWords;
         public int SongCap;
         public bool CapsSignalOn = true;
+        public string Source = "rules";
 
         public EmphasisMark At(int line, int word)
         {
@@ -697,6 +769,126 @@ namespace LiftoffLyrics.Core
         public const double StrongPauseScale = 1.15;
         public const double StrongExclamationScale = 1.15;
         public const double StrongCapsScale = 1.20;
+        public const double FileStrongScale = 1.15;
+        public const double SizeSwellScale = 1.18;
+        public const double FileStrongGasWhiteMix = 0.20;
+        public const double BrightTubeGasWhiteMix = 0.15;
+        public const double GlowGain = 0.25;
+        public const double DimGain = 0.55;
+        public const double PulseGain = 0.40;
+        public const double FlickerGain = 0.45;
+        public const double BrightTubeGain = 0.45;
+        public const double OutlineGain = 0.10;
+        public const double ColourMix = 0.85;
+        public const double PulseRate = 1.7;
+        public const double FlickerStepSeconds = 0.075;
+
+        /// <summary>Hue to a readable RGB hex for the colour effect.</summary>
+        public static string HueHex(int hue)
+        {
+            var h = ((hue % 360) + 360) % 360;
+            var sector = (int)Math.Floor(h / 60.0);
+            var f = h / 60.0 - sector;
+            double r;
+            double g;
+            double b;
+            switch (sector)
+            {
+                case 0:
+                    r = 1.0; g = f; b = 0.0; break;
+                case 1:
+                    r = 1.0 - f; g = 1.0; b = 0.0; break;
+                case 2:
+                    r = 0.0; g = 1.0; b = f; break;
+                case 3:
+                    r = 0.0; g = 1.0 - f; b = 1.0; break;
+                case 4:
+                    r = f; g = 0.0; b = 1.0; break;
+                default:
+                    r = 1.0; g = 0.0; b = 1.0 - f; break;
+            }
+
+            var red = (int)Math.Round((0.35 + 0.65 * r) * 255.0);
+            var green = (int)Math.Round((0.35 + 0.65 * g) * 255.0);
+            var blue = (int)Math.Round((0.35 + 0.65 * b) * 255.0);
+            return red.ToString("x2") + green.ToString("x2") + blue.ToString("x2");
+        }
+
+        /// <summary>How far the named effect is on at this word time, 0..1.</summary>
+        public static double FxLevel(EmphasisFx fx, double elapsedSeconds, int seed)
+        {
+            if (elapsedSeconds < 0.0)
+            {
+                return 0.0;
+            }
+
+            switch (fx)
+            {
+                case EmphasisFx.Accent:
+                    return SwellAt(EmphasisKind.RepeatedHook, elapsedSeconds, 0.0);
+                case EmphasisFx.Strong:
+                    return SwellAt(EmphasisKind.Pause, elapsedSeconds, 0.0);
+                case EmphasisFx.Pulse:
+                {
+                    var wave = 0.5 - 0.5 * Math.Cos(elapsedSeconds * PulseRate * Math.PI * 2.0);
+                    return clamp01(wave);
+                }
+                case EmphasisFx.Flicker:
+                {
+                    var step = (int)Math.Floor(elapsedSeconds / FlickerStepSeconds);
+                    var hash = (step * 1103515245 + seed * 12345 + 12345) & 0x7fffffff;
+                    var value = (hash % 100) / 100.0;
+                    return value < 0.30 ? 0.15 : (value < 0.60 ? 0.55 : 1.0);
+                }
+                default:
+                    return Smooth(Math.Min(1.0, elapsedSeconds / LandRiseSeconds));
+            }
+        }
+
+        public static double FxGain(EmphasisFx fx, double level)
+        {
+            var l = clamp01(level);
+            switch (fx)
+            {
+                case EmphasisFx.Glow: return GlowGain * l;
+                case EmphasisFx.Dim: return DimGain * l;
+                case EmphasisFx.Pulse: return PulseGain * l;
+                case EmphasisFx.Flicker: return FlickerGain * (1.0 - l);
+                case EmphasisFx.BrightTube: return BrightTubeGain * l;
+                case EmphasisFx.Outline: return OutlineGain * l;
+                case EmphasisFx.SizeSwell: return 0.12 * l;
+                default: return SwellGain * l;
+            }
+        }
+
+        public static double FxGlow(EmphasisFx fx, double level)
+        {
+            var l = clamp01(level);
+            switch (fx)
+            {
+                case EmphasisFx.Glow: return 1.40 * l;
+                case EmphasisFx.BrightTube: return 0.70 * l;
+                case EmphasisFx.Outline: return 1.80 * l;
+                case EmphasisFx.Pulse: return 0.70 * l;
+                case EmphasisFx.Flicker: return 0.60 * l;
+                default: return 0.0;
+            }
+        }
+
+        public static double FxDim(EmphasisFx fx, double level)
+        {
+            return fx == EmphasisFx.Dim ? clamp01(level) : 0.0;
+        }
+
+        public static double FxOutline(EmphasisFx fx, double level)
+        {
+            return fx == EmphasisFx.Outline ? clamp01(level) : 0.0;
+        }
+
+        public static double FxColourMix(EmphasisFx fx, double level)
+        {
+            return fx == EmphasisFx.Colour ? ColourMix * clamp01(level) : 0.0;
+        }
 
         public static string ColourHex(EmphasisKind kind, EmphasisTier tier)
         {
