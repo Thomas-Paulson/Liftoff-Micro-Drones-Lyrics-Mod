@@ -23,10 +23,10 @@ namespace LiftoffLyrics
     {
         private const string WatcherScript = "MediaWatcher.ps1";
 
-        /// <summary>1.156.28: the source order in one clear log line.</summary>
+        /// <summary>1.156.29: the source order in one clear log line.</summary>
         public const string SourceOrderLine = "Media: source order: local media player position, then Windows media session, then local file in Music, then Steam music setting.";
 
-        /// <summary>1.156.28: one line that says which sources were checked when none has a song.</summary>
+        /// <summary>1.156.29: one line that says which sources were checked when none has a song.</summary>
         public const string NoSourceLine = "Media: no player found. Checked the local media player position, Windows media session, MediaWatcher.ps1, browser window titles, the local Music folder and the Steam music setting.";
 
         private readonly Settings _settings;

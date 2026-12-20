@@ -185,7 +185,7 @@ namespace LiftoffLyrics.Tests
                         Math.Abs(oldStatus.DwellShortest - 1.2) < 1e-6 &&
                         Math.Abs(oldStatus.DwellLongest - 8.0) < 1e-6;
             var appWiringOk = form.Contains("new TabPage(\"Cues\")") &&
-                              form.Contains("\"Remember timing per song (default on)\"") &&
+                              form.Contains("\"Remember timing per song (on or off, default on)\"") &&
                               form.Contains("ControlSettings.RememberTimingKey") &&
                               form.Contains("_numCueWords = MakeNumber(") &&
                               form.Contains("ControlSettings.CueWordsKey") &&
@@ -210,7 +210,7 @@ namespace LiftoffLyrics.Tests
                                   runtime.Contains("Changed(\"A cue is \" + setting.IntValue +") &&
                                   runtime.Contains("Changed(\"A cue stops at \" + setting.IntValue + \" characters.\");") &&
                                   runtime.Contains("Changed(\"A word piece stays \" + shortest.ToString(\"0.0\", inv)") &&
-                                  mouse.Contains("\"Timing memory: \" + OnOff(_settings.RememberTiming.Value)") &&
+                                  mouse.Contains("\"Timing memory (on or off): \" + OnOff(_settings.RememberTiming.Value)") &&
                                   mouse.Contains("Changed(\"Timing memory \" + OnOff(_settings.RememberTiming.Value));") &&
                                   mouse.Contains("ControlSettings.NextCueWords(_settings.CueWords.Value)") &&
                                   mouse.Contains("ControlSettings.NextCueChars(_settings.CueChars.Value)") &&

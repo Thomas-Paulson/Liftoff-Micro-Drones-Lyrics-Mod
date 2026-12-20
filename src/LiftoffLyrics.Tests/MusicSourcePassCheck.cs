@@ -5,7 +5,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.28 music source pass: one offline check for each source rule. The source
+    /// 1.156.29 music source pass: one offline check for each source rule. The source
     /// order and report, the own clock fallback, the 3 s silence grace, the source switch,
     /// pause and seek, noisy titles, two players and no source at all.
     /// </summary>
@@ -13,7 +13,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("1.156.28 music source pass: order, fallback, silence, switch, seek, titles, two players, no source");
+            Program.Section("1.156.29 music source pass: order, fallback, silence, switch, seek, titles, two players, no source");
 
             var mediaSource = Read("src", "LiftoffLyrics", "MediaSource.cs");
             var runtime = Read("src", "LiftoffLyrics", "LyricRuntime.cs");
@@ -40,7 +40,7 @@ namespace LiftoffLyrics.Tests
                           reportLine.Contains("route=Windows media session") &&
                           reportLine.Contains("position=10.0 s (live)") &&
                           reportLine.Contains("lyric=Artist - Song.lrc"),
-                "1.156.28: the source order is logged, and the source in use appears in the status and the report");
+                "1.156.29: the source order is logged, and the source in use appears in the status and the report");
 
             // 2. Missing or stale media session position falls back to our own clock and logs it.
             var track = LyricFormat.Parse(
@@ -61,7 +61,7 @@ namespace LiftoffLyrics.Tests
                             missing.PositionNotice.Contains("no player position") &&
                             missing.PositionNotice.Contains("last good position");
             Program.Check(staleOk && missingOk,
-                "1.156.28: a missing or stale media session position falls back to our own clock from the last good position and says so in the log");
+                "1.156.29: a missing or stale media session position falls back to our own clock from the last good position and says so in the log");
 
             // 3. A source that reports nothing for 3 s: words keep moving, no freeze, jump or clear.
             var silent = NewConductor(track, "Silent Song");
@@ -89,7 +89,7 @@ namespace LiftoffLyrics.Tests
             var endedAt = silent.Poll(EmptySnapshot(106.0), 106.0, 106.0, 0.4);
             Program.Check(stillMoving && endedAt == ConductorEvent.Ended && movingTime >= beforeTime &&
                           !silent.HasSong,
-                "1.156.28: a source that reports nothing for 3 s keeps the words moving on our own clock with no freeze, jump or clear");
+                "1.156.29: a source that reports nothing for 3 s keeps the words moving on our own clock with no freeze, jump or clear");
 
             // 4. Switch source mid-song: the words follow the new source, no burst and no backwards jump.
             var switchTrackA = LyricFormat.Parse(
@@ -121,7 +121,7 @@ namespace LiftoffLyrics.Tests
                            switched.Queue.Remaining > 0 &&
                            switched.Queue.Window.TrueForAll(w => w.Line == 0);
             Program.Check(switchOk,
-                "1.156.28: switching source mid-song starts the new song clock and line with no burst of old words and no backwards jump");
+                "1.156.29: switching source mid-song starts the new song clock and line with no burst of old words and no backwards jump");
 
             // 5. Pause and seek in the media session: pause holds, seek jumps, no skipped words fire.
             var jump = NewConductor(track, "Jump Song");
@@ -136,7 +136,7 @@ namespace LiftoffLyrics.Tests
             var seekOk = resumeEvt == ConductorEvent.Resume && seekEvt == ConductorEvent.Seek &&
                          Math.Abs(jump.Time - 30.0) < 0.5 && jump.Queue.Window.TrueForAll(w => w.Line >= 6);
             Program.Check(pauseHeld && seekOk,
-                "1.156.28: pause holds the words, and a forward seek moves to the due line without firing every word in between");
+                "1.156.29: pause holds the words, and a forward seek moves to the due line without firing every word in between");
 
             // 6. Noisy media session title: lyric match works on artist and title, and closest names are reported.
             var cleaned = TitleClean.Clean("Artist - Song Name (Live Stream)");
@@ -147,7 +147,7 @@ namespace LiftoffLyrics.Tests
                           runtime.Contains("_library.Closest(artist, title, 3)") &&
                           runtime.Contains("closest: \" + _closestLyrics");
             Program.Check(noisyOk && cleaned.IndexOf("Live Stream", StringComparison.Ordinal) < 0,
-                "1.156.28: a media session title with a channel name or a live stream tag still matches the lyric file, and a miss reports the closest names");
+                "1.156.29: a media session title with a channel name or a live stream tag still matches the lyric file, and a miss reports the closest names");
 
             // 7. Two players open: pick the playing one and report which was picked.
             var directPaused = Snapshot("Paused Song", 10.0, 100.0, false, 40.0, true);
@@ -161,7 +161,7 @@ namespace LiftoffLyrics.Tests
                            mediaSource.Contains("chosen.EffectivePlaybackState") &&
                            runtime.Contains("FriendlySource(_media.Route, _media.PlayerApp, _media.PlayerLabel)");
             Program.Check(pickedOk,
-                "1.156.28: with two players open the playing one is picked, and the log and status report which player was picked");
+                "1.156.29: with two players open the playing one is picked, and the log and status report which player was picked");
 
             // 8. No source at all: quiet, cheap and one log line that names every source checked.
             var noSourceOk = mediaSource.Contains("NoSourceLine") &&
@@ -170,7 +170,7 @@ namespace LiftoffLyrics.Tests
                              mediaSource.Contains("Checked the local media player position, Windows media session, MediaWatcher.ps1, browser window titles, the local Music folder and the Steam music setting") &&
                              conductorSource.Contains("NoReportEndSeconds");
             Program.Check(noSourceOk,
-                "1.156.28: with no source at all the mod stays quiet and logs once which sources it checked");
+                "1.156.29: with no source at all the mod stays quiet and logs once which sources it checked");
         }
 
         private static LyricConductor NewConductor(LyricTrack track, string title)

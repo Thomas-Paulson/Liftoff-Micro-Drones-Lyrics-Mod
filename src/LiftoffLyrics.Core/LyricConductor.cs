@@ -140,7 +140,7 @@ namespace LiftoffLyrics.Core
         /// <summary>1.96.0: an advert or placeholder title ends the words after this hold.</summary>
         public const double HeldEndSeconds = 1.5;
 
-        /// <summary>1.156.28: a source that reports nothing keeps the words moving for this long.</summary>
+        /// <summary>1.156.29: a source that reports nothing keeps the words moving for this long.</summary>
         public const double NoReportEndSeconds = 5.0;
 
         /// <summary>Seconds per line for .txt files with no time stamps.</summary>
@@ -211,7 +211,7 @@ namespace LiftoffLyrics.Core
             get { return _usingMediaPosition; }
         }
 
-        /// <summary>1.156.28: why the words run on our own clock, or empty when live.</summary>
+        /// <summary>1.156.29: why the words run on our own clock, or empty when live.</summary>
         public string PositionNotice
         {
             get { return _positionNotice; }
@@ -334,7 +334,7 @@ namespace LiftoffLyrics.Core
 
             if (string.IsNullOrEmpty(snapshot.Title))
             {
-                // 1.156.28: a source that reports nothing does not freeze the words. Keep
+                // 1.156.29: a source that reports nothing does not freeze the words. Keep
                 // them moving on our own clock from the last good position, with no jump
                 // and no clear, for the short grace, then end the song as before.
                 _holding = false;
@@ -881,6 +881,62 @@ namespace LiftoffLyrics.Core
 
             RestartFromClock();
             return true;
+        }
+
+        /// <summary>
+        /// 1.156.29: timing memory was switched off. Use the lyric file timing again
+        /// without deleting any saved offset or tap shift.
+        /// </summary>
+        public void ClearLiveTimingNow()
+        {
+            _clock.ResetOffset();
+            _clock.ClearTapShift();
+            Taps.Clear();
+            TapClearFailed = false;
+            _offsetTouched = false;
+            if (_track != null)
+            {
+                RestartFromClock();
+            }
+        }
+
+        /// <summary>
+        /// 1.156.29: timing memory was switched on. Bring back the saved timing for the
+        /// current song from the stores without changing the saved files.
+        /// </summary>
+        public void ApplySavedTimingNow()
+        {
+            _clock.ResetOffset();
+            _clock.ClearTapShift();
+            Taps.Clear();
+            TapClearFailed = false;
+            _offsetTouched = false;
+            if (_key.Length > 0)
+            {
+                if (Songs != null)
+                {
+                    var entry = Songs.Get(_artist, _title);
+                    if (entry.HasTap)
+                    {
+                        Taps.Restore(entry.TapShift, entry.Taps);
+                        _clock.SetTapShift(Taps.Offset);
+                    }
+                }
+
+                if (Nudges != null)
+                {
+                    var saved = RecordingOffsets.Get(Nudges, _artist, _title, _audioLength);
+                    if (Math.Abs(saved) >= 0.005)
+                    {
+                        _clock.Nudge(saved);
+                    }
+                }
+            }
+
+            if (_track != null)
+            {
+                RestartFromClock();
+            }
         }
 
         /// <summary>Forget the saved shift for this song and go back to zero.</summary>

@@ -36,7 +36,7 @@ namespace LiftoffLyrics.Core
         {
             var rules = new CueRules();
             rules.MaxWords = Math.Max(1, Math.Min(6, maxWords));
-            rules.MaxChars = Math.Max(1, maxChars);
+            rules.MaxChars = Math.Max(6, Math.Min(40, maxChars));
             rules.Emphasis = true;
             return rules;
         }
@@ -68,6 +68,15 @@ namespace LiftoffLyrics.Core
 
         /// <summary>Words covered by the whole sheet.</summary>
         public int WordCount;
+
+        private static readonly string[] NoShortenedWords = new string[0];
+        private List<string> _shortenedWords;
+
+        /// <summary>Single words that stay whole because they are longer than the character limit.</summary>
+        public IList<string> ShortenedWords
+        {
+            get { return _shortenedWords != null ? (IList<string>)_shortenedWords : NoShortenedWords; }
+        }
 
         public int Count
         {
@@ -131,6 +140,16 @@ namespace LiftoffLyrics.Core
                     if (i > cueStart && chars + added > maxChars)
                     {
                         break;
+                    }
+
+                    if (i == cueStart && text.Length > maxChars)
+                    {
+                        if (sheet._shortenedWords == null)
+                        {
+                            sheet._shortenedWords = new List<string>(1);
+                        }
+
+                        sheet._shortenedWords.Add(text);
                     }
 
                     chars += added;
