@@ -859,6 +859,7 @@ namespace LiftoffLyrics
         private void DrawDebug()
         {
             Section("DEBUG SWITCHES");
+            GUILayout.Label("F10 opens the placement self-test and writes logs\\report.txt. Close it with F10 or Esc.", _wrapMuted);
             BeginRow();
             if (GUILayout.Button("Diagnostic panel: " +
                                  (_runtime != null && _runtime.WindowPanelOn ? "on" : "off"),
@@ -879,6 +880,22 @@ namespace LiftoffLyrics
                 }
             }
 
+            EndRow();
+
+            BeginRow();
+            if (GUILayout.Button("Diagnostic log: " +
+                                 (_runtime != null && _runtime.WindowDiagnosticLogOn ? "on" : "off"),
+                    _runtime != null && _runtime.WindowDiagnosticLogOn ? _buttonActive : _button,
+                    GUILayout.Height(32f)))
+            {
+                if (_runtime != null)
+                {
+                    _runtime.WindowToggleDiagnosticLog();
+                }
+            }
+
+            GUILayout.Label("Diagnostic log adds detail for " + LogPolicy.DiagnosticSeconds +
+                            " s, then turns itself off.", _wrapMuted);
             EndRow();
 
             BeginRow();

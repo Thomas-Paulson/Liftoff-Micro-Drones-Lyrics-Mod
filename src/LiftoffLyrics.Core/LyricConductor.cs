@@ -117,6 +117,12 @@ namespace LiftoffLyrics.Core
         private double _playbackRate = 1.0;
         private double _finishingStop = -1.0;
 
+        /// <summary>1.156.18: the playback rate the conductor is using, for the F10 report.</summary>
+        public double PlaybackRate
+        {
+            get { return _playbackRate; }
+        }
+
         private static double PlaybackRateOf(NowPlayingSnapshot snapshot)
         {
             var rate = snapshot.PlaybackRate;

@@ -46,6 +46,9 @@ namespace LiftoffLyrics
         /// <summary>Off by default. Records frame time, words, triangles and draw calls while a word is up.</summary>
         public readonly ConfigEntry<bool> ProfileFrames;
 
+        /// <summary>1.156.18: off by default. Adds detail to the log for 120 s, then turns itself off.</summary>
+        public readonly ConfigEntry<bool> DiagnosticLog;
+
         /// <summary>Off by default. F9 shows the nearest word's score, runner-up, clear share and height.</summary>
         public readonly ConfigEntry<bool> PlacementDebugOnStart;
 
@@ -370,6 +373,11 @@ namespace LiftoffLyrics
                 "Off by default. While a wall word is visible, records frame time in ms, " +
                 "visible words, triangles and draw calls. Press F7 to write the min, average " +
                 "and worst frame to liftofflyrics-report.txt. When off it costs one bool check.");
+            DiagnosticLog = config.Bind(general, "Diagnostic log", false,
+                "Off by default. Adds detail to logs\\LiftoffLyrics.log so a bug can be found " +
+                "without a rebuild. It turns itself off after " + LogPolicy.DiagnosticSeconds +
+                " seconds. Use the F2 debug switch or set true in this file before starting; " +
+                "normal play logs only the start line and errors.");
             MaxPaintPerScan = config.Bind(general, "New surfaces per scan", 2f,
                 "How many new surfaces one scan may paint. 1 is calm, 2 fills the view faster.");
             PlacementDebugOnStart = config.Bind(general, "Placement debug overlay at start", false,

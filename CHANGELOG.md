@@ -1,5 +1,18 @@
 ﻿# Liftoff Lyrics changelog
 
+## 1.156.18 - 2026-12-20
+- F10 now writes a full support report in `logs\report.txt`: version, BepInEx version, game version, VR or flat, song, lyric file name, style, playback rate, offset, placed word count, frame rate average and the last 200 log lines.
+- The report scrubs the Windows user name, full folder paths, Steam id, IP address and headset serial; song and lyric names stay as file names only.
+- The report stays about 64 KB at most; the oldest log lines drop first, and a huge log is capped before rendering so it never stalls the frame.
+- F10 with no logs folder creates it; a locked, read-only or blocked report writes a short error to the log with what to do, and never crashes or stalls.
+- The mod log `logs\LiftoffLyrics.log` is capped at 256 KB and rolls to one old file, `logs\LiftoffLyrics.log.old`.
+- Normal play logs only the start line and errors (warnings stay for real problems). A diagnostic mode adds detail without a rebuild from the F2 switch or the `Diagnostic log` config entry, and turns itself off after 120 seconds.
+- The app and F2 report hints say F10 writes `logs\report.txt`; the earlier false Numpad Enter report step stays gone.
+- Player-facing error messages say what failed and what the player can do; the player window shows no stack trace.
+- Offline `LogReportPassCheck` covers each defect with its own check.
+- These fixes are checked offline only. They were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4830 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.18.md` in the zip and `INSTALL_1.156.17.md` kept in the repository as history.
+
 ## 1.156.17 - 2026-12-20
 - A pooled sign now clears its old emphasis on hide and first show, so switching style during a swell restarts the swell cleanly and never leaves a letter stuck large.
 - A style switch now keeps the palette position as well as the set song colour, the accent colour and the recent-word colour; it never wipes or restarts the colour that is set.

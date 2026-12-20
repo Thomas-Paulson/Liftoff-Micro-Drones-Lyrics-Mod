@@ -568,8 +568,17 @@ namespace LiftoffLyrics.Desktop
             var text = DiagnosticsReportFile.Read(_reportPath, out error);
             if (text == null)
             {
-                _lblReport.Text = "logs\\report.txt: " +
-                                 (string.IsNullOrEmpty(error) ? "not found" : ControlAppText.OneLine(error));
+                if (string.IsNullOrEmpty(error) ||
+                    error.IndexOf("not found", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    _lblReport.Text = "logs\\report.txt: not found. Run F10 in the game to write it.";
+                }
+                else
+                {
+                    _lblReport.Text = "logs\\report.txt: " + ControlAppText.OneLine(error) +
+                                      ". Check the file is not locked, then try again.";
+                }
+
                 _txtReport.Text = string.Empty;
                 return;
             }
@@ -599,7 +608,8 @@ namespace LiftoffLyrics.Desktop
             }
             catch (Exception exception)
             {
-                _lblReport.Text = "logs\\report.txt: " + ControlAppText.OneLine(exception.Message);
+                _lblReport.Text = "logs\\report.txt: " + ControlAppText.OneLine(exception.Message) +
+                                  ". Check the file is not locked, then try again.";
             }
         }
 

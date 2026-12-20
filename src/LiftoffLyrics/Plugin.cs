@@ -17,7 +17,7 @@ namespace LiftoffLyrics
     {
         public const string PluginGuid = "com.freebuff.liftofflyrics";
         public const string PluginName = "Liftoff Lyrics";
-        public const string PluginVersion = "1.156.17";
+        public const string PluginVersion = "1.156.18";
 
         private LyricRuntime _runtime;
         private GameObject _host;
@@ -65,7 +65,9 @@ namespace LiftoffLyrics
                     // The climb from the plugin folder above already found a root.
                 }
 
-                LogRing = new RecentLog();
+                LogRing = new RecentLog(DiagnosticsReportFile.MaxLogLines);
+                ModLog.Diagnostic = false;
+                ModLog.SetLogFile(PluginFolder);
                 try
                 {
                     Logger.LogEvent += OnLog;
@@ -90,14 +92,6 @@ namespace LiftoffLyrics
 
                 Logger.Info(PluginName + " " + PluginVersion + " loaded. Song folder: " + settings.SongFolderPath +
                             "; lyrics folder: " + settings.LyricsFolderPath);
-                if (settings.PaintOnStart.Value)
-                {
-                    Logger.Info("Surface paint is on at start.");
-                }
-                else
-                {
-                    Logger.Info("Press " + settings.KeyPaint.Value + " in flight to paint the words on the level.");
-                }
             }
             catch (Exception exception)
             {
@@ -107,7 +101,8 @@ namespace LiftoffLyrics
                 try
                 {
                     Logger.Error("Liftoff Lyrics could not start: " + exception.Message +
-                                    ". The game runs without it; report.txt says what was found.\n" +
+                                    ". The game runs without it; report.txt says what was found. " +
+                                    "Reinstall the plugin if it keeps happening, then restart the game.\n" +
                                     exception);
                 }
                 catch (Exception)
