@@ -16,7 +16,7 @@
     <LangVersion>7.3</LangVersion>
     <AssemblyName>SourceCheck</AssemblyName>
     <RootNamespace>LiftoffLyrics.SourceCheck</RootNamespace>
-    <Version>1.156.6</Version>
+    <Version>1.156.7</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>

@@ -1,5 +1,14 @@
 # Liftoff Lyrics changelog
 
+## 1.156.7 - 2026-12-20
+- The installer now checks that the package DLL and control app report the same version before it changes any file, and it compares both installed versions after the copy. A zip with mixed versions is refused with nothing changed.
+- The packager now refuses to build a zip when the built plugin, control app or SourceCheck version does not match the plugin project version, so a stale build from an older version cannot be shipped.
+- A read-only target folder or a locked target file is now caught before any mod file is replaced, so the install stops without a half-updated mix. A running control app now stops install and uninstall before any file changes.
+- Read-only and permission failures now show the permission message instead of a raw .NET error.
+- A second UNINSTALL.bat run now says Liftoff Lyrics is not installed instead of showing manual delete steps for a missing folder.
+- These fixes are checked offline only. They were not run on Windows or viewed in the Unity game.
+- Full offline suite prints `4691 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.7.md` in the zip and `INSTALL_1.156.6.md` kept in the repository as history.
+
 ## 1.156.6 - 2026-12-20
 - Changing the word style from the F2 control window now keeps the song's saved colour instead of clearing it from `Songs.txt`.
 - Both halves of a split word now share one palette colour and the palette advances once for the whole word.

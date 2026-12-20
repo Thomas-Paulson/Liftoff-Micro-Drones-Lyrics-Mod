@@ -49,6 +49,18 @@ function Stop-FailPermission {
     exit 1
 }
 
+# .NET method calls throw MethodInvocationException around the real error, so check
+# both the error and its inner exceptions before choosing the permission message.
+function Test-PermissionError {
+    param($ErrorObject)
+    $current = $ErrorObject
+    while ($null -ne $current) {
+        if ($current -is [System.UnauthorizedAccessException] -or $current -is [System.Security.SecurityException]) { return $true }
+        if ($current -is [System.Management.Automation.ErrorRecord]) { $current = $current.Exception } else { $current = $current.InnerException }
+    }
+    return $false
+}
+
 function Write-Pass {
     param([string]$Step, [string]$Detail)
     if ([string]::IsNullOrEmpty($Detail)) {
@@ -92,6 +104,19 @@ if ($running) {
     Stop-Fail "Game closed" "Liftoff Micro Drones is running. Close the game, then run UNINSTALL.bat again."
 }
 Write-Pass "Game closed" "Liftoff Micro Drones is not running"
+
+# A running companion app locks the exe, so refuse before restoring or removing files.
+$appRunning = $false
+try {
+    $appRunning = @(Get-Process -Name "LiftoffLyricsControl" -ErrorAction SilentlyContinue).Count -gt 0
+}
+catch {
+    $appRunning = $false
+}
+if ($appRunning) {
+    Stop-Fail "Control app closed" "LiftoffLyricsControl.exe is running. Close it, then run UNINSTALL.bat again."
+}
+Write-Pass "Control app closed" "LiftoffLyricsControl.exe is not running"
 
 # 2. Read every backup folder and check every backup file before changing anything.
 $bepDir = Join-Path $gameRoot "BepInEx"
@@ -172,9 +197,24 @@ foreach ($dir in $allBackups) {
 }
 
 if ($validBackups.Count -eq 0) {
+    $pluginsRoot = Join-Path (Join-Path $gameRoot "BepInEx") "plugins"
+    $pluginFolder = Join-Path $pluginsRoot "LiftoffLyrics"
+    $installedNames = @("LiftoffLyrics.dll", "SourceCheck.exe", "LiftoffLyricsControl.exe", "MediaWatcher.ps1", "ArchivoBlack-Regular.ttf", "NeonGlyphs.txt")
+    $installedLeft = $false
+    foreach ($installedName in $installedNames) {
+        if (Test-Path -LiteralPath (Join-Path $pluginFolder $installedName) -PathType Leaf) { $installedLeft = $true }
+        if (Test-Path -LiteralPath (Join-Path $pluginsRoot $installedName) -PathType Leaf) { $installedLeft = $true }
+    }
+    if (-not $installedLeft) {
+        Write-Host "Liftoff Lyrics is not installed in this game folder."
+        Write-Host "Nothing to remove. Music, lyrics, LyricOffsets.txt, Songs.txt, logs and control were left in place."
+        Write-Pass "Backup" "no Liftoff Lyrics backup found; nothing was changed"
+        Write-Pass "Done" "Liftoff Lyrics is not installed; nothing to remove"
+        exit 0
+    }
     Write-Host "No Liftoff Lyrics backup folder was found in BepInEx."
     Write-Host "Nothing was removed. If you copied the plugin folder by hand, delete this folder:"
-    Write-Host ("  " + (Join-Path $gameRoot (Join-Path (Join-Path "BepInEx" "plugins") "LiftoffLyrics")))
+    Write-Host ("  " + $pluginFolder)
     Write-Host "Keep Music, lyrics, LyricOffsets.txt and Songs.txt if you still want them."
     Write-Pass "Backup" "no Liftoff Lyrics backup found; nothing was changed"
     Write-Pass "Done" "nothing to remove"
@@ -251,7 +291,7 @@ try {
     }
 }
 catch {
-    if ($_.Exception -is [System.UnauthorizedAccessException]) { Stop-FailPermission }
+    if (Test-PermissionError $_.Exception) { Stop-FailPermission }
     Stop-Fail "Restore" ($_.Exception.Message + " Some files may already be restored. Fix the problem, then run UNINSTALL.bat again.")
 }
 
@@ -262,7 +302,7 @@ foreach ($backup in $validBackups) {
         Remove-Item -LiteralPath $backup.Dir.FullName -Recurse -Force
     }
     catch {
-        if ($_.Exception -is [System.UnauthorizedAccessException]) { Stop-FailPermission }
+        if (Test-PermissionError $_.Exception) { Stop-FailPermission }
         Stop-Fail "Clean up" ("could not remove backup folder " + $backupRel + ": " + $_.Exception.Message)
     }
     $removedBackups++
