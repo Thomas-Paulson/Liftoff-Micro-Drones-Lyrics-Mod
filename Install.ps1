@@ -84,7 +84,9 @@ function New-DirectorySafe {
 }
 
 function Stop-FailPermission {
-    Write-Host ("FAIL  Permission: Cannot write to the game folder " + $script:gameRootForMessage + ". Close the game, then run INSTALL.bat as administrator, or move the game to a folder you can write to.") -ForegroundColor Red
+    $where = $script:targetForMessage
+    if ([string]::IsNullOrWhiteSpace($where)) { $where = $script:gameRootForMessage }
+    Write-Host ("FAIL  Permission: Cannot write " + $where + " in the game folder " + $script:gameRootForMessage + ". Close the game and LiftoffLyricsControl.exe, then run INSTALL.bat as administrator, or move the game to a folder you can write to. Fix this and run INSTALL.bat again.") -ForegroundColor Red
     exit 1
 }
 
@@ -139,8 +141,15 @@ if (-not [string]::IsNullOrEmpty($found.Problem)) {
 }
 $gameRoot = $found.Path
 $script:gameRootForMessage = $gameRoot
+$script:targetForMessage = $gameRoot
 Write-Pass "Game folder" ($gameRoot + " (found by " + $found.FoundBy + ")")
-Write-Pass "Game files" "winhttp.dll and BepInEx\core present"
+$bepDll = Join-Path (Join-Path (Join-Path $gameRoot "BepInEx") "core") "BepInEx.dll"
+$bepVersion = Get-FileVersionText $bepDll
+$bepMatch = [regex]::Match($bepVersion, '^(\d+)\.(\d+)')
+if (-not $bepMatch.Success -or $bepMatch.Groups[1].Value -ne "5" -or $bepMatch.Groups[2].Value -ne "4") {
+    Stop-Fail "BepInEx version" ("BepInEx 5.4.23.3 is required, and this game folder has BepInEx version " + $bepVersion + ". Get BepInEx 5.4.23.3 from https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.3, install it into the game folder, then run INSTALL.bat again. Nothing was changed.")
+}
+Write-Pass "Game files" ("winhttp.dll and BepInEx\core present; BepInEx " + $bepVersion)
 
 # 2. The game must be closed before any file is replaced.
 $running = $false
@@ -255,6 +264,14 @@ foreach ($entry in $files) {
         $parent = Split-Path -Parent $parent
     }
 }
+# 1.156.14: the two user folders are made only when they are missing.
+foreach ($userRel in @($musicRel, $lyricsRel)) {
+    $userDest = Assert-InsideGame $gameRoot (Join-Path $gameRoot $userRel) ("user folder " + $userRel)
+    if (-not (Test-Path -LiteralPath $userDest -PathType Container)) {
+        $relDir = Get-RelativePath $gameRoot $userDest
+        if ($missingSet.Add($relDir)) { $missingDirs.Add($relDir) }
+    }
+}
 
 $bepDir = Join-Path $gameRoot "BepInEx"
 $pluginDir = Join-Path $gameRoot $pluginRel
@@ -319,9 +336,11 @@ $newFiles = 0
 $fullBackupCopied = $false
 $legacyRemoved = 0
 try {
+    $script:targetForMessage = $backupDir
     New-DirectorySafe $backupDir
     if (Test-Path -LiteralPath $pluginDir -PathType Container) {
         $fullBackup = Join-Path $backupDir "plugin"
+        $script:targetForMessage = $fullBackup
         Copy-Item -LiteralPath $pluginDir -Destination $fullBackup -Recurse -Force
         $fullBackupCopied = $true
     }
@@ -331,8 +350,10 @@ try {
             $backupFile = Join-Path (Join-Path $backupDir "files") $entry.Relative
             $backupParent = Split-Path -Parent $backupFile
             if (-not [string]::IsNullOrEmpty($backupParent)) {
+                $script:targetForMessage = $backupParent
                 New-DirectorySafe $backupParent
             }
+            $script:targetForMessage = $backupFile
             Copy-Item -LiteralPath $dest -Destination $backupFile -Force
             $manifestLines.Add("file|" + $entry.Relative + "|" + $entry.Relative)
             $backedUp++
@@ -347,8 +368,10 @@ try {
         $backupFile = Join-Path (Join-Path $backupDir "files") $legacyRel
         $backupParent = Split-Path -Parent $backupFile
         if (-not [string]::IsNullOrEmpty($backupParent)) {
+            $script:targetForMessage = $backupParent
             New-DirectorySafe $backupParent
         }
+        $script:targetForMessage = $backupFile
         Copy-Item -LiteralPath $legacyPath -Destination $backupFile -Force
         # Legacy leftovers are backed up here but removed on uninstall, not restored.
         $manifestLines.Add("new|" + $legacyRel)
@@ -356,6 +379,7 @@ try {
     }
 
     $manifestPath = Join-Path $backupDir "manifest.txt"
+    $script:targetForMessage = $manifestPath
     [System.IO.File]::WriteAllLines($manifestPath, $manifestLines.ToArray(), (New-Object System.Text.UTF8Encoding($false)))
 }
 catch {
@@ -381,11 +405,14 @@ Write-Pass "Backup" $backupSummary
 $probePaths = New-Object 'System.Collections.Generic.List[string]'
 $probeDirs = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
 $preflightError = $null
+$preflightTarget = $gameRoot
 try {
     foreach ($entry in $files) {
         $dest = Assert-InsideGame $gameRoot (Join-Path $gameRoot $entry.Relative) $entry.Label
+        $script:targetForMessage = $dest
         $parent = Split-Path -Parent $dest
         if (-not [string]::IsNullOrEmpty($parent)) {
+            $script:targetForMessage = $parent
             New-DirectorySafe $parent
             if ($probeDirs.Add($parent)) {
                 $probe = Join-Path $parent (".liftoff-write-test-" + [guid]::NewGuid().ToString("N"))
@@ -395,14 +422,23 @@ try {
             }
         }
         if ([System.IO.File]::Exists($dest)) {
+            $script:targetForMessage = $dest
             try { (Get-Item -LiteralPath $dest -Force).Attributes = [System.IO.FileAttributes]::Normal } catch { }
             $probeStream = [System.IO.File]::Open($dest, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
             $probeStream.Dispose()
         }
     }
+    foreach ($relDir in $missingDirs) {
+        $dirFull = Assert-InsideGame $gameRoot (Join-Path $gameRoot $relDir) ("folder " + $relDir)
+        if (-not (Test-Path -LiteralPath $dirFull -PathType Container)) {
+            $script:targetForMessage = $dirFull
+            New-DirectorySafe $dirFull
+        }
+    }
 }
 catch {
     $preflightError = $_.Exception
+    $preflightTarget = $script:targetForMessage
 }
 finally {
     foreach ($probe in $probePaths) {
@@ -410,8 +446,26 @@ finally {
     }
 }
 if ($null -ne $preflightError) {
+    # Leave the folder usable: remove the backup and empty folders made only for this failed try.
+    try {
+        if (Test-Path -LiteralPath $backupDir -PathType Container) { Remove-Item -LiteralPath $backupDir -Recurse -Force }
+    }
+    catch {
+    }
+    foreach ($relDir in @($missingDirs | Sort-Object { $_.Length } -Descending)) {
+        try {
+            $dirFull = Join-Path $gameRoot $relDir
+            if ((Test-Path -LiteralPath $dirFull -PathType Container) -and
+                @(Get-ChildItem -LiteralPath $dirFull -Force -ErrorAction SilentlyContinue).Count -eq 0) {
+                Remove-Item -LiteralPath $dirFull -Force
+            }
+        }
+        catch {
+        }
+    }
+    $script:targetForMessage = $preflightTarget
     if (Test-PermissionError $preflightError) { Stop-FailPermission }
-    Stop-Fail "Write check" ("Cannot replace a file in the game folder: " + $preflightError.Message + " Close the game and LiftoffLyricsControl.exe, then try again. No files were replaced.")
+    Stop-Fail "Write check" ("Cannot replace " + $preflightTarget + " in the game folder: " + $preflightError.Message + " Close the game and LiftoffLyricsControl.exe, then try again. No files were replaced.")
 }
 
 # 5. Remove old root leftovers and stale files after they are safely in the backup,
@@ -419,6 +473,7 @@ if ($null -ne $preflightError) {
 try {
     foreach ($legacyPath in $legacyPaths) {
         if (Test-Path -LiteralPath $legacyPath -PathType Leaf) {
+            $script:targetForMessage = $legacyPath
             Remove-Item -LiteralPath $legacyPath -Force
             $legacyRemoved++
         }
@@ -426,7 +481,10 @@ try {
     foreach ($legacyFolder in $legacyFolders) {
         if (Test-Path -LiteralPath $legacyFolder -PathType Container) {
             $left = @(Get-ChildItem -LiteralPath $legacyFolder -Recurse -File -ErrorAction SilentlyContinue)
-            if ($left.Count -eq 0) { Remove-Item -LiteralPath $legacyFolder -Recurse -Force }
+            if ($left.Count -eq 0) {
+                $script:targetForMessage = $legacyFolder
+                Remove-Item -LiteralPath $legacyFolder -Recurse -Force
+            }
         }
     }
 }
@@ -438,6 +496,7 @@ catch {
 try {
     foreach ($entry in $files) {
         $dest = Assert-InsideGame $gameRoot (Join-Path $gameRoot $entry.Relative) $entry.Label
+        $script:targetForMessage = $dest
         if (Test-ProtectedRelativePath $entry.Relative) {
             if (-not $entry.AllowNew) {
                 Stop-Fail "Protected file" ("refusing to write " + $entry.Relative)

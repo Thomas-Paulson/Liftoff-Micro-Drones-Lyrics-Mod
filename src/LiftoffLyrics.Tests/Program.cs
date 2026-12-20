@@ -278,6 +278,7 @@ namespace LiftoffLyrics.Tests
             ClockSeriesCheck.Run();
             SavedDataCheck.Run();
             PlacementLimitsCheck.Run();
+            InstallUpgradePassCheck.Run();
 
             WriteProofs();
 
