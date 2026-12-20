@@ -4150,13 +4150,12 @@ namespace LiftoffLyrics
                     try
                     {
                         Directory.CreateDirectory(folder);
-                        File.WriteAllText(path, text);
-                        wrote = true;
-                        error = null;
+                        wrote = FileResilience.WriteAtomic(path, text, out error);
                     }
                     catch (Exception exception)
                     {
                         error = exception.Message;
+                        wrote = false;
                     }
                 }
 
@@ -7190,6 +7189,7 @@ namespace LiftoffLyrics
                     return true;
                 case ControlSettings.PlacementOverlayKey:
                     _placementDebugOn = setting.BoolValue;
+                    _settings.PlacementDebugOnStart.Value = setting.BoolValue;
                     SafeLogInfo("Control: placement overlay " +
                                 (setting.BoolValue ? "on" : "off") + ".");
                     return true;
@@ -7929,16 +7929,11 @@ namespace LiftoffLyrics
 
             _cueLine = line;
             _cueSongTime = songTime;
-            var text = timed.Text ?? string.Empty;
-            if (text.Length > 42)
-            {
-                text = text.Substring(0, 42);
-            }
-
             _log.Info("Cue: line " + (line + 1) + " of " + track.Count + ", song " +
                          songTime.ToString("0.00", CultureInfo.InvariantCulture) + " s, this line " +
                          timed.Start.ToString("0.00", CultureInfo.InvariantCulture) + "-" +
-                         timed.End.ToString("0.00", CultureInfo.InvariantCulture) + " s: \"" + text + "\"");
+                         timed.End.ToString("0.00", CultureInfo.InvariantCulture) + " s, " +
+                         (timed.Words == null ? 0 : timed.Words.Length) + " word(s).");
         }
 
         /// <summary>Let the old words fade out instead of snapping away on a song change.</summary>

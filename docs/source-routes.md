@@ -108,7 +108,7 @@ to itself.
 ### What the proof looks like when it works
 
 ```
-Liftoff Lyrics SourceCheck 1.156.4 - what the mod sees, without the game
+Liftoff Lyrics SourceCheck 1.156.5 - what the mod sees, without the game
 Routes in order: 1. Windows media session (WinRT)   2. browser or player window title   3. manual keys in the game
 Audio tap: skipped. Windows loopback capture is heavy and mixes the game's own sound with the music.
 Media session: open.

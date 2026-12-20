@@ -39,15 +39,15 @@ namespace LiftoffLyrics.Core
         public double MaxDistance = ControlSettings.MaxDistanceDefault;
         public double FadeOut = ControlSettings.FadeOutDefault;
         public string LookQuality = ControlSettings.LookQualityDefault;
-        public bool Plate = true;
-        public bool Shadow = true;
+        public bool Plate = ControlSettings.PlateDefault;
+        public bool Shadow = ControlSettings.ShadowDefault;
         public double TubeThickness = ControlSettings.TubeThicknessDefault;
         public double GlowStrength = ControlSettings.GlowStrengthDefault;
-        public bool HudDocking = true;
-        public bool OcclusionDocking = true;
-        public bool DebugPanel;
-        public bool PlacementOverlay;
-        public bool GhostLine;
+        public bool HudDocking = ControlSettings.HudDockingDefault;
+        public bool OcclusionDocking = ControlSettings.OcclusionDockingDefault;
+        public bool DebugPanel = ControlSettings.DebugPanelDefault;
+        public bool PlacementOverlay = ControlSettings.PlacementOverlayDefault;
+        public bool GhostLine = ControlSettings.GhostLineDefault;
 
         // Optional additive fields. They leave protocol 1 and every existing key unchanged.
         public string LastError = string.Empty;
@@ -337,7 +337,7 @@ namespace LiftoffLyrics.Core
             parsed.Song = Value(map, "song");
             parsed.Source = Value(map, "source");
             parsed.SourceDetail = Value(map, "source_detail");
-            parsed.HasPosition = Bool(map, "has_position");
+            parsed.HasPosition = BoolOr(map, "has_position", false);
             parsed.Position = SafePosition(Double(map, "position"));
             parsed.Duration = SafeDuration(Double(map, "duration"));
             if (parsed.HasPosition && parsed.Position < 0.0)
@@ -346,10 +346,10 @@ namespace LiftoffLyrics.Core
                 parsed.Position = -1.0;
             }
 
-            parsed.Playing = Bool(map, "playing");
+            parsed.Playing = BoolOr(map, "playing", false);
             parsed.LyricLine = Value(map, "lyric_line");
-            parsed.WatcherRunning = Bool(map, "watcher_running");
-            parsed.Listening = Bool(map, "listening");
+            parsed.WatcherRunning = BoolOr(map, "watcher_running", false);
+            parsed.Listening = BoolOr(map, "listening", false);
             parsed.OffsetLabel = Value(map, "offset_label");
             parsed.OffsetStatus = Value(map, "offset_status");
             parsed.Colour = Value(map, "colour");
@@ -366,20 +366,26 @@ namespace LiftoffLyrics.Core
             parsed.FadeOut = SafeRange(Double(map, "fade_out"),
                 ControlSettings.FadeOutMin, ControlSettings.FadeOutMax,
                 ControlSettings.FadeOutDefault);
-            parsed.LookQuality = Value(map, "look_quality");
-            parsed.Plate = Bool(map, "plate");
-            parsed.Shadow = Bool(map, "shadow");
+            string lookQuality;
+            parsed.LookQuality = ControlSettings.TryParseLookQuality(Value(map, "look_quality"),
+                    out lookQuality)
+                ? lookQuality
+                : ControlSettings.LookQualityDefault;
+            parsed.Plate = BoolOr(map, "plate", ControlSettings.PlateDefault);
+            parsed.Shadow = BoolOr(map, "shadow", ControlSettings.ShadowDefault);
             parsed.TubeThickness = SafeRange(Double(map, "tube_thickness"),
                 ControlSettings.TubeThicknessMin, ControlSettings.TubeThicknessMax,
                 ControlSettings.TubeThicknessDefault);
             parsed.GlowStrength = SafeRange(Double(map, "glow_strength"),
                 ControlSettings.GlowStrengthMin, ControlSettings.GlowStrengthMax,
                 ControlSettings.GlowStrengthDefault);
-            parsed.HudDocking = Bool(map, "hud_docking");
-            parsed.OcclusionDocking = Bool(map, "occlusion_docking");
-            parsed.DebugPanel = Bool(map, "debug_panel");
-            parsed.PlacementOverlay = Bool(map, "placement_overlay");
-            parsed.GhostLine = Bool(map, "ghost_line");
+            parsed.HudDocking = BoolOr(map, "hud_docking", ControlSettings.HudDockingDefault);
+            parsed.OcclusionDocking = BoolOr(map, "occlusion_docking",
+                ControlSettings.OcclusionDockingDefault);
+            parsed.DebugPanel = BoolOr(map, "debug_panel", ControlSettings.DebugPanelDefault);
+            parsed.PlacementOverlay = BoolOr(map, "placement_overlay",
+                ControlSettings.PlacementOverlayDefault);
+            parsed.GhostLine = BoolOr(map, "ghost_line", ControlSettings.GhostLineDefault);
             parsed.LastError = Value(map, "last_error");
             parsed.StatusMessage = Value(map, "status_message");
             parsed.TimingMode = Value(map, "timing_mode");
@@ -387,7 +393,8 @@ namespace LiftoffLyrics.Core
             parsed.OffsetNotice = Value(map, "offset_notice");
             parsed.Style = Value(map, "style");
             parsed.Mode = Value(map, "mode");
-            parsed.SurfaceFacesPlayer = Bool(map, "surface_faces_player");
+            parsed.SurfaceFacesPlayer = BoolOr(map, "surface_faces_player",
+                ControlSettings.SurfaceFacesDefault);
             // Optional additive keys: an older status file without them uses the defaults.
             parsed.EmphasisColour = BoolOr(map, "emphasis_colour",
                 ControlSettings.EmphasisColourDefault);
@@ -664,6 +671,14 @@ namespace LiftoffLyrics.Core
         public const string ModeDefault = "Normal";
         public const bool EmphasisColourDefault = true;
         public const bool MostRecentColourDefault = false;
+        public const bool PlateDefault = true;
+        public const bool ShadowDefault = true;
+        public const bool HudDockingDefault = true;
+        public const bool OcclusionDockingDefault = true;
+        public const bool DebugPanelDefault = false;
+        public const bool PlacementOverlayDefault = false;
+        public const bool GhostLineDefault = false;
+        public const bool SurfaceFacesDefault = false;
 
         public static bool TryParseStyle(string raw, out string name)
         {

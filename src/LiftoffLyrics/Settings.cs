@@ -414,12 +414,7 @@ namespace LiftoffLyrics
                 "docks to the HUD, and disappears after 10 s. A word fades away and loses its " +
                 "collision when the drone gets within 4 m, so you can fly tricks through it. " +
                 "The companion app has this switch.");
-            if (!TextModes.TryParse(TextMode.Value, out var cleanMode))
-            {
-                cleanMode = TextModes.Normal;
-            }
-
-            TextMode.Value = cleanMode;
+            // A bad Text mode value is put back and reported by SettingsCheck at start.
             MaxRowsPerSurface = config.Bind(paint, "Rows per surface", 3,
                 "Most rows of words on one surface.");
             LineSpacing = config.Bind(paint, "Row spacing", 1.15f,
@@ -499,12 +494,7 @@ namespace LiftoffLyrics
                 "industrial metal 3D letters with heavy steel sides. Off shows no words. Each " +
                 "style uses the outline font; put your own .ttf in the Fonts folder beside the " +
                 "plugin or set Outline font file.");
-            if (!WorldStyles.TryParse(StartStyle.Value, out var cleanStyle))
-            {
-                cleanStyle = WorldStyle.Led;
-            }
-
-            StartStyle.Value = WorldStyles.Name(cleanStyle);
+            // A bad Word style value is put back and reported by SettingsCheck at start.
             NeonTubeRatio = config.Bind(style, "Neon tube radius (fraction of word height)", 0.030f,
                 "Radius of one glass tube, as a fraction of the capital letter height. 0.030 gives " +
                 "a 10 mm radius on 0.35 m letters. It follows the size preset, so words stay " +
@@ -777,25 +767,7 @@ namespace LiftoffLyrics
             RecentSongs = config.Bind(picker, "Recent songs", string.Empty,
                 "Set by the mod when a song is played. The last ten songs show at the top of the " +
                 "picker list. Paths are separated by |. A bad or endless value is cleaned.");
-            var cleanSong = SongPickerPrefs.CleanSong(RememberedSong.Value);
-            if (!string.Equals(cleanSong, RememberedSong.Value ?? string.Empty, StringComparison.Ordinal))
-            {
-                RememberedSong.Value = cleanSong;
-            }
-
-            var cleanScroll = SongPickerPrefs.CleanScroll(SongPickerScroll.Value);
-            if (cleanScroll != SongPickerScroll.Value)
-            {
-                SongPickerScroll.Value = cleanScroll;
-            }
-
-            var cleanRecent = SongPickerPrefs.FormatRecent(
-                SongPickerPrefs.ParseRecent(RecentSongs.Value));
-            if (!string.Equals(cleanRecent, RecentSongs.Value ?? string.Empty, StringComparison.Ordinal))
-            {
-                RecentSongs.Value = cleanRecent;
-            }
-
+            // Bad song picker memory values are put back and reported by SettingsCheck at start.
             // 1.7.0 made F6 the word-style key, so the "100 ms later" nudge moved to F12.
             // A config file from an older version still says F6 for both: one key, one job.
             if (KeyStyle.Value == KeyLater.Value)
