@@ -1,5 +1,18 @@
 ﻿# Liftoff Lyrics changelog
 
+## 1.156.19 - 2026-12-20
+- Every mod setting has one saved config key and loads back the same after a restart: style, palette, accent, recent-word colour, emphasis, words per cue, max characters per cue, word stay time, timing memory, offset and log level. Old look, per-song offsets and the song list stay in `Songs.txt` and `LyricOffsets.txt`; volume, playback rate, the 35% dock threshold and the fit box are external playback or fixed placement properties, not mod config keys, so no keys were added and look and placement are unchanged.
+- A setting changed in the game shows in F2 and the control app, and a change in F2 or the app shows in the game on the next cue without a restart.
+- Config saves keep only real settings. Unknown or removed keys are dropped, missing keys get the default, and an out-of-range value is clamped with one log line. An older config keeps its known values in place.
+- A corrupt config (bad JSON or XML, empty or half written) starts the mod on defaults, keeps the bad file as a `.bad` copy and logs it.
+- A read-only or locked config keeps changes in memory for the session and logs that it cannot save; it never crashes.
+- `Reset all settings to defaults` works from F2 Debug and the app and resets every config key, including the stored key-layout flags.
+- Two app copies or the game and the app writing at once use unique temporary files and atomic replace, so the last write wins cleanly with no half file and no crash.
+- Per-song offsets and the song list keep their content across a restart; a song removed from the folder is dropped quietly from the remembered song list.
+- Offline `SettingsPersistencePassCheck` covers each defect with its own check.
+- These fixes are checked offline only. They were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4842 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.19.md` in the zip and `INSTALL_1.156.18.md` kept in the repository as history.
+
 ## 1.156.18 - 2026-12-20
 - F10 now writes a full support report in `logs\report.txt`: version, BepInEx version, game version, VR or flat, song, lyric file name, style, playback rate, offset, placed word count, frame rate average and the last 200 log lines.
 - The report scrubs the Windows user name, full folder paths, Steam id, IP address and headset serial; song and lyric names stay as file names only.

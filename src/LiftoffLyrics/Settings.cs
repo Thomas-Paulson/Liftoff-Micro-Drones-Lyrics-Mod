@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using BepInEx.Configuration;
 using LiftoffLyrics.Core;
 using UnityEngine;
@@ -26,6 +27,8 @@ namespace LiftoffLyrics
         }
 
         public readonly ConfigEntry<int> SettingsVersion;
+        public readonly ConfigEntry<bool> KeysMovedToNumberPad;
+        public readonly ConfigEntry<bool> KeysMovedForPanel;
         public readonly ConfigEntry<string> StartPreset;
         public readonly ConfigEntry<bool> PaintOnStart;
 
@@ -264,11 +267,9 @@ namespace LiftoffLyrics
         /// Older builds used the F row, which the game and the VR mods also use. A saved file
         /// is moved to the number pad once, so nothing has to be edited by hand.
         /// </summary>
-        private void MoveKeysOffTheFRow(ConfigFile config, string keys)
+        private void MoveKeysOffTheFRow(string keys)
         {
-            var moved = config.Bind(keys, "Keys moved to the number pad", false,
-                "Set by the mod once. It moves a saved F-row key to the number pad.");
-            if (moved.Value)
+            if (KeysMovedToNumberPad.Value)
             {
                 return;
             }
@@ -284,25 +285,23 @@ namespace LiftoffLyrics
             Move(KeyNextFile, KeyCode.F9, KeyCode.Keypad0);
             Move(KeyStartNow, KeyCode.F10, KeyCode.KeypadPlus);
             Move(KeyFlatView, KeyCode.F3, KeyCode.KeypadMultiply);
-            moved.Value = true;
+            KeysMovedToNumberPad.Value = true;
         }
 
         /// <summary>
         /// 1.13.0 gave Numpad 0 to the settings menu and Numpad 5 to the panel. A saved file
         /// keeps its old next-file and preset keys, so those two move once, by themselves.
         /// </summary>
-        private void MoveKeysForThePanel(ConfigFile config, string keys)
+        private void MoveKeysForThePanel(string keys)
         {
-            var moved = config.Bind(keys, "Keys moved for the panel", false,
-                "Set by the mod once. It moves next file and next size off Numpad 0 and Numpad 5.");
-            if (moved.Value)
+            if (KeysMovedForPanel.Value)
             {
                 return;
             }
 
             Move(KeyNextFile, KeyCode.Keypad0, KeyCode.Keypad6);
             Move(KeyPreset, KeyCode.Keypad5, KeyCode.KeypadDivide);
-            moved.Value = true;
+            KeysMovedForPanel.Value = true;
         }
 
         private static void Move(ConfigEntry<KeyCode> entry, KeyCode was, KeyCode now)
@@ -320,7 +319,7 @@ namespace LiftoffLyrics
             var general = "1 - General";
             SettingsVersion = config.Bind(general, SettingsFileGuard.VersionKey,
                 SettingsFileGuard.CurrentVersion,
-                "Set by the mod. An older or corrupt file is copied to a backup and defaults are used.");
+                "Set by the mod. An older file keeps its known values and gets the new defaults; a corrupt file is copied to a backup.");
             Quality = config.Bind(general, "Quality (Low, Normal or High)", "Normal",
                 "Cost preset. Low keeps 8 pieces with 2 glow layers and a slower 0.20 s per letter; " +
                 "Normal keeps 14 pieces and 4 layers at 0.12 s; High keeps 20 pieces, 8 layers " +
@@ -671,6 +670,10 @@ namespace LiftoffLyrics
                 "blocks the game. A slower reply is reported as a timeout.");
 
             var keys = "9 - Keys";
+            KeysMovedToNumberPad = config.Bind(keys, "Keys moved to the number pad", false,
+                "Set by the mod once. It moves a saved F-row key to the number pad.");
+            KeysMovedForPanel = config.Bind(keys, "Keys moved for the panel", false,
+                "Set by the mod once. It moves next file and next size off Numpad 0 and Numpad 5.");
             // The number pad, because the F row belongs to the game and to the VR mods.
             KeyPaint = config.Bind(keys, "Toggle surface paint", KeyCode.Keypad1,
                 "Default Numpad 1. Words on the level.");
@@ -714,7 +717,7 @@ namespace LiftoffLyrics
             KeyFlatView = config.Bind(keys, "Flat-screen test view", KeyCode.KeypadMultiply,
                 "Default Numpad *. Walls, then gates, then off. For the monitor only; it switches off in VR.");
 
-            MoveKeysOffTheFRow(config, keys);
+            MoveKeysOffTheFRow(keys);
             KeyPanel = config.Bind(keys, "The diagnostic panel", KeyCode.Keypad5,
                 "Default Numpad 5. The corner panel: version, loop, text route, Source line " +
                 "(player, route, position live or own clock), song, " +
@@ -749,7 +752,7 @@ namespace LiftoffLyrics
                 "Default F2. Opens a movable mouse-driven window with the settings, the style " +
                 "look, the debug switches and the ranked placement grades for the next words. " +
                 "The game cursor is shown while it is open. Press F2 again to close it.");
-            MoveKeysForThePanel(config, keys);
+            MoveKeysForThePanel(keys);
             KeyTap = config.Bind(keys, "Tap the beat", KeyCode.F1,
                 "Default F1. The first press turns tap sync on; then press it on the beat of a line " +
                 "and the words move to match, averaged over the presses. " +
@@ -813,6 +816,56 @@ namespace LiftoffLyrics
             SongFolderPath = FolderRules.Resolve(_pluginFolder, SongFolder.Value, FolderRules.DefaultSongFolder);
             LyricsFolderPath = FolderRules.Resolve(_pluginFolder, LyricsFolder.Value, FolderRules.DefaultLyricsFolder);
             CacheFolderPath = FolderRules.ResolveCache(_pluginFolder, CacheFolder.Value, LyricsFolderPath);
+        }
+
+        /// <summary>
+        /// 1.156.19: every saved key goes back to its shipped default, including helper keys
+        /// the mod binds for migration, so no straggler stays in the config file.
+        /// </summary>
+        public void ResetToDefaults()
+        {
+            if (_source == null)
+            {
+                return;
+            }
+
+            var fields = typeof(Settings).GetFields(BindingFlags.Public | BindingFlags.Instance);
+            for (var i = 0; i < fields.Length; i++)
+            {
+                if (!typeof(ConfigEntryBase).IsAssignableFrom(fields[i].FieldType))
+                {
+                    continue;
+                }
+
+                var entry = fields[i].GetValue(this) as ConfigEntryBase;
+                if (entry == null)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    entry.BoxedValue = entry.DefaultValue;
+                }
+                catch (Exception)
+                {
+                    // One bad entry must not stop the other keys from resetting.
+                }
+            }
+
+            try
+            {
+                SettingsVersion.Value = SettingsFileGuard.CurrentVersion;
+            }
+            catch (Exception)
+            {
+                // The version is written on save as well.
+            }
+
+            KeysMigrated = false;
+            ApplyQuality();
+            PaletteColors = ParsePalette(Palette.Value);
+            ResolveFolders();
         }
 
         /// <summary>

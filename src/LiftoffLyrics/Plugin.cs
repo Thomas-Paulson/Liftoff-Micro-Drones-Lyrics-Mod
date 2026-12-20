@@ -17,7 +17,7 @@ namespace LiftoffLyrics
     {
         public const string PluginGuid = "com.freebuff.liftofflyrics";
         public const string PluginName = "Liftoff Lyrics";
-        public const string PluginVersion = "1.156.18";
+        public const string PluginVersion = "1.156.19";
 
         private LyricRuntime _runtime;
         private GameObject _host;
@@ -120,6 +120,7 @@ namespace LiftoffLyrics
         private Settings LoadSettingsSafe()
         {
             SettingsLoadNote = string.Empty;
+            SettingsStore.PrepareInMemory(Config);
             var configPath = string.Empty;
             try
             {
@@ -148,6 +149,10 @@ namespace LiftoffLyrics
                     {
                         // A config that cannot be cleared is replaced below if it still fails.
                     }
+                }
+                else if (prepared.State == SettingsFileState.OldVersion && !string.IsNullOrEmpty(prepared.Message))
+                {
+                    SettingsLoadNote = "Settings: " + prepared.Message;
                 }
             }
             catch (Exception exception)
@@ -179,18 +184,12 @@ namespace LiftoffLyrics
                     settings = new Settings(Config, PluginFolder);
                 }
 
-                try
-                {
-                    settings.Source.Save();
-                }
-                catch (Exception exception)
+                string saveError;
+                if (!SettingsStore.Save(settings, out saveError))
                 {
                     // A read-only config folder must not stop the plugin.
-                    if (string.IsNullOrEmpty(SettingsLoadNote))
-                    {
-                        SettingsLoadNote = "Settings: the file could not be saved (" + exception.Message +
-                                           "); the values this session are still used.";
-                    }
+                    SettingsLoadNote = "Settings: the file could not be saved (" + saveError +
+                                       "); changes are kept for this session.";
                 }
 
                 return settings;
@@ -211,6 +210,7 @@ namespace LiftoffLyrics
                     var fallbackPath = Path.Combine(Path.GetTempPath(),
                         "LiftoffLyrics-defaults-" + Guid.NewGuid().ToString("N") + ".cfg");
                     var fallback = new BepInEx.Configuration.ConfigFile(fallbackPath, true);
+                    SettingsStore.PrepareInMemory(fallback);
                     var settings = new Settings(fallback, PluginFolder);
                     SettingsLoadNote = "Settings: defaults are in use in a temporary file (" +
                                        firstException.Message + ").";
@@ -221,6 +221,7 @@ namespace LiftoffLyrics
                     // Last resort: a fresh file under the plugin folder, so startup still runs.
                     var safePath = Path.Combine(PluginFolder, "settings-defaults.cfg");
                     var safe = new BepInEx.Configuration.ConfigFile(safePath, true);
+                    SettingsStore.PrepareInMemory(safe);
                     var settings = new Settings(safe, PluginFolder);
                     SettingsLoadNote = "Settings: defaults are in use (" + firstException.Message +
                                        "; " + secondException.Message + ").";

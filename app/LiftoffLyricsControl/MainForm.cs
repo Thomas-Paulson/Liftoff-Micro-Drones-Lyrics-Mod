@@ -538,6 +538,8 @@ namespace LiftoffLyrics.Desktop
                 ControlSettings.GhostLineKey);
             AddButton(debug, "Placement self-test", 16, 138, 190, 32,
                 () => SendAction(ControlProtocol.SelfTest));
+            AddButton(debug, "Reset all settings to defaults", 220, 138, 260, 32,
+                () => SendAction(ControlProtocol.ResetSettings));
 
             var report = new GroupBox
             {
@@ -1280,11 +1282,6 @@ namespace LiftoffLyrics.Desktop
                 var temp = Path.Combine(_commandsFolder, baseName + ".tmp");
                 var final = Path.Combine(_commandsFolder, baseName + ControlProtocol.CommandExtension);
                 File.WriteAllText(temp, ControlProtocol.FormatCommand(command), new UTF8Encoding(false));
-                if (File.Exists(final))
-                {
-                    File.Delete(final);
-                }
-
                 File.Move(temp, final);
                 _lblFooter.Text = string.Empty;
             }

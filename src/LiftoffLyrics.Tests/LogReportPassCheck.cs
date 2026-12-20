@@ -8,7 +8,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.18 offline pass for the log and F10 report: complete safe header, redaction,
+    /// 1.156.19 offline pass for the log and F10 report: complete safe header, redaction,
     /// 64 KB / 200 line cap, F10 failure handling, log rotation, log levels with a
     /// self-off diagnostic mode, matching hints and action wording with no stack trace.
     /// </summary>
@@ -16,7 +16,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("1.156.18 log and F10 report pass");
+            Program.Section("1.156.19 log and F10 report pass");
             CompleteHeaderFields();
             RedactionKeepsFileNamesOnly();
             SizeCapDropsOldestFirst();
@@ -31,7 +31,7 @@ namespace LiftoffLyrics.Tests
         {
             var facts = new DiagnosticsReportFacts
             {
-                Version = "1.156.18",
+                Version = "1.156.19",
                 BepInExVersion = "5.4.21.0",
                 GameVersion = "1.0.7",
                 Platform = "WindowsPlayer - Windows 11, 64-bit",
@@ -101,7 +101,7 @@ namespace LiftoffLyrics.Tests
 
             var facts = new DiagnosticsReportFacts
             {
-                Version = "1.156.18",
+                Version = "1.156.19",
                 Platform = "WindowsPlayer",
                 Vr = "off",
                 MusicSource = "C:\\Users\\" + user + "\\Music\\Player.exe",
@@ -144,7 +144,7 @@ namespace LiftoffLyrics.Tests
         {
             var facts = new DiagnosticsReportFacts
             {
-                Version = "1.156.18",
+                Version = "1.156.19",
                 Platform = "WindowsPlayer",
                 Vr = "off",
                 Style = "LED",
@@ -167,7 +167,7 @@ namespace LiftoffLyrics.Tests
 
             var allErrors = new DiagnosticsReportFacts
             {
-                Version = "1.156.18",
+                Version = "1.156.19",
                 Platform = "WindowsPlayer",
                 Vr = "off"
             };
@@ -201,7 +201,7 @@ namespace LiftoffLyrics.Tests
             try
             {
                 Directory.CreateDirectory(root);
-                var facts = new DiagnosticsReportFacts { Version = "1.156.18" };
+                var facts = new DiagnosticsReportFacts { Version = "1.156.19" };
                 var result = new DiagnosticsResult();
                 result.Pass("Groups", "ok");
                 string path;
@@ -325,9 +325,9 @@ namespace LiftoffLyrics.Tests
 
         private static void LogLevelsAndDiagnosticMode()
         {
-            Program.Check(LogPolicy.IsStartLine("Liftoff Lyrics 1.156.18 loaded. Song folder: Music") &&
+            Program.Check(LogPolicy.IsStartLine("Liftoff Lyrics 1.156.19 loaded. Song folder: Music") &&
                           !LogPolicy.InfoAllowed("Lyrics: picked a line.", false) &&
-                          LogPolicy.InfoAllowed("Liftoff Lyrics 1.156.18 loaded. Song folder: Music", false) &&
+                          LogPolicy.InfoAllowed("Liftoff Lyrics 1.156.19 loaded. Song folder: Music", false) &&
                           LogPolicy.InfoAllowed("Lyrics: picked a line.", true),
                 "normal play allows only the one start line for Info; diagnostic mode adds detail");
 

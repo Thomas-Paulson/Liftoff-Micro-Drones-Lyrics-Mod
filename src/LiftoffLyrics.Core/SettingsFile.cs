@@ -85,6 +85,22 @@ namespace LiftoffLyrics.Core
                     };
                 }
 
+                // 1.156.19: an older file is upgraded in place: its known values are kept,
+                // missing keys get the shipped default, and only unknown keys are dropped.
+                if (state == SettingsFileState.OldVersion && version <= CurrentVersion)
+                {
+                    return new SettingsFileResult
+                    {
+                        State = state,
+                        NeedsDefaults = false,
+                        VersionSeen = version,
+                        VersionText = version >= 0
+                            ? version.ToString(CultureInfo.InvariantCulture)
+                            : string.Empty,
+                        Message = reason + " Known values are kept; new settings get their default."
+                    };
+                }
+
                 return Reset(path, state, version, version >= 0
                         ? version.ToString(CultureInfo.InvariantCulture)
                         : string.Empty,

@@ -155,6 +155,7 @@ namespace LiftoffLyrics
         private Action _stepCamera;
         private Action _stepShutdown;
         private bool _shutdownDone;
+        private bool _configSaveWarned;
 
         private string _lastHold = string.Empty;
         private double _holdSince = -1.0;
@@ -258,6 +259,9 @@ namespace LiftoffLyrics
                 _configNotes = new List<string>(0);
                 _guard.Trip(Parts.Keys, "config check failed: " + OneLine(exception.Message));
             }
+
+            // 1.156.19: write cleaned, clamped and migrated values back at once.
+            SaveConfig();
 
             try
             {
@@ -987,6 +991,7 @@ namespace LiftoffLyrics
             }
 
             _shutdownDone = true;
+            SaveConfig();
             try
             {
                 SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -1657,6 +1662,8 @@ namespace LiftoffLyrics
                         _settings != null ? _settings.RememberedSong.Value : string.Empty,
                         _settings != null ? _settings.SongPickerScroll.Value : 0);
                 }
+
+                PruneSongPickerMemory(songs);
             }
 
             if (_songCatalog != null)
@@ -5516,6 +5523,12 @@ namespace LiftoffLyrics
         private void TogglePlacementDebug(double now)
         {
             _placementDebugOn = !_placementDebugOn;
+            if (_settings != null)
+            {
+                _settings.PlacementDebugOnStart.Value = _placementDebugOn;
+                SaveConfig();
+            }
+
             _hintText = _placementDebugOn ? "placement debug on" : "placement debug off";
             _hintUntil = now + 1.4;
             SafeLogInfo("Keys: " + _settings.KeyPlacementDebug.Value + " placement debug overlay " +
@@ -5602,6 +5615,60 @@ namespace LiftoffLyrics
                 _finder.Close();
             }
             _log.Info("Keys: the settings menu closed and saved the config file.");
+        }
+
+        /// <summary>
+        /// 1.156.19: a song removed from the folder leaves the recent list and the remembered
+        /// pick quietly, so the next save holds no missing path.
+        /// </summary>
+        private void PruneSongPickerMemory(List<SongInfo> songs)
+        {
+            if (_settings == null || songs == null)
+            {
+                return;
+            }
+
+            var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < songs.Count; i++)
+            {
+                var song = songs[i];
+                if (song != null && !string.IsNullOrEmpty(song.Path))
+                {
+                    known.Add(song.Path);
+                }
+            }
+
+            var changed = false;
+            var recent = SongPickerPrefs.ParseRecent(_settings.RecentSongs.Value);
+            var kept = new List<string>(recent.Count);
+            for (var i = 0; i < recent.Count; i++)
+            {
+                if (known.Contains(recent[i]))
+                {
+                    kept.Add(recent[i]);
+                }
+            }
+
+            var cleanRecent = SongPickerPrefs.FormatRecent(kept);
+            if (!string.Equals(cleanRecent, _settings.RecentSongs.Value ?? string.Empty,
+                    StringComparison.Ordinal))
+            {
+                _settings.RecentSongs.Value = cleanRecent;
+                changed = true;
+                _songPicker.SetRecents(kept);
+            }
+
+            var remembered = SongPickerPrefs.CleanSong(_settings.RememberedSong.Value);
+            if (remembered.Length > 0 && !known.Contains(remembered))
+            {
+                _settings.RememberedSong.Value = string.Empty;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                SaveConfig();
+            }
         }
 
         private void OpenSongPicker()
@@ -5824,13 +5891,14 @@ namespace LiftoffLyrics
                 _normalStyle = style;
             }
 
+            if (_settings != null)
+            {
+                _settings.StartStyle.Value = WorldStyles.Name(style);
+            }
+
             if (HasSong())
             {
                 SaveSongLook();
-            }
-            else
-            {
-                _settings.StartStyle.Value = WorldStyles.Name(style);
             }
 
             if (_painter != null)
@@ -5849,6 +5917,7 @@ namespace LiftoffLyrics
                                 WorldStyles.Name(style);
             }
 
+            SaveConfig();
             _hintText = "Style: " + WorldStyles.Name(style);
             _hintUntil = now + 1.4;
             SafeLogInfo("Style: " + WorldStyles.Name(style) + ".");
@@ -6140,6 +6209,8 @@ namespace LiftoffLyrics
             {
                 _flat.Caption = _presets.Label + " - " + WorldStyles.Name(_style);
             }
+
+            SaveConfig();
         }
 
         public void TogglePanel()
@@ -6309,6 +6380,7 @@ namespace LiftoffLyrics
                 _midair.RefreshTextLook();
             }
 
+            SaveConfig();
             if (_log != null)
             {
                 _log.Info("Setting: " + what + ". The config file is saved when the menu closes.");
@@ -6348,12 +6420,13 @@ namespace LiftoffLyrics
                 try
                 {
                     _settings.DiagnosticLog.Value = next;
-                    _settings.Source.Save();
                 }
                 catch (Exception)
                 {
                     // The switch still works for this session when the config is read-only.
                 }
+
+                SaveConfig();
             }
 
             _hintText = _diagnostic.Active
@@ -6375,6 +6448,7 @@ namespace LiftoffLyrics
                 _settings.GhostLineOn.Value = _ghostOn;
             }
 
+            SaveConfig();
             _hintText = _ghostOn ? "ghost line on" : "ghost line off";
             _hintUntil = _now + 1.4;
         }
@@ -6420,6 +6494,59 @@ namespace LiftoffLyrics
             {
                 _painter.RefreshTextLook();
             }
+        }
+
+        /// <summary>F2 and the companion app: every saved key goes back to its default.</summary>
+        public void WindowResetSettings()
+        {
+            ResetAllSettings();
+        }
+
+        /// <summary>
+        /// 1.156.19: reset every saved key, apply the defaults live and write the file so no
+        /// old key or value remains. Per-song offsets and the song list are not settings.
+        /// </summary>
+        public void ResetAllSettings()
+        {
+            if (_settings == null)
+            {
+                return;
+            }
+
+            _settings.ResetToDefaults();
+            try
+            {
+                SettingsCheck.Apply(_settings, _log);
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Reset: settings check: " + exception.Message);
+            }
+
+            WorldStyle resetStyle;
+            if (!WorldStyles.TryParse(_settings.StartStyle.Value, out resetStyle) ||
+                resetStyle == WorldStyle.Off)
+            {
+                resetStyle = WorldStyle.Led;
+            }
+
+            _normalStyle = resetStyle;
+            ApplyLook(resetStyle, null);
+            if (_presets != null)
+            {
+                PresetKind resetPreset;
+                if (Presets.TryParse(_settings.StartPreset.Value, out resetPreset))
+                {
+                    _presets.Apply(resetPreset, false);
+                }
+            }
+
+            if (_rig != null)
+            {
+                _rig.RebuildScale();
+            }
+
+            Changed("Reset all settings to defaults");
         }
 
         // Per-song timing controls in the mouse control window. The default is zero:
@@ -6877,24 +7004,20 @@ namespace LiftoffLyrics
 
         public void SaveConfig()
         {
-            try
+            string error;
+            if (!SettingsStore.Save(_settings, out error))
             {
-                if (_settings != null && _settings.Source != null)
+                if (!_configSaveWarned && _log != null)
                 {
-                    _settings.Source.Save();
+                    _configSaveWarned = true;
+                    _log.Warn(SettingsStore.SaveFailedPrefix + error +
+                              ". Changes are kept for this session.");
                 }
-                else if (_plugin != null)
-                {
-                    _plugin.Config.Save();
-                }
+
+                return;
             }
-            catch (Exception exception)
-            {
-                if (_log != null)
-                {
-                    _log.Warn("Could not save the config file: " + exception.Message);
-                }
-            }
+
+            _configSaveWarned = false;
         }
 
         // ------------------------------------------------- desktop control app file bridge
@@ -7384,6 +7507,9 @@ namespace LiftoffLyrics
                     SaveConfig();
                     return true;
                 }
+                case ControlProtocol.ResetSettings:
+                    ResetAllSettings();
+                    return true;
                 default:
                     return false;
             }
@@ -7470,13 +7596,14 @@ namespace LiftoffLyrics
                         _normalStyle = style;
                     }
 
+                    if (_settings != null)
+                    {
+                        _settings.StartStyle.Value = WorldStyles.Name(style);
+                    }
+
                     if (HasSong())
                     {
                         SaveSongLook();
-                    }
-                    else
-                    {
-                        _settings.StartStyle.Value = WorldStyles.Name(style);
                     }
 
                     Changed("Style " + WorldStyles.Name(style));

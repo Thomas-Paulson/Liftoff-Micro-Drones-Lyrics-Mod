@@ -778,6 +778,7 @@ namespace LiftoffLyrics
             if (visible != _settings.MaxVisibleWords.Value)
             {
                 _settings.MaxVisibleWords.Value = visible;
+                _host.Changed("Max visible words " + visible);
             }
 
             var distance = SliderRow("Max search distance", _settings.MaxDistance.Value, 1f, 350f,
@@ -801,12 +802,14 @@ namespace LiftoffLyrics
                     _settings.HudDocking.Value ? _buttonActive : _button, GUILayout.Height(32f)))
             {
                 _settings.HudDocking.Value = !_settings.HudDocking.Value;
+                _host.Changed("HUD docking " + OnOff(_settings.HudDocking.Value));
             }
 
             if (GUILayout.Button("Occlusion docking: " + OnOff(_settings.HudOcclusionDocking.Value),
                     _settings.HudOcclusionDocking.Value ? _buttonActive : _button, GUILayout.Height(32f)))
             {
                 _settings.HudOcclusionDocking.Value = !_settings.HudOcclusionDocking.Value;
+                _host.Changed("Occlusion docking " + OnOff(_settings.HudOcclusionDocking.Value));
             }
 
             EndRow();
@@ -915,6 +918,17 @@ namespace LiftoffLyrics
                 if (_runtime != null)
                 {
                     _runtime.WindowToggleSelfTest();
+                }
+            }
+
+            EndRow();
+
+            BeginRow();
+            if (GUILayout.Button("Reset all settings to defaults", _button, GUILayout.Height(32f)))
+            {
+                if (_runtime != null)
+                {
+                    _runtime.WindowResetSettings();
                 }
             }
 

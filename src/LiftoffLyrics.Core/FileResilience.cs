@@ -546,5 +546,112 @@ namespace LiftoffLyrics.Core
                 return false;
             }
         }
+
+        /// <summary>
+        /// 1.156.19: the same atomic save with a unique temp name. Two writers on one path
+        /// never share a temp file, so the last complete write wins and no reader sees a half file.
+        /// </summary>
+        public static bool WriteAtomicShared(string path, string text, out string error)
+        {
+            error = null;
+            var temp = string.Empty;
+            try
+            {
+                if (string.IsNullOrWhiteSpace(path))
+                {
+                    error = "file path is empty";
+                    return false;
+                }
+
+                var folder = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(folder))
+                {
+                    Directory.CreateDirectory(folder);
+                }
+
+                if (File.Exists(path))
+                {
+                    if (IsReadOnly(path))
+                    {
+                        error = "file is read-only";
+                        return false;
+                    }
+
+                    var old = ReadText(path);
+                    if (old.State == SafeFileState.Busy || old.State == SafeFileState.Unreadable)
+                    {
+                        error = "file is busy or locked: " + old.Message;
+                        return false;
+                    }
+
+                    if (old.State == SafeFileState.Corrupt || old.State == SafeFileState.Empty)
+                    {
+                        var backup = BackupBad(path);
+                        if (string.IsNullOrEmpty(backup))
+                        {
+                            error = "the corrupt file could not be backed up";
+                            return false;
+                        }
+                    }
+                }
+
+                temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                var bytes = new UTF8Encoding(false).GetBytes(text ?? string.Empty);
+                using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    stream.Write(bytes, 0, bytes.Length);
+                    stream.Flush(true);
+                }
+
+                if (!File.Exists(path))
+                {
+                    try
+                    {
+                        File.Move(temp, path);
+                        return true;
+                    }
+                    catch (IOException)
+                    {
+                        // Another writer made the file after the check; replace it below.
+                    }
+                }
+
+                try
+                {
+                    File.Replace(temp, path, null);
+                }
+                catch (Exception)
+                {
+                    File.Copy(temp, path, true);
+                    try
+                    {
+                        File.Delete(temp);
+                    }
+                    catch (Exception)
+                    {
+                        // A leftover temp file is harmless and can be removed later.
+                    }
+                }
+
+                return true;
+            }
+            catch (Exception exception)
+            {
+                error = exception.Message;
+                try
+                {
+                    if (!string.IsNullOrEmpty(temp) && File.Exists(temp))
+                    {
+                        File.Delete(temp);
+                    }
+                }
+                catch (Exception)
+                {
+                    // The write error is the one the caller reports.
+                }
+
+                return false;
+            }
+        }
     }
 }
