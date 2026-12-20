@@ -9,6 +9,33 @@ function Fail([string]$text) {
     exit 1
 }
 
+function Get-NormalizedVersionText([string]$text) {
+    if ([string]::IsNullOrWhiteSpace($text)) { return "" }
+    $parts = @($text.Trim().Split('.'))
+    while ($parts.Count -gt 3 -and $parts[$parts.Count - 1] -eq "0") {
+        $parts = @($parts[0..($parts.Count - 2)])
+    }
+    return ($parts -join ".")
+}
+
+function Get-BuiltVersion([string]$path) {
+    try {
+        $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($path)
+        if (-not [string]::IsNullOrWhiteSpace($info.FileVersion)) { return $info.FileVersion }
+        if (-not [string]::IsNullOrWhiteSpace($info.ProductVersion)) { return $info.ProductVersion }
+    }
+    catch {
+    }
+    return ""
+}
+
+function Assert-BuiltVersion([string]$label, [string]$path, [string]$expected, [string]$rebuild) {
+    $actual = Get-BuiltVersion $path
+    if ((Get-NormalizedVersionText $actual) -ne (Get-NormalizedVersionText $expected)) {
+        Fail ($label + " reports version " + $actual + ", expected " + $expected + ". Rebuild it first:  " + $rebuild)
+    }
+}
+
 $manifestPath = Join-Path $root "RELEASE-FILES.txt"
 if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
     Fail "RELEASE-FILES.txt not found in the project root."
@@ -39,6 +66,11 @@ $sourceCheck = Join-Path $root "tools\SourceCheck\bin\Release\net472\SourceCheck
 if (-not (Test-Path -LiteralPath $sourceCheck -PathType Leaf)) {
     Fail "tools\SourceCheck\bin\Release\net472\SourceCheck.exe not found. Build it first:  scripts\build-sourcecheck.bat"
 }
+
+# A stale build from an older version would put mixed versions in the zip.
+Assert-BuiltVersion "LiftoffLyrics.dll" $dll $version "scripts\build.bat"
+Assert-BuiltVersion "LiftoffLyricsControl.exe" $control $version "scripts\build.bat"
+Assert-BuiltVersion "SourceCheck.exe" $sourceCheck $version "scripts\build-sourcecheck.bat"
 
 $plugin = "BepInEx/plugins/LiftoffLyrics"
 $sources = @{

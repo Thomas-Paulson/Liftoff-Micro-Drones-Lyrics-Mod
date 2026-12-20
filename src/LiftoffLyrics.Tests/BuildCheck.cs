@@ -7,7 +7,7 @@ using System.Text;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.6: compile the plugin and the companion app from the branch. The offline
+    /// 1.156.7: compile the plugin and the companion app from the branch. The offline
     /// core checks use shared source, so they can pass while a plugin-only file has a
     /// compile error. This check builds both Release outputs and fails loudly with the
     /// first errors.
@@ -16,7 +16,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("build checks (1.156.6)");
+            Program.Section("build checks (1.156.7)");
             var root = Directory.GetCurrentDirectory();
             var dotnet = FindDotnet();
             if (string.IsNullOrEmpty(dotnet))

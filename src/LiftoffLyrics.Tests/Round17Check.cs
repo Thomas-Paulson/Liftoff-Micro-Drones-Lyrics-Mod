@@ -118,6 +118,7 @@ namespace LiftoffLyrics.Tests
             var changelog158 = changelog.IndexOf("## 1.156.5", StringComparison.Ordinal);
             var changelog159 = changelog.IndexOf("## 1.156.4", StringComparison.Ordinal);
             var changelog160 = changelog.IndexOf("## 1.156.6", StringComparison.Ordinal);
+            var changelogNew = changelog.IndexOf("## 1.156.7", StringComparison.Ordinal);
             var start = changelog.IndexOf("## 1.141.0", StringComparison.Ordinal);
             var end = changelog.IndexOf("## 1.117.0", StringComparison.Ordinal);
             var entries = start >= 0 && end > start ? changelog.Substring(start, end - start) : string.Empty;
@@ -137,12 +138,13 @@ namespace LiftoffLyrics.Tests
                 }
             }
 
-            var releaseAt = testing.IndexOf("## Release check (1.156.6)", StringComparison.Ordinal);
+            var releaseAt = testing.IndexOf("## Release check (1.156.7)", StringComparison.Ordinal);
             var firstTestAt = testing.IndexOf("## First test after the blind cloud rounds", StringComparison.Ordinal);
             var lastSectionAt = testing.IndexOf("## 29. Round 7 hardening (1.119.0)", StringComparison.Ordinal);
             var firstSection = testing.IndexOf("## 1. Song match", StringComparison.Ordinal);
             var lines = manifest.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-            var ok = orderOk && plain && changelog153 >= 0 && changelog154 >= 0 && changelog155 >= 0 && changelog156 >= 0 && changelog157 >= 0 && changelog158 >= 0 && changelog159 >= 0 && changelog160 >= 0 &&
+            var ok = orderOk && plain && changelog153 >= 0 && changelog154 >= 0 && changelog155 >= 0 && changelog156 >= 0 && changelog157 >= 0 && changelog158 >= 0 && changelog159 >= 0 && changelog160 >= 0 && changelogNew >= 0 &&
+                     changelogNew < changelog160 &&
                      changelog160 < changelog158 && changelog158 < changelog159 && changelog159 < changelog157 && changelog157 < changelog156 && changelog156 < changelog155 && changelog155 < changelog154 && changelog154 < changelog153 && start > changelog153 &&
                      entries.Contains("paused regular YouTube tab") &&
                      entries.Contains("John A. Smith") &&
@@ -155,22 +157,22 @@ namespace LiftoffLyrics.Tests
                      entries.Contains("comma-decimal") &&
                      entries.Contains("more than 35%") &&
                      entries.Contains("3, then 3, then 1") &&
-                     testing.Contains("# Liftoff Lyrics 1.156.6 - Windows test sheet") &&
-                     testing.Contains("Expected offline result for 1.156.6") &&
-                     testing.Contains("4685 checks, 0 failed.") &&
+                     testing.Contains("# Liftoff Lyrics 1.156.7 - Windows test sheet") &&
+                     testing.Contains("Expected offline result for 1.156.7") &&
+                     testing.Contains("4691 checks, 0 failed.") &&
                      testing.Contains("4356 checks, 0 failed.") &&
                      releaseAt > 0 && releaseAt < firstSection &&
                      firstTestAt > lastSectionAt && lastSectionAt > 0 &&
                      testing.Contains("**9. Uninstall.**") &&
                      !testing.Contains("**10. ") &&
-                     readme.Contains("# Liftoff Lyrics 1.156.6") &&
-                     controls.Contains("The current release is 1.156.6.") &&
+                     readme.Contains("# Liftoff Lyrics 1.156.7") &&
+                     controls.Contains("The current release is 1.156.7.") &&
                      lines.Length == 29 &&
-                     manifest.Contains("INSTALL_1.156.6.md") &&
+                     manifest.Contains("INSTALL_1.156.7.md") &&
                      !manifest.Contains("INSTALL_1.141.0.md") &&
                      !manifest.Contains("INSTALL_1.140.0.md");
             Program.Check(ok,
-                "RC3: changelog has one short plain-language entry for 1.118.0 to 1.141.0 and 1.153.0 to 1.156.6 above it, the Release check list is at the top of the test sheet, the first-test checklist is at the end, and version, manifest and release docs agree at 1.156.6");
+                "RC3: changelog has one short plain-language entry for 1.118.0 to 1.141.0 and 1.153.0 to 1.156.7 above it, the Release check list is at the top of the test sheet, the first-test checklist is at the end, and version, manifest and release docs agree at 1.156.7");
         }
 
         private static string Read(params string[] parts)

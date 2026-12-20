@@ -12,7 +12,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("1.156.6 docs, F2 and config consistency");
+            Program.Section("1.156.7 docs, F2 and config consistency");
             var controls = Norm(Read("docs", "CONTROLS.md"));
             var readme = Norm(Read("README.md"));
             var settingsDoc = Norm(Read("SETTINGS.md"));
@@ -96,7 +96,16 @@ namespace LiftoffLyrics.Tests
                           !troubleshooting.Contains("turn the LED word style back on"),
                 "the runtime key report and the off-style hint use the renamed word style, not LED only");
 
-                        Program.Check(changelog.Contains("## 1.156.6 - 2026-12-20") &&
+                        Program.Check(changelog.Contains("## 1.156.7 - 2026-12-20") &&
+                          changelog.Contains("package DLL and control app report the same version") &&
+                          changelog.Contains("packager now refuses to build a zip when the built plugin, control app or SourceCheck version") &&
+                          changelog.Contains("read-only target folder or a locked target file is now caught") &&
+                          changelog.Contains("A running control app now stops install and uninstall") &&
+                          changelog.Contains("permission message instead of a raw .NET error") &&
+                          changelog.Contains("second UNINSTALL.bat run now says Liftoff Lyrics is not installed") &&
+                          changelog.Contains("4691 checks, 0 failed.") &&
+                          changelog.Contains("INSTALL_1.156.7.md") &&
+                          changelog.Contains("## 1.156.6 - 2026-12-20") &&
                           changelog.Contains("Changing the word style from the F2 control window now keeps the song's saved colour") &&
                           changelog.Contains("Both halves of a split word now share one palette colour") &&
                           changelog.Contains("A split word now keeps its Accent emphasis mark") &&
@@ -159,7 +168,7 @@ namespace LiftoffLyrics.Tests
                           changelog.Contains("4566 checks, 0 failed.") &&
                           changelog.Contains("Malformed `.lrc` files") &&
                           changelog.Contains("missing-character box"),
-                "the 1.156.6 changelog covers the fixes and current check count, and the 1.156.4, 1.156.3, 1.156.2, 1.156.1, 1.156.0 and older entries stay intact");
+                "the 1.156.7 and 1.156.6 changelog entries cover the fixes and current check count, and the 1.156.4, 1.156.3, 1.156.2, 1.156.1, 1.156.0 and older entries stay intact");
         }
 
         private static string Norm(string text)

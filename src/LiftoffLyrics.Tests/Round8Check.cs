@@ -86,7 +86,7 @@ namespace LiftoffLyrics.Tests
             // 5. A folder the user cannot write explains what to do instead of showing only a raw error.
             Program.Check(install.Contains("function Stop-FailPermission") &&
                           install.Contains("run INSTALL.bat as administrator, or move the game to a folder you can write to") &&
-                          install.Contains("$backupError -is [System.UnauthorizedAccessException]") &&
+                          install.Contains("Test-PermissionError $backupError") &&
                           uninstall.Contains("function Stop-FailPermission") &&
                           uninstall.Contains("Run UNINSTALL.bat as administrator, or use a folder you can write to") &&
                           uninstall.Contains("Some files may already be restored. Fix the problem, then run UNINSTALL.bat again."),
