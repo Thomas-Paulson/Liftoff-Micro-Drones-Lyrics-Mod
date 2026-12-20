@@ -2210,7 +2210,7 @@ namespace LiftoffLyrics
             SetWordsWhereState(WordsWhereState.Waiting, 0);
         }
 
-        // 1.156.9: the four steady states and the piece count are cached, so the text and its
+        // 1.156.10: the four steady states and the piece count are cached, so the text and its
         // strings are only built when the state really changes.
         private void SetWordsWhereState(int code, int count)
         {
@@ -2270,7 +2270,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            // 1.156.9: the report used to be filled and rendered every frame. It is
+            // 1.156.10: the report used to be filled and rendered every frame. It is
             // refreshed at most once a second now; the writer renders only on a change or
             // a first-phase tick.
             if (_report.RefreshDue(_now))

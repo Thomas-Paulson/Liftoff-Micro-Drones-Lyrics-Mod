@@ -472,6 +472,12 @@ namespace LiftoffLyrics.Core
                     }
 
                     var old = ReadText(path);
+                    if (old.State == SafeFileState.Busy || old.State == SafeFileState.Unreadable)
+                    {
+                        error = "file is busy or locked: " + old.Message;
+                        return false;
+                    }
+
                     if (old.State == SafeFileState.Corrupt || old.State == SafeFileState.Empty)
                     {
                         var backup = BackupBad(path);

@@ -1,5 +1,17 @@
 # Liftoff Lyrics changelog
 
+## 1.156.10 - 2026-12-20
+- A second copy of a `Songs.txt` entry now keeps fields that only the first line had, so a later style or colour line no longer drops an earlier timing tap. Fields absent from the later line no longer erase good values.
+- Style and colour values in `Songs.txt` are cleaned of tabs and newlines before saving, so a hand edit or control window change cannot inject a broken line.
+- A later zero line in `LyricOffsets.txt` now removes an earlier copy of the same recording instead of leaving the old value alive after a reload.
+- When `Songs.txt` or `LyricOffsets.txt` is past 400 entries and a save fails, the entry chosen for removal is kept in memory, so the next successful save does not lose it.
+- A busy or locked data file is now refused with a clear message instead of being replaced, so the last good `Songs.txt`, `LyricOffsets.txt` or config file stays whole.
+- When the old config cannot be backed up or deleted, the read-only old config is kept whole instead of being overwritten with an empty file.
+- A downloaded lyric whose cache file could not be written no longer says it was saved; it still works for this session and the log says the cache save failed.
+- Offline saved-data checks break `Songs.txt`, both `LyricOffsets.txt` formats, config, the control folder, logs, the notice memory file, lyrics and Music on real temp files: half-written, empty, BOM, CRLF and mixed endings, unicode and spaces, wrong field counts, NaN and huge numbers, duplicates, 400+ entries, file-as-folder, locked files, read-only folders, vanished files and older-format upgrades.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `4740 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.10.md` in the zip and `INSTALL_1.156.9.md` kept in the repository as history.
+
 ## 1.156.9 - 2026-12-20
 - The lyric clock now runs at the player's playback rate (0.5x, 1.25x, 2x and the other supported speeds) instead of always 1x, so words stay on the beat between reports and no longer lag then catch up.
 - lrcmux word-sync times keep their millisecond digits in the enhanced LRC cache instead of being rounded to hundredths, so word starts within the same 10 ms no longer move early or late.

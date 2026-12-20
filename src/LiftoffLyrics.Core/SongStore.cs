@@ -249,6 +249,13 @@ namespace LiftoffLyrics.Core
 
                     if (!lineBad && !entry.IsEmpty)
                     {
+                        SongEntry old;
+                        if (_values.TryGetValue(key, out old))
+                        {
+                            Merge(ref old, entry);
+                            entry = old;
+                        }
+
                         _values[key] = entry;
                         validLines++;
                         if (entry.HasTap)
@@ -297,6 +304,25 @@ namespace LiftoffLyrics.Core
             }
 
             return _values.Count;
+        }
+
+        private static void Merge(ref SongEntry old, SongEntry newer)
+        {
+            if (newer.HasTap)
+            {
+                old.TapShift = newer.TapShift;
+                old.Taps = newer.Taps;
+            }
+
+            if (!string.IsNullOrEmpty(newer.Style))
+            {
+                old.Style = newer.Style;
+            }
+
+            if (!string.IsNullOrEmpty(newer.Colour))
+            {
+                old.Colour = newer.Colour;
+            }
         }
 
         private static bool Apply(ref SongEntry entry, string name, string value)
@@ -495,8 +521,8 @@ namespace LiftoffLyrics.Core
 
             SongEntry entry;
             _values.TryGetValue(key, out entry);
-            entry.Style = style ?? string.Empty;
-            entry.Colour = colour ?? string.Empty;
+            entry.Style = CleanField(style, 16);
+            entry.Colour = CleanField(colour, 16);
             Store(key, entry);
             if (!LastSaveOk)
             {
@@ -520,18 +546,20 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
+            var evicted = string.Empty;
+            var evictedEntry = new SongEntry();
             if (!_values.ContainsKey(key) && _values.Count >= MaxLines)
             {
-                var oldest = string.Empty;
                 foreach (var existing in _values.Keys)
                 {
-                    oldest = existing;
+                    evicted = existing;
                     break;
                 }
 
-                if (oldest.Length > 0)
+                if (evicted.Length > 0)
                 {
-                    _values.Remove(oldest);
+                    evictedEntry = _values[evicted];
+                    _values.Remove(evicted);
                     if (!_capNoted)
                     {
                         _capNoted = true;
@@ -542,7 +570,19 @@ namespace LiftoffLyrics.Core
             }
 
             _values[key] = entry;
-            Save();
+            if (!Save() && evicted.Length > 0)
+            {
+                _values[evicted] = evictedEntry;
+                if (evictedEntry.HasTap)
+                {
+                    _unsavedTapKeys.Add(evicted);
+                }
+
+                if (evictedEntry.HasLook)
+                {
+                    _unsavedLookKeys.Add(evicted);
+                }
+            }
         }
 
         /// <summary>Write the file. A failure is not fatal: the words still work this session.</summary>

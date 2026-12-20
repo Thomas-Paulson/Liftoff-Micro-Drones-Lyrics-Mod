@@ -356,7 +356,7 @@ namespace LiftoffLyrics
             _colour = colour;
             _shown = true;
             SetVisible(true);
-            // 1.156.9: the room light at one sign only needs a forced read when the sign is first shown.
+            // 1.156.10: the room light at one sign only needs a forced read when the sign is first shown.
             // A bright word change keeps the same spot and uses the slow light tick instead.
             RefreshLight(workshop, position, normal, Time.time, firstShow);
             if (!_layer && refreshReflection)
@@ -460,7 +460,7 @@ namespace LiftoffLyrics
         /// </summary>
         private void ApplyShadowMode(WorldStyle style, bool wallSign)
         {
-            // 1.156.9: the shadow mode is fixed for a sign; do not write every renderer per word.
+            // 1.156.10: the shadow mode is fixed for a sign; do not write every renderer per word.
             if (_shadowApplied && _shadowStyle == style && _shadowWall == wallSign)
             {
                 return;

@@ -5,7 +5,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.9 timing accuracy checks. Every clock case is driven by a fake position
+    /// 1.156.10 timing accuracy checks. Every clock case is driven by a fake position
     /// series with real 90 fps frames between player reports, so the clock is tested as
     /// a clock: enhanced LRC and line fallback, cue boundaries, milliseconds, browser
     /// play/pause/seek, jumps and stalls, song changes, mid-cue ends, late length,
@@ -148,7 +148,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.156.9 clock as a clock: fake position series and cue timing");
+            Program.Section("1.156.10 clock as a clock: fake position series and cue timing");
             CheckEnhancedAndLineFallback();
             CheckMillisecondConversion();
             CheckPlaybackRateClock();
