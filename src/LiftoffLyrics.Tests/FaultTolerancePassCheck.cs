@@ -8,13 +8,13 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.33 fault tolerance pass: one offline check for each fault tolerance rule.
+    /// 1.156.34 fault tolerance pass: one offline check for each fault tolerance rule.
     /// </summary>
     internal static class FaultTolerancePassCheck
     {
         public static void Run()
         {
-            Program.Section("1.156.33 fault tolerance pass");
+            Program.Section("1.156.34 fault tolerance pass");
             FrameGuards();
             ThreeStrikes();
             WordCleanup();
@@ -164,7 +164,7 @@ namespace LiftoffLyrics.Tests
                 {
                     return new ControlStatus
                     {
-                        Version = "1.156.33",
+                        Version = "1.156.34",
                         UpdatedUnix = 1000.3,
                         Song = "Fault Link Song",
                         Source = "Local file",
@@ -205,7 +205,7 @@ namespace LiftoffLyrics.Tests
                 var started = Stopwatch.GetTimestamp();
                 try
                 {
-                    bridge.Tick(1000.3, build, apply, notes.Add);
+                    bridge.Tick(1000.6, build, apply, notes.Add);
                 }
                 catch (Exception)
                 {
@@ -223,7 +223,7 @@ namespace LiftoffLyrics.Tests
                 {
                     Action = ControlProtocol.PlayPause
                 }));
-                bridge.Tick(1000.6, build, apply, notes.Add);
+                bridge.Tick(1001.2, build, apply, notes.Add);
                 var recovered = applyCalls == 2 && applies == 1 && !File.Exists(second);
                 Program.Check(faultOk && recovered,
                     "a fault in the companion app link is caught without stalling the frame, writes no backup file, and the next command recovers the link");

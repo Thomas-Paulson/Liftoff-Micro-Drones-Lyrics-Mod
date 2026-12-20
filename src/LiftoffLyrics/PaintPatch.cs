@@ -629,7 +629,9 @@ namespace LiftoffLyrics
             }
 
             var meshStart = StageCosts != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-            var mesh = _workshop.BrightRange(_fullText, start, count, CapHeight, false, Style, LodLevel);
+            var mesh = Curve != null && Curve.HasCurve
+                ? _workshop.BrightRange(_fullText, start, count, CapHeight, false, Style, LodLevel)
+                : _workshop.BrightRangeShared(_fullText, start, count, CapHeight, false, Style, LodLevel);
             if (StageCosts != null)
             {
                 StageCosts.Add(StageCostProfiler.BuildMesh,
@@ -797,8 +799,11 @@ namespace LiftoffLyrics
             if (_brightChars > 0)
             {
                     var meshStart = StageCosts != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-                    var mesh = _workshop.BrightRange(_fullText, System.Math.Max(0, _brightStart), _brightChars,
-                        CapHeight, false, Style, LodLevel);
+                    var mesh = Curve != null && Curve.HasCurve
+                        ? _workshop.BrightRange(_fullText, System.Math.Max(0, _brightStart), _brightChars,
+                            CapHeight, false, Style, LodLevel)
+                        : _workshop.BrightRangeShared(_fullText, System.Math.Max(0, _brightStart), _brightChars,
+                            CapHeight, false, Style, LodLevel);
                     if (StageCosts != null)
                     {
                         StageCosts.Add(StageCostProfiler.BuildMesh,

@@ -88,25 +88,11 @@ namespace LiftoffLyrics.Core
             }
         }
 
-        public static bool Save(string path, string songKey, string mapKey, PredictionCache cache, out string error)
+        /// <summary>1.156.34: build the cache text. The format is the same as before.</summary>
+        public static string BuildText(string songKey, string mapKey, PredictionCache cache)
         {
-            error = string.Empty;
-            if (string.IsNullOrEmpty(path))
-            {
-                error = "no path";
-                return false;
-            }
-
-            try
-            {
-                var folder = Path.GetDirectoryName(path);
-                if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
-                {
-                    Directory.CreateDirectory(folder);
-                }
-
-                var inv = CultureInfo.InvariantCulture;
-                var sb = new StringBuilder(4096);
+            var inv = CultureInfo.InvariantCulture;
+            var sb = new StringBuilder(4096);
                 sb.AppendLine(Header);
                 sb.AppendLine("song\t" + OneLine(songKey));
                 sb.AppendLine("map\t" + OneLine(mapKey));
@@ -188,8 +174,64 @@ namespace LiftoffLyrics.Core
                     }
                 }
 
+                return sb.ToString();
+        }
+
+        public static bool Save(string path, string songKey, string mapKey, PredictionCache cache, out string error)
+        {
+            error = string.Empty;
+            if (string.IsNullOrEmpty(path))
+            {
+                error = "no path";
+                return false;
+            }
+
+            try
+            {
+                return SaveText(path, BuildText(songKey, mapKey, cache), out error);
+            }
+            catch (Exception exception)
+            {
+                error = exception.Message;
+                return false;
+            }
+        }
+
+        /// <summary>1.156.34: render and write on the background writer, in the same format.</summary>
+        public static void SaveBackground(string path, string songKey, string mapKey, PredictionCache snapshot)
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+
+            BackgroundFileWriter.Queue(delegate
+            {
+                string error;
+                try
+                {
+                    SaveText(path, BuildText(songKey, mapKey, snapshot), out error);
+                }
+                catch (Exception)
+                {
+                    // A failed cache write is never allowed to stop the background worker.
+                }
+            });
+        }
+
+        private static bool SaveText(string path, string text, out string error)
+        {
+            error = string.Empty;
+            try
+            {
+                var folder = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
+                {
+                    Directory.CreateDirectory(folder);
+                }
+
                 var temp = path + ".tmp";
-                File.WriteAllText(temp, sb.ToString(), Encoding.UTF8);
+                File.WriteAllText(temp, text, Encoding.UTF8);
                 if (File.Exists(path))
                 {
                     File.Delete(path);

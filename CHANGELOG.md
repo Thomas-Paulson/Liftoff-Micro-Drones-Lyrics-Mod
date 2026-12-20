@@ -1,3 +1,13 @@
+## 1.156.34 - 2026-12-20
+
+- Random flat-screen hitch pass. Look, placement, timing and feel are unchanged, and nothing is switched on by default.
+- Surface scan raycasts are cached per collider and per exact ray, and renderer lookups are cached per collider. Placements match 1.156.33 for the same input.
+- Level load keeps the glyph and word caches, destroys only scene objects, and warms glyphs after the reset.
+- Song start moves lyric cache writes, prediction saves, report writes and log sink writes to one background writer. The lyric folder scan and unchanged lyric file checks are cached.
+- Docked HUD words skip occlusion checks, already full words skip mesh rebuilds, and dock and fade words no longer write a log line each.
+- Scene lights refresh only on level change; control and media folder polls run less often; the window-title fallback stays rare.
+- Offline `HitchPassCheck` covers placement parity with 1.156.33 and the new background write and cache rules. Full offline suite prints `5006 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.34.md` in the zip and `INSTALL_1.156.33.md` kept in the repository as history.
+
 ## 1.156.33 - 2026-12-20
 
 - Flat-screen gameplay pass over placement, wrap, HUD docking and gap fill, per-song look and presets, midair gates and the on-screen line, keys, docs and the companion app.

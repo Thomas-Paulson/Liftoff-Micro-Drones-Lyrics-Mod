@@ -216,7 +216,7 @@ namespace LiftoffLyrics.Tests
             {
                 Action = ControlProtocol.Nudge, Value = "0.1"
             }));
-            bridge.Tick(1000.3, build, apply, notes.Add);
+            bridge.Tick(1000.6, build, apply, notes.Add);
             var firstOk = applied == 1 && !File.Exists(firstPath);
 
             // The companion app closes and opens again; its next command has a new process id.
@@ -226,18 +226,18 @@ namespace LiftoffLyrics.Tests
             {
                 Action = ControlProtocol.NextSong
             }));
-            bridge.Tick(1000.6, build, apply, notes.Add);
-            bridge.Tick(1000.9, build, apply, notes.Add);
+            bridge.Tick(1001.2, build, apply, notes.Add);
+            bridge.Tick(1001.8, build, apply, notes.Add);
             var secondOk = applied == 2 && appliedActions.Count == 2 &&
                            !File.Exists(secondPath);
 
             var statusPath = Path.Combine(bridge.ControlFolder, ControlProtocol.StatusFileName);
             var statusReady = WaitFor(delegate
             {
-                var read = ControlStatusReader.Read(statusPath, 1000.6);
+                var read = ControlStatusReader.Read(statusPath, 1001.8);
                 return read.State == ControlStatusReadState.Ok && read.Status != null;
             });
-            var statusRead = ControlStatusReader.Read(statusPath, 1000.6);
+            var statusRead = ControlStatusReader.Read(statusPath, 1001.8);
             var statusOk = statusReady && statusRead.Status != null &&
                            statusRead.Status.Song == "Reopen Song" &&
                            statusRead.Status.Version == "1.156.20";

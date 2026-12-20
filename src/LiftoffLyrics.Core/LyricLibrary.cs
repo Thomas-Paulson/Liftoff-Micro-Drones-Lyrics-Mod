@@ -406,6 +406,9 @@ namespace LiftoffLyrics.Core
         private readonly List<string> _files = new List<string>();
         private readonly List<string> _folders = new List<string>(2);
         private readonly HashSet<string> _noted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly List<long> _folderStamps = new List<long>();
+        private readonly Dictionary<string, string> _missStamps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private bool _scanned;
         private Action<string> _log;
 
         public LyricLibrary(string folder)
@@ -572,6 +575,46 @@ namespace LiftoffLyrics.Core
         /// </summary>
         public IList<string> Refresh()
         {
+            // 1.156.34: a folder stamp cache skips the full folder scan when nothing changed.
+            // A changed folder is rescanned, and a .lrc file is reread only when its own
+            // stamp changed, so song start no longer reads every lyric file again.
+            var stamps = new List<long>(_folders.Count);
+            for (var s = 0; s < _folders.Count; s++)
+            {
+                var stampFolder = _folders[s];
+                try
+                {
+                    stamps.Add(!string.IsNullOrEmpty(stampFolder) && Directory.Exists(stampFolder)
+                        ? Directory.GetLastWriteTimeUtc(stampFolder).Ticks
+                        : long.MinValue);
+                }
+                catch (Exception)
+                {
+                    stamps.Add(0L);
+                }
+            }
+
+            if (_scanned && stamps.Count == _folderStamps.Count)
+            {
+                var same = true;
+                for (var s = 0; s < stamps.Count; s++)
+                {
+                    if (stamps[s] != _folderStamps[s])
+                    {
+                        same = false;
+                        break;
+                    }
+                }
+
+                if (same)
+                {
+                    return _files;
+                }
+            }
+
+            _scanned = true;
+            _folderStamps.Clear();
+            _folderStamps.AddRange(stamps);
             _files.Clear();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (var f = 0; f < _folders.Count; f++)
@@ -593,10 +636,33 @@ namespace LiftoffLyrics.Core
                         var extension = (Path.GetExtension(paths[i]) ?? string.Empty).ToLowerInvariant();
                         if (extension == ".lrc")
                         {
-                            var missRead = FileResilience.ReadText(paths[i]);
-                            if (missRead.State == SafeFileState.Ok && LyricCache.IsMiss(missRead.Text))
+                            var fileStamp = string.Empty;
+                            try
+                            {
+                                fileStamp = File.GetLastWriteTimeUtc(paths[i]).Ticks.ToString() + "|" +
+                                            new FileInfo(paths[i]).Length.ToString();
+                            }
+                            catch (Exception)
+                            {
+                                fileStamp = "0|0";
+                            }
+
+                            string known;
+                            if (_missStamps.TryGetValue(paths[i], out known) && known == "miss|" + fileStamp)
                             {
                                 continue;
+                            }
+
+                            if (!_missStamps.TryGetValue(paths[i], out known) || known != "ok|" + fileStamp)
+                            {
+                                var missRead = FileResilience.ReadText(paths[i]);
+                                if (missRead.State == SafeFileState.Ok && LyricCache.IsMiss(missRead.Text))
+                                {
+                                    _missStamps[paths[i]] = "miss|" + fileStamp;
+                                    continue;
+                                }
+
+                                _missStamps[paths[i]] = "ok|" + fileStamp;
                             }
                         }
 

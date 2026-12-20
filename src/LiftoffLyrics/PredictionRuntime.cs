@@ -187,7 +187,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            if (_engine.Save())
+            if (_engine.SaveBackground())
             {
                 _dirty = false;
                 _lastSaveProblem = string.Empty;

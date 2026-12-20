@@ -674,6 +674,28 @@ namespace LiftoffLyrics.Core
             }
         }
 
+        /// <summary>1.156.34: copy a local lyric file to the cache on the background writer.</summary>
+        public static void WriteLocalBackground(string folder, string artist, string title, string path,
+            double recordDuration, double trackDuration)
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+
+            BackgroundFileWriter.Queue(delegate
+            {
+                try
+                {
+                    WriteLocal(folder, artist, title, path, recordDuration, trackDuration);
+                }
+                catch (Exception)
+                {
+                    // A copy that fails costs nothing: the song still plays.
+                }
+            });
+        }
+
         /// <summary>
         /// Every set already kept for this song. Reads only local files; never the network.
         /// A broken file is skipped, not fatal.

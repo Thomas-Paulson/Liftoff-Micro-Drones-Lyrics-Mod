@@ -97,6 +97,9 @@ namespace LiftoffLyrics
         }
         private readonly List<SurfaceHitData> _found = new List<SurfaceHitData>(4);
         private readonly List<Vec3> _takenCore = new List<Vec3>(12);
+        // 1.156.34: one renderer lookup per collider for a whole frame, instead of a
+        // GetComponentInChildren/GetComponentInParent walk for every ray hit.
+        private readonly Dictionary<int, bool> _visibleCache = new Dictionary<int, bool>(128);
 
         public SurfaceScanner(Settings settings)
         {
@@ -225,6 +228,7 @@ namespace LiftoffLyrics
         {
             _found.Clear();
             _takenCore.Clear();
+            _visibleCache.Clear();
             _loggedCamera = false;
             _loggedProbe = false;
             _search.Reset();
@@ -284,7 +288,7 @@ namespace LiftoffLyrics
                 }
             }
 
-            var world = new UnityRayWorld(mask, camTransform.root);
+            var world = new CachedRayWorld(new UnityRayWorld(mask, camTransform.root, this));
             Func<SurfaceHitData, bool> veto = null;
             if (usable != null)
             {
@@ -349,7 +353,7 @@ namespace LiftoffLyrics
                 }
             }
 
-            var world = new UnityRayWorld(mask, camTransform.root);
+            var world = new CachedRayWorld(new UnityRayWorld(mask, camTransform.root, this));
             Func<SurfaceHitData, bool> veto = null;
             if (usable != null)
             {
@@ -438,7 +442,7 @@ namespace LiftoffLyrics
 
             var view = ScanView.Make(ToVec3(cam.transform.position), ToVec3(cam.transform.forward),
                 ToVec3(cam.transform.up), cam.fieldOfView, cam.aspect);
-            var world = new UnityRayWorld(ScanMask, cam.transform.root);
+            var world = new CachedRayWorld(new UnityRayWorld(ScanMask, cam.transform.root, this));
             return PredictionPlacement.Evaluate(world, view, spot, query, rules);
         }
 
@@ -446,7 +450,7 @@ namespace LiftoffLyrics
             double needHeight, double capHeight, double rowHeight, WorldStyle style, double margin,
             out FreeSpace space)
         {
-            var world = new UnityRayWorld(ScanMask, null);
+            var world = new CachedRayWorld(new UnityRayWorld(ScanMask, null, this));
             return WallFit.Fit(world, ToVec3(surfacePoint), ToVec3(hit.Normal), ToVec3(hit.Right),
                 ToVec3(hit.Up), hit.ColliderId, needWidth, needHeight, capHeight, rowHeight, style, margin,
                 out space);
@@ -465,7 +469,7 @@ namespace LiftoffLyrics
                 return new WordSplitPlan();
             }
 
-            var world = new UnityRayWorld(ScanMask, cam.transform.root);
+            var world = new CachedRayWorld(new UnityRayWorld(ScanMask, cam.transform.root, this));
             return WordSplit.Plan(world, ToVec3(cam.transform.position), ToVec3(hit.SurfacePoint),
                 ToVec3(hit.Normal), ToVec3(hit.Right), ToVec3(hit.Up), hit.ColliderId, word, measure,
                 hit.CapHeight, hit.RowHeight, style, margin);
@@ -518,14 +522,34 @@ namespace LiftoffLyrics
 
             var view = ScanView.Make(ToVec3(cam.transform.position), ToVec3(cam.transform.forward),
                 ToVec3(cam.transform.up), cam.fieldOfView, cam.aspect);
-            var world = new UnityRayWorld(ScanMask, cam.transform);
+            var world = new CachedRayWorld(new UnityRayWorld(ScanMask, cam.transform, this));
             return LineSpotRules.Choose(view, candidates, margin, style, world, blocked);
         }
 
         /// <summary>The game's rays, for the air fallback's visibility check.</summary>
         internal IRayWorld WorldFor(Camera cam)
         {
-            return new UnityRayWorld(ScanMask, cam.transform.root);
+            return new CachedRayWorld(new UnityRayWorld(ScanMask, cam.transform.root, this));
+        }
+
+        /// <summary>1.156.34: cache the drawn check per collider inside one scene.</summary>
+        private bool VisibleCached(Collider collider)
+        {
+            if (collider == null)
+            {
+                return false;
+            }
+
+            var id = collider.GetInstanceID();
+            bool visible;
+            if (_visibleCache.TryGetValue(id, out visible))
+            {
+                return visible;
+            }
+
+            visible = IsVisible(collider);
+            _visibleCache[id] = visible;
+            return visible;
         }
 
         /// <summary>The game's rays, in the shape the shared search asks for.</summary>
@@ -533,11 +557,13 @@ namespace LiftoffLyrics
         {
             private readonly int _mask;
             private readonly Transform _camRoot;
+            private readonly SurfaceScanner _owner;
 
-            public UnityRayWorld(int mask, Transform camRoot)
+            public UnityRayWorld(int mask, Transform camRoot, SurfaceScanner owner)
             {
                 _mask = mask;
                 _camRoot = camRoot;
+                _owner = owner;
             }
 
             public bool Cast(Vec3 origin, Vec3 direction, double maxDistance, out RayHit hit)
@@ -572,7 +598,7 @@ namespace LiftoffLyrics
                     Distance = found.distance,
                     Id = collider.GetInstanceID(),
                     Name = gameObject != null ? gameObject.name : "a surface",
-                    Drawn = IsVisible(collider),
+                    Drawn = _owner != null ? _owner.VisibleCached(collider) : IsVisible(collider),
                     Own = _camRoot != null && collider.transform.IsChildOf(_camRoot),
                     HalfExtents = new Vec3(bounds.extents.x, bounds.extents.y, bounds.extents.z)
                 };
