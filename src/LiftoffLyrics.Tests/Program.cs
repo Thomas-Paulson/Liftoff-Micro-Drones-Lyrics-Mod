@@ -286,6 +286,7 @@ namespace LiftoffLyrics.Tests
             LoadingPassCheck.Run();
             StyleSwitchPassCheck.Run();
             HardLayoutPassCheck.Run();
+            WordTimingPassCheck.Run();
 
             WriteProofs();
 
@@ -345,10 +346,13 @@ namespace LiftoffLyrics.Tests
                 "a line without word tags keeps the old timing mode");
             Check(track.TimingModeFor(4) == "word timing" && track.TimingModeFor(0) == "line timing" &&
                   track.HasWordTimings, "the timing label reports word timing for a tagged line and line timing for a plain line");
-            var oldShare = CueTiming.Weight("First") /
-                           (CueTiming.Weight("First") + CueTiming.Weight("line") + CueTiming.Weight("here"));
+            var oldShare = CueTiming.SyllableWeight("First") /
+                           (CueTiming.SyllableWeight("First") + CueTiming.SyllableWeight("line") +
+                            CueTiming.SyllableWeight("here"));
             Near(CueTiming.WordTime(track.Lines[0], 1), 1.2 + track.Lines[0].CueSpan * oldShare, 0.001,
-                "a line without word tags still spreads words by character share");
+                "a line without word tags spreads words by syllable share");
+            Near(CueTiming.WordTime(track.Lines[0], 0), 1.2, 0.001,
+                "the first word of a line-only line lands on the line time");
             Near(track.Lines[5].Start, 18.2, 0.001, "last line start");
             Near(track.Duration, 21.6, 0.001, "duration = last start + fallback");
             Check(track.Lines[0].Words.Length == 3, "words split, got " + track.Lines[0].Words.Length);
@@ -3951,8 +3955,8 @@ namespace LiftoffLyrics.Tests
             // The same second read again, a little behind: this is the bug from the log.
             var back = session.Feed("Pumped Up Kicks", "Foster The People", 76.41, true, unix + 0.5, 0.5);
             Check(back != ConductorEvent.Seek, "a step back of half a second is not a seek");
-            Check(session.Conductor.Time >= before - LyricClock.MaxCatchUp - 0.001,
-                "the words glide back by no more than one step, " + before + " then " +
+            Check(session.Conductor.Time >= before - 0.001,
+                "the words never go back on a late report, " + before + " then " +
                 session.Conductor.Time);
 
             // Ahead again: the clock catches up without a jump bigger than the gap.
@@ -6968,7 +6972,7 @@ namespace LiftoffLyrics.Tests
             Near(clock.Position, 10.6, 0.001, "a small report ahead is taken");
             clock.Tick(0.5);
             clock.Follow(10.9, 2.0);
-            Near(clock.Position, 10.95, 0.001, "a small report behind glides back by one step");
+            Near(clock.Position, 11.1, 0.001, "a small report behind never moves the clock back");
             clock.Follow(20.0, 3.0);
             Near(clock.Position, 20.0, 0.001, "a big jump is a seek");
             Check(clock.AheadReports > 0, "the ahead report is counted");
