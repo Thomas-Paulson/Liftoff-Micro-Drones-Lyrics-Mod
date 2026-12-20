@@ -1,5 +1,13 @@
 # Liftoff Lyrics changelog
 
+## 1.156.11 - 2026-12-20
+- A chorus phrase now checks for a wall or floor between you and the phrase. If the spot 4.5 m or 6 m ahead is blocked, it tries the next spot or falls back to normal word placement instead of drawing inside geometry.
+- The far-wall rescue after the first word of a line now keeps the line origin and anchor. Only the first word of a line can rescue to a far building; later words stay with the line instead of jumping to another wall or far outside the line area. A forced or rescue placement no longer moves the line origin.
+- Every cue, including phrase pages and single words, now fixes the line origin at its first placed piece, and phrase page spots outside the line area are refused. Before, phrase cues never set a line origin, so a line could drift beyond 4 m from its first words.
+- Offline placement-limit checks use fake rooms: a wall blocks a chorus phrase while open air and a back wall allow it; a first word rescues to a 250 m wall while a later word with a line origin gets no far rescue; and a new-column page spot 10 m outside the line origin is refused while a normal new column is allowed.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `4743 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.11.md` in the zip and `INSTALL_1.156.10.md` kept in the repository as history.
+
 ## 1.156.10 - 2026-12-20
 - A second copy of a `Songs.txt` entry now keeps fields that only the first line had, so a later style or colour line no longer drops an earlier timing tap. Fields absent from the later line no longer erase good values.
 - Style and colour values in `Songs.txt` are cleaned of tabs and newlines before saving, so a hand edit or control window change cannot inject a broken line.
