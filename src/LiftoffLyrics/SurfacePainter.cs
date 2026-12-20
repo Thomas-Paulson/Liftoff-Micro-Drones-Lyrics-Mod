@@ -184,7 +184,6 @@ namespace LiftoffLyrics
         private double _lastRepaint;
         private double _lastPaintAt;
         private double _resumeAt;
-        private double _nextLight;
         private double _nextHoldLog;
         private int _created;
         private int _placedLine = -1;
@@ -1018,7 +1017,6 @@ namespace LiftoffLyrics
             _lastRepaint = 0.0;
             _lastPaintAt = 0.0;
             _resumeAt = 0.0;
-            _nextLight = 0.0;
             _nextHoldLog = 0.0;
         }
 
@@ -1227,15 +1225,6 @@ namespace LiftoffLyrics
             // what is really drawn this frame: on while drawn, off while hidden.
             UpdateCollision();
 
-            if (WorldStyles.IsSign(_style) && now >= _nextLight)
-            {
-                _nextLight = now + 0.25;
-                for (var i = 0; i < _patches.Count; i++)
-                {
-                    _patches[i].RefreshLight(now);
-                }
-            }
-
             if (now < _resumeAt)
             {
                 return;
@@ -1316,7 +1305,6 @@ namespace LiftoffLyrics
                 _lineHeldIndex = startLine;
                 _lineHeldSince = now;
                 queue.SplitDepth = 0;
-                PrefetchAhead(track, startLine);
                 if (queueWait > 0.001)
                 {
                     NoteEvent("Line waited in queue: " + (startLine + 1) + " for " +
@@ -1349,10 +1337,7 @@ namespace LiftoffLyrics
             limit = WordLimit(activeLine, track);
             _window.SetLimit(limit);
 
-            // Never drop a due word. The old rule advanced the queue here and counted
-            // _wordStats.Dropped; now a late word goes up at the near-player fallback.
-            DropLateCues(queue, track, songTime);
-
+            // Never drop a due word. A late word goes up at the near-player fallback.
             // 1.60.0: when the line could not fit inside the 4 m line area, the second part
             // starts on the next valid spot with its own line origin. The text keeps the
             // user's size; nothing is shrunk to force a fit.
@@ -4015,8 +4000,6 @@ namespace LiftoffLyrics
                 patch.FadeOutByGame = true;
                 patch.ShowAt = now - 10.0;
                 _wordStats.Faded++;
-                NoteEvent("Word faded: " + (patch.Text ?? string.Empty).Length +
-                          " chars (spot invalid: " + reason + ")");
                 var end = now + fade;
                 if (patch.Timing.HideAt <= 0.0 || end < patch.Timing.HideAt)
                 {
@@ -4599,7 +4582,6 @@ namespace LiftoffLyrics
                     if (!patch.Fading)
                     {
                         _wordStats.Faded++;
-                        NoteEvent("Word faded: " + (patch.Text ?? string.Empty).Length + " chars");
                     }
 
                     Retire(i);
@@ -5288,16 +5270,6 @@ namespace LiftoffLyrics
                 if (leftView || hidden || tooFarOrSmall)
                 {
                     _dockTargets.Add(patch);
-                    if (hidden && !leftView)
-                    {
-                        NoteEvent("Word occluded over 35%, docked: " +
-                                  (patch.Text ?? string.Empty).Length + " chars");
-                    }
-                    else if (tooFarOrSmall && !leftView)
-                    {
-                        NoteEvent("Word too far or small, docked: " +
-                                  (patch.Text ?? string.Empty).Length + " chars");
-                    }
                 }
             }
 
@@ -5438,7 +5410,6 @@ namespace LiftoffLyrics
             Quaternion targetRotation;
             float targetScale;
             HudPose(cam, patch, out targetPosition, out targetRotation, out targetScale);
-            NoteEvent("Word docked to HUD: " + (patch.Text ?? string.Empty).Length + " chars");
         }
 
         /// <summary>
@@ -5537,7 +5508,6 @@ namespace LiftoffLyrics
                     HideAt = now + Mathf.Max(0.05f, (float)HudDockRules.TrimFadeSeconds)
                 };
                 _wordStats.Faded++;
-                NoteEvent("Word faded: " + (trim.Text ?? string.Empty).Length + " chars (HUD trim)");
                 trimmed = true;
             }
 
@@ -6405,7 +6375,6 @@ namespace LiftoffLyrics
             patch.Fading = true;
             patch.FadeOutByGame = false;
             _wordStats.Faded++;
-            NoteEvent("Word faded: " + (patch.Text ?? string.Empty).Length + " chars");
             var fade = Mathf.Max(0.05f, (float)seconds);
             var end = System.Math.Max(songTime, patch.SongShowAt) + fade;
             // 1.86.0: never move HideAt earlier than the word's own fade end. A word may

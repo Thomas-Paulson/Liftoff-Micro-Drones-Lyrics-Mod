@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace LiftoffLyrics.Core
 {
@@ -159,6 +160,10 @@ namespace LiftoffLyrics.Core
         public const string OldSuffix = ".old";
 
         private readonly object _lock = new object();
+        private readonly object _queueLock = new object();
+        private readonly Queue<string> _queued = new Queue<string>(64);
+        private Thread _queueThread;
+        private bool _queueBusy;
         private readonly string _path;
 
         public RotatingLogFile(string path, int maxBytes)
@@ -180,6 +185,83 @@ namespace LiftoffLyrics.Core
         public int MaxBytes { get; private set; }
 
         public string LastError { get; private set; }
+
+        /// <summary>1.156.34: hand one line to the background log writer.</summary>
+        public void QueueWrite(string line)
+        {
+            lock (_queueLock)
+            {
+                if (_queued.Count >= 4096)
+                {
+                    _queued.Dequeue();
+                }
+
+                _queued.Enqueue(line ?? string.Empty);
+                if (_queueThread == null)
+                {
+                    _queueThread = new Thread(QueueLoop);
+                    _queueThread.IsBackground = true;
+                    _queueThread.Name = "LiftoffLyrics log writer";
+                    _queueThread.Start();
+                }
+
+                Monitor.Pulse(_queueLock);
+            }
+        }
+
+        /// <summary>Wait until queued log lines have reached the disk, or the timeout passes.</summary>
+        public bool Flush(int timeoutMilliseconds)
+        {
+            var deadline = Environment.TickCount + (timeoutMilliseconds < 1 ? 1 : timeoutMilliseconds);
+            lock (_queueLock)
+            {
+                while (_queueBusy || _queued.Count > 0)
+                {
+                    var left = deadline - Environment.TickCount;
+                    if (left <= 0)
+                    {
+                        return false;
+                    }
+
+                    Monitor.Wait(_queueLock, left);
+                }
+
+                return true;
+            }
+        }
+
+        private void QueueLoop()
+        {
+            while (true)
+            {
+                string line;
+                lock (_queueLock)
+                {
+                    while (_queued.Count == 0)
+                    {
+                        Monitor.Wait(_queueLock);
+                    }
+
+                    line = _queued.Dequeue();
+                    _queueBusy = true;
+                }
+
+                try
+                {
+                    Write(line);
+                }
+                catch (Exception)
+                {
+                    // The log writer must never stop the game.
+                }
+
+                lock (_queueLock)
+                {
+                    _queueBusy = false;
+                    Monitor.PulseAll(_queueLock);
+                }
+            }
+        }
 
         public bool Write(string line)
         {

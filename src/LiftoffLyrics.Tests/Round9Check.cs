@@ -53,7 +53,7 @@ namespace LiftoffLyrics.Tests
             var oldPath = Path.Combine(clockCommands, "old.cmd");
             File.WriteAllText(oldPath, "protocol=1\naction=nudge\nvalue=0.1\n");
             File.SetLastWriteTimeUtc(oldPath, now.AddMinutes(-5));
-            clockBridge.Tick(1000.3, null, delegate { clockApplied++; return true; }, clockNotes.Add);
+            clockBridge.Tick(1000.6, null, delegate { clockApplied++; return true; }, clockNotes.Add);
             var oldIgnored = clockApplied == 0 && !File.Exists(oldPath);
             now = now.AddMinutes(-10);
             var freshPath = Path.Combine(clockCommands, "fresh.cmd");
@@ -109,7 +109,7 @@ namespace LiftoffLyrics.Tests
                           !desktopBlock.Contains("$lines.Add"),
                 "a failed Desktop copy of verify.txt shows a note and does not fail a healthy install");
 
-            // 1.156.33: Numpad 2 toggles the on-screen lyric line again.
+            // 1.156.34: Numpad 2 toggles the on-screen lyric line again.
             var settingsDoc = Read("SETTINGS.md");
             var controlsDoc = Read("docs", "CONTROLS.md");
             var readme = Read("README.md");

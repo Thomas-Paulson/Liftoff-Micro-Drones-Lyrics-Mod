@@ -39,6 +39,9 @@ namespace LiftoffLyrics
         private bool _scriptStarted;
         private bool _scriptTried;
         private double _nextPoll;
+        private double _nextFilePoll;
+        private double _nextWindowPoll;
+        private SourceReading _windowReading;
         private double _startedAt;
         private string _lastRaw = string.Empty;
         private NowPlayingSnapshot _fileSnapshot;
@@ -218,6 +221,9 @@ namespace LiftoffLyrics
             _listening = true;
             _startedAt = 0.0;
             _nextPoll = 0.0;
+            _nextFilePoll = 0.0;
+            _nextWindowPoll = 0.0;
+            _windowReading = new SourceReading();
             if (_log != null)
             {
                 _log.Info(SourceOrderLine);
@@ -330,8 +336,14 @@ namespace LiftoffLyrics
                 });
             }
 
+            // 1.156.34: the watcher file poll and the window-title fallback run slower than
+            // the media snapshot poll, so the frame thread does less folder and window work.
             var script = _fileSnapshot;
-            _isolation.Run(Parts.Watcher, now, delegate { script = ReadFile(now, unixNow); });
+            if (now >= _nextFilePoll)
+            {
+                _nextFilePoll = now + 1.0;
+                _isolation.Run(Parts.Watcher, now, delegate { script = ReadFile(now, unixNow); });
+            }
 
             bool usedScript = false;
             var chosen = new NowPlayingSnapshot();
@@ -349,8 +361,13 @@ namespace LiftoffLyrics
             }
             else
             {
-                var window = new SourceReading();
-                _isolation.Run(Parts.Media, now, delegate { window = WindowTitles.Read(unixNow); });
+                if (now >= _nextWindowPoll)
+                {
+                    _nextWindowPoll = now + 2.0;
+                    _isolation.Run(Parts.Media, now, delegate { _windowReading = WindowTitles.Read(unixNow); });
+                }
+
+                var window = _windowReading;
                 if (window.HasTitle)
                 {
                     chosen = ToSnapshot(window);

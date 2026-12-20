@@ -456,7 +456,7 @@ namespace LiftoffLyrics.Tests
                 var bridge4 = new ControlBridge(pluginFolder4);
                 bridge4.Tick(1000.0, () => MakeStatus(1000.0), command => true, notes4.Add);
                 Thread.Sleep(150);
-                bridge4.Tick(1000.3, () => MakeStatus(1000.3), command => true, notes4.Add);
+                bridge4.Tick(1000.6, () => MakeStatus(1000.6), command => true, notes4.Add);
                 Program.Check(notes4.Count == 1 &&
                               notes4[0].IndexOf("Control status", StringComparison.Ordinal) >= 0 &&
                               notes4[0].IndexOf("read-only", StringComparison.Ordinal) >= 0 &&

@@ -176,15 +176,15 @@ namespace LiftoffLyrics.Tests
             var form = Norm(Read("app", "LiftoffLyricsControl", "MainForm.cs"));
             var protocol = Norm(Read("src", "LiftoffLyrics.Core", "ControlProtocol.cs"));
             var packager = Norm(Read("scripts", "package.ps1"));
-            Program.Check(plugin.Contains("PluginVersion = \"1.156.33\"") &&
+            Program.Check(plugin.Contains("PluginVersion = \"1.156.34\"") &&
                           plugin.Contains("Logger.Info(PluginName + \" \" + PluginVersion + \" loaded.") &&
-                          protocol.Contains("AppVersion = \"1.156.33\"") &&
+                          protocol.Contains("AppVersion = \"1.156.34\"") &&
                           form.Contains("Text = \"Liftoff Lyrics Control \" + ControlProtocol.AppVersion;") &&
-                          ControlProtocol.AppVersion == "1.156.33" &&
+                          ControlProtocol.AppVersion == "1.156.34" &&
                           packager.Contains("Assert-BuiltVersion \"LiftoffLyrics.dll\" $dll $version") &&
                           packager.Contains("Assert-BuiltVersion \"LiftoffLyricsControl.exe\" $control $version") &&
                           packager.Contains("Assert-BuiltVersion \"SourceCheck.exe\" $sourceCheck $version"),
-                "the game log line and the control app window title show 1.156.33, and the packager refuses a zip whose built DLL, app or SourceCheck has another version");
+                "the game log line and the control app window title show 1.156.34, and the packager refuses a zip whose built DLL, app or SourceCheck has another version");
         }
 
         private static string Read(params string[] parts)

@@ -279,10 +279,9 @@ namespace LiftoffLyrics.Tests
                          !painter.Contains("NoteEvent(\"Long line break: line \" + (lineIndex + 1) + \" at '\" + plan.BreakWord") &&
                          !painter.Contains("NoteEvent(\"Long line second part: '\" + token.Text") &&
                          !painter.Contains("NoteEvent(\"Long line second part: '\" + (tokens[start].Text") &&
-                         !painter.Contains("NoteEvent(\"Word faded: \" + (patch.Text ?? string.Empty) +") &&
                          !painter.Contains("NoteEvent(\"Word faded: \" + (trim.Text ?? string.Empty) +") &&
                          !painter.Contains("NoteEvent(\"Chorus phrase in front: \" + text)") &&
-                         painter.Contains("NoteEvent(\"Word faded: \" + (patch.Text ?? string.Empty).Length");
+                         !painter.Contains("NoteEvent(\"Word faded: \"");
             Program.Check(noText,
                 "cue, prediction, placed word, refused word, faded word, split word and long-line logs carry indexes, counts and lengths instead of lyric line or word text");
 

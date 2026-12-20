@@ -16,7 +16,7 @@ namespace LiftoffLyrics
     /// </summary>
     internal sealed class ControlBridge
     {
-        private const double PollSeconds = 0.25;
+        private const double PollSeconds = 0.5;
         private const int MaxCommandsPerPoll = 16;
         private readonly string _folder;
         private readonly string _commandsFolder;

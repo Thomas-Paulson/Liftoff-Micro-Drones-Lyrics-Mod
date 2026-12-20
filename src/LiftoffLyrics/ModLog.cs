@@ -84,7 +84,7 @@ namespace LiftoffLyrics
                 var sink = _file;
                 if (sink != null)
                 {
-                    sink.Write(DateTime.Now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) +
+                    sink.QueueWrite(DateTime.Now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) +
                                " " + level + ": " + prefixed);
                 }
             }

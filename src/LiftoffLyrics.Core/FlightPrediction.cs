@@ -374,6 +374,39 @@ namespace LiftoffLyrics.Core
             _cells.Clear();
         }
 
+        /// <summary>1.156.34: independent copy for a background cache save.</summary>
+        public PredictionCache Clone()
+        {
+            var copy = new PredictionCache();
+            foreach (var pair in _cells)
+            {
+                var stats = pair.Value;
+                if (stats == null)
+                {
+                    continue;
+                }
+
+                var clone = new CellStats();
+                clone.Visits = stats.Visits;
+                for (var m = 0; m < MoveKinds.Count && m < stats.Moves.Length; m++)
+                {
+                    clone.Moves[m] = stats.Moves[m];
+                }
+
+                for (var s = 0; s < stats.Spots.Count; s++)
+                {
+                    if (stats.Spots[s] != null)
+                    {
+                        clone.Spots.Add(stats.Spots[s].Clone());
+                    }
+                }
+
+                copy._cells[pair.Key] = clone;
+            }
+
+            return copy;
+        }
+
         public CellStats Get(CellKey key)
         {
             CellStats stats;
@@ -689,6 +722,18 @@ namespace LiftoffLyrics.Core
             }
 
             return ok;
+        }
+
+        /// <summary>1.156.34: snapshot the cache and save it on the background writer.</summary>
+        public bool SaveBackground()
+        {
+            if (!Enabled || string.IsNullOrEmpty(FilePath))
+            {
+                return false;
+            }
+
+            PredictionStore.SaveBackground(FilePath, SongKey, MapKey, Cache.Clone());
+            return true;
         }
 
         /// <summary>Read one camera pose. Records a flight sample every half second.</summary>

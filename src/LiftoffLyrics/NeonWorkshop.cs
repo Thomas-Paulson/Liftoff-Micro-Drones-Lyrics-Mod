@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using BepInEx.Logging;
 using LiftoffLyrics.Core;
 using UnityEngine;
@@ -326,24 +327,54 @@ namespace LiftoffLyrics
         /// the game ships the Unity post-processing stack and Amplify Bloom, so glass brighter
         /// than white is picked up by the bloom pass instead of looking like a flat sticker.
         /// </summary>
+        private sealed class ColourSlots
+        {
+            public bool Tint;
+            public bool Colour;
+            public bool Base;
+            public bool Emission;
+        }
+
+        // 1.156.34: each sign material asks for its shader colour slots once, not on every
+        // colour update. A weak table drops the entry with the material itself.
+        private static readonly ConditionalWeakTable<Material, ColourSlots> Slots =
+            new ConditionalWeakTable<Material, ColourSlots>();
+
+        private static ColourSlots MakeSlots(Material material)
+        {
+            return new ColourSlots
+            {
+                Tint = material.HasProperty("_TintColor"),
+                Colour = material.HasProperty("_Color"),
+                Base = material.HasProperty("_BaseColor"),
+                Emission = material.HasProperty("_EmissionColor")
+            };
+        }
+
         public static void ApplyColour(Material material, Color colour)
         {
-            if (material.HasProperty("_TintColor"))
+            if (material == null)
+            {
+                return;
+            }
+
+            var slots = Slots.GetValue(material, MakeSlots);
+            if (slots.Tint)
             {
                 material.SetColor("_TintColor", colour);
             }
 
-            if (material.HasProperty("_Color"))
+            if (slots.Colour)
             {
                 material.SetColor("_Color", colour);
             }
 
-            if (material.HasProperty("_BaseColor"))
+            if (slots.Base)
             {
                 material.SetColor("_BaseColor", colour);
             }
 
-            if (material.HasProperty("_EmissionColor"))
+            if (slots.Emission)
             {
                 material.SetColor("_EmissionColor", colour);
                 material.EnableKeyword("_EMISSION");
@@ -872,6 +903,8 @@ namespace LiftoffLyrics
         private readonly Dictionary<string, NeonSignMesh> _fontMeshes =
             new Dictionary<string, NeonSignMesh>(64);
         private readonly HashSet<WorldStyle> _fontNeeded = new HashSet<WorldStyle>();
+        private bool _sceneLightDirty = true;
+        private bool _disposed;
         private int _fontBuilt;
         private int _fontReused;
         private bool _fontBuildWarned;
@@ -1572,6 +1605,7 @@ namespace LiftoffLyrics
         /// <summary>
         /// 1.60.0: the bright layer for one word inside the full phrase. Only characters in
         /// [startChar, startChar + count) are drawn; the rest keep their layout positions.
+        /// A curved word owns this mesh and frees it when the next word is sung.
         /// </summary>
         public NeonSignMesh BrightRange(string text, int startChar, int count, double capHeight, bool hang,
             WorldStyle style, WordLodLevel level)
@@ -1585,6 +1619,23 @@ namespace LiftoffLyrics
             return startChar <= 0
                 ? BrightAt(text, int.MaxValue, Math.Max(0, count), capHeight, hang, style)
                 : null;
+        }
+
+        /// <summary>
+        /// 1.156.34: flat words reuse one cached bright mesh for the same phrase range instead
+        /// of building a fresh mesh for every sung word. The cache stays bounded like the base
+        /// word cache; an over-limit build is owned by the caller and freed as before.
+        /// </summary>
+        public NeonSignMesh BrightRangeShared(string text, int startChar, int count, double capHeight, bool hang,
+            WorldStyle style, WordLodLevel level)
+        {
+            if (_font != null)
+            {
+                var end = startChar + Math.Max(0, count);
+                return FontMesh(text, capHeight, hang, style, Math.Max(0, startChar), end, true, level);
+            }
+
+            return BrightRange(text, startChar, count, capHeight, hang, style, level);
         }
 
         /// <summary>
@@ -1793,9 +1844,13 @@ namespace LiftoffLyrics
 
         public void Tick(double now, bool force)
         {
-            // The room probe also feeds the font mesh's soft glow. It runs a few times a
-            // second, not every frame.
-            _light.Refresh(now, force);
+            // 1.156.34: the room lights belong to the level, so they are read on start and
+            // after a level change, not on a timed poll during a song.
+            if (force || _sceneLightDirty)
+            {
+                _sceneLightDirty = false;
+                _light.Refresh(now, true);
+            }
         }
 
         public NeonLight LightAt(Vector3 point, Vector3 normal)
@@ -1828,7 +1883,11 @@ namespace LiftoffLyrics
             _signs.Remove(sign);
         }
 
-        /// <summary>Destroy every sign, mesh, material and halo object for a new scene.</summary>
+        /// <summary>
+        /// 1.156.34: destroy only the scene signs and their materials. Glyph, word and
+        /// texture caches stay alive for the next level, and the glyphs are warmed again
+        /// on the worker so the first line of the new level does not build them on a frame.
+        /// </summary>
         public void ResetForSceneChange()
         {
             // Dispose removes each sign from _signs through ForgetSign, so walk backwards.
@@ -1838,20 +1897,27 @@ namespace LiftoffLyrics
             }
 
             _signs.Clear();
-            _meshes.ReleaseAll();
-            _meshes.Glyphs.Clear();
-            ReleaseFontMeshes();
             _reported.Clear();
             _prefetch.Clear();
-            HaloTextures.Release();
-            BrushedTextures.Release();
-            _haloTexture = null;
-            FontWordBuilder.ClearCache();
+            _sceneLightDirty = true;
+            if (!_disposed && (_font != null || _set != null))
+            {
+                System.Threading.Interlocked.Exchange(ref _warm, 0);
+                StartWarm();
+            }
         }
 
         public void Dispose()
         {
+            _disposed = true;
             ResetForSceneChange();
+            _meshes.ReleaseAll();
+            _meshes.Glyphs.Clear();
+            ReleaseFontMeshes();
+            HaloTextures.Release();
+            BrushedTextures.Release();
+            _haloTexture = null;
+            FontWordBuilder.ClearCache();
             _font = null;
         }
     }

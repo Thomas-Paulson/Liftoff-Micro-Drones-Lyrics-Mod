@@ -1119,6 +1119,7 @@ namespace LiftoffLyrics
             // Save the prediction cache first, then write the final report that names it.
             try
             {
+                BackgroundFileWriter.Flush(1500);
                 if (_prediction != null)
                 {
                     _prediction.Save();
@@ -9543,7 +9544,7 @@ namespace LiftoffLyrics
                             // already the lyrics folder. That copy is skipped when read again.
                             if (!SameFolder(_settings.CacheFolderPath, _settings.LyricsFolderPath))
                             {
-                                LyricCache.WriteLocal(_settings.CacheFolderPath,
+                                LyricCache.WriteLocalBackground(_settings.CacheFolderPath,
                                     artist, title, path, candidate.Duration, _lastDuration);
                             }
                         }

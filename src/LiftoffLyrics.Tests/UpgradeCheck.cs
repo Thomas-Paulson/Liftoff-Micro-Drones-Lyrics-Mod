@@ -298,7 +298,7 @@ namespace LiftoffLyrics.Tests
 
             var freshPath = Path.Combine(commands, "fresh.cmd");
             File.WriteAllText(freshPath, "protocol=1\naction=set\nkey=ghost_line\nvalue=off\n");
-            bridge.Tick(1000.3, null, delegate { applied++; return true; }, notes.Add);
+            bridge.Tick(1000.6, null, delegate { applied++; return true; }, notes.Add);
             Program.Check(staleGone && applied == 1 && !File.Exists(freshPath),
                 "an old control folder ignores and removes a stale 1.141.0 command, then applies a fresh one");
         }

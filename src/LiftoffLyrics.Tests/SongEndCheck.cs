@@ -249,7 +249,7 @@ namespace LiftoffLyrics.Tests
             Program.Check(heldShort && evt == ConductorEvent.Ended && !flow.HasSong &&
                           flow.Queue.Remaining == 0 && flow.LineIndex == -1 &&
                           flow.Title.Length == 0 && !flow.Holding,
-                "1.156.33: a silent player keeps the words moving for 3 s, then ends the song and clears the words and queue");
+                "1.156.34: a silent player keeps the words moving for 3 s, then ends the song and clears the words and queue");
             Program.Note("closed player: moving for 3 s=" + heldShort + ", event=" + evt);
             report.AppendLine("closed: moving for 3 s=" + heldShort + ", event=" + evt + ", queue=0");
         }

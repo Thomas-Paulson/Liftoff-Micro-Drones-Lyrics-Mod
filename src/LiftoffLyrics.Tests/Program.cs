@@ -296,6 +296,7 @@ namespace LiftoffLyrics.Tests
             PresetLookPassCheck.Run();
             GateAndOsdPassCheck.Run();
             FlatGameplayPassCheck.Run();
+            HitchPassCheck.Run();
             FaultTolerancePassCheck.Run();
             RepoHygienePassCheck.Run();
 
@@ -4186,7 +4187,8 @@ namespace LiftoffLyrics.Tests
                   painterDock.Contains("FillHudGaps(cam, songTime);") &&
                   painterDock.Contains("FillHudGaps(_frameCamera, songTime);") &&
                   painterDock.Contains("LineWordStart") &&
-                  painterDock.Contains("Word occluded over 35%, docked: ") &&
+                  !painterDock.Contains("Word occluded over 35%, docked: ") &&
+                  !painterDock.Contains("Word docked to HUD: ") &&
                   painterDock.Contains("TrimDocked"),
                 "the painter docks over 35% hidden words and fills every HUD gap in line order");
         }

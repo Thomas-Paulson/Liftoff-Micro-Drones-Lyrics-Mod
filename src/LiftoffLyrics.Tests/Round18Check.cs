@@ -178,7 +178,7 @@ namespace LiftoffLyrics.Tests
                      trim.Contains("trim.Fading = true;") &&
                      trim.Contains("trim.FadeOutByGame = true;") &&
                      trim.Contains("HudDockRules.TrimFadeSeconds") &&
-                     trim.Contains("NoteEvent(\"Word faded: \"") &&
+                     !trim.Contains("NoteEvent(\"Word faded: \"") &&
                      painter.Contains("if (patch != null && patch.Docked && !patch.Fading && patch.LineIndex == line)") &&
                      painter.Contains("hud.Active = patch.Active && patch.Phrase != null && !patch.Fading;") &&
                      frames >= 10 && maxStep < 0.06 && retiredAt >= timing.HideAt - 1e-6;
@@ -264,7 +264,7 @@ namespace LiftoffLyrics.Tests
         private static void CheckInstallDocsListSongs()
         {
             var installTxt = Read("INSTALL.txt");
-            var installDoc = Read("INSTALL_1.156.33.md");
+            var installDoc = Read("INSTALL_1.156.34.md");
             var ok = installTxt.Contains("keeps your Music, lyrics, LyricOffsets.txt, Songs.txt, logs, control and BepInEx config files") &&
                      installTxt.Contains("Music, lyrics, LyricOffsets.txt and Songs.txt if you want them") &&
                      installDoc.Contains("Keep your existing `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs` and `control`") &&
