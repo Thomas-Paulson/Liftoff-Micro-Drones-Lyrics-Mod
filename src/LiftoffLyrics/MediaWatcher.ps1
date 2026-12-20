@@ -1,3 +1,4 @@
+# Liftoff Lyrics MediaWatcher 1.156.40
 # Liftoff Lyrics - Windows media session watcher.
 #
 # Reads the song that Windows says is playing (Spotify, a browser tab, VLC, any player
@@ -16,6 +17,7 @@ param(
     [int]$MaxMinutes = 480
 )
 
+$WatcherVersion = "1.156.40"
 $ErrorActionPreference = "Stop"
 # Write numbers with a dot on every Windows display language (nowplaying.txt is read with InvariantCulture).
 [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
@@ -119,7 +121,7 @@ function Write-NowPlaying([string]$title, [string]$artist, [string]$album, [stri
     $state = Limit-Field $state 20
     $sourceLabel = Get-SourceLabel $source
     $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() / 1000.0
-    $text = "title=$title`nartist=$artist`nalbum=$album`nsource=$source`nsource_label=$sourceLabel`n" +
+    $text = "# liftofflyrics-watcher=$WatcherVersion`ntitle=$title`nartist=$artist`nalbum=$album`nsource=$source`nsource_label=$sourceLabel`n" +
             ("position={0:0.000}`n" -f $position) +
             ("duration={0:0.000}`n" -f $duration) +
             ("rate={0:0.###}`n" -f $rate) +

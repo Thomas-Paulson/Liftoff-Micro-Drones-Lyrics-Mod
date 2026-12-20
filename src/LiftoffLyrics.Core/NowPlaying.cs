@@ -90,6 +90,34 @@ namespace LiftoffLyrics.Core
     {
         public const string FileName = "nowplaying.txt";
 
+        /// <summary>
+        /// 1.156.40: the first line names the watcher version that wrote the file. An old
+        /// or unknown watcher file is ignored instead of trusted.
+        /// </summary>
+        public const string WatcherMarkerPrefix = "# liftofflyrics-watcher=";
+
+        public static string CurrentWatcherMarker
+        {
+            get { return WatcherMarkerPrefix + ControlProtocol.AppVersion; }
+        }
+
+        public static bool HasCurrentWatcherMarker(string content)
+        {
+            if (string.IsNullOrEmpty(content))
+            {
+                return false;
+            }
+
+            var firstLine = content;
+            var end = content.IndexOfAny(new[] { '\r', '\n' });
+            if (end >= 0)
+            {
+                firstLine = content.Substring(0, end);
+            }
+
+            return string.Equals(firstLine.Trim(), CurrentWatcherMarker, StringComparison.Ordinal);
+        }
+
         public static NowPlayingSnapshot Parse(string content)
         {
             var snapshot = new NowPlayingSnapshot();
@@ -189,7 +217,8 @@ namespace LiftoffLyrics.Core
         public static string Format(NowPlayingSnapshot snapshot)
         {
             var culture = CultureInfo.InvariantCulture;
-            return "title=" + snapshot.Title + "\n" +
+            return CurrentWatcherMarker + "\n" +
+                   "title=" + snapshot.Title + "\n" +
                    "artist=" + snapshot.Artist + "\n" +
                    "album=" + snapshot.Album + "\n" +
                    "source=" + snapshot.Source + "\n" +

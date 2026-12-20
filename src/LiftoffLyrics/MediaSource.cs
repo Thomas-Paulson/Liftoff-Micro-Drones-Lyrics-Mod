@@ -23,6 +23,9 @@ namespace LiftoffLyrics
     {
         private const string WatcherScript = "MediaWatcher.ps1";
 
+        /// <summary>1.156.40: the script header must name this exact plugin version.</summary>
+        private const string WatcherHeader = "# Liftoff Lyrics MediaWatcher ";
+
         /// <summary>1.156.31: the source order in one clear log line.</summary>
         public const string SourceOrderLine = "Media: source order: local media player position, then Windows media session, then local file in Music, then Steam music setting.";
 
@@ -565,6 +568,34 @@ namespace LiftoffLyrics
                 return;
             }
 
+            // 1.156.40: an old or unknown MediaWatcher.ps1 left from an earlier release is
+            // ignored, never started. The current helper names this plugin version.
+            var scriptCurrent = false;
+            try
+            {
+                var scriptText = File.ReadAllText(script);
+                scriptCurrent = scriptText.IndexOf(WatcherHeader + ControlProtocol.AppVersion,
+                    StringComparison.Ordinal) >= 0;
+            }
+            catch (Exception exception)
+            {
+                NoteProblem("the helper file could not be read: " + exception.Message);
+                return;
+            }
+
+            if (!scriptCurrent)
+            {
+                NoteProblem("the media watcher helper is from another version; reinstall plugin " +
+                            ControlProtocol.AppVersion);
+                if (_log != null)
+                {
+                    _log.Info("Media: ignored old or wrong " + WatcherScript + " (plugin is " +
+                                 ControlProtocol.AppVersion + "); browser window titles and the keys still work.");
+                }
+
+                return;
+            }
+
             try
             {
                 var info = new ProcessStartInfo
@@ -625,6 +656,19 @@ namespace LiftoffLyrics
                 }
 
                 var raw = read.Text;
+                if (!NowPlayingFile.HasCurrentWatcherMarker(raw))
+                {
+                    // 1.156.40: an old watcher file is stale or partial output from another
+                    // release. Ignore it; never trust old positions or names.
+                    if (raw != _lastRaw)
+                    {
+                        _lastRaw = raw;
+                        _fileSnapshot = new NowPlayingSnapshot();
+                    }
+
+                    return _fileSnapshot;
+                }
+
                 if (raw != _lastRaw)
                 {
                     _lastRaw = raw;

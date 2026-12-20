@@ -12,6 +12,7 @@ namespace LiftoffLyrics.Core
         public string Action = string.Empty;
         public string Key = string.Empty;
         public string Value = string.Empty;
+        public string AppVersion = string.Empty;
     }
 
     /// <summary>What the mod writes for the desktop app. It carries no secrets.</summary>
@@ -95,8 +96,9 @@ namespace LiftoffLyrics.Core
     /// </summary>
     public static class ControlProtocol
     {
-        public const int ProtocolVersion = 1;
-        public const string AppVersion = "1.156.39";
+        // 1.156.40: protocol 2. An older or unknown protocol is rejected before any change.
+        public const int ProtocolVersion = 2;
+        public const string AppVersion = "1.156.40";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
@@ -190,6 +192,11 @@ namespace LiftoffLyrics.Core
             var sb = new StringBuilder();
             sb.Append("protocol=").Append(ProtocolVersion).Append('\n');
             sb.Append("action=").Append(Clean(command.Action)).Append('\n');
+            if (!string.IsNullOrEmpty(command.AppVersion))
+            {
+                sb.Append("app_version=").Append(Clean(command.AppVersion)).Append('\n');
+            }
+
             if (!string.IsNullOrEmpty(command.Key))
             {
                 sb.Append("key=").Append(Clean(command.Key)).Append('\n');
@@ -217,13 +224,24 @@ namespace LiftoffLyrics.Core
             if (!map.TryGetValue("protocol", out var protocolText) ||
                 !int.TryParse(protocolText, NumberStyles.Integer, CultureInfo.InvariantCulture, out protocol))
             {
-                problem = "missing protocol";
+                problem = "protocol is missing; plugin " + AppVersion + " uses protocol " +
+                          ProtocolVersion.ToString(CultureInfo.InvariantCulture) +
+                          "; control app version is not stated";
                 return false;
             }
 
             if (protocol != ProtocolVersion)
             {
-                problem = "unsupported protocol " + protocol.ToString(CultureInfo.InvariantCulture);
+                string appVersion;
+                map.TryGetValue("app_version", out appVersion);
+                var appText = !string.IsNullOrEmpty(appVersion)
+                    ? "control app is " + appVersion
+                    : "control app version is not stated";
+                problem = "protocol " + protocol.ToString(CultureInfo.InvariantCulture) +
+                          (protocol < ProtocolVersion ? " is older than" : " is unknown to") +
+                          " plugin " + AppVersion + " (protocol " +
+                          ProtocolVersion.ToString(CultureInfo.InvariantCulture) + "); " +
+                          appText + "; use one release for both";
                 return false;
             }
 
@@ -235,6 +253,8 @@ namespace LiftoffLyrics.Core
             }
 
             var parsed = new ControlCommand { Protocol = protocol, Action = action };
+            map.TryGetValue("app_version", out parsed.AppVersion);
+            parsed.AppVersion = parsed.AppVersion ?? string.Empty;
             map.TryGetValue("key", out parsed.Key);
             map.TryGetValue("value", out parsed.Value);
             parsed.Key = parsed.Key ?? string.Empty;
@@ -434,10 +454,26 @@ namespace LiftoffLyrics.Core
 
             var protocol = 0;
             if (!map.TryGetValue("protocol", out var protocolText) ||
-                !int.TryParse(protocolText, NumberStyles.Integer, CultureInfo.InvariantCulture, out protocol) ||
-                protocol != ProtocolVersion)
+                !int.TryParse(protocolText, NumberStyles.Integer, CultureInfo.InvariantCulture, out protocol))
             {
-                problem = "missing or wrong protocol";
+                var pluginText = Value(map, "version");
+                problem = "protocol mismatch: Protocol is missing from plugin " +
+                          (pluginText.Length > 0 ? pluginText : "version unknown") +
+                          ". This app is " + AppVersion + " and uses protocol " +
+                          ProtocolVersion.ToString(CultureInfo.InvariantCulture) +
+                          ". Use one release for the mod and the app.";
+                return false;
+            }
+
+            if (protocol != ProtocolVersion)
+            {
+                var pluginVersion = Value(map, "version");
+                problem = "protocol mismatch: Protocol " + protocol.ToString(CultureInfo.InvariantCulture) +
+                          " from plugin " + (pluginVersion.Length > 0 ? pluginVersion : "version unknown") +
+                          (protocol < ProtocolVersion ? " is older than" : " is unknown to") +
+                          " this app " + AppVersion + " (protocol " +
+                          ProtocolVersion.ToString(CultureInfo.InvariantCulture) +
+                          "). Use one release for the mod and the app.";
                 return false;
             }
 

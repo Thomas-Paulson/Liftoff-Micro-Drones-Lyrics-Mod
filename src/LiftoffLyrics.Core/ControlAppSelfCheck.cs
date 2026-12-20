@@ -165,7 +165,7 @@ namespace LiftoffLyrics.Core
 
             var status = new ControlStatus
             {
-                Version = "1.156.39",
+                Version = "1.156.40",
                 UpdatedUnix = 1999.5,
                 Song = "Artist - Song",
                 Source = "YouTube",
@@ -219,7 +219,7 @@ namespace LiftoffLyrics.Core
             Add(result, future.State == ControlStatusReadState.Stale && future.Status == null,
                 "a status time far in the future is reported as stale", future.Message);
 
-            var badProtocol = statusText.Replace("protocol=1", "protocol=9");
+            var badProtocol = statusText.Replace("protocol=2", "protocol=9");
             File.WriteAllText(statusPath, badProtocol, utf8);
             var bad = ControlStatusReader.Read(statusPath, now);
             Add(result, bad.State == ControlStatusReadState.Invalid && bad.Status == null,
@@ -237,12 +237,12 @@ namespace LiftoffLyrics.Core
             string reportPath;
             string reportError;
             var reportWhen = new DateTime(2026, 12, 17, 12, 0, 0);
-            var wroteReport = DiagnosticsReportFile.Write(pluginFolder, rules, "1.156.39",
+            var wroteReport = DiagnosticsReportFile.Write(pluginFolder, rules, "1.156.40",
                 "Artist - Song", "Spotify", "none", reportWhen, out reportPath, out reportError);
             var reportText = File.Exists(reportPath) ? File.ReadAllText(reportPath) : string.Empty;
             Add(result, wroteReport && reportError == null &&
                        SamePath(reportPath, ControlAppPaths.ReportPath(pluginFolder)) &&
-                       reportText.Contains("Liftoff Lyrics 1.156.39 - report") &&
+                       reportText.Contains("Liftoff Lyrics 1.156.40 - report") &&
                        reportText.Contains("Song: Artist - Song") &&
                        reportText.Contains("Source: Spotify") &&
                        reportText.Contains("Last error: none") &&
@@ -253,7 +253,7 @@ namespace LiftoffLyrics.Core
 
             string secondPath;
             string secondError;
-            var wroteAgain = DiagnosticsReportFile.Write(pluginFolder, rules, "1.156.39",
+            var wroteAgain = DiagnosticsReportFile.Write(pluginFolder, rules, "1.156.40",
                 "Other - Song", "Local file", "none", reportWhen, out secondPath, out secondError);
             var reportFiles = Directory.Exists(Path.Combine(pluginFolder, "logs"))
                 ? Directory.GetFiles(Path.Combine(pluginFolder, "logs"), "report*.txt").Length

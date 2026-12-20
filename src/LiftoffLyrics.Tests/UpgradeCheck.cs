@@ -288,7 +288,7 @@ namespace LiftoffLyrics.Tests
 
             File.WriteAllText(Path.Combine(control, "status.txt"), oldText);
             var stalePath = Path.Combine(commands, "old.cmd");
-            File.WriteAllText(stalePath, "protocol=1\naction=nudge\nvalue=0.1\n");
+            File.WriteAllText(stalePath, "protocol=2\naction=nudge\nvalue=0.1\n");
             File.SetLastWriteTimeUtc(stalePath, DateTime.UtcNow.AddMinutes(-5));
             var bridge = new ControlBridge(folder);
             var applied = 0;
@@ -297,7 +297,7 @@ namespace LiftoffLyrics.Tests
             var staleGone = !File.Exists(stalePath) && applied == 0;
 
             var freshPath = Path.Combine(commands, "fresh.cmd");
-            File.WriteAllText(freshPath, "protocol=1\naction=set\nkey=ghost_line\nvalue=off\n");
+            File.WriteAllText(freshPath, "protocol=2\naction=set\nkey=ghost_line\nvalue=off\n");
             bridge.Tick(1000.6, null, delegate { applied++; return true; }, notes.Add);
             Program.Check(staleGone && applied == 1 && !File.Exists(freshPath),
                 "an old control folder ignores and removes a stale 1.141.0 command, then applies a fresh one");

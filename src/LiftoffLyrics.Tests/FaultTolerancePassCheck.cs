@@ -8,13 +8,13 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.39 fault tolerance pass: one offline check for each fault tolerance rule.
+    /// 1.156.40 fault tolerance pass: one offline check for each fault tolerance rule.
     /// </summary>
     internal static class FaultTolerancePassCheck
     {
         public static void Run()
         {
-            Program.Section("1.156.39 fault tolerance pass");
+            Program.Section("1.156.40 fault tolerance pass");
             FrameGuards();
             ThreeStrikes();
             WordCleanup();
@@ -164,7 +164,7 @@ namespace LiftoffLyrics.Tests
                 {
                     return new ControlStatus
                     {
-                        Version = "1.156.39",
+                        Version = "1.156.40",
                         UpdatedUnix = 1000.3,
                         Song = "Fault Link Song",
                         Source = "Local file",

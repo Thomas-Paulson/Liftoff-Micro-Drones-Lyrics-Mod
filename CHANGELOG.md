@@ -1,3 +1,13 @@
+## 1.156.40 - 2026-12-20
+
+- Bug-fix round for 1.156.39 only. No new feature, no look change and no change to what you see in the game.
+- Mixed install: control protocol 2 rejects an older or unknown protocol before any setting or `.emph` file changes. The plugin log and app footer each show one plain message naming the plugin and app versions. A mixed old app with a new plugin, or a new app with an old plugin, never half-applies a command.
+- App version: the control app shows the plugin version and its own version. A difference shows `VERSION MISMATCH` and a plain footer warning; no silent mismatch.
+- Old leftovers: an old `MediaWatcher.ps1` is not started and an old `nowplaying.txt` is ignored unless it starts with the current watcher marker. The installer backs up and removes old plugin helpers, old DLLs/EXEs, stale temp or partial files and leftover sync scripts; user files and folders stay.
+- Old `SourceCheck.exe`: `Verify.bat` checks the installed `SourceCheck.exe` version and the version line in `sourcecheck.txt`; an old report is not trusted.
+- Zip proof: the 29 manifest entries land in the right places after unpack, the plugin DLL SHA-256 matches the built Release DLL, and `.key`, dev-only and test-output files are absent.
+- Full offline suite prints `5112 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.40.md`; `INSTALL_1.156.39.md` stays as history.
+
 
 ## 1.156.39 - 2026-12-20
 
