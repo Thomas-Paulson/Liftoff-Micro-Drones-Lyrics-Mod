@@ -1,0 +1,508 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using LiftoffLyrics.Core;
+
+namespace LiftoffLyrics.Tests
+{
+    /// <summary>
+    /// 1.156.42 fresh-install handover check. Unpacks the real release zip into an empty
+    /// folder, runs the real startup pieces that need no Unity (folders, log, report,
+    /// control bridge, library and conductor), proves the empty state creates each item
+    /// once, then adds one song and one lyric file and proves the words play.
+    /// </summary>
+    internal static class RoundOneOneFiveSix42Check
+    {
+        private const int Fps = 60;
+        private const int IdleFrames = 20 * Fps;
+        private const double StartUnix = 1000000.0;
+
+        private sealed class FreshRun
+        {
+            public bool BeforeConfigAbsent;
+            public bool BeforeMusicAbsent;
+            public bool BeforeLyricsAbsent;
+            public bool BeforeLogsAbsent;
+            public bool BeforeControlAbsent;
+            public bool BeforeReportAbsent;
+            public bool ConfigGuardMissing;
+            public bool CacheMatchesLyrics;
+            public bool LogFlushed;
+            public bool LogStopped;
+            public int LogQueued;
+            public int LogFileLines;
+            public string LogText = string.Empty;
+            public int LibraryFiles;
+            public string ScanProblem = string.Empty;
+            public int PlaylistSongs;
+            public int ScannedPlaylists;
+            public int Frames;
+            public int Notes;
+            public bool MusicCreated;
+            public bool LyricsCreated;
+            public bool ReportExists;
+            public bool ReportFlushed;
+            public bool ReportStopped;
+            public int ReportWrites;
+            public int ReportRefreshDue;
+            public string ReportText = string.Empty;
+            public bool ControlReady;
+            public bool StatusFileExists;
+            public bool StatusParsed;
+            public string StatusProblem = string.Empty;
+            public string StatusText = string.Empty;
+            public string FirstRunState = string.Empty;
+            public int StatusBuilds;
+            public int StatusCommands;
+            public int StatusNotes;
+            public string Problem = string.Empty;
+        }
+
+        public static void Run()
+        {
+            Program.Section("1.156.42 fresh install and handover check");
+            var zipPath = Path.Combine("dist", "LiftoffLyrics-1.156.42.zip");
+            var root = Path.Combine("testout", "fresh-1.156.42");
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
+
+            Directory.CreateDirectory(root);
+            var report = new StringBuilder();
+            report.AppendLine("Liftoff Lyrics 1.156.42 fresh-install check");
+            report.AppendLine("Headless note: Unity cannot start in this runner. This unpacks the real release zip " +
+                              "into an empty folder and runs the real folder, log, report, control, library and " +
+                              "conductor code that startup uses. The config write is source-checked because " +
+                              "BepInEx ConfigFile is not part of this runner.");
+            report.AppendLine();
+
+            var zipExists = File.Exists(zipPath);
+            var exact = new FreshRun();
+            var empty = new FreshRun();
+            var exactPlugin = string.Empty;
+            var emptyPlugin = string.Empty;
+            var exactUnpackOk = false;
+            var emptyUnpackOk = false;
+
+            if (zipExists)
+            {
+                var exactRoot = Path.Combine(root, "exact");
+                ZipFile.ExtractToDirectory(zipPath, exactRoot);
+                exactPlugin = Path.Combine(exactRoot, "BepInEx", "plugins", "LiftoffLyrics");
+                var required = new[]
+                {
+                    "LiftoffLyrics.dll", "LiftoffLyricsControl.exe", "ArchivoBlack-Regular.ttf",
+                    "NeonGlyphs.txt", "MediaWatcher.ps1", "SourceCheck.exe"
+                };
+                var sixThere = true;
+                for (var i = 0; i < required.Length; i++)
+                {
+                    if (!File.Exists(Path.Combine(exactPlugin, required[i])))
+                    {
+                        sixThere = false;
+                    }
+                }
+
+                exactUnpackOk = sixThere &&
+                                File.Exists(Path.Combine(exactPlugin, "lyrics", "example.lrc")) &&
+                                !Directory.Exists(Path.Combine(exactRoot, "BepInEx", "config")) &&
+                                !Directory.Exists(Path.Combine(exactPlugin, "Music")) &&
+                                !Directory.Exists(Path.Combine(exactPlugin, "logs")) &&
+                                !Directory.Exists(Path.Combine(exactPlugin, "control")) &&
+                                !File.Exists(Path.Combine(exactPlugin, "report.txt"));
+                exact = RunStartup(exactRoot, exactPlugin, false);
+
+                var emptyRoot = Path.Combine(root, "empty");
+                ZipFile.ExtractToDirectory(zipPath, emptyRoot);
+                emptyPlugin = Path.Combine(emptyRoot, "BepInEx", "plugins", "LiftoffLyrics");
+                var sample = Path.Combine(emptyPlugin, "lyrics", "example.lrc");
+                if (File.Exists(sample))
+                {
+                    File.Delete(sample);
+                }
+
+                if (Directory.Exists(Path.Combine(emptyPlugin, "lyrics")))
+                {
+                    Directory.Delete(Path.Combine(emptyPlugin, "lyrics"), true);
+                }
+
+                emptyUnpackOk = !Directory.Exists(Path.Combine(emptyPlugin, "lyrics")) &&
+                                !Directory.Exists(Path.Combine(emptyPlugin, "Music")) &&
+                                !Directory.Exists(Path.Combine(emptyRoot, "BepInEx", "config")) &&
+                                !Directory.Exists(Path.Combine(emptyPlugin, "logs")) &&
+                                !Directory.Exists(Path.Combine(emptyPlugin, "control")) &&
+                                !File.Exists(Path.Combine(emptyPlugin, "report.txt"));
+                empty = RunStartup(emptyRoot, emptyPlugin, true);
+            }
+
+            // Add one song and one lyric file the way a user does, then play through the
+            // real local playlist, library, local playback snapshot and conductor.
+            var playOk = false;
+            var playDetail = "not run";
+            if (zipExists && emptyUnpackOk)
+            {
+                var music = Path.Combine(emptyPlugin, "Music");
+                var lyrics = Path.Combine(emptyPlugin, "lyrics");
+                var songPath = Path.Combine(music, "Test Artist - Test Song.ogg");
+                var lyricPath = Path.Combine(lyrics, "Test Artist - Test Song.lrc");
+                File.WriteAllText(songPath, "test audio stub; playlist scan reads the name and extension");
+                File.WriteAllText(lyricPath,
+                    "[00:01.00]first line words here\n[00:05.00]second line words here\n");
+
+                string scanProblem;
+                List<string> scanNotes;
+                var playlists = LocalPlaylists.ScanFolder(music, out scanProblem, out scanNotes);
+                var songCount = 0;
+                for (var i = 0; i < playlists.Count; i++)
+                {
+                    songCount += playlists[i].Files.Count;
+                }
+
+                var library = new LyricLibrary(lyrics, music);
+                library.Refresh();
+                var match = library.FindSong("Test Artist", "Test Song");
+                var track = match.Found && !string.IsNullOrEmpty(match.Path)
+                    ? library.Load(match.Path, 3.4)
+                    : null;
+                var snapshot = LocalPlayback.Snapshot(LocalPlaylists.NameOf(songPath), 1.2, 20.0,
+                    true, 1.0, StartUnix);
+                var conductor = new LyricConductor
+                {
+                    LookaheadLines = 2,
+                    LeadSeconds = 0.35,
+                    CueRules = PieceRules.Cues(),
+                    FindLyrics = delegate(string artist, string title)
+                    {
+                        var found = library.FindSong(artist, title);
+                        if (!found.Found || string.IsNullOrEmpty(found.Path))
+                        {
+                            return null;
+                        }
+
+                        var loaded = library.Load(found.Path, 3.4);
+                        return loaded != null && loaded.Count > 0 ? loaded : null;
+                    }
+                };
+                conductor.Poll(snapshot, StartUnix, 0.0, 0.016);
+                var firstLine = conductor.LineIndex;
+                var firstTrack = conductor.Track != null && conductor.Track.Count == 2;
+                var second = LocalPlayback.Snapshot(LocalPlaylists.NameOf(songPath), 6.0, 20.0,
+                    true, 1.0, StartUnix + 5.0);
+                conductor.Poll(second, StartUnix + 5.0, 5.0, 0.016);
+                var secondLine = conductor.LineIndex;
+                var state = FirstRunState.Build("LED", playlists.Count > 0 ? songCount : 0,
+                    library.Files.Count, conductor.Track != null, track != null);
+                playOk = scanProblem.Length == 0 && scanNotes.Count == 0 &&
+                         playlists.Count == 1 && songCount == 1 && library.Files.Count == 1 &&
+                         match.Found && track != null && track.Count == 2 &&
+                         snapshot.Artist == "Test Artist" && snapshot.Title == "Test Song" &&
+                         snapshot.Playing && firstTrack && firstLine == 0 && secondLine == 1 &&
+                         state == "Loaded: LED style; songs: 1; lyric files: 1; next: none; words are loaded.";
+                playDetail = "playlists=" + playlists.Count + ", songs=" + songCount +
+                             ", lyric files=" + library.Files.Count + ", lines=" + (track != null ? track.Count : 0) +
+                             ", line index " + firstLine + " -> " + secondLine +
+                             ", snapshot='" + snapshot.Artist + " - " + snapshot.Title + "'" +
+                             ", first run='" + state + "'";
+            }
+
+            report.AppendLine("Fresh zip unpack: " + (exactUnpackOk
+                ? "PASS (six plugin files, one shipped sample lyric, no Music, config, logs, control or report)"
+                : "FAIL"));
+            report.AppendLine("Exact fresh start: " + Summary(exact));
+            report.AppendLine("Empty fresh start (sample lyric removed): " + Summary(empty));
+            report.AppendLine("Added one song and one lyric: " + (playOk ? "PASS " : "FAIL ") + playDetail);
+
+            // Source proof for the parts that the headless runner cannot create: BepInEx config
+            // creation, the one-time log policy, the 1 Hz report and the one-time folder guards.
+            var plugin = Norm(Read("src", "LiftoffLyrics", "Plugin.cs"));
+            var runtime = Norm(Read("src", "LiftoffLyrics", "LyricRuntime.cs"));
+            var settingsStore = Norm(Read("src", "LiftoffLyrics", "SettingsStore.cs"));
+            var modLog = Norm(Read("src", "LiftoffLyrics", "ModLog.cs"));
+            var localPlaylists = Norm(Read("src", "LiftoffLyrics.Core", "LocalPlaylists.cs"));
+            var bridge = Norm(Read("src", "LiftoffLyrics", "ControlBridge.cs"));
+            var reportWriter = Norm(Read("src", "LiftoffLyrics", "ReportWriter.cs"));
+            var sourceOk = plugin.Contains("ModLog.SetLogFile(PluginFolder);") &&
+                           plugin.Contains("SettingsStore.Save(settings, out saveError)") &&
+                           plugin.Contains("_runtime.Initialise(this, settings, Logger);") &&
+                           plugin.Contains("Logger.Info(PluginName + \" \" + PluginVersion + \" loaded. Song folder: \"") &&
+                           settingsStore.Contains("FileResilience.WriteAtomicShared(path, text, out error)") &&
+                           settingsStore.Contains("SettingsFileGuard.LastGoodPathFor(path)") &&
+                           modLog.Contains("LogPolicy.InfoAllowed(prefixed, Diagnostic)") &&
+                           modLog.Contains("sink.QueueWrite(") &&
+                           localPlaylists.Contains("Directory.CreateDirectory(folder);") &&
+                           runtime.Contains("Directory.CreateDirectory(_settings.LyricsFolderPath);") &&
+                           runtime.Contains("FirstRunState.StartupLog(_settings.SongFolderPath,") &&
+                           runtime.Contains("_hintText = FirstRunState.StartupHint;") &&
+                           runtime.Contains("_hintUntil = Time.time + 10.0;") &&
+                           runtime.Contains("if (!_firstRunReportDone)") &&
+                           runtime.Contains("if (_report.RefreshDue(_now))") &&
+                           runtime.Contains("if (_now < _nextMusicPoll)") &&
+                           runtime.Contains("_controlBridge.Tick(UnixTime.Now(), _buildControlStatus, _applyControlCommand, _controlNote);") &&
+                           runtime.Contains("_controlBridge.Dispose();") &&
+                           runtime.Contains("BackgroundFileWriter.Shutdown(1500)") &&
+                           bridge.Contains("if (_foldersReady)") &&
+                           bridge.Contains("_foldersReady = true;") &&
+                           reportWriter.Contains("_clock.Due(now, text)") &&
+                           reportWriter.Contains("BackgroundFileWriter.Queue(");
+            report.AppendLine("Source proof startup/config once: " + (sourceOk ? "PASS" : "FAIL"));
+
+            // The handover sheet is short, plain, has ten steps and no em dash.
+            var docPath = Path.Combine("docs", "TUESDAY-CHECK.md");
+            var doc = File.Exists(docPath) ? Norm(File.ReadAllText(docPath)) : string.Empty;
+            var docLines = doc.Split('\n');
+            var maxLine = 0;
+            var numbered = 0;
+            for (var i = 0; i < docLines.Length; i++)
+            {
+                var line = docLines[i].TrimEnd();
+                if (line.Length > maxLine)
+                {
+                    maxLine = line.Length;
+                }
+
+                if (Regex.IsMatch(line, "^\\d+\\. "))
+                {
+                    numbered++;
+                }
+            }
+
+            var docOk = doc.Length > 0 && doc.IndexOf('\u2014') < 0 && maxLine <= 120 && numbered == 10 &&
+                        doc.Contains("LiftoffLyrics-1.156.42.zip") &&
+                        doc.Contains("BepInEx\\plugins\\LiftoffLyrics") &&
+                        doc.Contains("Start Liftoff") &&
+                        doc.Contains("F6") && doc.Contains("Numpad /") &&
+                        doc.Contains("LiftoffLyricsControl.exe") &&
+                        doc.Contains("AI emphasis") && doc.Contains("off") &&
+                        doc.Contains("Numpad 8") && doc.Contains("F3") &&
+                        doc.Contains("stutter") &&
+                        doc.Contains("Collect.bat") && doc.Contains("send-me.zip") &&
+                        doc.Contains("LogOutput.log");
+            report.AppendLine("Tuesday check doc: " + (docOk
+                ? "PASS (10 steps, max line " + maxLine + ", no em dash)"
+                : "FAIL (numbered=" + numbered + ", max line=" + maxLine + ")"));
+
+            Directory.CreateDirectory("testout");
+            File.WriteAllText(Path.Combine("testout", "fresh-install-1.156.42.txt"), report.ToString());
+
+            Program.Check(zipExists && exactUnpackOk,
+                "1.156.42: the release zip unpacks into an empty game folder with the six plugin files and the shipped sample lyric, and no Music, config, logs, control or report before start" +
+                (zipExists ? string.Empty : " (zip missing)"));
+            Program.Check(zipExists && exactUnpackOk &&
+                          exact.BeforeConfigAbsent && exact.BeforeMusicAbsent && exact.BeforeLogsAbsent &&
+                          exact.BeforeControlAbsent && exact.BeforeReportAbsent &&
+                          exact.ConfigGuardMissing && exact.CacheMatchesLyrics &&
+                          exact.LogQueued == 1 && exact.LogFileLines == 1 && exact.LogFlushed && exact.LogStopped &&
+                          exact.LogText.Contains("Liftoff Lyrics 1.156.42 loaded") &&
+                          exact.LibraryFiles == 1 && exact.MusicCreated && exact.PlaylistSongs == 0 &&
+                          exact.ReportExists && exact.ReportWrites <= 11 && exact.ReportRefreshDue <= 22 &&
+                          exact.ControlReady && exact.StatusFileExists && exact.StatusParsed &&
+                          exact.StatusCommands == 0 && exact.StatusNotes == 0 && exact.Problem.Length == 0 &&
+                          exact.FirstRunState == "Loaded: LED style; songs: 0; lyric files: 1; next: put songs in Music.",
+                "1.156.42: an exact zip unpack starts cleanly, creates Music, logs, control and report once, writes one log line and reports one sample lyric file with no failure");
+            Program.Check(zipExists && emptyUnpackOk &&
+                          empty.BeforeConfigAbsent && empty.BeforeMusicAbsent && empty.BeforeLyricsAbsent &&
+                          empty.BeforeLogsAbsent && empty.BeforeControlAbsent && empty.BeforeReportAbsent &&
+                          empty.ConfigGuardMissing && empty.CacheMatchesLyrics &&
+                          empty.LogQueued == 1 && empty.LogFileLines == 1 && empty.LogFlushed && empty.LogStopped &&
+                          empty.LogText.Contains("Liftoff Lyrics 1.156.42 loaded") &&
+                          empty.LibraryFiles == 0 && empty.MusicCreated && empty.LyricsCreated &&
+                          empty.PlaylistSongs == 0 && empty.ReportExists && empty.ControlReady &&
+                          empty.StatusFileExists && empty.StatusParsed &&
+                          empty.Problem.Length == 0 &&
+                          empty.FirstRunState == "Loaded: LED style; songs: 0; lyric files: 0; next: put songs in Music and .lrc files in lyrics.",
+                "1.156.42: an empty start with no Music, no lyrics and no config starts cleanly, creates what it needs, logs one start line, and shows the first-run next step");
+            Program.Check(zipExists && emptyUnpackOk && empty.Frames == IdleFrames &&
+                          empty.ReportWrites == 10 && empty.ReportRefreshDue == 20 &&
+                          empty.StatusBuilds == 40 &&
+                          empty.StatusCommands == 0 && empty.StatusNotes == 0 &&
+                          empty.LogFileLines == 1 && empty.LogQueued == 1 &&
+                          empty.ScannedPlaylists == 0 && empty.LibraryFiles == 0 &&
+                          empty.ReportWrites < IdleFrames / 2,
+                "1.156.42: 20 s of empty idle frames does no per-frame repeat work (1200 frames -> 10 report writes, 20 report refreshes, " +
+                empty.StatusBuilds + " control status builds, 1 log line, 1 music scan, 1 library refresh, 0 commands)");
+            Program.Check(zipExists && playOk,
+                "1.156.42: adding one song and one matching lyric file is picked up by the real scan and library and plays through line 1 then line 2 (" +
+                playDetail + ")");
+            Program.Check(sourceOk,
+                "1.156.42: source proof shows startup saves the config once, allows only the start log line in normal play, creates the folders under one-time guards and schedules report/control work on timers, not every frame");
+            Program.Check(docOk,
+                "1.156.42: docs/TUESDAY-CHECK.md is short and plain for Thomas, with the zip, the exact folder, how to start, ten check steps covering every requested item, what to send back, short lines and no em dash");
+        }
+
+        private static FreshRun RunStartup(string gameRoot, string pluginFolder, bool removeSample)
+        {
+            var result = new FreshRun();
+            try
+            {
+                var music = FolderRules.Resolve(pluginFolder, "Music", FolderRules.DefaultSongFolder);
+                var lyrics = FolderRules.Resolve(pluginFolder, "lyrics", FolderRules.DefaultLyricsFolder);
+                var cache = FolderRules.ResolveCache(pluginFolder, "lyrics", lyrics);
+                var configPath = Path.Combine(gameRoot, "BepInEx", "config", "com.freebuff.liftofflyrics.cfg");
+                var logPath = Path.Combine(pluginFolder, "logs", "LiftoffLyrics.log");
+                var reportPath = Path.Combine(pluginFolder, "report.txt");
+                var controlFolder = Path.Combine(pluginFolder, "control");
+
+                result.BeforeConfigAbsent = !File.Exists(configPath);
+                result.BeforeMusicAbsent = !Directory.Exists(music);
+                result.BeforeLyricsAbsent = !Directory.Exists(lyrics);
+                result.BeforeLogsAbsent = !Directory.Exists(Path.Combine(pluginFolder, "logs"));
+                result.BeforeControlAbsent = !Directory.Exists(controlFolder);
+                result.BeforeReportAbsent = !File.Exists(reportPath);
+                result.ConfigGuardMissing = SettingsFileGuard.Prepare(configPath, null).State == SettingsFileState.Missing;
+                result.CacheMatchesLyrics = FolderRules.Same(cache, lyrics);
+
+                // Real log writer with the same normal-play policy as ModLog: only the one
+                // start line passes for Info; the first-run and startup detail lines stay out.
+                var log = new RotatingLogFile(logPath, RotatingLogFile.DefaultMaxBytes);
+                var startLine = "Liftoff Lyrics 1.156.42 loaded. Song folder: " + music +
+                                "; lyrics folder: " + lyrics;
+                var startupLines = new[]
+                {
+                    startLine,
+                    FirstRunState.StartupLog(music, lyrics),
+                    "Text: no text library. Lyric files: 0 in " + lyrics,
+                    "Style: LED. F6 steps the word style; Shift with it steps the colour."
+                };
+                for (var i = 0; i < startupLines.Length; i++)
+                {
+                    if (LogPolicy.InfoAllowed(startupLines[i], false))
+                    {
+                        log.QueueWrite(startupLines[i]);
+                        result.LogQueued++;
+                    }
+                }
+
+                result.LogFlushed = log.Flush(1500);
+                result.LogStopped = log.Shutdown(1500);
+                if (File.Exists(logPath))
+                {
+                    result.LogText = File.ReadAllText(logPath);
+                    result.LogFileLines = File.ReadAllLines(logPath).Length;
+                }
+
+                // InitLibrary creates the lyrics folder and refreshes once.
+                Directory.CreateDirectory(lyrics);
+                result.LyricsCreated = Directory.Exists(lyrics);
+                var library = new LyricLibrary(lyrics, music);
+                library.Refresh();
+                result.LibraryFiles = library.Files.Count;
+
+                // LocalPlaylists.ScanFolder creates the Music folder once during LocalMusic.Start.
+                List<string> notes;
+                var playlists = LocalPlaylists.ScanFolder(music, out result.ScanProblem, out notes);
+                result.Notes = notes.Count;
+                result.MusicCreated = Directory.Exists(music);
+                result.PlaylistSongs = 0;
+                result.ScannedPlaylists = playlists.Count;
+                for (var i = 0; i < playlists.Count; i++)
+                {
+                    result.PlaylistSongs += playlists[i].Files.Count;
+                }
+
+                var firstState = FirstRunState.Build("LED", result.PlaylistSongs, result.LibraryFiles,
+                    false, false);
+                result.FirstRunState = firstState;
+
+                // Real ReportWriter: first frame, once a second for ten seconds, then only on change.
+                var writerLog = new List<string>();
+                var reportWriter = new ReportWriter(pluginFolder,
+                    "Liftoff Lyrics 1.156.42 - first run report (written in place, once a second for the first ten seconds)",
+                    "Rollback: delete this folder and unzip the last LiftoffLyrics zip in its place.",
+                    line => writerLog.Add(line));
+
+                // Real ControlBridge: folder creation once, status every 0.5 s, no commands.
+                var bridge = new ControlBridge(pluginFolder);
+                var bridgeNotes = new List<string>();
+                var dt = 1.0 / Fps;
+                for (var frame = 0; frame < IdleFrames; frame++)
+                {
+                    var now = frame * dt;
+                    if (reportWriter.RefreshDue(now))
+                    {
+                        result.ReportRefreshDue++;
+                    }
+
+                    reportWriter.Tick(now);
+                    bridge.Tick(StartUnix + now, delegate
+                    {
+                        result.StatusBuilds++;
+                        return new ControlStatus
+                        {
+                            Version = ControlProtocol.AppVersion,
+                            UpdatedUnix = StartUnix + now,
+                            Style = "LED",
+                            FirstRunState = firstState
+                        };
+                    }, delegate(ControlCommand command)
+                    {
+                        result.StatusCommands++;
+                        return true;
+                    }, bridgeNotes.Add);
+                }
+
+                result.Frames = IdleFrames;
+                result.ReportWrites = reportWriter.Writes;
+                result.ReportFlushed = BackgroundFileWriter.Flush(1500);
+                Thread.Sleep(50);
+                bridge.Dispose();
+                result.ReportStopped = BackgroundFileWriter.Shutdown(1500);
+                result.ControlReady = Directory.Exists(controlFolder) &&
+                                      Directory.Exists(Path.Combine(controlFolder, "commands"));
+                var statusPath = Path.Combine(controlFolder, "status.txt");
+                result.StatusFileExists = File.Exists(statusPath);
+                if (result.StatusFileExists)
+                {
+                    result.StatusText = File.ReadAllText(statusPath);
+                    ControlStatus parsed;
+                    string parseProblem;
+                    result.StatusParsed = ControlProtocol.TryParseStatus(result.StatusText, out parsed, out parseProblem) &&
+                                          parsed != null && parsed.FirstRunState == firstState;
+                    result.StatusProblem = parseProblem ?? string.Empty;
+                }
+
+                result.ReportExists = File.Exists(reportPath);
+                if (result.ReportExists)
+                {
+                    result.ReportText = File.ReadAllText(reportPath);
+                }
+
+                result.StatusNotes = bridgeNotes.Count + writerLog.Count;
+            }
+            catch (Exception exception)
+            {
+                result.Problem = exception.GetType().Name + ": " + exception.Message;
+            }
+
+            return result;
+        }
+
+        private static string Summary(FreshRun run)
+        {
+            return "log lines=" + run.LogFileLines + " (queued=" + run.LogQueued + "), report writes=" +
+                   run.ReportWrites + " / refreshes=" + run.ReportRefreshDue + ", control builds=" +
+                   run.StatusBuilds + " / commands=" + run.StatusCommands + " / notes=" + run.StatusNotes +
+                   ", scan songs=" + run.PlaylistSongs + ", library files=" + run.LibraryFiles +
+                   ", folders: Music=" + run.MusicCreated + " lyrics=" + run.LyricsCreated +
+                   " control=" + run.ControlReady + " report=" + run.ReportExists +
+                   ", status parsed=" + run.StatusParsed +
+                   (run.Problem.Length > 0 ? ", problem=" + run.Problem : string.Empty);
+        }
+
+        private static string Norm(string text)
+        {
+            return (text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
+        }
+
+        private static string Read(params string[] parts)
+        {
+            var path = Path.Combine(parts);
+            return File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+        }
+    }
+}

@@ -7,14 +7,14 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.156.41 checks: old layout migration, backup limit, write faults, real running
+    /// 1.156.42 checks: old layout migration, backup limit, write faults, real running
     /// state and last-good config recovery.
     /// </summary>
     internal static class RoundOneOneFiveSix39Check
     {
         public static void Run()
         {
-            Program.Section("1.156.41 upgrade, backup, fault, status and last-good checks");
+            Program.Section("1.156.42 upgrade, backup, fault, status and last-good checks");
             OldLayoutMigratesOnceWithoutLoss();
             OldCacheNameReadsAndRenamesOnce();
             BackupRuleKeepsNewestFiveAndNeverOverwrites();
@@ -294,7 +294,7 @@ namespace LiftoffLyrics.Tests
         {
             var status = new ControlStatus
             {
-                Version = "1.156.41",
+                Version = "1.156.42",
                 UpdatedUnix = 1000,
                 Song = "Demo",
                 SettingsSaved = false,
@@ -309,7 +309,7 @@ namespace LiftoffLyrics.Tests
                           !parsed.SettingsSaved && parsed.SettingsError == "disk full",
                 "status carries a failed setting save and its error to the app");
 
-            var saved = new ControlStatus { Version = "1.156.41", UpdatedUnix = 1000 };
+            var saved = new ControlStatus { Version = "1.156.42", UpdatedUnix = 1000 };
             var savedText = ControlProtocol.FormatStatus(saved);
             ControlStatus oldParsed;
             Program.Check(ControlProtocol.TryParseStatus(savedText, out oldParsed, out problem) &&
@@ -413,7 +413,7 @@ namespace LiftoffLyrics.Tests
                 var statusPath = Path.Combine(root, ControlProtocol.StatusFileName);
                 var fullStatus = ControlProtocol.FormatStatus(new ControlStatus
                 {
-                    Version = "1.156.41",
+                    Version = "1.156.42",
                     UpdatedUnix = 2000,
                     Song = "Demo",
                     GhostLine = true
@@ -445,15 +445,15 @@ namespace LiftoffLyrics.Tests
 
         private static void InstallDocHasExactStepsAndPaths()
         {
-            var path = "INSTALL_1.156.41.md";
+            var path = "INSTALL_1.156.42.md";
             if (!File.Exists(path))
             {
-                Program.Check(false, "INSTALL_1.156.41.md exists");
+                Program.Check(false, "INSTALL_1.156.42.md exists");
                 return;
             }
 
             var doc = Read(path);
-            Program.Check(doc.Contains("1.156.41") &&
+            Program.Check(doc.Contains("1.156.42") &&
                           doc.Contains("BepInEx\\plugins\\LiftoffLyrics") &&
                           doc.Contains("BepInEx\\config\\com.freebuff.liftofflyrics.cfg") &&
                           doc.Contains("%APPDATA%\\LiftoffLyrics\\groq.key") &&
@@ -467,7 +467,7 @@ namespace LiftoffLyrics.Tests
                           doc.Contains("LyricOffsets.txt") &&
                           doc.Contains("Songs.txt") &&
                           doc.Contains("Keep your existing `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs` and `control`"),
-                "INSTALL_1.156.41.md gives exact paths, step-by-step install and upgrade, the backup rule and what to do when the mod does not show");
+                "INSTALL_1.156.42.md gives exact paths, step-by-step install and upgrade, the backup rule and what to do when the mod does not show");
         }
 
         private static string Read(string relative)

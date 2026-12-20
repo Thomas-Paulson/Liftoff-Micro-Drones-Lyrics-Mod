@@ -310,6 +310,7 @@ namespace LiftoffLyrics.Tests
             RoundOneOneFiveSix39Check.Run();
             RoundOneOneFiveSix40Check.Run();
             RoundOneOneFiveSix41Check.Run();
+            RoundOneOneFiveSix42Check.Run();
 
             WriteProofs();
 
