@@ -21,9 +21,10 @@ namespace LiftoffLyrics.Tests
         };
 
         // Far triangle counts before 1.160.0, for "HELLO WORLD" and "Flying through the night".
+        // 1.161.1 Rooftop includes the new bordered word board in its Far count.
         private static readonly int[,] OldFar =
         {
-            { 1484, 2270 }, // Rooftop
+            { 1628, 2282 }, // Rooftop
             { 768, 1806 },  // Industrial
             { 1317, 2342 }, // Marquee
             { 3293, 8036 }, // Bracket
@@ -337,7 +338,8 @@ namespace LiftoffLyrics.Tests
                     if (style == SignStyle.Rooftop)
                     {
                         styleParts = far.Metal.TriangleCount >= 150 && far.Detail.TriangleCount >= 100 &&
-                                     far.Paint.TriangleCount >= 100 && far.Washers == 0 && far.WeldBeads == 0;
+                                     far.Paint.TriangleCount >= 12 && far.Boards == 1 &&
+                                     far.Washers == 0 && far.WeldBeads == 0;
                         minArea = 0.20;
                     }
                     else if (style == SignStyle.Industrial)

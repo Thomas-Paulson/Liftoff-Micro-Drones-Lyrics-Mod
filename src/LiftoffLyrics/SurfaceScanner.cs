@@ -33,6 +33,9 @@ namespace LiftoffLyrics
         public bool Fallback;
         public string FallbackReason;
         public bool Rescue;
+        public bool Floor;
+        public bool StandingOnFloor;
+        public double FloorY;
 
         /// <summary>Height of a capital letter here, from how far the surface stands.</summary>
         public float CapHeight;
@@ -397,6 +400,9 @@ namespace LiftoffLyrics
                     Fallback = hit.Fallback,
                     FallbackReason = hit.FallbackReason,
                     Rescue = hit.Rescue,
+                    Floor = hit.Floor,
+                    StandingOnFloor = hit.StandingOnFloor,
+                    FloorY = hit.FloorY,
                     WordValid = hit.WordValid,
                     WordSplit = hit.WordSplit,
                     SplitPlan = hit.SplitPlan,
@@ -644,9 +650,14 @@ namespace LiftoffLyrics
             {
                 Name = hit.Name,
                 Kind = hit.Kind,
-                SurfaceType = SurfaceRules.Classify(ToVec3(hit.Normal), hit.Name,
-                    new Vec3(hit.Width * 0.5, hit.Height * 0.5, 0.05), ToVec3(hit.Right),
-                    ToVec3(hit.Up), false),
+                SurfaceType = hit.StandingOnFloor || hit.Floor
+                    ? SurfaceType.Floor
+                    : SurfaceRules.Classify(ToVec3(hit.Normal), hit.Name,
+                        new Vec3(hit.Width * 0.5, hit.Height * 0.5, 0.05), ToVec3(hit.Right),
+                        ToVec3(hit.Up), false),
+                Floor = hit.Floor,
+                StandingOnFloor = hit.StandingOnFloor,
+                FloorY = hit.FloorY,
                 Facing = hit.Facing,
                 Point = ToVec3(hit.Point),
                 SurfacePoint = ToVec3(hit.SurfacePoint),

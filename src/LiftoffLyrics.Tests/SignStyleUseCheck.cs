@@ -382,9 +382,18 @@ namespace LiftoffLyrics.Tests
             var patch = ReadText("src/LiftoffLyrics/PaintPatch.cs");
             var gate = ReadText("src/LiftoffLyrics/GatePanel.cs");
             var midair = ReadText("src/LiftoffLyrics/MidairView.cs");
-            Program.Check(!painter.Contains("SignStyle") && !patch.Contains("SignStyle") &&
-                          !gate.Contains("SignStyle") && !midair.Contains("SignStyle"),
-                "wall placement, wrap, gates and mid-air words have no per-style branch: every style uses the same rules");
+            // 1.161.1: wall placement, wrap, gates and mid-air words still use the same rules
+            // for every style. The one exception is the Rooftop floor-only placement rule,
+            // which lives behind RooftopPlacement.IsFloorOnly and skips cues with no floor spot.
+            var painterShared = painter.Replace("SignStyleNow", "")
+                .Replace("SignStyle.Neon", "")
+                .Replace("wordQuery.SignStyle", "wordQuery.StyleChoice");
+            Program.Check(!painterShared.Contains("SignStyle") && !patch.Contains("SignStyle") &&
+                          !gate.Contains("SignStyle") && !midair.Contains("SignStyle") &&
+                          painter.Contains("RooftopPlacement.IsFloorOnly(_settings.SignStyleNow)") &&
+                          painter.Contains("RooftopPlacement.IsValidMount(") &&
+                          painter.Contains("RooftopPlacement.NoFloorLogLine"),
+                "wall placement, wrap, gates and mid-air words have no per-style branch: every style uses the same rules, except the Rooftop floor-only rule through RooftopPlacement");
             Program.Check(painter.Contains("_workshop.MeasureFor(") &&
                           painter.Contains("patch.Style = _style;") &&
                           patch.Contains("_workshop.MeshShared(") &&

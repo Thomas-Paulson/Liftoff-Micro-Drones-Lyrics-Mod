@@ -158,9 +158,10 @@ namespace LiftoffLyrics.Core
         }
 
         // Z stacks (share of cap height). They are the real build depths of each sign.
-        public const double RooftopBoardBackZ = 0.125;
+        public const double RooftopBoardBackZ = 0.112;
         public const double RooftopBoardFrontZ = 0.165;
         public const double RooftopFaceZ = 0.215;
+        public const double RooftopBoardBorderFrontZ = 0.184;
         public const double IndustrialBackplateBackZ = 0.035;
         public const double IndustrialBackplateFrontZ = 0.065;
         public const double IndustrialLipFrontZ = 0.302;
@@ -212,7 +213,6 @@ namespace LiftoffLyrics.Core
             public double YMin;
             public double YMax;
             public int Bulbs;
-            public int Washers;
             public int Sockets;
             public int Rivets;
             public int GlassCollars;
@@ -532,7 +532,6 @@ namespace LiftoffLyrics.Core
                         }
                         result.Letters++;
                         result.Bulbs += parts.Bulbs;
-                        result.Washers += parts.Washers;
                         result.Sockets += parts.Sockets;
                         result.Rivets += parts.Rivets;
                         result.GlassCollars += parts.GlassCollars;
@@ -815,45 +814,12 @@ namespace LiftoffLyrics.Core
         {
             var zFace = RooftopFaceZ * h;
             var zBoardFront = RooftopBoardFrontZ * h;
-            var zBack = zBoardFront;
 
-            // Solid painted letter: tinted face and returns down to the board in the lit mesh.
+            // Solid painted letter: tinted face and returns down to the word board in the lit mesh.
+            // 1.161.1: one proper bordered board per word carries all letters; the letters no
+            // longer each sit on their own small plate.
             AppendGlyphFront(parts.Lit, contours, zFace, ColorRGBA.White);
-            AppendGlyphReturns(parts.Lit, contours, zFace, zBack, ColorRGBA.White);
-
-            // Painted steel letter board behind the letter, bolted to the scaffold rails.
-            var baseline = BaselineOffset(SignStyle.Rooftop, h);
-            var boardPadX = 0.030 * h;
-            var localLeft = Math.Max(-leftInCell + 0.004 * h, -boardPadX);
-            var localRight = Math.Min(leftInCell + glyphWidth - 0.004 * h, glyphWidth + boardPadX);
-            var boardBottom = Math.Max(parts.YMin - 0.050 * h, -baseline + 0.150 * h);
-            var boardTop = Math.Min(parts.YMax + 0.045 * h, -baseline + 0.940 * h);
-            if (localRight > localLeft && boardTop > boardBottom)
-            {
-                AppendBox(parts.Paint, localLeft, localRight, boardBottom, boardTop,
-                    RooftopBoardBackZ * h, zBoardFront, ColorRGBA.White);
-            }
-
-            // Four hex bolts at the board corners, outside the letter outline.
-            if (level != WordLodLevel.Far && localRight > localLeft && boardTop > boardBottom)
-            {
-                var b = 0.020 * h;
-                var r = 0.013 * h;
-                var p = 0.014 * h;
-                AppendBolt(parts.Metal, localLeft + b, boardTop - b, zBoardFront, r, p);
-                AppendBolt(parts.Metal, localRight - b, boardTop - b, zBoardFront, r, p);
-                AppendBolt(parts.Metal, localLeft + b, boardBottom + b, zBoardFront, r, p);
-                AppendBolt(parts.Metal, localRight - b, boardBottom + b, zBoardFront, r, p);
-
-                // 1.158.0: a wide hex washer under every board bolt head.
-                var wr = r * 1.55;
-                var wp = p * 0.32;
-                AppendBolt(parts.Metal, localLeft + b, boardTop - b, zBoardFront, wr, wp);
-                AppendBolt(parts.Metal, localRight - b, boardTop - b, zBoardFront, wr, wp);
-                AppendBolt(parts.Metal, localLeft + b, boardBottom + b, zBoardFront, wr, wp);
-                AppendBolt(parts.Metal, localRight - b, boardBottom + b, zBoardFront, wr, wp);
-                parts.Washers += 4;
-            }
+            AppendGlyphReturns(parts.Lit, contours, zFace, zBoardFront, ColorRGBA.White);
         }
 
         private static void BuildRooftopFrame(SignBuildResult r, double x0, double x1, double y0, double y1,
@@ -872,10 +838,15 @@ namespace LiftoffLyrics.Core
             var topRailBottom = topRailTop - 0.045 * h;
             var bottomRailBottom = y0 + 0.085 * h;
             var bottomRailTop = bottomRailBottom + 0.050 * h;
-            var midRailBottom = y0 + 0.520 * h;
-            var midRailTop = midRailBottom + 0.040 * h;
-            var braceZ0 = 0.070 * h;
-            var braceZ1 = 0.100 * h;
+            // 1.161.1: lower open truss braces sit between the bottom rail and the word board
+            // so they show from the front below the letters.
+            var braceZ0 = 0.122 * h;
+            var braceZ1 = 0.152 * h;
+            var sideInset = Math.Min(0.118 * h, w * 0.20);
+            var boardLeft = x0 + sideInset;
+            var boardRight = x1 - sideInset;
+            var boardBottom = y0 + 0.270 * h;
+            var boardTop = y1 - 0.045 * h;
 
             double[] legCentres;
             if (legCount == 4)
@@ -896,6 +867,8 @@ namespace LiftoffLyrics.Core
                 var cx = legCentres[i];
                 AppendBox(r.Metal, cx - legWidth * 0.5, cx + legWidth * 0.5, footTop, topRailTop,
                     legZ0, legZ1, ColorRGBA.White);
+                // Base plate under each post, sitting flat on the floor line y0 and kept inside
+                // the shared placement box width.
                 AppendBox(r.Detail, cx - 0.085 * h, cx + 0.085 * h, y0, footTop, footBack, footFront,
                     ColorRGBA.White);
                 AppendBolt(r.Metal, cx - 0.055 * h, y0 + 0.020 * h, footFront, 0.011 * h, 0.018 * h);
@@ -932,54 +905,119 @@ namespace LiftoffLyrics.Core
             // Horizontal rails between the box edges.
             AppendBox(r.Metal, x0, x1, topRailBottom, topRailTop, legZ0, legZ1, ColorRGBA.White);
             AppendBox(r.Metal, x0, x1, bottomRailBottom, bottomRailTop, legZ0, legZ1, ColorRGBA.White);
-            AppendBox(r.Metal, x0, x1, midRailBottom, midRailTop, legZ0 + 0.010 * h, legZ0 + 0.040 * h,
-                ColorRGBA.White);
 
-            // 1.158.0: weld beads where the mid rail meets every leg (Close and Mid only).
-            if (level != WordLodLevel.Far)
+            // One proper word board inside the frame, with real depth (back to front), a steel
+            // border around all four edges and small fixing bolts. Outer posts stay visible
+            // outside the board edges.
+            var boardFront = RooftopBoardFrontZ * h;
+            var borderFront = RooftopBoardBorderFrontZ * h;
+            if (boardRight > boardLeft + 0.08 * h && boardTop > boardBottom + 0.08 * h)
             {
-                for (var i = 0; i < legCentres.Length; i++)
+                AppendBox(r.Paint, boardLeft, boardRight, boardBottom, boardTop,
+                    RooftopBoardBackZ * h, boardFront, ColorRGBA.White);
+                r.Boards += 1;
+
+                var border = Math.Max(0.014 * h, Math.Min(0.030 * h,
+                    Math.Min((boardRight - boardLeft) * 0.14, (boardTop - boardBottom) * 0.12)));
+                AppendBox(r.Metal, boardLeft, boardRight, boardTop - border, boardTop,
+                    boardFront, borderFront, ColorRGBA.White);
+                AppendBox(r.Metal, boardLeft, boardRight, boardBottom, boardBottom + border,
+                    boardFront, borderFront, ColorRGBA.White);
+                AppendBox(r.Metal, boardLeft, boardLeft + border, boardBottom + border, boardTop - border,
+                    boardFront, borderFront, ColorRGBA.White);
+                AppendBox(r.Metal, boardRight - border, boardRight, boardBottom + border, boardTop - border,
+                    boardFront, borderFront, ColorRGBA.White);
+                r.EdgeStrips += 4;
+
+                // Thin worn steel edge strips inside the top and bottom of the border give the
+                // board edge a little more depth without adding clutter.
+                if (level != WordLodLevel.Far)
                 {
-                    AppendWeldBead(r.Metal, legCentres[i] - legWidth * 0.62, legCentres[i] + legWidth * 0.62,
-                        (midRailBottom + midRailTop) * 0.5, legZ0 + 0.042 * h, 0.008 * h, 6);
-                    r.WeldBeads++;
+                    var stripH = 0.008 * h;
+                    AppendBox(r.Detail, boardLeft + border, boardRight - border,
+                        boardTop - border - stripH, boardTop - border, boardFront + 0.002 * h,
+                        boardFront + 0.012 * h, ColorRGBA.White);
+                    AppendBox(r.Detail, boardLeft + border, boardRight - border,
+                        boardBottom + border, boardBottom + border + stripH, boardFront + 0.002 * h,
+                        boardFront + 0.012 * h, ColorRGBA.White);
+                }
+
+                // Small bolts at the four board corners, with hex washers at Close and Mid.
+                var bInset = border * 0.5;
+                var boltR = 0.013 * h;
+                var boltP = 0.014 * h;
+                double[] bx = { boardLeft + bInset, boardRight - bInset };
+                double[] by = { boardBottom + bInset, boardTop - bInset };
+                for (var iy = 0; iy < 2; iy++)
+                {
+                    for (var ix = 0; ix < 2; ix++)
+                    {
+                        AppendBolt(r.Metal, bx[ix], by[iy], borderFront, boltR, boltP);
+                        r.Bolts++;
+                        if (level != WordLodLevel.Far)
+                        {
+                            AppendBolt(r.Metal, bx[ix], by[iy], borderFront, boltR * 1.55, boltP * 0.32);
+                            r.Washers++;
+                        }
+                    }
+                }
+
+                // A couple of extra small fixing bolts along the top and bottom border on a
+                // wide board. Short words keep just the four corner bolts.
+                var span = boardRight - boardLeft;
+                var extras = span > 1.30 * h
+                    ? Math.Min(4, Math.Max(1, (int)Math.Round(span / (0.72 * h)) - 1))
+                    : 0;
+                for (var i = 1; i <= extras; i++)
+                {
+                    var fx = boardLeft + span * i / (extras + 1);
+                    AppendBolt(r.Metal, fx, boardTop - bInset, borderFront, 0.0105 * h, 0.012 * h);
+                    AppendBolt(r.Metal, fx, boardBottom + bInset, borderFront, 0.0105 * h, 0.012 * h);
+                    r.Bolts += 2;
+                }
+
+                // A small sign maker's plate tucked on the lower left of the board.
+                if (level != WordLodLevel.Far)
+                {
+                    var tagL = boardLeft + border + 0.018 * h;
+                    var tagR = Math.Min(boardRight - border - 0.018 * h, tagL + 0.170 * h);
+                    var tagY = boardBottom - border * 0.20;
+                    var tagH = Math.Min(0.048 * h, Math.Max(0.026 * h, boardBottom * 0.14 + 0.025 * h));
+                    if (tagR > tagL + 0.08 * h)
+                    {
+                        AppendBox(r.Paint, tagL, tagR, tagY, tagY + tagH, boardFront,
+                            boardFront + 0.012 * h, ColorRGBA.White);
+                        AppendBolt(r.Metal, tagL + 0.026 * h, tagY + tagH * 0.5f, boardFront + 0.012 * h,
+                            0.009 * h, 0.010 * h);
+                        AppendBolt(r.Metal, tagR - 0.026 * h, tagY + tagH * 0.5f, boardFront + 0.012 * h,
+                            0.009 * h, 0.010 * h);
+                        r.Bolts += 2;
+                    }
                 }
             }
 
-            // Lattice braces: an X across every bay, rusty steel square tube. Two z layers keep them apart.
+            // Cross-braces: an X across every lower bay, rusty steel square tube. They sit in
+            // the open band below the board so they read clearly from the front. Two z layers
+            // keep the two diagonals apart.
             var braceFrom = bottomRailTop + 0.004 * h;
-            var braceTo = topRailBottom - 0.004 * h;
+            var braceTo = boardBottom - 0.004 * h;
             var bays = legCentres.Length - 1;
-            for (var b = 0; b < bays; b++)
+            if (braceTo > braceFrom + 0.02 * h)
             {
-                var left = legCentres[b] + legWidth * 0.5;
-                var right = legCentres[b + 1] - legWidth * 0.5;
-                if (right <= left)
+                for (var b = 0; b < bays; b++)
                 {
-                    continue;
-                }
+                    var left = legCentres[b] + legWidth * 0.5;
+                    var right = legCentres[b + 1] - legWidth * 0.5;
+                    if (right <= left)
+                    {
+                        continue;
+                    }
 
-                AppendBeam(r.Detail, new Point3D(left, braceFrom, braceZ0), new Point3D(right, braceTo, braceZ0),
-                    0.032 * h, 0.030 * h, ColorRGBA.White);
-                AppendBeam(r.Detail, new Point3D(left, braceTo, braceZ0 + 0.012 * h),
-                    new Point3D(right, braceFrom, braceZ0 + 0.012 * h), 0.032 * h, 0.030 * h, ColorRGBA.White);
-                r.Braces += 2;
-            }
-
-            // A numbered bolted plate on the left end of the top rail: the sign maker's mount tag.
-            if (level != WordLodLevel.Far)
-            {
-                var tagL = x0 + 0.010 * h;
-                var tagR = tagL + 0.180 * h;
-                var tagY = topRailBottom - 0.030 * h;
-                if (tagR < x1)
-                {
-                    AppendBox(r.Paint, tagL, tagR, tagY, tagY + 0.050 * h, legZ1, legZ1 + 0.012 * h,
-                        ColorRGBA.White);
-                    AppendBolt(r.Metal, tagL + 0.030 * h, tagY + 0.025 * h, legZ1 + 0.012 * h, 0.011 * h,
-                        0.012 * h);
-                    AppendBolt(r.Metal, tagR - 0.030 * h, tagY + 0.025 * h, legZ1 + 0.012 * h, 0.011 * h,
-                        0.012 * h);
+                    AppendBeam(r.Detail, new Point3D(left, braceFrom, braceZ0),
+                        new Point3D(right, braceTo, braceZ0), 0.030 * h, 0.028 * h, ColorRGBA.White);
+                    AppendBeam(r.Detail, new Point3D(left, braceTo, braceZ1),
+                        new Point3D(right, braceFrom, braceZ1), 0.030 * h, 0.028 * h, ColorRGBA.White);
+                    r.Braces += 2;
                 }
             }
 
@@ -1155,6 +1193,27 @@ namespace LiftoffLyrics.Core
                     AppendBolt(r.Metal, rx, y1 - 0.028 * h, backZ1, 0.0085 * h, 0.009 * h);
                     AppendBolt(r.Metal, rx, y0 + 0.094 * h, backZ1, 0.0085 * h, 0.009 * h);
                     r.Rivets += 2;
+                }
+
+                // 1.161.1: steel edge trims along the top and bottom of the backplate, and
+                // small side mounting brackets with a fixing bolt. Subtle, static detail at
+                // Close and Mid only; Far stays unchanged.
+                if (level == WordLodLevel.Close)
+                {
+                    AppendBox(r.Metal, x0 + 0.070 * h, x1 - 0.070 * h, y1 - 0.040 * h, y1 - 0.027 * h,
+                        backZ1, backZ1 + 0.008 * h, ColorRGBA.White);
+                    AppendBox(r.Metal, x0 + 0.070 * h, x1 - 0.070 * h, y0 + 0.078 * h, y0 + 0.091 * h,
+                        backZ1, backZ1 + 0.008 * h, ColorRGBA.White);
+                    r.EdgeStrips += 2;
+                    double[] brackets = { x0 + 0.042 * h, x1 - 0.042 * h };
+                    for (var i = 0; i < brackets.Length; i++)
+                    {
+                        var bx = brackets[i];
+                        AppendBox(r.Metal, bx - 0.020 * h, bx + 0.020 * h, y0 + 0.140 * h, y0 + 0.236 * h,
+                            backZ1, backZ1 + 0.010 * h, ColorRGBA.White);
+                        AppendBolt(r.Metal, bx, y0 + 0.188 * h, backZ1 + 0.010 * h, 0.009 * h, 0.010 * h);
+                        r.Bolts++;
+                    }
                 }
             }
 
@@ -1376,6 +1435,32 @@ namespace LiftoffLyrics.Core
                     }
                 }
             }
+
+            // 1.161.1: small steel standoff sockets behind each tube so the glass no longer
+            // looks like it floats unsupported. One at Mid, two at Close; Far stays plain.
+            if (level != WordLodLevel.Far)
+            {
+                var socketBack = 0.030 * h;
+                var socketFront = Math.Max(socketBack + 0.010 * h, tubeZ - radius * 0.82);
+                var socketSides = level == WordLodLevel.Close ? 6 : 5;
+                PointD anchor;
+                if (NearestContourPoint(contours, glyphWidth * 0.5, parts.YMin + 0.055 * h,
+                        glyphWidth, parts.YMin - 0.02 * h, parts.YMax, out anchor))
+                {
+                    AppendTubeSocket(parts.Metal, anchor.X, anchor.Y, socketBack, socketFront,
+                        0.023 * h, socketSides);
+                    parts.Sockets++;
+                }
+
+                if (level == WordLodLevel.Close &&
+                    NearestContourPoint(contours, glyphWidth * 0.5, parts.YMax - 0.055 * h,
+                        glyphWidth, parts.YMin - 0.02 * h, parts.YMax, out anchor))
+                {
+                    AppendTubeSocket(parts.Metal, anchor.X, anchor.Y, socketBack, socketFront,
+                        0.023 * h, socketSides);
+                    parts.Sockets++;
+                }
+            }
         }
 
 
@@ -1555,11 +1640,17 @@ namespace LiftoffLyrics.Core
             mesh.Triangles.AddRange(kept);
         }
 
-        /// <summary>Bevel band between an outer contour at one depth and an inset contour further out.</summary>
+        /// <summary>
+        /// 1.161.1 Painted chamfer: explicit arc-length and slope texture coordinates so the
+        /// chipped blue paint keeps the same world texel density on the bevel as on the face
+        /// and walls. The old projected AddQuad mapping could change scale on tall or wide
+        /// letters; U follows the outer contour arc and V follows the real 3D bevel width.
+        /// </summary>
         private static void AppendInsetBevel(SimpleMesh mesh, List<List<PointD>> outer, List<List<PointD>> inner,
             double zOuter, double zInner, ColorRGBA colour)
         {
             var s = OuterSign(outer);
+            var dz = zInner - zOuter;
             for (var c = 0; c < outer.Count && c < inner.Count; c++)
             {
                 var o = outer[c];
@@ -1570,23 +1661,70 @@ namespace LiftoffLyrics.Core
                 }
 
                 var count = o.Count;
+                var arc = 0.0;
                 for (var i = 0; i < count; i++)
                 {
                     var next = (i + 1) % count;
+                    var ox = o[next].X - o[i].X;
+                    var oy = o[next].Y - o[i].Y;
+                    var len = Math.Sqrt(ox * ox + oy * oy);
+                    if (len < 1e-12)
+                    {
+                        continue;
+                    }
+
+                    var u0 = arc / Tile;
+                    var u1 = (arc + len) / Tile;
+                    var slopeA = Math.Sqrt((n[i].X - o[i].X) * (n[i].X - o[i].X) +
+                                           (n[i].Y - o[i].Y) * (n[i].Y - o[i].Y) + dz * dz);
+                    var slopeB = Math.Sqrt((n[next].X - o[next].X) * (n[next].X - o[next].X) +
+                                           (n[next].Y - o[next].Y) * (n[next].Y - o[next].Y) + dz * dz);
+                    var v0 = zOuter / Tile;
+                    var vA = (zOuter + slopeA) / Tile;
+                    var vB = (zOuter + slopeB) / Tile;
                     var a = new Point3D(o[i].X, o[i].Y, zOuter);
                     var b = new Point3D(o[next].X, o[next].Y, zOuter);
                     var cc = new Point3D(n[next].X, n[next].Y, zInner);
                     var d = new Point3D(n[i].X, n[i].Y, zInner);
+                    var ua = new PointD(u0, v0);
+                    var ub = new PointD(u1, v0);
+                    var uc = new PointD(u1, vB);
+                    var ud = new PointD(u0, vA);
                     if (s > 0)
                     {
-                        AddQuad(mesh, a, b, cc, d, colour);
+                        AddUvQuad(mesh, a, b, cc, d, ua, ub, uc, ud, colour);
                     }
                     else
                     {
-                        AddQuad(mesh, a, d, cc, b, colour);
+                        AddUvQuad(mesh, a, d, cc, b, ua, ud, uc, ub, colour);
                     }
+
+                    arc += len;
                 }
             }
+        }
+
+        /// <summary>One textured quad with its normal from the vertex winding and explicit UVs.</summary>
+        private static void AddUvQuad(SimpleMesh mesh, Point3D a, Point3D b, Point3D c, Point3D d,
+            PointD ua, PointD ub, PointD uc, PointD ud, ColorRGBA colour)
+        {
+            var nx = (b.Y - a.Y) * (c.Z - a.Z) - (b.Z - a.Z) * (c.Y - a.Y);
+            var ny = (b.Z - a.Z) * (c.X - a.X) - (b.X - a.X) * (c.Z - a.Z);
+            var nz = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+            var len = Math.Sqrt(nx * nx + ny * ny + nz * nz);
+            if (len < 1e-12)
+            {
+                return;
+            }
+
+            var normal = new Point3D(nx / len, ny / len, nz / len);
+            var start = mesh.Positions.Count;
+            mesh.Add(a, normal, ua, colour);
+            mesh.Add(b, normal, ub, colour);
+            mesh.Add(c, normal, uc, colour);
+            mesh.Add(d, normal, ud, colour);
+            mesh.AddTriangle(start, start + 1, start + 2);
+            mesh.AddTriangle(start, start + 2, start + 3);
         }
 
         /// <summary>Flat closed face that faces the wall (normal -Z), the back of the extrusion.</summary>
@@ -1744,6 +1882,17 @@ namespace LiftoffLyrics.Core
                         r.CableSag = sag * 0.5 / h;
                     }
                 }
+            }
+
+            // 1.161.1: slim steel edge trims on the arm front (Close and Mid only) so the
+            // bracket reads as finished hardware rather than a bare bar.
+            if (level != WordLodLevel.Far && x1 - x0 > 0.24 * h)
+            {
+                AppendBox(r.Detail, x0 + 0.050 * h, x1 - 0.050 * h, armY1 - 0.014 * h, armY1 - 0.003 * h,
+                    armZ1, armZ1 + 0.008 * h, ColorRGBA.White);
+                AppendBox(r.Detail, x0 + 0.050 * h, x1 - 0.050 * h, armY0 + 0.003 * h, armY0 + 0.014 * h,
+                    armZ1, armZ1 + 0.008 * h, ColorRGBA.White);
+                r.EdgeStrips += 2;
             }
 
             // Soft wall shadow of the whole bracket sign.

@@ -272,6 +272,8 @@ namespace LiftoffLyrics.Tests
             SignStyleDetailCheck.Run();
             SignStyleDistanceCheck.Run();
             SignStylePaintedCheck.Run();
+            PaintedUvCheck.Run();
+            RooftopPlacementCheck.Run();
             BugHunt1563Check.Run();
             BugHunt1564Check.Run();
 

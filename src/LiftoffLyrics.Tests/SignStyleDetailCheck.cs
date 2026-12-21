@@ -20,9 +20,11 @@ namespace LiftoffLyrics.Tests
         };
 
         // Far triangle counts before 1.158.0, for "HELLO WORLD" and "Flying through the night".
+        // 1.161.1 Rooftop: the per-letter plates were replaced by one bordered word board, so
+        // the Far count now also includes the board, border and corner bolts (1628 / 2282).
         private static readonly int[,] OldFar =
         {
-            { 1484, 2270 }, // Rooftop
+            { 1628, 2282 }, // Rooftop
             { 768, 1806 },  // Industrial
             { 1317, 2342 }, // Marquee
             { 3293, 8036 }  // Bracket
@@ -58,10 +60,11 @@ namespace LiftoffLyrics.Tests
 
                 var rooftop = SignGeometry.Build(font, word, 0, word.Length, SignStyle.Rooftop, cap, spacing,
                     WordLodLevel.Close, false);
-                Program.Check(rooftop.Washers >= 4 * rooftop.Letters && rooftop.Bolts >= 8 &&
-                              rooftop.WeldBeads >= 4,
-                    "Rooftop Close '" + word + "': hex washers under the board bolts, foot bolts and raised weld beads at the frame joints: " +
-                    "washers=" + rooftop.Washers + ", bolts=" + rooftop.Bolts + ", weld beads=" + rooftop.WeldBeads);
+                Program.Check(rooftop.Washers >= 8 && rooftop.Bolts >= 20 && rooftop.WeldBeads >= 4 &&
+                              rooftop.Boards == 1 && rooftop.EdgeStrips >= 4,
+                    "Rooftop Close '" + word + "': one bordered word board with corner and edge bolts, hex washers at the board corners and foot bolts, and raised weld beads at the frame joints: " +
+                    "boards=" + rooftop.Boards + ", edge strips=" + rooftop.EdgeStrips + ", washers=" + rooftop.Washers +
+                    ", bolts=" + rooftop.Bolts + ", weld beads=" + rooftop.WeldBeads);
 
                 var industrial = SignGeometry.Build(font, word, 0, word.Length, SignStyle.Industrial, cap, spacing,
                     WordLodLevel.Close, false);
@@ -81,22 +84,27 @@ namespace LiftoffLyrics.Tests
                     WordLodLevel.Close, false);
                 Program.Check(bracket.CableSegments >= 6 && bracket.CableSag > 0.015 &&
                               bracket.GlassCollars >= bracket.Letters && bracket.WeldBeads >= 2 &&
-                              bracket.Rivets >= 6,
-                    "Bracket Close '" + word + "': a sagging cable, thick glass collars at the tube ends, wall weld beads and plate screws: " +
+                              bracket.Rivets >= 6 && bracket.Sockets >= bracket.Letters && bracket.EdgeStrips >= 2,
+                    "Bracket Close '" + word + "': a sagging cable, thick glass collars at the tube ends, wall weld beads, plate screws, tube standoff sockets and arm edge trims: " +
                     "cable segments=" + bracket.CableSegments + ", sag=" +
                     bracket.CableSag.ToString("0.000", CultureInfo.InvariantCulture) + " h, glass collars=" +
-                    bracket.GlassCollars + ", weld beads=" + bracket.WeldBeads + ", plate screws=" + bracket.Rivets);
+                    bracket.GlassCollars + ", weld beads=" + bracket.WeldBeads + ", plate screws=" + bracket.Rivets +
+                    ", sockets=" + bracket.Sockets + ", edge strips=" + bracket.EdgeStrips);
 
                 var bracketMid = SignGeometry.Build(font, word, 0, word.Length, SignStyle.Bracket, cap, spacing,
                     WordLodLevel.Mid, false);
-                Program.Check(bracketMid.CableSegments >= 4 && bracketMid.CableSag > 0.015 && bracketMid.WeldBeads >= 2,
-                    "Bracket Mid '" + word + "': the sagging cable and wall weld beads stay at Mid distance too: segments=" +
-                    bracketMid.CableSegments + ", sag=" + bracketMid.CableSag.ToString("0.000", CultureInfo.InvariantCulture) + " h");
+                Program.Check(bracketMid.CableSegments >= 4 && bracketMid.CableSag > 0.015 && bracketMid.WeldBeads >= 2 &&
+                              bracketMid.Sockets >= bracketMid.Letters && bracketMid.EdgeStrips >= 2,
+                    "Bracket Mid '" + word + "': the sagging cable, wall weld beads, tube sockets and arm edge trims stay at Mid distance too: segments=" +
+                    bracketMid.CableSegments + ", sag=" + bracketMid.CableSag.ToString("0.000", CultureInfo.InvariantCulture) +
+                    " h, sockets=" + bracketMid.Sockets + ", edge strips=" + bracketMid.EdgeStrips);
 
                 var rooftopMid = SignGeometry.Build(font, word, 0, word.Length, SignStyle.Rooftop, cap, spacing,
                     WordLodLevel.Mid, false);
-                Program.Check(rooftopMid.WeldBeads >= 4 && rooftopMid.Washers >= 4 * rooftopMid.Letters,
-                    "Rooftop Mid '" + word + "': weld beads and washers stay at Mid distance: beads=" +
+                Program.Check(rooftopMid.WeldBeads >= 4 && rooftopMid.Washers >= 8 && rooftopMid.Boards == 1 &&
+                              rooftopMid.EdgeStrips >= 4,
+                    "Rooftop Mid '" + word + "': word board, border, weld beads and washers stay at Mid distance: boards=" +
+                    rooftopMid.Boards + ", edge strips=" + rooftopMid.EdgeStrips + ", beads=" +
                     rooftopMid.WeldBeads + ", washers=" + rooftopMid.Washers);
 
                 var industrialMid = SignGeometry.Build(font, word, 0, word.Length, SignStyle.Industrial, cap, spacing,
@@ -134,10 +142,11 @@ namespace LiftoffLyrics.Tests
 
                 var rooftop = SignGeometry.Build(font, word, 0, word.Length, SignStyle.Rooftop, cap, spacing,
                     WordLodLevel.Far, false);
-                Program.Check(rooftop.Washers == 0 && rooftop.WeldBeads == 0 && rooftop.Triangles == OldFar[0, w],
-                    "Rooftop Far '" + word + "': drops washers and weld beads and keeps the old Far count " +
-                    OldFar[0, w] + ": got " + rooftop.Triangles + ", washers=" + rooftop.Washers +
-                    ", weld beads=" + rooftop.WeldBeads);
+                Program.Check(rooftop.Washers == 0 && rooftop.WeldBeads == 0 && rooftop.Boards == 1 &&
+                              rooftop.Triangles == OldFar[0, w],
+                    "Rooftop Far '" + word + "': keeps the word board but drops washers and weld beads, Far count " +
+                    OldFar[0, w] + ": got " + rooftop.Triangles + ", boards=" + rooftop.Boards +
+                    ", washers=" + rooftop.Washers + ", weld beads=" + rooftop.WeldBeads);
 
                 var industrial = SignGeometry.Build(font, word, 0, word.Length, SignStyle.Industrial, cap, spacing,
                     WordLodLevel.Far, false);

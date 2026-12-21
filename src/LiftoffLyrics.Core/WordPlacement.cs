@@ -13,6 +13,8 @@ namespace LiftoffLyrics.Core
         public IWordMeasure Measure;
         public double BaseWordHeight = LetterHeight.Reference;
         public WorldStyle Style = WorldStyle.Neon;
+        /// <summary>1.161.1: the physical sign style. Rooftop is floor-only and upright on that floor.</summary>
+        public SignStyle SignStyle = SignStyle.Neon;
         public double MarginShare = 0.10;
         public double MinMargin = SurfaceGuard.AroundWordGapMetres;
 
@@ -300,13 +302,32 @@ namespace LiftoffLyrics.Core
                 return result;
             }
 
+            var rooftopOnly = RooftopPlacement.IsFloorOnly(query.SignStyle);
+            if (rooftopOnly)
+            {
+                // 1.161.1: a Rooftop sign stands on the floor alone, upright and facing the
+                // player. A wall, ceiling, ramp, curve or air spot is never valid.
+                if (surfaceType != SurfaceType.Floor || !surface.StandingOnFloor)
+                {
+                    result.Reason = "rooftop needs floor";
+                    return result;
+                }
+
+                if (!RooftopPlacement.IsValidMount(surface))
+                {
+                    result.Reason = "rooftop mount not on floor";
+                    return result;
+                }
+            }
+
             if (!SurfaceRules.CanHoldWord(surfaceType))
             {
                 result.Reason = SurfaceRules.Label(surfaceType);
                 return result;
             }
 
-            if (surfaceType == SurfaceType.Floor && !SurfaceRules.FloorAllowed(cam.Forward))
+            if (!rooftopOnly && surfaceType == SurfaceType.Floor &&
+                !SurfaceRules.FloorAllowed(cam.Forward))
             {
                 result.Reason = "floor needs look down";
                 return result;
@@ -464,7 +485,37 @@ namespace LiftoffLyrics.Core
 
             FreeSpace space;
             WallFitResult fit;
-            if (fitKnown)
+            if (rooftopOnly)
+            {
+                // The upright floor sign stands on its own measured floor footprint, not on a
+                // wall plane, so it does not probe back to a wall behind it.
+                var room = surface.Width - margin;
+                if (room < 0.05 || needWidth > room + 1e-6)
+                {
+                    result.Reason = "no floor room";
+                    return result;
+                }
+
+                space = new FreeSpace
+                {
+                    Valid = true,
+                    Reason = "floor",
+                    Width = surface.Width,
+                    Height = Math.Max(surface.RowHeight, needHeight)
+                };
+                fit = new WallFitResult
+                {
+                    Valid = true,
+                    Scale = 1.0,
+                    CapHeight = surface.CapHeight,
+                    RowHeight = surface.RowHeight,
+                    Width = needWidth,
+                    Height = needHeight,
+                    Standoff = WallFit.Standoff(query.Style, surface.CapHeight),
+                    Reason = "fits"
+                };
+            }
+            else if (fitKnown)
             {
                 space = new FreeSpace { Valid = true, Reason = "wall", Width = surface.FreeWidth,
                     Height = surface.FreeHeight };
@@ -556,9 +607,11 @@ namespace LiftoffLyrics.Core
             var curveXs = query.CurveXsScratch ?? (query.CurveXsScratch = new List<double>(16));
             var curveSamples = query.CurveSamplesScratch ??
                                (query.CurveSamplesScratch = new List<CurveSample>(16));
-            var curveProfile = BuildCurveProfile(world, surface, surfaceType, surface.SurfacePoint,
-                surface.Normal, surface.Right, surface.Up, width, fit.CapHeight, slots,
-                curveXs, curveSamples);
+            var curveProfile = rooftopOnly
+                ? CurveProfile.Flat(fit.CapHeight)
+                : BuildCurveProfile(world, surface, surfaceType, surface.SurfacePoint,
+                    surface.Normal, surface.Right, surface.Up, width, fit.CapHeight, slots,
+                    curveXs, curveSamples);
             if (curveProfile == null || !curveProfile.Fits)
             {
                 result.Reason = curveProfile == null ? "curve not fitted" : curveProfile.Reason;
@@ -677,8 +730,9 @@ namespace LiftoffLyrics.Core
             if (allClear < 0.9999)
             {
                 letters.Clear();
-                if (!query.AllowSplit)
+                if (!query.AllowSplit || rooftopOnly)
                 {
+                    // A Rooftop word is one board on one floor spot; it never splits.
                     result.Reason = "hidden letter";
                     return result;
                 }
@@ -1007,30 +1061,67 @@ namespace LiftoffLyrics.Core
                 letter.Visible = visibleCount == total && total > 0;
 
                 // 2 and 3. Inside the wall edge and on a flat spot. The corner probes go
-                // back to the same collider on the same plane.
+                // back to the same collider on the same plane. A Rooftop standing floor sign
+                // is upright and faces the player: its footprint is checked on the floor below
+                // the letter corners instead of on a wall plane behind them.
                 var worstGap = 0.0;
-                for (var c = 0; c < 4; c++)
+                var standingFloor = surfaceType == SurfaceType.Floor && Math.Abs(normal.Y) < 0.05 &&
+                                    up.Y > 0.98;
+                if (standingFloor)
                 {
-                    var fx = c == 0 || c == 3 ? -0.95 : 0.95;
-                    var fy = c < 2 ? -0.90 : 0.90;
-                    var expected = lCentre + right * (fx * halfW) + up * (fy * halfH);
-                    RayHit back;
-                    if (!world.Cast(expected + normal * 0.35, normal * -1.0, 0.90, out back) ||
-                        back.Id != colliderId)
+                    var floorY = lCentre.Y - capHeight * 0.5;
+                    for (var c = 0; c < 4; c++)
                     {
-                        letter.InsideWall = false;
-                        continue;
-                    }
+                        var fx = c == 0 || c == 3 ? -0.95 : 0.95;
+                        var fy = c < 2 ? -0.90 : 0.90;
+                        var expected = lCentre + right * (fx * halfW) + up * (fy * halfH + 0.05);
+                        RayHit floorHit;
+                        if (!world.Cast(expected, new Vec3(0.0, -1.0, 0.0), 60.0, out floorHit) ||
+                            Math.Abs(floorHit.Point.Y - floorY) > 0.08 ||
+                            floorHit.Normal.Y < RooftopPlacement.FlatFloorNormalY)
+                        {
+                            letter.InsideWall = false;
+                            letter.OnFlat = false;
+                            continue;
+                        }
 
-                    var gap = Math.Abs(back.Distance - 0.35);
-                    if (gap > worstGap)
-                    {
-                        worstGap = gap;
-                    }
+                        var gap = Math.Abs(floorHit.Point.Y - floorY);
+                        if (gap > worstGap)
+                        {
+                            worstGap = gap;
+                        }
 
-                    if (gap > flatTol)
+                        if (gap > flatTol)
+                        {
+                            letter.OnFlat = false;
+                        }
+                    }
+                }
+                else
+                {
+                    for (var c = 0; c < 4; c++)
                     {
-                        letter.OnFlat = false;
+                        var fx = c == 0 || c == 3 ? -0.95 : 0.95;
+                        var fy = c < 2 ? -0.90 : 0.90;
+                        var expected = lCentre + right * (fx * halfW) + up * (fy * halfH);
+                        RayHit back;
+                        if (!world.Cast(expected + normal * 0.35, normal * -1.0, 0.90, out back) ||
+                            back.Id != colliderId)
+                        {
+                            letter.InsideWall = false;
+                            continue;
+                        }
+
+                        var gap = Math.Abs(back.Distance - 0.35);
+                        if (gap > worstGap)
+                        {
+                            worstGap = gap;
+                        }
+
+                        if (gap > flatTol)
+                        {
+                            letter.OnFlat = false;
+                        }
                     }
                 }
 

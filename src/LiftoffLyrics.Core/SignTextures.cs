@@ -451,7 +451,9 @@ namespace LiftoffLyrics.Core
                     double mottle = Fbm(u, v, 4, 1201u, 4);
                     double field = Fbm(u, v, 6, 1307u, 4);
                     double fine = Fbm(u, v, 20, 1409u, 2);
-                    double streak = Fbm(u * 5.0, v * 0.7, 5, 1601u, 3);
+                    // 1.161.1: isotropic grain scale, so the worn blue and chipped paint never
+                    // look smeared or stretched on tall or wide letters.
+                    double streak = Fbm(u * 3.0, v * 3.0, 5, 1601u, 3);
                     // Blue enamel base, slightly uneven like brushed or rolled paint.
                     double r = 0.15 + 0.06 * mottle;
                     double g = 0.35 + 0.08 * mottle;
@@ -484,8 +486,9 @@ namespace LiftoffLyrics.Core
                         b += 0.12;
                     }
 
-                    // Thin light scratches across the blue paint.
-                    double scratch = Fbm(u * 0.30, v * 3.2, 18, 1511u, 2);
+                    // Thin light scratches across the blue paint, at the same grain scale in
+                    // both directions so no letter stretches them.
+                    double scratch = Fbm(u * 3.2, v * 3.2, 18, 1511u, 2);
                     if (scratch > 0.76 && field <= chipThreshold)
                     {
                         double s = Math.Min(1.0, (scratch - 0.76) / 0.16) * 0.75;

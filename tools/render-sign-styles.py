@@ -319,6 +319,23 @@ def collect_tris(item, textures, yaw, pitch):
             # painted before the smaller letter parts in front of it.
             depth = min(p0[2], p1[2], p2[2])
             out.append((depth, pts, col, (fx, fy, fz), part))
+    if style == "Rooftop":
+        # 1.161.1: show the roof floor under the standing sign so the feet and base plates
+        # can be seen sitting flat on it. Painted first (very low depth), behind every part.
+        w = item["width"]
+        x0, x1 = -0.25, w + 0.25
+        z0, z1 = -0.30, 0.40
+        corners = [
+            transform(x0, 0.0, z0, yaw, pitch),
+            transform(x1, 0.0, z0, yaw, pitch),
+            transform(x1, 0.0, z1, yaw, pitch),
+            transform(x0, 0.0, z1, yaw, pitch),
+        ]
+        floor_col = (118, 122, 128)
+        for tri, shade in (((0, 1, 2), 0.92), ((0, 2, 3), 1.0)):
+            pts = [corners[i] for i in tri]
+            col = tuple(max(0, min(255, int(c * shade))) for c in floor_col)
+            out.append((-1e6, pts, col, (0.0, 1.0, 0.0), "floor"))
     return out
 
 
@@ -371,6 +388,8 @@ def render_panel(item, textures, key, view, yaw, pitch, scale, ox, oy, w, h, mod
         edge_light = (255, 148, 84) if style == "Neon" else (150, 158, 170)
         drawn = set()
         for depth, pts, col, normal, part in tris:
+            if part == "floor":
+                continue
             if normal[2] <= 0.02:
                 continue
             s = [(int(round(cx + p[0] * scale)), int(round(cy - p[1] * scale))) for p in pts]

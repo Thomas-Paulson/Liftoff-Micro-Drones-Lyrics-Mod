@@ -230,6 +230,12 @@ namespace LiftoffLyrics
         private double _prefetchCap = -1.0;
         private LinePlacement _lastPlacement;
         private WorldStyle _style = WorldStyle.Neon;
+
+        /// <summary>1.161.1: true while the Rooftop style is selected; its signs stand on the floor only.</summary>
+        private bool RooftopOnly
+        {
+            get { return _settings != null && RooftopPlacement.IsFloorOnly(_settings.SignStyleNow); }
+        }
         private IWordMeasure _neonMeasure;
 
         public SurfacePainter(Settings settings, TextRig rig, Transform holder, NeonWorkshop workshop)
@@ -1242,10 +1248,19 @@ namespace LiftoffLyrics
             // 1.60.0: when the line could not fit inside the 4 m line area, the second part
             // starts on the next valid spot with its own line origin. The text keeps the
             // user's size; nothing is shrunk to force a fit.
-            StartLongLineSecondPart(queue, activeLine);
+            if (!RooftopOnly)
+            {
+                StartLongLineSecondPart(queue, activeLine);
+            }
+
             if (_lineSpotInvalid)
             {
-                if (_lineFirstWordPending)
+                if (RooftopOnly)
+                {
+                    // Rooftop has no locked wall line spot to wait for.
+                    ResetLineSpot();
+                }
+                else if (_lineFirstWordPending)
                 {
                     // No word has landed yet: drop the stale lock and look for a new spot.
                     ResetLineSpot();
@@ -1377,6 +1392,11 @@ namespace LiftoffLyrics
             // 1.84.0: follow the previous phrase only while it is still in view. After a
             // turn that puts it out of view, this is null and the fresh centre scan runs.
             var followAnchor = PageAnchorFor(cam);
+            if (RooftopOnly)
+            {
+                // Rooftop places on the floor only: never follow a wall phrase page.
+                followAnchor = null;
+            }
 
             var maxNew = Mathf.Clamp((int)_settings.MaxPaintPerScan.Value, 1, 3);
             // The reference scales reach by fx.closing(cam.forward): the part of the camera's
@@ -1399,6 +1419,7 @@ namespace LiftoffLyrics
                     ? _settings.WordHeight.Value
                     : LetterHeight.Reference;
                 wordQuery.Style = _style;
+                wordQuery.SignStyle = _settings != null ? _settings.SignStyleNow : SignStyle.Neon;
                 wordQuery.MarginShare = 0.10;
                 wordQuery.MinMargin = SurfaceGuard.AroundWordGapMetres;
                 wordQuery.PlacedBoxes = _boxes;
@@ -1407,12 +1428,12 @@ namespace LiftoffLyrics
                 wordQuery.GhostBox = _ghostBox;
                 wordQuery.GhostWord = _hasGhost ? GhostShape() : null;
                 // A multi-word phrase is never split: another spot is chosen instead.
-                wordQuery.AllowSplit = phraseCount <= 1;
+                wordQuery.AllowSplit = phraseCount <= 1 && !RooftopOnly;
                 wordQuery.MinReadableCapShare = 0.018;
                 wordQuery.EyeLevelRange = 2.0;
                 // 1.81.0: the scan picks the free spot nearest the centre of the view.
                 // Right of the previous piece is only a tie-break inside one view angle.
-                wordQuery.HasLineOrigin = _hasLineOrigin;
+                wordQuery.HasLineOrigin = RooftopOnly ? false : _hasLineOrigin;
                 wordQuery.LineOrigin = ToCore(_lineOrigin);
                 wordQuery.LineAreaRadius = _settings.LineAreaRadius.Value;
                 wordQuery.NoShrink = true;
@@ -1431,7 +1452,7 @@ namespace LiftoffLyrics
                 // 1.143.0: surface placement for far walls. When the near 15 m scan found no
                 // usable word spot, the rescue fan looks further ahead to 300 m so the word
                 // still lands on a visible wall or building instead of only in the HUD.
-                if (wordQuery != null && !AnyWordHit(_hits) && now >= _nextRescueAt)
+                if (!RooftopOnly && wordQuery != null && !AnyWordHit(_hits) && now >= _nextRescueAt)
                 {
                     _nextRescueAt = now + 0.4;
                     _scanner.CollectRescue(cam, _taken, Rules(), activeLine, 1, now, _rescueHits,
@@ -1482,7 +1503,7 @@ namespace LiftoffLyrics
             var actualForward = ToCore(cam.transform.forward);
             for (var i = _hits.Count - 1; i >= 0; i--)
             {
-                if (!SurfaceRules.HitAllowedForView(_hits[i].Kind, actualForward))
+                if (!RooftopOnly && !SurfaceRules.HitAllowedForView(_hits[i].Kind, actualForward))
                 {
                     _hits.RemoveAt(i);
                 }
@@ -1493,13 +1514,13 @@ namespace LiftoffLyrics
 
             // 1.143.1: Tricks mode places words in the air, so it does not lock a wall spot
             // or wait for an old wall line to fade.
-            if (!TricksMode && _lineFirstWordPending && !_lineSpotLocked && !_lineSpotInvalid &&
-                followAnchor == null)
+            if (!TricksMode && !RooftopOnly && _lineFirstWordPending && !_lineSpotLocked &&
+                !_lineSpotInvalid && followAnchor == null)
             {
                 TryLockLineSpot(cam, track, activeLine, now, songTime);
             }
 
-            if (_lineSpotWaitingForOld && !TricksMode)
+            if (_lineSpotWaitingForOld && !TricksMode && !RooftopOnly)
             {
                 // 1.62.0: the old line is fading faster so the new line can take its place.
                 // Keep the new line in the queue; it is never dropped and never shrinks.
@@ -1518,8 +1539,8 @@ namespace LiftoffLyrics
                 _chorusWords = ChorusPhrases.MatchAt(track, queue.Window, queue.Cursor);
             }
 
-            if (!TricksMode && _chorusWords >= ChorusPhrases.MinWords && queue.Cursor >= 0 &&
-                queue.Cursor < queue.Window.Count)
+            if (!TricksMode && !RooftopOnly && _chorusWords >= ChorusPhrases.MinWords &&
+                queue.Cursor >= 0 && queue.Cursor < queue.Window.Count)
             {
                 var chorusTime = CueSheet.WordTime(queue.Window, queue.Cursor, track);
                 if (chorusTime - songTime <= AheadSeconds)
@@ -1576,7 +1597,7 @@ namespace LiftoffLyrics
                             // 1.143.1: Tricks mode puts the words in the air first, farthest
                             // away, so the player can fly tricks around them. A wall spot is
                             // only a backup when no clear air spot exists.
-                            if (painted == 0 && TricksMode && queue.Remaining > 0 &&
+                            if (painted == 0 && TricksMode && !RooftopOnly && queue.Remaining > 0 &&
                                 queue.Cursor >= 0 && queue.Cursor < queue.Window.Count &&
                                 _lodBudget.CanReserve(1))
                             {
@@ -1605,9 +1626,9 @@ namespace LiftoffLyrics
                             // Predictive placement: when the counter model is sure, the stored
                             // spot is validated with the same per-letter rules and tried first.
                             // Any refusal falls through to the normal scan and fallback below.
-                            if (painted == 0 && !TricksMode && _lineFirstWordPending && !_lineSpotLocked &&
-                                followAnchor == null && Prediction != null && wordQuery != null &&
-                                _lodBudget.CanReserve(1))
+                            if (painted == 0 && !TricksMode && !RooftopOnly && _lineFirstWordPending &&
+                                !_lineSpotLocked && followAnchor == null && Prediction != null &&
+                                wordQuery != null && _lodBudget.CanReserve(1))
                             {
                                 var decision = Prediction.Predict(_currentLineText);
                                 if (decision.Enabled && decision.Confident && decision.HasSpot &&
@@ -1669,8 +1690,16 @@ namespace LiftoffLyrics
                                     break;
                                 }
 
-                                if (hit.WordSplit || (Occlusion.Blocked(hit.Clear) &&
-                                                      Occlusion.CanSplit(queue.SplitDepth)))
+                                if (RooftopOnly &&
+                                    (hit.WordSplit || Occlusion.Blocked(hit.Clear)))
+                                {
+                                    // A Rooftop word is one board per word on one floor spot;
+                                    // it never splits around a blocker or goes on a wall.
+                                    continue;
+                                }
+
+                                if (!RooftopOnly && (hit.WordSplit ||
+                                    (Occlusion.Blocked(hit.Clear) && Occlusion.CanSplit(queue.SplitDepth))))
                                 {
                                     // A multi-word cue phrase never splits. The scan moves on
                                     // to the next valid spot that can hold the whole phrase.
@@ -1702,6 +1731,14 @@ namespace LiftoffLyrics
                                 }
                             }
 
+                            // 1.161.1: a Rooftop sign may only stand on the floor. When no
+                            // valid floor spot came back for this due cue, skip that cue
+                            // with one plain log line instead of forcing a wall or air spot.
+                            if (painted == 0 && RooftopOnly)
+                            {
+                                SkipRooftopCue(queue, phraseCount, word, now);
+                            }
+
                             // No normal spot scored well enough, or the wall was out of
                             // reach. The due word still goes up at the guaranteed fallback
                             // near the player so the screen is never left with no line.
@@ -1709,7 +1746,7 @@ namespace LiftoffLyrics
                             // air panel and every wall spot failed, so a due word is never stuck.
                             // 1.143.3: Tricks mode uses the far air list here too, so a last-resort
                             // word is never placed inside the near-hide zone.
-                            if (painted == 0 && queue.Remaining > 0 &&
+                            if (painted == 0 && !RooftopOnly && queue.Remaining > 0 &&
                                 queue.Cursor >= 0 && queue.Cursor < queue.Window.Count &&
                                 _lodBudget.CanReserve(1))
                             {
@@ -1733,7 +1770,7 @@ namespace LiftoffLyrics
 
             // 1.62.0: a long line's wrap part is placed in the same frame as its first part,
             // so both parts share one smooth fade-in and the second never pops in later.
-            if (_wrapSpotLocked && !_longLineSecondPlaced && _longLineBreakAt > 0)
+            if (!RooftopOnly && _wrapSpotLocked && !_longLineSecondPlaced && _longLineBreakAt > 0)
             {
                 TryPlaceLongLineSecondPart(cam, track, activeLine, now, songTime);
             }
@@ -1795,7 +1832,7 @@ namespace LiftoffLyrics
                     LogHold("the words are already up (" + duplicates + " cue(s) held)");
                 }
             }
-            else if (painted == 0 && _hits.Count == 0 && now >= _nextHoldLog)
+            else if (!RooftopOnly && painted == 0 && _hits.Count == 0 && now >= _nextHoldLog)
             {
                 _nextHoldLog = now + 2.0;
                 if (LogHold != null)
@@ -1803,6 +1840,26 @@ namespace LiftoffLyrics
                     LogHold(_scanner.LastReason);
                 }
             }
+        }
+
+        /// <summary>
+        /// 1.161.1: skip one due Rooftop cue when no valid floor spot exists near the player.
+        /// The cue moves on so it is not retried every frame, and one plain log line says so.
+        /// No wall or air spot is forced in its place.
+        /// </summary>
+        private void SkipRooftopCue(WordQueue queue, int phraseCount, string word, double now)
+        {
+            if (queue == null || queue.Remaining <= 0)
+            {
+                return;
+            }
+
+            var count = Mathf.Clamp(phraseCount, 1, queue.Remaining);
+            queue.Advance(count);
+            _schedule.Invalidate();
+            _nextHoldLog = now + 2.0;
+            _wordStats.Refused++;
+            NoteEvent(RooftopPlacement.NoFloorLogLine);
         }
 
         /// <summary>True when the queue's front word is within the ahead window and can be placed now.</summary>
@@ -1957,6 +2014,12 @@ namespace LiftoffLyrics
         private bool TryReplaceOldWord(Camera cam, WordQueue queue, LyricTrack track, double now,
             double songTime, int phraseCount, string phraseText, TextPage phrasePage, ref int painted)
         {
+            if (RooftopOnly)
+            {
+                // Rooftop never replaces an older word; a cue with no floor spot is skipped.
+                return false;
+            }
+
             if (cam == null || queue == null || track == null || phraseCount <= 0 ||
                 string.IsNullOrEmpty(phraseText) || phrasePage == null || phrasePage.IsEmpty ||
                 queue.Cursor < 0 || queue.Cursor >= queue.Window.Count)
@@ -2262,7 +2325,16 @@ namespace LiftoffLyrics
         {
             var surfaceTemplate = SurfaceScanner.ToCoreHit(hit);
             var eye = ToCore(cam.transform.position);
-            if (!SurfaceRules.HitAllowedForView(hit.Kind, ToCore(cam.transform.forward)))
+            var rooftopOnly = RooftopOnly;
+            if (rooftopOnly && !RooftopPlacement.IsValidMount(surfaceTemplate))
+            {
+                // A Rooftop sign never goes on a wall, ceiling or in the air. The cue-level
+                // skip below logs one plain line; a bad candidate is just refused here.
+                _wordStats.Refused++;
+                return false;
+            }
+
+            if (!rooftopOnly && !SurfaceRules.HitAllowedForView(hit.Kind, ToCore(cam.transform.forward)))
             {
                 _wordStats.Refused++;
                 NoteEvent("Word refused: " + word + " floor needs look down");
@@ -2286,7 +2358,7 @@ namespace LiftoffLyrics
                 return false;
             }
 
-            if (!force && !hit.Rescue && _currentLine == token.Line && _hasLineOrigin &&
+            if (!force && !rooftopOnly && !hit.Rescue && _currentLine == token.Line && _hasLineOrigin &&
                 !CalmPlacement.WithinLineArea(ToCore(_lineOrigin), ToCore(hit.SurfacePoint),
                     LineRadiusFor(hit.CapHeight)))
             {
@@ -2903,6 +2975,12 @@ namespace LiftoffLyrics
             LyricTrack track, double now, double songTime, IWordMeasure measure, ref int painted,
             TextPage phrasePage = null, bool farAir = false)
         {
+            if (RooftopOnly)
+            {
+                // Rooftop signs never use the open-air fallback panel.
+                return false;
+            }
+
             var normalHeight = _settings.WordHeight.Value > 0.0001f
                 ? _settings.WordHeight.Value
                 : LetterHeight.Reference;
@@ -5746,6 +5824,12 @@ namespace LiftoffLyrics
         private bool TryPlaceChorusPhrase(Camera cam, WordQueue queue, LyricTrack track, int activeLine,
             double now, double songTime, IWordMeasure measure, ref int painted)
         {
+            if (RooftopOnly)
+            {
+                // Rooftop signs never use the air chorus panel; normal floor placement handles cues.
+                return false;
+            }
+
             if (cam == null || queue == null || queue.Window == null || measure == null ||
                 _chorusWords < ChorusPhrases.MinWords || queue.Cursor < 0 ||
                 queue.Cursor + _chorusWords > queue.Window.Count)
