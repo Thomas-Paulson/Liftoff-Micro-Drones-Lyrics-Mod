@@ -18,7 +18,7 @@ namespace LiftoffLyrics.SourceCheck
     /// </summary>
     internal static class Program
     {
-        private const string Version = "1.161.1";
+        private const string Version = "1.161.2";
 
         private static int Main(string[] args)
         {

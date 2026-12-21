@@ -1,3 +1,10 @@
+## 1.161.2 - 2026-12-21
+- No look changes: words, the six sign styles, colours, placement, timing, `Neon` default and F6 are exactly like 1.161.1.
+- Clean-folder install emulation from `LiftoffLyrics-1.161.1.zip`: real `Install.ps1` against an empty game folder ends with PASS Verify and PASS Done; all 29 zip entries land at the expected paths; plugin DLL, companion EXE and SourceCheck versions match the zip name; control protocol 2 still handshakes. New `RoundOneOneSixOneTwoCheck`.
+- AI emphasis safety: missing key, empty key file, key file with trailing whitespace or newline, and unreachable endpoint each show one short plain error, never crash, never leak the key into the repo, logs or exported files, and leave rule-based emphasis unchanged. With AI emphasis off by default the Groq path is untouched and no network call is made.
+- `docs/TUESDAY-CHECK.md` has a new short section on testing `Rooftop` on a real floor, `Painted` at distance and the AI emphasis toggle location.
+- Full offline suite prints `5912 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.2.md`; `INSTALL_1.161.1.md` stays in `docs/install-history/` as history.
+
 ## 1.161.1 - 2026-12-20
 - `Rooftop` placement rule: a Rooftop sign may stand only on the floor. Its posts and feet sit flat on the floor, the letter faces stand at 90 degrees to the floor (upright, facing the player), and it is never placed on a wall or in the air. When there is no valid floor spot near the player, that cue is skipped with one plain log line: `Rooftop skipped: no valid floor spot near the player`. New checks cover the rule, including a wall-only case and an air-only case.
 - `Rooftop` detail: one real roof-frame board per word with a steel border, visible posts with feet and base plates on the floor, lower X cross-braces, corner and mid bolts with washers, inner worn strips and real board edge depth. Letter faces stay upright and readable.
