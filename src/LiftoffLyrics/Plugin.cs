@@ -65,7 +65,9 @@ namespace LiftoffLyrics
                     // The climb from the plugin folder above already found a root.
                 }
 
-                LogRing = new RecentLog();
+                LogRing = new RecentLog(DiagnosticsReportFile.MaxLogLines);
+                ModLog.Diagnostic = false;
+                ModLog.SetLogFile(PluginFolder);
                 try
                 {
                     Logger.LogEvent += OnLog;
@@ -90,14 +92,6 @@ namespace LiftoffLyrics
 
                 Logger.Info(PluginName + " " + PluginVersion + " loaded. Song folder: " + settings.SongFolderPath +
                             "; lyrics folder: " + settings.LyricsFolderPath);
-                if (settings.PaintOnStart.Value)
-                {
-                    Logger.Info("Surface paint is on at start.");
-                }
-                else
-                {
-                    Logger.Info("Press " + settings.KeyPaint.Value + " in flight to paint the words on the level.");
-                }
             }
             catch (Exception exception)
             {
@@ -107,7 +101,8 @@ namespace LiftoffLyrics
                 try
                 {
                     Logger.Error("Liftoff Lyrics could not start: " + exception.Message +
-                                    ". The game runs without it; report.txt says what was found.\n" +
+                                    ". The game runs without it; report.txt says what was found. " +
+                                    "Reinstall the plugin if it keeps happening, then restart the game.\n" +
                                     exception);
                 }
                 catch (Exception)
@@ -125,6 +120,7 @@ namespace LiftoffLyrics
         private Settings LoadSettingsSafe()
         {
             SettingsLoadNote = string.Empty;
+            SettingsStore.PrepareInMemory(Config);
             var configPath = string.Empty;
             try
             {
@@ -152,6 +148,23 @@ namespace LiftoffLyrics
                     catch (Exception)
                     {
                         // A config that cannot be cleared is replaced below if it still fails.
+                    }
+                }
+                else if ((prepared.State == SettingsFileState.OldVersion || prepared.RestoredFromLastGood) &&
+                         !string.IsNullOrEmpty(prepared.Message))
+                {
+                    SettingsLoadNote = "Settings: " + prepared.Message;
+                    if (prepared.RestoredFromLastGood)
+                    {
+                        try
+                        {
+                            // Read the restored file again; the damaged text was already
+                            // loaded into the config object before the check ran.
+                            Config.Reload();
+                        }
+                        catch (Exception)
+                        {
+                        }
                     }
                 }
             }
@@ -184,18 +197,12 @@ namespace LiftoffLyrics
                     settings = new Settings(Config, PluginFolder);
                 }
 
-                try
-                {
-                    settings.Source.Save();
-                }
-                catch (Exception exception)
+                string saveError;
+                if (!SettingsStore.Save(settings, out saveError))
                 {
                     // A read-only config folder must not stop the plugin.
-                    if (string.IsNullOrEmpty(SettingsLoadNote))
-                    {
-                        SettingsLoadNote = "Settings: the file could not be saved (" + exception.Message +
-                                           "); the values this session are still used.";
-                    }
+                    SettingsLoadNote = "Settings: the file could not be saved (" + saveError +
+                                       "); changes are kept for this session.";
                 }
 
                 return settings;
@@ -216,6 +223,7 @@ namespace LiftoffLyrics
                     var fallbackPath = Path.Combine(Path.GetTempPath(),
                         "LiftoffLyrics-defaults-" + Guid.NewGuid().ToString("N") + ".cfg");
                     var fallback = new BepInEx.Configuration.ConfigFile(fallbackPath, true);
+                    SettingsStore.PrepareInMemory(fallback);
                     var settings = new Settings(fallback, PluginFolder);
                     SettingsLoadNote = "Settings: defaults are in use in a temporary file (" +
                                        firstException.Message + ").";
@@ -226,6 +234,7 @@ namespace LiftoffLyrics
                     // Last resort: a fresh file under the plugin folder, so startup still runs.
                     var safePath = Path.Combine(PluginFolder, "settings-defaults.cfg");
                     var safe = new BepInEx.Configuration.ConfigFile(safePath, true);
+                    SettingsStore.PrepareInMemory(safe);
                     var settings = new Settings(safe, PluginFolder);
                     SettingsLoadNote = "Settings: defaults are in use (" + firstException.Message +
                                        "; " + secondException.Message + ").";
@@ -247,7 +256,7 @@ namespace LiftoffLyrics
             }
             catch (Exception exception)
             {
-                WriteFault("shutdown", exception);
+                // 1.156.33: a shutdown fault is logged only. No file is written here.
                 try
                 {
                     Logger.Warn("Liftoff Lyrics shutdown: " + exception.Message + "\n" + exception);
@@ -284,6 +293,14 @@ namespace LiftoffLyrics
             }
 
             Instance = null;
+            try
+            {
+                Logger.Info("Liftoff Lyrics shutdown finished cleanly.");
+            }
+            catch (Exception)
+            {
+                // The last log line must never stop shutdown.
+            }
         }
 
         private void OnLog(object sender, LogEventArgs args)

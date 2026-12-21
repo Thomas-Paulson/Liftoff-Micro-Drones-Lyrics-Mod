@@ -2,7 +2,7 @@
 # Use:  scripts\check.bat        (or: scripts\check.bat -GameDir "X:\path\to\game")
 
 param(
-    [string]$GameDir = "T:\SteamLibrary\steamapps\common\Liftoff Micro Drones"
+    [string]$GameDir = ""
 )
 
 $ErrorActionPreference = "Continue"
@@ -37,7 +37,7 @@ $exe = Join-Path $GameDir "Liftoff Micro Drones.exe"
 if ((Test-Path -LiteralPath $GameDir) -and (Test-Path -LiteralPath $exe)) {
     Pass ("game folder and " + '"Liftoff Micro Drones.exe"')
 } else {
-    Fail ("game not found at " + $GameDir) ("pass the right folder:  check.bat -GameDir ""T:\SteamLibrary\steamapps\common\Liftoff Micro Drones""")
+    Fail ("game not found at " + $GameDir) ("pass the right folder:  check.bat -GameDir ""X:\path\to\game""")
 }
 
 # 2. BepInEx.

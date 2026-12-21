@@ -147,6 +147,20 @@ namespace LiftoffLyrics.Core
         /// <summary>Dock a word when more than this share of its text is hidden by something in front.</summary>
         public const double OcclusionDockShare = 0.35;
 
+        /// <summary>1.156.13: least readable cap share, the same floor word placement uses.</summary>
+        public const double MinReadableCapShare = 0.018;
+
+        /// <summary>1.156.13: true when a word is too far away or too small on screen to read as text.</summary>
+        public static bool TooFarToRead(double distanceMetres, double capShare)
+        {
+            if (double.IsNaN(capShare) || double.IsInfinity(capShare) || capShare < MinReadableCapShare - 1e-9)
+            {
+                return true;
+            }
+
+            return !(distanceMetres <= CalmPlacement.MaxWordDistance + 1e-6);
+        }
+
         /// <summary>1.125.0: keep at most this many docked words (not phrases) of one line.</summary>
         public const int MaxDockedWordsPerLine = 3;
 

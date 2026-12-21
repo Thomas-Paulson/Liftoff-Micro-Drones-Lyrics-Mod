@@ -36,7 +36,7 @@ namespace LiftoffLyrics.Core
         {
             var rules = new CueRules();
             rules.MaxWords = Math.Max(1, Math.Min(6, maxWords));
-            rules.MaxChars = Math.Max(1, maxChars);
+            rules.MaxChars = Math.Max(6, Math.Min(40, maxChars));
             rules.Emphasis = true;
             return rules;
         }
@@ -54,9 +54,9 @@ namespace LiftoffLyrics.Core
     }
 
     /// <summary>
-    /// When each cue of a lyric line lands. A cue never crosses a line. Times are spread
-    /// across the line by the share of characters before the cue, so a cue lands near the
-    /// moment its words are sung, without word-level timing in the file.
+    /// When each cue of a lyric line lands. A cue never crosses a line. A line with no word
+    /// times spreads its words by syllable weight, so a cue lands near the moment its words
+    /// are sung; a line with word times uses them exactly.
     /// </summary>
     public sealed class CueSheet
     {
@@ -68,6 +68,15 @@ namespace LiftoffLyrics.Core
 
         /// <summary>Words covered by the whole sheet.</summary>
         public int WordCount;
+
+        private static readonly string[] NoShortenedWords = new string[0];
+        private List<string> _shortenedWords;
+
+        /// <summary>Single words that stay whole because they are longer than the character limit.</summary>
+        public IList<string> ShortenedWords
+        {
+            get { return _shortenedWords != null ? (IList<string>)_shortenedWords : NoShortenedWords; }
+        }
 
         public int Count
         {
@@ -131,6 +140,16 @@ namespace LiftoffLyrics.Core
                     if (i > cueStart && chars + added > maxChars)
                     {
                         break;
+                    }
+
+                    if (i == cueStart && text.Length > maxChars)
+                    {
+                        if (sheet._shortenedWords == null)
+                        {
+                            sheet._shortenedWords = new List<string>(1);
+                        }
+
+                        sheet._shortenedWords.Add(text);
                     }
 
                     chars += added;
@@ -230,6 +249,78 @@ namespace LiftoffLyrics.Core
         public static double Weight(string text)
         {
             return Cells(text) + 1.5;
+        }
+
+        /// <summary>
+        /// 1.156.22: spoken weight of one word. A Latin word counts vowel groups (a, e, i,
+        /// o, u); a wide character counts as its own syllable; a word with no vowel still
+        /// counts one syllable. Two words with the same syllable count get the same time.
+        /// </summary>
+        public static int Syllables(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return 0;
+            }
+
+            var syllables = 0;
+            var inRun = false;
+            var any = false;
+            for (var i = 0; i < text.Length; i++)
+            {
+                var cp = (int)text[i];
+                if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                {
+                    cp = char.ConvertToUtf32(text[i], text[i + 1]);
+                    i++;
+                }
+
+                var letter = cp < 128
+                    ? (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z') || (cp >= '0' && cp <= '9')
+                    : char.IsLetterOrDigit((char)cp);
+                if (!letter && cp != '\'')
+                {
+                    inRun = false;
+                    continue;
+                }
+
+                any = true;
+                if (Wide(cp))
+                {
+                    syllables++;
+                    inRun = false;
+                    continue;
+                }
+
+                var vowel = IsVowel(cp) || (cp >= '0' && cp <= '9');
+                if (vowel && !inRun)
+                {
+                    syllables++;
+                    inRun = true;
+                }
+                else if (!vowel)
+                {
+                    inRun = false;
+                }
+            }
+
+            return any && syllables < 1 ? 1 : syllables;
+        }
+
+        private static bool IsVowel(int cp)
+        {
+            if (cp >= 'A' && cp <= 'Z')
+            {
+                cp += 'a' - 'A';
+            }
+
+            return cp == 'a' || cp == 'e' || cp == 'i' || cp == 'o' || cp == 'u';
+        }
+
+        /// <summary>Syllable share weight for spreading words inside one line or word group.</summary>
+        public static double SyllableWeight(string text)
+        {
+            return Syllables(text);
         }
 
         /// <summary>Letters a text takes, with a wide character counted as two.</summary>
@@ -414,12 +505,14 @@ namespace LiftoffLyrics.Core
             }
 
             var total = 0.0;
+            var sound = 0.0;
             for (var i = groupStart; i < groupEnd && i < count; i++)
             {
                 total += Weight(words[i]);
+                sound += SyllableWeight(words[i]);
             }
 
-            if (total <= 0.0)
+            if (total <= 0.0 || sound <= 0.0)
             {
                 return;
             }
@@ -441,14 +534,14 @@ namespace LiftoffLyrics.Core
             {
                 if (!IsExactTime(times[i]))
                 {
-                    times[i] = start + duration * (before / total);
+                    times[i] = start + duration * (before / sound);
                     if (exact != null && i < exact.Length)
                     {
                         exact[i] = false;
                     }
                 }
 
-                before += Weight(words[i]);
+                before += SyllableWeight(words[i]);
             }
         }
 
@@ -544,13 +637,13 @@ namespace LiftoffLyrics.Core
             var total = 0.0;
             for (var w = 0; w < line.Words.Length; w++)
             {
-                total += Weight(line.Words[w]);
+                total += SyllableWeight(line.Words[w]);
             }
 
             var before = 0.0;
             for (var w = 0; w < wordInLine && w < line.Words.Length; w++)
             {
-                before += Weight(line.Words[w]);
+                before += SyllableWeight(line.Words[w]);
             }
 
             var span = line.CueSpan > 0.0 ? line.CueSpan : line.Duration;
@@ -620,6 +713,7 @@ namespace LiftoffLyrics.Core
             var bound = next < count ? times[next] : line.End;
             var total = 0.0;
             var all = 0.0;
+            var sound = 0.0;
             for (var i = 0; i < count; i++)
             {
                 var weight = Weight(words[i]);
@@ -627,10 +721,11 @@ namespace LiftoffLyrics.Core
                 if (i >= groupStart && i < groupEnd)
                 {
                     total += weight;
+                    sound += SyllableWeight(words[i]);
                 }
             }
 
-            if (total <= 0.0 || all <= 0.0)
+            if (total <= 0.0 || all <= 0.0 || sound <= 0.0)
             {
                 return start;
             }
@@ -651,10 +746,10 @@ namespace LiftoffLyrics.Core
             var before = 0.0;
             for (var i = groupStart; i < wordInLine && i < count; i++)
             {
-                before += Weight(words[i]);
+                before += SyllableWeight(words[i]);
             }
 
-            return start + duration * (before / total);
+            return start + duration * (before / sound);
         }
     }
 

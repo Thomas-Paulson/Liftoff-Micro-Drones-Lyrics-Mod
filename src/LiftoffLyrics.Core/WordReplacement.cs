@@ -131,6 +131,59 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
+        /// 1.156.13: true when any held word of a phrase is the word being sung at
+        /// <paramref name="songTime"/>. Used by HUD trim so the sung word is never removed.
+        /// </summary>
+        public static bool PhraseHoldsSungWord(LyricTrack track, int lineIndex, int lineWordStart,
+            int wordsHeld, PhrasePlan phrase, double songTime)
+        {
+            if (phrase == null || wordsHeld < 1)
+            {
+                return false;
+            }
+
+            var times = phrase.WordTimes ?? new double[0];
+            var line = track != null && lineIndex >= 0 && lineIndex < track.Count
+                ? track.Lines[lineIndex]
+                : null;
+            var count = wordsHeld;
+            for (var k = 0; k < count; k++)
+            {
+                if (k >= times.Length)
+                {
+                    return true;
+                }
+
+                var cue = times[k];
+                double nextCue;
+                if (k + 1 < times.Length)
+                {
+                    nextCue = times[k + 1];
+                }
+                else if (line != null && line.Words != null &&
+                         lineWordStart + k + 1 < line.Words.Length)
+                {
+                    nextCue = CueTiming.WordTime(line, lineWordStart + k + 1);
+                }
+                else if (line != null)
+                {
+                    nextCue = LineEndForLastWord(line, cue);
+                }
+                else
+                {
+                    nextCue = cue + 0.3;
+                }
+
+                if (HoldsSungWord(songTime, cue, nextCue))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// 1.128.0: finite end for the last word of an old line. The old line's cue end or
         /// own end replaces infinity, so a phrase that ends its line can be replaced later.
         /// </summary>

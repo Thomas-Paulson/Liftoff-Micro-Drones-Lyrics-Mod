@@ -23,6 +23,15 @@ namespace LiftoffLyrics
     {
         private const string WatcherScript = "MediaWatcher.ps1";
 
+        /// <summary>1.156.45: the script header must name this exact plugin version.</summary>
+        private const string WatcherHeader = "# Liftoff Lyrics MediaWatcher ";
+
+        /// <summary>1.156.31: the source order in one clear log line.</summary>
+        public const string SourceOrderLine = "Media: source order: local media player position, then Windows media session, then local file in Music, then Steam music setting.";
+
+        /// <summary>1.156.31: one line that says which sources were checked when none has a song.</summary>
+        public const string NoSourceLine = "Media: no player found. Checked the local media player position, Windows media session, MediaWatcher.ps1, browser window titles, the local Music folder and the Steam music setting.";
+
         private readonly Settings _settings;
         private readonly ManualLogSource _log;
         private readonly string _folder;
@@ -33,6 +42,9 @@ namespace LiftoffLyrics
         private bool _scriptStarted;
         private bool _scriptTried;
         private double _nextPoll;
+        private double _nextFilePoll;
+        private double _nextWindowPoll;
+        private SourceReading _windowReading;
         private double _startedAt;
         private string _lastRaw = string.Empty;
         private NowPlayingSnapshot _fileSnapshot;
@@ -40,6 +52,8 @@ namespace LiftoffLyrics
         private SourceRoute _route;
         private bool _positionLive;
         private string _lastLoggedSource = string.Empty;
+        private string _lastPicked = string.Empty;
+        private bool _loggedNoSource;
         private string _lastSongKey = string.Empty;
         private bool _manual;
         private bool _listening;
@@ -185,6 +199,10 @@ namespace LiftoffLyrics
             _startTried = true;
             _startedAt = 0.0;
             _listening = _settings.ReadMediaDirectly.Value || _settings.StartMediaWatcher.Value;
+            if (_log != null)
+            {
+                _log.Info(SourceOrderLine);
+            }
 
             if (_settings.ReadMediaDirectly.Value)
             {
@@ -206,6 +224,13 @@ namespace LiftoffLyrics
             _listening = true;
             _startedAt = 0.0;
             _nextPoll = 0.0;
+            _nextFilePoll = 0.0;
+            _nextWindowPoll = 0.0;
+            _windowReading = new SourceReading();
+            if (_log != null)
+            {
+                _log.Info(SourceOrderLine);
+            }
             if (_settings.ReadMediaDirectly.Value && (_direct == null || !_direct.Running))
             {
                 try
@@ -314,8 +339,14 @@ namespace LiftoffLyrics
                 });
             }
 
+            // 1.156.38: the watcher file poll and the window-title fallback run slower than
+            // the media snapshot poll, so the frame thread does less folder and window work.
             var script = _fileSnapshot;
-            _isolation.Run(Parts.Watcher, now, delegate { script = ReadFile(now, unixNow); });
+            if (now >= _nextFilePoll)
+            {
+                _nextFilePoll = now + 1.0;
+                _isolation.Run(Parts.Watcher, now, delegate { script = ReadFile(now, unixNow); });
+            }
 
             bool usedScript = false;
             var chosen = new NowPlayingSnapshot();
@@ -333,8 +364,13 @@ namespace LiftoffLyrics
             }
             else
             {
-                var window = new SourceReading();
-                _isolation.Run(Parts.Media, now, delegate { window = WindowTitles.Read(unixNow); });
+                if (now >= _nextWindowPoll)
+                {
+                    _nextWindowPoll = now + 2.0;
+                    _isolation.Run(Parts.Media, now, delegate { _windowReading = WindowTitles.Read(unixNow); });
+                }
+
+                var window = _windowReading;
                 if (window.HasTitle)
                 {
                     chosen = ToSnapshot(window);
@@ -348,10 +384,13 @@ namespace LiftoffLyrics
                 {
                     chosen = new NowPlayingSnapshot();
                     route = SourceRoute.None;
-                    if (string.IsNullOrEmpty(ModeLine))
+                    if (!_loggedNoSource)
                     {
-                        SetMode("Media: no player found yet. Play a song in Spotify, a browser or VLC.");
+                        _loggedNoSource = true;
+                        SetMode(NoSourceLine);
                     }
+
+                    _lastPicked = string.Empty;
                 }
             }
 
@@ -363,6 +402,26 @@ namespace LiftoffLyrics
             {
                 _lastSongKey = key;
                 _manual = false;
+            }
+
+            if (chosen.HasTitle)
+            {
+                var picked = (string.IsNullOrEmpty(chosen.SourceLabel) ? chosen.Source : chosen.SourceLabel) + "|" + key;
+                if (picked != _lastPicked)
+                {
+                    _lastPicked = picked;
+                    if (_log != null)
+                    {
+                        _log.Info("Media: picked " +
+                                  (string.IsNullOrEmpty(chosen.SourceLabel) ? chosen.Source : chosen.SourceLabel) +
+                                  " (" + (usedScript ? "MediaWatcher.ps1" : "direct read") + ", " +
+                                  chosen.EffectivePlaybackState + ").");
+                    }
+                }
+            }
+            else
+            {
+                _lastPicked = string.Empty;
             }
 
             _snapshot = chosen;
@@ -509,6 +568,34 @@ namespace LiftoffLyrics
                 return;
             }
 
+            // 1.156.45: an old or unknown MediaWatcher.ps1 left from an earlier release is
+            // ignored, never started. The current helper names this plugin version.
+            var scriptCurrent = false;
+            try
+            {
+                var scriptText = File.ReadAllText(script);
+                scriptCurrent = scriptText.IndexOf(WatcherHeader + ControlProtocol.AppVersion,
+                    StringComparison.Ordinal) >= 0;
+            }
+            catch (Exception exception)
+            {
+                NoteProblem("the helper file could not be read: " + exception.Message);
+                return;
+            }
+
+            if (!scriptCurrent)
+            {
+                NoteProblem("the media watcher helper is from another version; reinstall plugin " +
+                            ControlProtocol.AppVersion);
+                if (_log != null)
+                {
+                    _log.Info("Media: ignored old or wrong " + WatcherScript + " (plugin is " +
+                                 ControlProtocol.AppVersion + "); browser window titles and the keys still work.");
+                }
+
+                return;
+            }
+
             try
             {
                 var info = new ProcessStartInfo
@@ -569,6 +656,19 @@ namespace LiftoffLyrics
                 }
 
                 var raw = read.Text;
+                if (!NowPlayingFile.HasCurrentWatcherMarker(raw))
+                {
+                    // 1.156.45: an old watcher file is stale or partial output from another
+                    // release. Ignore it; never trust old positions or names.
+                    if (raw != _lastRaw)
+                    {
+                        _lastRaw = raw;
+                        _fileSnapshot = new NowPlayingSnapshot();
+                    }
+
+                    return _fileSnapshot;
+                }
+
                 if (raw != _lastRaw)
                 {
                     _lastRaw = raw;

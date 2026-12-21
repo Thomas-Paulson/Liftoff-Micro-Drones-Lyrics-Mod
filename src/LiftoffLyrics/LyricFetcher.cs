@@ -274,6 +274,12 @@ namespace LiftoffLyrics
                     _log.Info("Lyrics: cached file for '" + request.Title + "' is in " +
                                  _cacheFolder + "; no network is used.");
                 }
+                else if (string.IsNullOrEmpty(lookup.CachePath))
+                {
+                    _log.Info("Lyrics: " + lookup.Detail + " for '" + request.Artist + " - " +
+                                 request.Title + "'; the cache file could not be saved in " +
+                                 _cacheFolder + ". The words still work this session.");
+                }
                 else
                 {
                     _log.Info("Lyrics: " + lookup.Detail + " for '" + request.Artist + " - " +

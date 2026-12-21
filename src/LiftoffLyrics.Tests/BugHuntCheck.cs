@@ -221,7 +221,7 @@ namespace LiftoffLyrics.Tests
             clockBridge.Tick(1000.0, null, delegate { return true; }, clockNotes.Add);
             var clockCommands = Path.Combine(clockFolder, "control", "commands");
             Directory.CreateDirectory(clockCommands);
-            File.WriteAllText(Path.Combine(clockCommands, "a.cmd"), "protocol=1\naction=nudge\nvalue=0.1\n");
+            File.WriteAllText(Path.Combine(clockCommands, "a.cmd"), "protocol=2\naction=nudge\nvalue=0.1\n");
             clockBridge.Tick(1000.1, null, delegate { clockApplied++; return true; }, clockNotes.Add);
             var beforeStep = clockApplied;
             clockBridge.Tick(990.0, null, delegate { clockApplied++; return true; }, clockNotes.Add);
@@ -256,14 +256,14 @@ namespace LiftoffLyrics.Tests
             var staleCommands = Path.Combine(staleFolder, "control", "commands");
             Directory.CreateDirectory(staleCommands);
             var stalePath = Path.Combine(staleCommands, "old.cmd");
-            File.WriteAllText(stalePath, "protocol=1\naction=nudge\nvalue=0.1\n");
+            File.WriteAllText(stalePath, "protocol=2\naction=nudge\nvalue=0.1\n");
             File.SetLastWriteTimeUtc(stalePath, DateTime.UtcNow.AddMinutes(-5));
             var staleApplied = 0;
             var staleNotes = new List<string>();
             staleBridge.Tick(1000.0, null, delegate { staleApplied++; return true; }, staleNotes.Add);
             var freshPath = Path.Combine(staleCommands, "fresh.cmd");
-            File.WriteAllText(freshPath, "protocol=1\naction=nudge\nvalue=0.1\n");
-            staleBridge.Tick(1000.3, null, delegate { staleApplied++; return true; }, staleNotes.Add);
+            File.WriteAllText(freshPath, "protocol=2\naction=nudge\nvalue=0.1\n");
+            staleBridge.Tick(1000.6, null, delegate { staleApplied++; return true; }, staleNotes.Add);
             Program.Check(staleApplied == 1 && !File.Exists(stalePath) &&
                           staleNotes.Exists(n => n.IndexOf("earlier session", StringComparison.Ordinal) >= 0) &&
                           staleBridge.LastProblem.IndexOf("earlier session", StringComparison.Ordinal) >= 0 &&

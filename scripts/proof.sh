@@ -19,14 +19,14 @@ DOTNET="${DOTNET:-dotnet}"
 PYTHON="${PYTHON:-python}"
 PWSH="${PWSH:-}"
 if [ -z "$PWSH" ]; then
-    for cand in pwsh /tmp/pwsh/pwsh powershell.exe powershell; do
+    for cand in pwsh powershell.exe powershell; do
         if command -v "$cand" >/dev/null 2>&1; then PWSH="$cand"; break; fi
     done
 fi
 if [ -z "$PWSH" ]; then PWSH="pwsh"; fi
 EXPECTED_VERSION="$(grep -oE "<Version>[0-9.]+</Version>" src/LiftoffLyrics/LiftoffLyrics.csproj | head -1 | sed 's/<[^>]*>//g')"
 GAME_BASH="${LIFTOFF_GAME:-/t/SteamLibrary/steamapps/common/Liftoff Micro Drones}"
-GAME_WIN="${LIFTOFF_GAME_WIN:-T:\\SteamLibrary\\steamapps\\common\\Liftoff Micro Drones}"
+GAME_WIN="${LIFTOFF_GAME_WIN:-}"
 PLUGIN="src/LiftoffLyrics/bin/Release/netstandard2.1/LiftoffLyrics.dll"
 LOG="$(mktemp -d)"
 PASSED=0

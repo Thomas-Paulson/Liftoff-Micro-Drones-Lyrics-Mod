@@ -80,12 +80,11 @@ namespace LiftoffLyrics.Core
                 }
 
                 Directory.CreateDirectory(folder);
-                var found = Directory.GetFiles(folder);
-                Array.Sort(found, StringComparer.OrdinalIgnoreCase);
+                var found = CollectFiles(folder, notes);
 
                 var all = new LocalPlaylist { Name = AllSongsName };
                 var playlistFiles = new List<string>();
-                for (var i = 0; i < found.Length; i++)
+                for (var i = 0; i < found.Count; i++)
                 {
                     if (IsAudio(found[i]))
                     {
@@ -266,6 +265,98 @@ namespace LiftoffLyrics.Core
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// 1.156.45: every song and playlist file in this folder and its subfolders.
+        /// Files are in a fixed case-insensitive full-path order. A subfolder that
+        /// cannot be read is skipped with one plain note; folder links are skipped so
+        /// a loop cannot hang the scan. The root folder read still goes to the caller.
+        /// </summary>
+        internal static List<string> CollectFiles(string folder, List<string> notes)
+        {
+            var files = new List<string>();
+            if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+            {
+                return files;
+            }
+
+            files.AddRange(Directory.GetFiles(folder));
+            var pending = new Queue<string>();
+            string[] rootDirs;
+            try
+            {
+                rootDirs = Directory.GetDirectories(folder);
+            }
+            catch (Exception)
+            {
+                AddFolderNote(notes, folder);
+                files.Sort(StringComparer.OrdinalIgnoreCase);
+                return files;
+            }
+
+            Array.Sort(rootDirs, StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < rootDirs.Length; i++)
+            {
+                pending.Enqueue(rootDirs[i]);
+            }
+
+            while (pending.Count > 0)
+            {
+                var dir = pending.Dequeue();
+                try
+                {
+                    var attributes = File.GetAttributes(dir);
+                    if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    {
+                        continue;
+                    }
+                }
+                catch (Exception)
+                {
+                    AddFolderNote(notes, dir);
+                    continue;
+                }
+
+                string[] dirFiles;
+                try
+                {
+                    dirFiles = Directory.GetFiles(dir);
+                }
+                catch (Exception)
+                {
+                    AddFolderNote(notes, dir);
+                    continue;
+                }
+
+                files.AddRange(dirFiles);
+                string[] subDirs;
+                try
+                {
+                    subDirs = Directory.GetDirectories(dir);
+                }
+                catch (Exception)
+                {
+                    continue;
+                }
+
+                Array.Sort(subDirs, StringComparer.OrdinalIgnoreCase);
+                for (var i = 0; i < subDirs.Length; i++)
+                {
+                    pending.Enqueue(subDirs[i]);
+                }
+            }
+
+            files.Sort(StringComparer.OrdinalIgnoreCase);
+            return files;
+        }
+
+        private static void AddFolderNote(List<string> notes, string folder)
+        {
+            if (notes != null)
+            {
+                notes.Add("folder '" + Path.GetFileName(folder) + "' could not be read; skipped");
+            }
         }
 
         /// <summary>The readable name of a playlist file or a song file: its name without extension.</summary>

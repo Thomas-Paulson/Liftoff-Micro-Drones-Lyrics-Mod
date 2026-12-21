@@ -26,7 +26,7 @@
     <DebugType>portable</DebugType>
     <NoWarn>$(NoWarn);CS0169;CS0649;CS0414</NoWarn>
 
-    <GameDir Condition="'$(GameDir)' == ''">T:\SteamLibrary\steamapps\common\Liftoff Micro Drones</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">$(LIFTOFF_GAME_DIR)</GameDir>
     <ManagedDir Condition="'$(ManagedDir)' == ''">$(GameDir)\Liftoff Micro Drones_Data\Managed</ManagedDir>
     <BepInExCoreDir Condition="'$(BepInExCoreDir)' == ''">$(GameDir)\BepInEx\core</BepInExCoreDir>
   </PropertyGroup>

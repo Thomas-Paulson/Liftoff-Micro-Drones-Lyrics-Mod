@@ -16,6 +16,7 @@ namespace LiftoffLyrics.Core
         private static readonly string[] InlineNoise =
         {
             "official music video", "official lyric video", "official visualizer", "official video",
+            "live stream", "live stream replay", "official live stream",
             "official audio", "official hd", "lyric video", "lyrics video", "with lyrics",
             "audio only", "high quality", "full song", "new song", "music video", "out now",
             "free download", "video official", "audio official"
@@ -25,6 +26,7 @@ namespace LiftoffLyrics.Core
         private static readonly HashSet<string> NoiseWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "official", "video", "audio", "lyric", "lyrics", "music", "hd", "hq", "uhd", "4k", "8k",
+            "stream", "streaming", "channel",
             "1080p", "720p", "mv", "m", "v", "visualizer", "visualiser", "remaster", "remastered",
             "explicit", "clean", "version", "extended", "radio", "edit", "clip", "premiere", "premier",
             "video", "only", "free", "download", "quality", "high", "full"
@@ -63,6 +65,11 @@ namespace LiftoffLyrics.Core
         /// <summary>Remove the noise words, the brackets and the emoji. Keep the real name.</summary>
         public static string Clean(string raw)
         {
+            return CleanCore(raw, false);
+        }
+
+        private static string CleanCore(string raw, bool exactSeparators)
+        {
             if (string.IsNullOrEmpty(raw))
             {
                 return string.Empty;
@@ -87,7 +94,7 @@ namespace LiftoffLyrics.Core
 
             text = DropTrailingWord(text);
             text = StripVevoSuffix(text);
-            text = FixPunctuation(text);
+            text = FixPunctuation(text, exactSeparators);
             // 1.135.0: a dangling dash, middle dot or bullet at either end is not part of
             // the name. A separator inside a real name (AC-DC, AC•DC, Beyoncé • Live) stays.
             return text.Trim(' ', '-', '\u2013', '\u2014', '\u2015', '\u2022', '\u00b7').Trim();
@@ -171,6 +178,12 @@ namespace LiftoffLyrics.Core
             }
 
             var lower = trimmed.ToLowerInvariant();
+            if (lower == "live stream" || lower == "live streaming" ||
+                lower == "official live stream" || lower == "stream")
+            {
+                return true;
+            }
+
             for (var i = 0; i < InlineNoise.Length; i++)
             {
                 if (lower.StartsWith(InlineNoise[i], StringComparison.Ordinal))
@@ -556,7 +569,7 @@ namespace LiftoffLyrics.Core
         /// Collapse spaces and separators but keep the artist/title dash: "- Artist  -  Title -"
         /// becomes "Artist - Title".
         /// </summary>
-        private static string FixPunctuation(string text)
+        private static string FixPunctuation(string text, bool exactSeparators)
         {
             var sb = new StringBuilder(text.Length);
             var dash = false;
@@ -564,7 +577,7 @@ namespace LiftoffLyrics.Core
             for (var i = 0; i < text.Length; i++)
             {
                 var ch = text[i];
-                if (ch == '\u2013' || ch == '\u2014' || ch == '\u2015')
+                if (!exactSeparators && (ch == '\u2013' || ch == '\u2014' || ch == '\u2015'))
                 {
                     // A browser tab often separates with an en dash: "Queen – Title".
                     dash = true;
@@ -596,7 +609,9 @@ namespace LiftoffLyrics.Core
                     continue;
                 }
 
-                if (ch == '|' || ch == '/' || ch == '~' || ch == '_')
+                // 1.156.38: a slash or underscore inside a name is part of the name
+                // (AC/DC, Hello_World); do not turn it into a spaced dash on screen.
+                if (!exactSeparators && (ch == '|' || ch == '~'))
                 {
                     dash = true;
                     space = true;
@@ -820,7 +835,12 @@ namespace LiftoffLyrics.Core
         /// </summary>
         public static string CleanArtist(string raw)
         {
-            var text = Clean(raw);
+            return CleanArtistCore(raw, false);
+        }
+
+        private static string CleanArtistCore(string raw, bool exactSeparators)
+        {
+            var text = CleanCore(raw, exactSeparators);
             if (text.Length == 0)
             {
                 return text;
@@ -936,8 +956,14 @@ namespace LiftoffLyrics.Core
         public static void ArtistAndTitle(string artist, string title, string site,
             out string outArtist, out string outTitle)
         {
-            outArtist = CleanArtist(artist);
-            outTitle = Clean(title);
+            ArtistAndTitleCore(artist, title, site, false, out outArtist, out outTitle);
+        }
+
+        private static void ArtistAndTitleCore(string artist, string title, string site,
+            bool exactSeparators, out string outArtist, out string outTitle)
+        {
+            outArtist = CleanArtistCore(artist, exactSeparators);
+            outTitle = CleanCore(title, exactSeparators);
 
             var parts = SplitTitleParts(outTitle);
             if (parts.Count < 2)
@@ -961,8 +987,8 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
-            var leftMatch = b.Length > 0 && (b.Contains(a) || a.Contains(b));
-            var rightMatch = b.Length > 0 && (b.Contains(r) || r.Contains(b));
+            var leftMatch = NamePartMatches(b, a);
+            var rightMatch = NamePartMatches(b, r);
             var order = SiteOrder(title, site);
 
             if (leftMatch && !rightMatch)
@@ -1002,6 +1028,27 @@ namespace LiftoffLyrics.Core
                 outArtist = left;
                 outTitle = JoinTitle(right, rest);
             }
+        }
+
+        /// <summary>
+        /// A part matches the reported artist when it is the same text, or when both are at
+        /// least two letters and one contains the other. A one-letter title part such as the
+        /// "I" of "I/O" must not match every artist that has that letter.
+        /// </summary>
+        private static bool NamePartMatches(string artistCompact, string partCompact)
+        {
+            if (artistCompact.Length == 0 || partCompact.Length == 0)
+            {
+                return false;
+            }
+
+            if (string.Equals(artistCompact, partCompact, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            return artistCompact.Length >= 2 && partCompact.Length >= 2 &&
+                   (artistCompact.Contains(partCompact) || partCompact.Contains(artistCompact));
         }
 
         private static List<string> SplitTitleParts(string text)
@@ -1078,6 +1125,50 @@ namespace LiftoffLyrics.Core
             return (a + "|" + t).Trim();
         }
 
+        /// <summary>Normalize a stored Songs.txt or LyricOffsets.txt key to the lookup key form.
+        /// Mixed case, odd spacing and an optional length bucket keep the same song key.</summary>
+        public static string StoredKey(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                return string.Empty;
+            }
+
+            var parts = key.Trim().Split('|');
+            if (parts.Length == 1)
+            {
+                return Normalize(parts[0]);
+            }
+
+            if (parts.Length == 2)
+            {
+                var pair = Normalize(parts[0]) + "|" + Normalize(parts[1]);
+                return pair.Trim('|').Length == 0 ? string.Empty : pair;
+            }
+
+            if (parts.Length == 3)
+            {
+                double bucket;
+                if (double.TryParse(parts[2].Trim(), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out bucket) &&
+                    !double.IsNaN(bucket) && !double.IsInfinity(bucket) &&
+                    bucket >= OffsetKey.LengthBucketSeconds &&
+                    Math.Abs(bucket % OffsetKey.LengthBucketSeconds) < 1e-9)
+                {
+                    var song = Normalize(parts[0]) + "|" + Normalize(parts[1]);
+                    if (song.Trim('|').Length == 0)
+                    {
+                        return string.Empty;
+                    }
+
+                    return song + "|" +
+                           bucket.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+                }
+            }
+
+            return string.Empty;
+        }
+
         /// <summary>Lower case, letters and digits only, single spaces.</summary>
         public static string Normalize(string text)
         {
@@ -1104,6 +1195,91 @@ namespace LiftoffLyrics.Core
             }
 
             return sb.ToString().Trim();
+        }
+
+        private static readonly HashSet<string> ReservedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "CON", "PRN", "AUX", "NUL",
+            "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+            "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+        };
+
+        /// <summary>True when Windows treats this file stem as a reserved device name.</summary>
+        public static bool IsReservedDeviceName(string stem)
+        {
+            var name = (stem ?? string.Empty).Trim(' ', '.');
+            var dot = name.IndexOf('.');
+            if (dot >= 0)
+            {
+                name = name.Substring(0, dot).Trim(' ', '.');
+            }
+
+            return name.Length > 0 && ReservedNames.Contains(name);
+        }
+
+        /// <summary>A short stable hash for a file name fallback or a collision-free suffix.</summary>
+        public static string ShortHash(string text)
+        {
+            ulong hash = 14695981039346656037UL;
+            var bytes = Encoding.UTF8.GetBytes(text ?? string.Empty);
+            for (var i = 0; i < bytes.Length; i++)
+            {
+                hash ^= bytes[i];
+                hash *= 1099511628211UL;
+            }
+
+            return hash.ToString("x16", CultureInfo.InvariantCulture).Substring(0, 12);
+        }
+
+        /// <summary>
+        /// A safe file stem for an existing lyric file name. It keeps valid names unchanged,
+        /// replaces Windows-forbidden characters, trims trailing dots and spaces, and prefixes
+        /// reserved device names. The caller adds a hash when this changes the name.
+        /// </summary>
+        public static string SafeFileStem(string rawStem, out bool changed)
+        {
+            var raw = rawStem ?? string.Empty;
+            var sb = new StringBuilder(raw.Length);
+            changed = false;
+            for (var i = 0; i < raw.Length; i++)
+            {
+                var ch = raw[i];
+                if (char.IsSurrogate(ch))
+                {
+                    changed = true;
+                    continue;
+                }
+
+                if (ch == '\\' || ch == '/' || ch == ':' || ch == '*' || ch == '?' || ch == '"' ||
+                    ch == '<' || ch == '>' || ch == '|' || ch < 32)
+                {
+                    sb.Append('_');
+                    changed = true;
+                    continue;
+                }
+
+                sb.Append(ch);
+            }
+
+            var stem = sb.ToString().Trim(' ', '.');
+            if (stem.Length != sb.Length)
+            {
+                changed = true;
+            }
+
+            if (stem.Length == 0)
+            {
+                stem = "song";
+                changed = true;
+            }
+
+            if (IsReservedDeviceName(stem))
+            {
+                stem = "_" + stem;
+                changed = true;
+            }
+
+            return stem;
         }
 
         /// <summary>A file name that is safe on Windows, without odd characters.</summary>
@@ -1135,7 +1311,57 @@ namespace LiftoffLyrics.Core
                 sb.Append(ch);
             }
 
-            return sb.ToString().Trim(' ', '.');
+            var stem = sb.ToString().Trim(' ', '.');
+            if (stem.Length == 0)
+            {
+                stem = "song";
+            }
+
+            if (IsReservedDeviceName(stem))
+            {
+                stem = "_" + stem;
+            }
+
+            return stem;
+        }
+
+        /// <summary>
+        /// The cache file stem for one song: the readable "Artist - Song" name, plus a short
+        /// hash when the readable name would be ambiguous (reserved name, missing side, lost
+        /// punctuation, dot trim or truncation). Two songs whose titles clean to the same key
+        /// therefore do not share one cache file or one .emph file.
+        /// </summary>
+        public static string CacheFileName(string artist, string title)
+        {
+            string cleanArtist;
+            string cleanTitle;
+            ArtistAndTitle(artist, title, out cleanArtist, out cleanTitle);
+            var stem = FileName(cleanArtist, Clean(cleanTitle));
+
+            string exactArtist;
+            string exactTitle;
+            ArtistAndTitleCore(artist, title, string.Empty, true, out exactArtist, out exactTitle);
+            var faithful = (exactArtist + " - " + exactTitle).Trim(' ', '-');
+            var lossy = string.IsNullOrEmpty(exactArtist) || string.IsNullOrEmpty(exactTitle) ||
+                        !string.Equals(stem, faithful, StringComparison.Ordinal);
+            if (!lossy)
+            {
+                return stem;
+            }
+
+            var hash = ShortHash(exactArtist + "\n" + exactTitle);
+            var maxBase = 80 - 1 - hash.Length;
+            if (stem.Length > maxBase)
+            {
+                stem = stem.Substring(0, maxBase).TrimEnd(' ', '.');
+            }
+
+            if (stem.Length == 0)
+            {
+                stem = "song";
+            }
+
+            return stem + "_" + hash;
         }
     }
 }

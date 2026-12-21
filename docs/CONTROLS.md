@@ -145,7 +145,7 @@ If `Verify.bat` fails, send the `FAIL` line, the end lines and `verify.txt`.
 
 - **Player wording:** plugin and app messages are shorter and use one term each: `offset`, `HUD`, `saved timing` and `song picker`. The old-timing notice, lookup errors, key hints, settings menu rows and report hints are clearer.
 - **No duplicate app error:** a stale, corrupt or unreadable status file shows its error once, in the footer. A missing plugin folder shows its instruction once, in the footer. F2 and the app show the offset without repeating the default next to it.
-- **Labels:** the app timing group is `Offset (this song)`, the app HUD group is `HUD`, the settings row is `Word size`, the F2 colour button is `Line colour`, and the report hint says `Run F10 in the game, then press Numpad Enter to write it`.
+- **Labels:** the app timing group is `Offset (this song)`, the app HUD group is `HUD`, the settings row is `Word size`, the F2 colour button is `Line colour`, and the report hint says `Run F10 in the game to write it`.
 - **Checks:** `Round15Check` adds 1 offline check; full suite prints `4280 checks, 0 failed.` `LiftoffLyrics-1.127.0.zip` replaces `LiftoffLyrics-1.126.0.zip` and has 29 entries.
 
 ## Round 14 upgrade path pass (1.126.0)
@@ -194,7 +194,7 @@ If `Verify.bat` fails, send the `FAIL` line, the end lines and `verify.txt`.
 - The fuzzy and loose lookup tiers reject `Hello` vs `Hello Goodbye`; radio-edit, live and typo matches still work.
 - `Verify.bat` passes a missing `lyrics` folder and only notes a failed Desktop copy of `verify.txt`; the file stays in the game folder.
 - Quitting during a lookup no longer waits up to 5.5 s for the network worker.
-- Docs, config text and the settings menu agree that `Numpad 2` removes old HUD text; the old `On-screen lyrics at start` setting has no effect.
+- Round 9 removed the old on-screen overlay wording at that time; 1.156.32 brings the Numpad 2 on-screen lyric toggle back with the safe-area and HUD rules.
 - `Round9Check` adds 7 offline checks; full suite prints `4239 checks, 0 failed.` `LiftoffLyrics-1.121.0.zip` replaces `LiftoffLyrics-1.120.0.zip` and has 30 entries.
 
 ## Round 8 player files (1.120.0)
@@ -483,6 +483,14 @@ Run it once against `LiftoffLyrics-1.103.0.zip`.
   or old `status.txt`. An old or invalid `.cmd` file is ignored, backed up,
   logged once and removed after 10 s.
 
+## Emphasis effects and files (1.156.39)
+
+- Named effects: `accent`, `strong`, `glow`, `dim`, `colour` (hue 0 to 359), `pulse`, `flicker`, `bright_tube`, `outline` and `size_swell`. The old `accent` and `strong` look stays the same. Words never move after placement.
+- Every song can have a file beside the lyrics: `Artist - Song.emph.json` lists every marked word with its line, word index, time, effect, reason and hue. `Artist - Song.emph.txt` is the same list as one readable line per word.
+- The mod loads the `.emph.json` at song start. If the file is missing, is wrong, or has a bad entry, it skips bad entries and uses the rule-based emphasis; the song never fails.
+- `AI emphasis (uses Groq)` starts off. Turn it on, then press `Make AI marks`: the companion app reads the numbered words, calls Groq `openai/gpt-oss-20b` with a strict JSON schema, validates each mark and writes both files. It makes one call per new song and reuses the saved file after that. The plugin never calls the network.
+- Key: the companion app reads only `%APPDATA%\LiftoffLyrics\groq.key` with only the key inside. A missing key gives one plain message. The key is never written to the repo, `Settings.cfg`, logs, status files, cache files, error text or exported `.emph` files. `*.key` and `groq.key` are in `.gitignore`.
+
 ## Keys in the game
 
 These are the default keys. You can change them in
@@ -494,14 +502,14 @@ These are the default keys. You can change them in
 | `F2` | Open or close the in-game control window. Esc also closes it. |
 | `F3` | Align the first sung line to now. With `Remember timing per song` on, it saves the offset for this audio length; with it off, it applies live only and is not saved. Press once when the first line starts after an extra intro. Numpad 9 undoes it. |
 | `F6` | Step through the word styles: Neon, Channel, LED, Block, Metal and Off. Shift with F6 moves to the next line colour. |
-| `F7` | Write the report files now. Numpad Enter does the same when the self-test screen is closed. |
+| `F7` | Write the first run report. Numpad Enter does the same when the self-test screen is closed. |
 | `F8` | Open the song picker. |
-| `F9` | Show or hide the placement debug overlay. It starts off. |
-| `F10` | Open the placement self-test screen. Press F10 or Esc to close it. Press Numpad Enter or Enter to save `logs\selftest-<time>.txt`. |
+| `F9` | The placement debug overlay. Shows where the next words are planned before they land, then the landed spot of the nearest word. It starts off. |
+| `F10` | The placement self-test screen. Opens and writes `logs\report.txt`, shows the current view, and measures again as you turn or move. Press F10 or Esc to close it and clear it. Press Numpad Enter or Enter to save `logs\selftest-<time>.txt` and update `logs\report.txt`. |
 | `Numpad 0` | Open or close the settings menu. |
 | `Numpad 1` | Turn words on the level on or off. |
-| `Numpad 2` | Remove old on-screen HUD text. The words stay on the level; there is no on-screen overlay. |
-| `Numpad 3` | Turn gate words on or off. |
+| `Numpad 2` | Toggle on-screen lyrics. Shows or hides the current lyric line on screen, inside the safe area and clear of the HUD. |
+| `Numpad 3` | Turn gate words on or off, with no collider in the way. |
 | `Numpad 4` | Step through the word styles: Neon, Channel, LED, Block, Metal and Off. Shift with Numpad 4 moves to the next line colour. |
 | `Numpad 5` | Show or hide the corner panel with the current state and errors. |
 | `Numpad 6` | Go to the next lyric set or file. Hold it for 0.7 s, or press it twice within 0.8 s, to look up fresh lyrics online for this song. |
@@ -512,8 +520,8 @@ These are the default keys. You can change them in
 | `Numpad -` | Play or pause the local song. With no song file, start the words at 0:00. |
 | `Numpad /` | Go to the next size: Small, Medium, Large. |
 | `Numpad *` | Change the flat test view: walls, gates, off. For the monitor only; it switches off in VR. |
-| `Numpad .` | Run the 12 second demo proof and write `liftofflyrics-proof.txt`. |
-| `Numpad =` | Turn all words off, then on again, while the cost meter keeps counting. |
+| `Numpad .` | Run the 12 second demo proof and write `liftofflyrics-proof.txt`. It ends with one plain PASS or FAIL line on screen and in the file, and changes no saved setting. |
+| `Numpad =` | All words off and on (cost meter). Turn all words off, then on again, while the cost meter keeps counting. |
 | `Numpad Enter` | Write the report files now. On the self-test screen, save the self-test file and update `logs\report.txt`. |
 | `Enter` | In a list or screen, choose the selected item. On the self-test screen, save the self-test file. |
 | `Esc` | Close the open screen, menu or window. |
@@ -542,7 +550,8 @@ Screen notes:
 Double-click `BepInEx\plugins\LiftoffLyrics\LiftoffLyricsControl.exe` to open
 the desktop control app. It works with the game closed. The status area shows
 the game state, version, song, source, playback time, watcher, listening state,
-lyric line and last message.
+lyric line, the first-run state (what is loaded, the song and lyric file counts and
+the one next step) and last message.
 
 `Song` tab:
 
@@ -555,16 +564,21 @@ lyric line and last message.
 - `Align first line to now`: while the first sung line is starting, press once to align. With `Remember timing per song` on, it saves the offset for this audio length; with it off, it applies live only and is not saved. Use this for a song with an extra intro. The status line shows `Aligned first line to now; saved for this recording.` when the game sends it.
 - `Save offset for this recording`: save the offset for this audio length.
 - `Reset to 0.0 s`: reset the offset to zero for this recording (undo align too). Clears the saved offset for this recording and the old song-only fallback; other recordings of the song keep theirs.
+- `Tap the beat (F1)`: the same as the F1 tap sync key. The first press turns tap sync on; press once on the beat of a line.
+- `Song list (F8)`: open the in-game song list, the same as the F8 song list key. The F2 window closes first if it is open.
 - `Next line colour`: use the next line colour.
 
 `Look` tab:
 
+- `Word style` list: Neon, Channel, LED, Block, Metal or Off.
 - `Word style` list: Neon, Channel, LED, Block or Metal.
 - `Sign style (default Neon):` list: Neon, Rooftop, Industrial, Marquee, Bracket or Painted. Neon is the current look and stays the default; a bad or missing value falls back to Neon. Rooftop is a steel scaffold sign, Industrial is channel letters with a lit tube, Marquee is a vintage bulb sign, Bracket is a glass tube on a wall arm, Painted is one thick extruded metal letter with weathered blue paint, a raised painted rim and an inset white plastic face. Placement, timing, emphasis, most recent colour and wrap stay the same with every style, and F6 keeps the old look.
 - `Look quality` list: Low, Normal or High.
 - `Backing plate`, `Shadow and spill`: turn the glass backing plate or wall shadow on or off.
-- `Emphasis colour, gold (default on)`: turn the gold and warm-white emphasis look and swell on or off. Off gives the old look.
+- `Emphasis colour, gold (default on)`: turn the gold and warm-white emphasis look and swell on or off. Off gives the old look. The F2 window calls this `Accent colour, gold` and has the same on/off switch.
 - `Most recent word colour (default off)`: colour only the newest word warm white until the next one lands.
+- `AI emphasis (uses Groq) (default off)`: turn on the app action that asks Groq for named emphasis marks. The plugin never calls the network.
+- `Make AI marks`: read the numbered words of the current song, ask Groq for marks, validate them and write the `.emph.json` and `.emph.txt` next to the lyrics.
 - `Tube thickness`, `Glow strength`: change the LED look numbers.
 - `Small`, `Medium`, `Large`: set the word size preset.
 
@@ -573,12 +587,26 @@ lyric line and last message.
 - Number boxes: `Word height`, `Max visible words`, `Max search distance` and `Fade out`.
 - `HUD docking`: move words to the screen edge when they leave the view.
 - `Occlusion docking over 35% hidden`: move words to the screen edge when more than 35% is hidden.
-- `Surface words face the player`: turn wall words to face you.
+- `Surface words face the player`: legacy no-effect setting kept for old configs. Wall words already turn to face you.
 - `Tricks mode`: fixed words with collision, no HUD and a 10 s hold.
+- `Midair gate words`: the same as Numpad 3. Turning it off hides the gates at once and never restarts the word.
+- `On-screen lyrics`: the same as Numpad 2. Shows or hides the current lyric line clear of the HUD.
+- Bad number box input is refused with a short footer message: letters, weird characters, empty, negative, too big or too precise values are not sent.
+
+`Cues` tab:
+
+- `Remember timing per song (default on)`: save per-song offsets and taps to `LyricOffsets.txt` and `Songs.txt`. Off applies them live only.
+- `Words per cue` (1 to 6) and `Max characters per cue` (6 to 40): the cue size used by the words.
+- `Change word stay time`: steps through the Word stay time pair (shortest and longest seconds), the same as the keyboard settings menu.
+
+Small or high-DPI F2 window: the control window uses short labels, stacked buttons, wrapped text and a short `Close` button. Tab names stay readable, the footer says how to close, and the card scrolls to the end.
 
 `Debug` tab:
 
+- `TOOL KEYS` lists each tool key once with the same name as the config key: `Write the first run report`, `Run the 12 second demo proof`, `All words off and on (cost meter)`, `The placement debug overlay` and `The placement self-test screen`.
 - `Diagnostic panel`, `Placement overlay`, `Ghost line`: turn these debug views on or off.
-- `Placement self-test`: run the F10 self-test from the app.
-- `Show report`: show `logs\report.txt` in the app.
+- `Diagnostic log`: add detail to `logs\LiftoffLyrics.log` for 120 seconds, then turn itself off. Normal play logs one start line and errors only. The file is capped at 256 KB and rolls to one old copy.
+- `Placement self-test`: run the F10 self-test from the app. F10 in the game also writes `logs\report.txt`.
+- `Reset all settings to defaults`: put every setting back to its shipped value.
+- `Show report`: show `logs\report.txt` in the app. When it is missing, the app says `Run F10 in the game to write it.`
 - `Open report`: open `logs\report.txt` in the default text app.

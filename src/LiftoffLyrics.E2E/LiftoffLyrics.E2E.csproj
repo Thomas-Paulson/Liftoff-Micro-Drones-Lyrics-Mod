@@ -10,7 +10,7 @@
     References: the game's own assemblies when the game is installed, otherwise the
     offline reference set in tools/refs/lib. Nothing here calls Unity code.
 
-    Build the plugin first, then run this project in Release (see the E2E row in PROOF.md).
+    Build the plugin first, then run this project in Release (see the E2E row in docs/TESTING.md).
     Exit code 0 only when every check passes.
   -->
   <PropertyGroup>
@@ -21,7 +21,7 @@
     <AssemblyName>LiftoffLyrics.E2E</AssemblyName>
     <RootNamespace>LiftoffLyrics.E2E</RootNamespace>
 
-    <GameDir Condition="'$(GameDir)' == ''">T:\SteamLibrary\steamapps\common\Liftoff Micro Drones</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">$(LIFTOFF_GAME_DIR)</GameDir>
     <ManagedDir>$(GameDir)\Liftoff Micro Drones_Data\Managed</ManagedDir>
     <BepInExCoreDir>$(GameDir)\BepInEx\core</BepInExCoreDir>
 

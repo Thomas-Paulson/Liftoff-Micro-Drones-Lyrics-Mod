@@ -6,7 +6,7 @@ The geometry, the surface choice, the fitting and the colours come from the plug
 each surface, warps a bold glyph tile onto each word quad (perspective correct), and adds
 the dark outline the plugin uses. The shadow is drawn only when a word asks for one.
 
-    /tmp/venv/bin/python tools/render-previews.py
+    python tools/render-previews.py
 """
 
 import glob

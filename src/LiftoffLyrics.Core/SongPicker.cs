@@ -340,6 +340,13 @@ namespace LiftoffLyrics.Core
             return visibleIndex >= 0 && visibleIndex < _visible.Count ? _visible[visibleIndex] : null;
         }
 
+        /// <summary>1.156.19: true when the current catalog still holds this song path.</summary>
+        public bool HasSong(string path)
+        {
+            var clean = SongPickerPrefs.CleanSong(path);
+            return clean.Length > 0 && _byPath.ContainsKey(clean);
+        }
+
         public SongInfo AllSongAt(int index)
         {
             return index >= 0 && index < _all.Count ? _all[index] : null;
@@ -377,6 +384,14 @@ namespace LiftoffLyrics.Core
                             _byPath[song.Path] = song;
                         }
                     }
+                }
+            }
+
+            for (var i = _recentPaths.Count - 1; i >= 0; i--)
+            {
+                if (!_byPath.ContainsKey(_recentPaths[i]))
+                {
+                    _recentPaths.RemoveAt(i);
                 }
             }
 

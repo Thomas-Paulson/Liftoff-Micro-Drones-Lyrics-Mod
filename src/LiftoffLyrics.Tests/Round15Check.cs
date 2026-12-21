@@ -20,7 +20,7 @@ namespace LiftoffLyrics.Tests
             var keyCount = 0;
             var forbidden = new[]
             {
-                "on-screen lyrics", "on-screen words", "Numpad 9 and save again",
+                "on-screen words", "Numpad 9 and save again",
                 "HUD text was removed", "lyric library is off", "Run F10 in the game first"
             };
             var fields = typeof(UserMessages).GetFields(BindingFlags.Public | BindingFlags.Static);

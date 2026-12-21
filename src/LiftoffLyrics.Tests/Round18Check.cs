@@ -178,7 +178,7 @@ namespace LiftoffLyrics.Tests
                      trim.Contains("trim.Fading = true;") &&
                      trim.Contains("trim.FadeOutByGame = true;") &&
                      trim.Contains("HudDockRules.TrimFadeSeconds") &&
-                     trim.Contains("NoteEvent(\"Word faded: \"") &&
+                     !trim.Contains("NoteEvent(\"Word faded: \"") &&
                      painter.Contains("if (patch != null && patch.Docked && !patch.Fading && patch.LineIndex == line)") &&
                      painter.Contains("hud.Active = patch.Active && patch.Phrase != null && !patch.Fading;") &&
                      frames >= 10 && maxStep < 0.06 && retiredAt >= timing.HideAt - 1e-6;

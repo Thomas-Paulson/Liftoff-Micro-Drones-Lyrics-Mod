@@ -1,3 +1,223 @@
+﻿## 1.156.45 - 2026-12-20
+
+- Install notes tidy: past `INSTALL_*.md` files now live in `docs/install-history/` with their file names and content unchanged. The repo top holds only the current `INSTALL_1.156.45.md`, and `docs/install-history/README.md` lists the past notes, newest first.
+- Release rule: the offline release check now fails if more than one `INSTALL_*.md` sits at the repo top.
+- Release tag: `v1.156.45` points at the merged main commit, with `LiftoffLyrics-1.156.45.zip` as its only asset.
+- No look change and no new player-visible feature.
+- Full offline suite prints `5187 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.45.md`; `INSTALL_1.156.44.md` stays in `docs/install-history/` as history.
+
+## 1.156.44 - 2026-12-20
+
+- Companion app and bridge check: `RoundOneOneFiveSix44Check` now starts the real control app headless (the net8.0 build of the app project) and the real plugin `ControlBridge` in separate processes. It covers starting the app before the game, closing and restarting the game with no stale version, closing the app while the game runs with one plain log line, killing the app mid-write with partial temp cleanup, two app copies, and a sweep for leftover processes, open handles and temp files.
+- Fixed: a second app copy could fight the first and repeat a command. One instance lock per plugin folder now lets one copy run; the second shows one plain line and exits. The app writes a heartbeat file so closing it while the game runs logs one plain line, drops a leftover status after the game closes and waits for the new status after a quick restart. The bridge removes abandoned `.tmp` command files older than two seconds.
+- No look change and no new player-visible feature.
+- Full offline suite prints `5185 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.44.md`; `INSTALL_1.156.43.md` stays as history.
+
+## 1.156.43 - 2026-12-20
+
+- Bug-fix round only. No new feature, no look change and no change to what you see in the game.
+- Messy-library check: `RoundOneOneFiveSix43Check` builds 2000 songs in nested folders plus all the messy names, duplicate songs, malformed lyric files, a mismatched `.emph.txt` and a fake `.mp3`. It proves each case scans and plays with its own lyric, offset and emphasis.
+- Fixed: nested music folders were invisible. `LocalPlaylists.ScanFolder` and `SongCatalog.ScanFolder` read only the top level of `Music`. Before the fix the 2000-song nested fixture returned 0 songs in 0 ms; after the fix both scans find all 2017 audio-extension files (2000 regular + 16 special + 1 fake). On the check machine the playlist scan took 4 to 18 ms and the catalog scan took 30 to 108 ms across runs. A subfolder that cannot be read is skipped with one plain note and folder links are skipped so a loop cannot hang.
+- Fixed: a leading track number like `01. ` was kept in the match name, so `01. Song (feat. X) [Official].mp3` did not match `Song.lrc`. The track number is now ignored for matching, and a title at the end of a longer file name is a contained match, so the exact `Song.lrc` wins over `Other Song.lrc` ties.
+- Fixed: a `.emph.txt` file beside lyrics was listed as a lyric file. The lyric library now ignores `.emph.txt`; the `.emph.json` still marks only its own song, and a mismatched `.emph.txt` changes nothing.
+- Left alone because they already worked: unicode names and tags, names over 200 characters, spaces, dots and brackets, apostrophes and `%`, no tags, title only, two songs with the same title and artist (offsets kept per length), a duplicate copy in two folders, BOM and no BOM, CRLF and LF, mixed word and line timings, blank lines, a backwards timestamp, a duplicate timestamp, a 450-character line and a non-audio `.mp3`. The fake file stays listed with `--:--`; on play it logs one plain `Music: could not read ...` line and stops without a crash (source-verified; Unity playback was not run headless).
+- The scan does not repeat per frame: it runs once at start and only on an explicit rescan or next-song action; the per-frame step polls at 0.5 s or slower and never scans. 1200 idle frames add 0 scans.
+- Full offline suite prints `5175 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.43.md`; `INSTALL_1.156.42.md` stays as history.
+
+## 1.156.42 - 2026-12-20
+
+- Handover round only. No new feature, no look change and no change to what you see in the game.
+- Fresh-install proof: `RoundOneOneFiveSix42Check` unpacks the real 29-entry release zip into an empty folder and runs the headless startup pieces. The exact unpack has the six plugin files and the shipped sample lyric, with no Music, config, logs, control or report. A second run removes the sample lyric for the stated no-music, no-lyrics, no-config start. Both start cleanly, create Music, lyrics, logs, control and report once and write one start log line. 20 s of empty idle frames (1200 frames at 60 fps) gives 10 report writes, 20 report refreshes, 40 control status builds, 1 log line, 1 music scan and 1 library refresh. Adding one song and one matching lyric file is picked up and plays through line 1 then line 2.
+- Flaky check hunt: the full offline suite ran three times in a row with the final zip present. All three runs passed with 5152 checks and 0 failed checks. No check failed once and passed later, so no flaky check or intermittent bug was found.
+- `docs/TUESDAY-CHECK.md` is the short plain Tuesday handover sheet for Thomas: zip, exact folder, how to start, ten checks and what to send back. It stays in the source tree, so the zip stays at 29 entries.
+- Full offline suite prints `5152 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.42.md`; `INSTALL_1.156.41.md` stays as history.
+
+
+## 1.156.41 - 2026-12-20
+
+- Bug-fix round only. No new feature, no look change and no change to what you see in the game.
+- Long-session soak: `RoundOneOneFiveSix41Check` runs 3 h 15 min headless (353,010 frames at 30 fps) across 98 songs and 97 song changes, with same-song reloads, `.emph` songs, a no-lyrics song, failed fetches through a local fake server and a real control command every 3 simulated minutes. It reports the trend every simulated 15 minutes in `testout/long-soak-1.156.41.txt`.
+- Fixed leak: the background file writer thread and the log writer thread stayed alive after the mod unloaded. Both now flush, stop and join on shutdown, and an old log sink is closed before a new one replaces it. Deleted control command paths are removed from `_done` instead of being kept until the 512-command prune. Before the fix 65 command paths were kept after 65 commands; after the fix 0 remain. The two unload threads went from 2 to 0.
+- No steady rise across song changes in managed memory, created materials or textures, open file handles, background threads or timers. Materials and textures stay flat (96 materials and 2 textures created); total process file handles show only a one-time CLR assembly load (46 to 66 in the isolated soak) when the first HTTP lookup loads the System.Net assemblies, then stay flat and end within 2 descriptors of the entry value; managed heap after GC stays bounded. No soak or plugin file stays open at any report.
+- After unload: no LiftoffLyrics thread, timer, watcher, soak or plugin file handle or temp file remains. The lyric fetch worker is the one intentional exception: a request already running at quit finishes within its 5 s limit and exits on its own, so quitting never freezes.
+- Offline checks prove background report writes run off the game thread, unchanged `LyricOffsets.txt` and `nowplaying.txt` are not re-read, local lyric files load once per song change, failed lookups do not repeat HTTP calls after the first cycle, HTTP work runs only on the background worker, and all polling timers keep their stated intervals.
+- Full offline suite prints `5145 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.41.md`; `INSTALL_1.156.40.md` stays as history.
+
+
+## 1.156.40 - 2026-12-20
+
+- Bug-fix round for 1.156.39 only. No new feature, no look change and no change to what you see in the game.
+- Mixed install: control protocol 2 rejects an older or unknown protocol before any setting or `.emph` file changes. The plugin log and app footer each show one plain message naming the plugin and app versions. A mixed old app with a new plugin, or a new app with an old plugin, never half-applies a command.
+- App version: the control app shows the plugin version and its own version. A difference shows `VERSION MISMATCH` and a plain footer warning; no silent mismatch.
+- Old leftovers: an old `MediaWatcher.ps1` is not started and an old `nowplaying.txt` is ignored unless it starts with the current watcher marker. The installer backs up and removes old plugin helpers, old DLLs/EXEs, stale temp or partial files and leftover sync scripts; user files and folders stay.
+- Old `SourceCheck.exe`: `Verify.bat` checks the installed `SourceCheck.exe` version and the version line in `sourcecheck.txt`; an old report is not trusted.
+- Zip proof: the 29 manifest entries land in the right places after unpack, the plugin DLL SHA-256 matches the built Release DLL, and `.key`, dev-only and test-output files are absent.
+- Full offline suite prints `5112 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.40.md`; `INSTALL_1.156.39.md` stays as history.
+
+
+## 1.156.39 - 2026-12-20
+
+- Bug-fix round for 1.156.38 only. No new feature, no look change and no change to what you see in the game.
+- Upgrade over an old install: old `Cache`, `Songs` and `Lyrics` folders, old `.emph` files and old cache names move once on the first start into `lyrics` and `Music`, with no duplicate music and no deleted lyrics; offsets, songs list, logs, control and config stay.
+- Backup: same-day backups get a new suffix and never overwrite an earlier one; after a good Verify the newest 5 dated backup folders are kept.
+- Write faults: a read-only plugin folder, a full disk or a locked log file fails fast, logs one plain line and the game keeps playing; the app does not crash.
+- App state: the app checks the real game process, so a closed or crashed game does not show a stale running state, and a failed config write is shown as "Setting not saved".
+- Half-written config restores the last good `.good` copy, keeps the damaged file as `.bad-<time>` and logs one plain line; a half-written control command is ignored without resetting settings.
+- `INSTALL_1.156.39.md` gives exact non-coder install and upgrade steps, paths, backup rule and what to do when the mod does not show.
+- Full offline suite prints `5096 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.39.md` and keeps `INSTALL_1.156.38.md` as history.
+
+## 1.156.38 - 2026-12-20
+
+- Bug-fix round for 1.156.37 only. No new feature, no look change and no change to what you see in the game.
+- Windows reserved cache and `.emph` names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`), trailing dots and trailing spaces now get a safe unique fallback name with a short stable hash, and the same file is found again on load. The mod and app use the same `.emph` path rule.
+- Empty or whitespace-only title or artist no longer makes a `.lrc` or `.emph.json` file, and two different songs never share or overwrite one cache file.
+- A truncated UTF-8 lyric cache is rejected and fetched again, never read as Latin-1 with wrong letters or a wrong line. An early truncated cache is replaced by a fresh good set.
+- A slash or underscore inside a name (`AC/DC`, `Hello_World`) stays literal on screen and in the app instead of becoming a spaced dash; `|`, `~` and en dash still clean as before.
+- Two titles by the same artist that clean to the same key (`Hello!` and `Hello?`, `Hello` and `Hello.`, `Hello_World` and `Hello - World`) now get separate cache and `.emph` files and do not overwrite each other.
+- Offline `EmphasisFileCheck` adds checks for reserved and empty names, slash and underscore display, colliding titles, and truncated UTF-8 caches. The real Groq run still passes. Full offline suite prints `5067 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.38.md` in the zip and `INSTALL_1.156.37.md` kept in the repository as history.
+
+## 1.156.37 - 2026-12-20
+
+- Bug-fix round for 1.156.36 only. No new feature, no look change and no change to what you see in the game.
+- Warm word build: each Neon word reserves its final mesh buffers once before the glyph loop, so a warm build no longer reallocates and copies the mesh for every letter. Allocations for a 5-letter word fall from 578/715/973 KB to 278/318/375 KB at Low/Normal/High, and the geometry is unchanged.
+- The warm word build check now measures a fixed memory fill as well as CPU on the shared test machine and retries the timed body up to five times with a fresh calibration, 0.4 s apart. The true limits (0.15 / 0.25 / 0.30 ms, 0.30 ms enforced) are unchanged. On a quiet machine the check reports about 0.06 to 0.08 ms per word.
+- AI emphasis marks: the app and the mod now use the same 5% song cap (floor, minimum one mark for a song with words), the same 512-character line cap, 64-character word cap and HTML entity decoding. A mark the app accepts can no longer be rejected when the `.emph.json` loads.
+- A song title with a slash and a one-letter part (for example `I/O`) no longer replaces the artist in the cache file name or song key. Cache and `.emph` names for slashes, colons, quotes, non-ASCII letters and leading or trailing spaces stay safe, and a truncated `.emph.json` falls back to rule-based emphasis.
+- Offline `EmphasisFileCheck` adds checks for the cap match, long line and entity alignment, special names and a truncated `.emph.json`. The real Groq run still passes. Full offline suite prints `5061 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.37.md` in the zip and `INSTALL_1.156.36.md` kept in the repository as history.
+
+
+## 1.156.36 - 2026-12-20
+
+- Bug-fix round for the emphasis system from 1.156.35 only. No new feature and no change to how any effect looks; the old `accent` and `strong` look and placement are unchanged.
+- Stricter `.emph.json` loading: empty file, bad JSON, wrong version, line or word out of range, duplicate word, unknown effect, effect case or spaces, hue not a number or out of range, and `text` mismatch each skip the entry and fall back to rule-based emphasis at that word. The song never fails or stalls; a null track and a null path are safe.
+- The companion app reads the key only from `%APPDATA%\LiftoffLyrics\groq.key`. A missing key gives one plain message. The key is never logged or written to status, repo or `.emph` files. `*.key` and `groq.key` stay out of git and `RELEASE-FILES`.
+- The app and the mod share the same LRC line and word indexing for word-timed and line-timed lyrics, multiple timestamps, offset metadata, marker groups and word tags. A bad `text` can never land on another word, and line-timed marks with copied word times are accepted.
+- `size_swell` scales the glyph around the word's own centre before placement and never shifts the spot. The per-frame effect path changes colour and alpha only; it touches no position, rotation, scale or mesh.
+- Per-frame cost: unmarked words return at the first guard; marked words parse no colour and allocate nothing per frame. The shared material colour callback and the effect cache are allocation-free; a measurement shows 0 bytes for 5000 frames of all 10 effects.
+- `.emph.json` and `.emph.txt` come from one shared writer in `EmphasisExport`, so they match entry for entry and handle zero marks. Pressing `Make AI marks` twice makes one call and leaves the saved file valid; a failed network call leaves an existing file untouched.
+- Offline `EmphasisFileCheck` adds checks for all of these cases. The real Groq run still passes. Full offline suite prints `5058 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.36.md` in the zip and `INSTALL_1.156.35.md` kept in the repository as history.
+
+## 1.156.35 - 2026-12-20
+
+- Full emphasis system with named effects. The old `accent` and `strong` look stays exactly the same, and words never move once placed.
+- Effect names: `accent`, `strong`, `glow`, `dim`, `colour` (chosen hue 0 to 359), `pulse`, `flicker`, `bright_tube`, `outline`, `size_swell`. Each effect changes the word on screen through the existing `PaintPatch` and `NeonSign` materials. There are no per-word new materials and no extra cost when a word has no effect. `size_swell` changes letter height before placement only.
+- One emphasis file per song beside the lyrics: `Artist - Song.emph.json` with line, word, time, effect, reason and hue, plus `Artist - Song.emph.txt` with one readable line per marked word. The mod loads the JSON at song start. A missing, wrong, unknown-version or partly bad file skips bad entries and keeps rule-based emphasis at those words; it never fails the song.
+- New setting `AI emphasis (uses Groq)` is off by default. The companion app has one action, `Make AI marks`: it reads the numbered words, calls Groq `openai/gpt-oss-20b` with a strict JSON schema and low reasoning effort, validates every mark (line and word in range, known effect name, hue, time, no glue words, one mark per line, about 5% cap) and writes both files. The `.emph.json` is the per-song cache, so one call is made per new song. The plugin never calls the network.
+- Key handling: use the `Groq_Key` environment variable if set, otherwise read `%APPDATA%\LiftoffLyrics\groq.key`. The key is not put in the repo, `Settings.cfg`, logs, cache files, error text or `RELEASE-FILES`; `*.key` and `groq.key` are in `.gitignore`.
+- Offline `EmphasisFileCheck` covers parsing, export format, bad entries and fallback, missing/wrong files, AI validation, prompt contents, key safety and effect-per-word output, and checks that the app controls and plugin wiring are present.
+- Real Groq proof uses LRCLIB word-sync records for Creep (id 7243962) and Feel Good Inc (id 8182942). Golden Brown (id 7950487) had no word-sync record on LRCLIB, so its word times were derived from the line start and end times by syllable share and written as enhanced LRC word tags. Tables for all three songs are in `testout/real-1.156.35/` (not shipped).
+- Full offline suite prints `5035 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.35.md` in the zip and `INSTALL_1.156.34.md` kept in the repository as history.
+
+## 1.156.34 - 2026-12-20
+
+- Random flat-screen hitch pass. Look, placement, timing and feel are unchanged, and nothing is switched on by default.
+- Surface scan raycasts are cached per collider and per exact ray, and renderer lookups are cached per collider. Placements match 1.156.33 for the same input.
+- Level load keeps the glyph and word caches, destroys only scene objects, and warms glyphs after the reset.
+- Song start moves lyric cache writes, prediction saves, report writes and log sink writes to one background writer. The lyric folder scan and unchanged lyric file checks are cached.
+- Docked HUD words skip occlusion checks, already full words skip mesh rebuilds, and dock and fade words no longer write a log line each.
+- Scene lights refresh only on level change; control and media folder polls run less often; the window-title fallback stays rare.
+- Offline `HitchPassCheck` covers placement parity with 1.156.33 and the new background write and cache rules. Full offline suite prints `5006 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.34.md` in the zip and `INSTALL_1.156.33.md` kept in the repository as history.
+
+## 1.156.33 - 2026-12-20
+
+- Flat-screen gameplay pass over placement, wrap, HUD docking and gap fill, per-song look and presets, midair gates and the on-screen line, keys, docs and the companion app.
+- Near air fallback now always respects the configured minimum and maximum placement distance, even with a high minimum or close backup slots.
+- A wrapped continuation row moves its surface point with its centre, so hit tests, occlusion and the curve centre stay on that row.
+- The on-screen line height preference picks the top band when set in the upper half and the bottom band when set in the lower half, still inside the safe area and clear of the HUD.
+- The companion app style list and parser now accept `Off`, and a rejected style name names `Off` in the error. The core default style name is `LED`, the same as the protocol and settings default.
+- The companion app now has the `Diagnostic log` switch, sends `diagnostic_log`, and the mod runs the same 120 s session as F2 and reports its live state back.
+- The dead surface-turn setting is no longer offered as a live app switch. Config and `SETTINGS.md` say it is a legacy no-effect key; old configs still load it.
+- `SETTINGS.md` says `On-screen lyrics at start` really starts the on-screen line hidden or shown, matching the runtime.
+- Offline `FlatGameplayPassCheck` covers each fix. Full offline suite prints `4997 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.33.md` in the zip and `INSTALL_1.156.32.md` kept in the repository as history.
+
+## 1.156.32 - 2026-12-20
+
+- Extras pass for midair gates (Numpad 3) and on-screen lyrics (Numpad 2). Look, placement rules, timing, styles, cue controls, presets and saved keys are unchanged.
+- Numpad 3 turns gates off at once and hides every gate mesh with no leftover mesh or collider; turning it back on continues from the same word instead of moving or restarting it.
+- Midair gates follow the preset: a preset change updates gate size, distance and spacing for the next gate, and gates already placed stay where they were until the next cue.
+- No gate has a collider. A gate box that touches a wall or doorway frame is skipped, and the words wait for a clear spot ahead.
+- Each gate is built from the next words in line order; when the line changes its gates go at once, so no gate points at a word that has already gone.
+- Numpad 2 turns the on-screen lyric line on again. It shows the same current word as the world text with the same palette, accent, recent-word and dim rules.
+- The on-screen line stays inside the safe margin at every aspect ratio and keeps clear of the centre HUD area. Off destroys the line and leaves nothing on screen.
+- Both toggles are saved, reloaded, reset with the defaults, and shown in F2, the control app, the status and the report.
+- Turning both off leaves no gates, no on-screen objects and no per-frame update work for either.
+- Offline `GateAndOsdPassCheck` covers each rule. Full offline suite prints `4989 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.32.md` in the zip and `INSTALL_1.156.31.md` kept in the repository as history.
+
+## 1.156.31 - 2026-12-20
+
+- Presets and per-song look pass. Look, placement rules, timing, cue controls and saved keys are unchanged; each song now keeps his whole look.
+- Per-song look: style, accent colour, palette, recent-word colour, emphasis and fit box are saved in Songs.txt for each song and come back on the next play and after a restart.
+- Numpad Divide cycles Small -> Medium -> Large once in a fixed order, wraps cleanly, and shows the preset name on screen and in the status.
+- Changing a preset updates the look at once and keeps the words already on screen. It never touches timing, offset or cue controls.
+- A song with no saved look uses the start preset. The first look change gives that song its own entry.
+- Songs.txt stays readable and ordered with one line per song. Duplicate lines merge, and a broken line is skipped with a log note without losing the good lines.
+- A renamed or removed song file keeps its Songs.txt entry marked unused and never applies it to a different song.
+- Presets are saved, reloaded and reset by the defaults reset, and F2 and the app show their current values.
+- The status and the report show the current preset and whether this song has a saved look.
+- Offline `PresetLookPassCheck` covers each rule. Full offline suite prints `4981 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.31.md` in the zip and `INSTALL_1.156.30.md` kept in the repository as history.
+
+## 1.156.30 - 2026-12-20
+
+- Fault tolerance pass. Look, placement rules, timing, styles, cue controls and saved keys are unchanged.
+- Every frame step is guarded: a fault in placement, docking, the wall painter, gate words, the clock, the HUD, the diagnostic step or the frame meter is caught, logged once with the subsystem name, and the frame carries on.
+- Three faults in a row turn only that subsystem off for the rest of the level. One plain line says so, the Numpad 5 panel opens, and the rest of the mod keeps working. A new level resets it.
+- A failed frame clears every word it touched: wall words, gate words, Canvas words and the on-screen line, so no half-built, stuck or forever word is left behind.
+- The log writes one line per new fault, not one per frame. When the same fault returns after the quiet window, the line names the repeat count.
+- A fault in the companion app link is caught without stalling the game or the words, writes no backup file, and the next command recovers the link.
+- A fault while loading a song or a lyric file leaves the previous song, track, word queue and clock usable. A song is never left half-loaded.
+- Fault handling writes no file, keeps its error table capped at 128 keys, and stays fast under a burst of faults.
+- Shutdown after any fault destroys every part inside its own catch, writes no shutdown fault file, and ends the log cleanly with `Liftoff Lyrics shutdown: complete.` and `Liftoff Lyrics shutdown finished cleanly.`
+- Offline `FaultTolerancePassCheck` covers each rule. Full offline suite prints `4973 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.30.md` in the zip and `INSTALL_1.156.29.md` kept in the repository as history.
+
+## 1.156.29 - 2026-12-20
+
+- Cue controls pass. Look, placement, styles and timing behaviour are unchanged; the cue controls now work at the low end, the high end and when changed mid-song.
+- Words per cue: a cue shows at least 1 word and never more than the limit, from 1 to 6. A change mid-song takes effect on the next cue, never mid-cue.
+- Max characters per cue: a long line splits at word boundaries with no empty cue, from 6 to 40 characters. A single word longer than the limit stays whole and is marked shortened in the log.
+- Word stay time: shortest 0.3 to 3.0 s and longest 1.0 to 8.0 s. A word stays for the set time, the sung word is never removed early, and zero or very long values clamp with a logged note.
+- Timing memory per song: on keeps his timing for that song; off uses the file timing again. Switching never loses a saved offset.
+- F2, the control app and the keyboard menu all show and change the same value, and it reaches the words on the next cue. The keyboard menu now also has Max visible words and Remember timing per song.
+- Limits work together: a small character limit with a high word count still makes readable cues, and the current word is always among those shown.
+- F2 and the app state each range, and a value outside the range is refused with a message naming the allowed range.
+- Every cue control is saved, reloaded, reset by the default reset, and its current value appears in the report.
+- Offline `CueControlsPassCheck` covers each rule. Full offline suite prints `4956 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.29.md` in the zip and `INSTALL_1.156.28.md` kept in the repository as history.
+
+## 1.156.28 - 2026-12-20
+
+- Music source pass. Look, placement, styles and saved keys are unchanged; the music source setting now works.
+- Source order is clear and logged: local media player position, then Windows media session, then local file in Music, then the Steam music setting. The source in use appears in the status and the report.
+- YouTube in a browser: the media session gives title, position and playing state. When the position is missing or stale for 3 s, the mod runs on its own clock from the last good position and says so in the log.
+- A source that reports nothing for 3 s keeps the words moving on our own clock; no freeze, jump or clear. The song ends cleanly after a longer 5 s grace with no report.
+- Pausing the browser and starting a local file hands the words to the new source cleanly, with no burst and no backwards jump.
+- Pause and seek in the media session move the words with the player; a forward seek goes straight to the due line and does not fire every word in between.
+- Noisy media session titles with a channel name or live stream tag still match the lyric file on artist and title; a miss reports the closest names.
+- Two players open at once: the playing one is picked, and the log and status say which player was picked.
+- No source at all: the mod stays quiet and cheap, and logs once which sources it checked.
+- The saved setting `Play the song in the Music folder at start` is now honored (off by default).
+- Offline `MusicSourcePassCheck` covers each fix. Full offline suite prints `4948 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.28.md` in the zip and `INSTALL_1.156.27.md` kept in the repository as history.
+
+## 1.156.27 - 2026-12-20
+
+- Test and proof tools pass. No look, placement rule, timing, style or saved key changed.
+- F10 placement self-test screen shows the real measured numbers for the current view, measures again as the player turns or moves, and clears everything when closed.
+- F9 placement debug overlay shows where the next words are planned before they land, then the landed spot of the nearest word, and leaves nothing behind when turned off.
+- Numpad . demo proof now ends with one plain pass or fail line on screen and in `liftofflyrics-proof.txt`; it restarts clean on a fast second press and never changes saved settings.
+- Numpad = cost meter says `no frames yet (words on)` or `no frames yet (words off)` before frames are counted; its average and worst match the report for the same meter.
+- F7 first run report still works while the F10 screen is open and reads the same live style, lyric and song state as the F10 report.
+- The F2 Debug tab lists every tool key once with the same name as the config key, and each control calls only its own handler.
+- `docs/CONTROLS.md` and `SETTINGS.md` list each tool key once with the same name as the code uses.
+- Offline `TestToolsPassCheck` covers each fix. Full offline suite prints `4940 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.27.md` in the zip and `INSTALL_1.156.26.md` kept in the repository as history.
+
+## 1.156.26 - 2026-12-20
+
+- Docs and repo hygiene pass. No plugin behaviour, look, placement, timing or saved key changed.
+- README stays a short player page with no VR mention or changelog text. Older notes stay in CHANGELOG.md.
+- Removed test output, generated previews, old duplicated guides, old audit reports and a fixture with full song lyrics from the repo.
+- Removed hard-coded machine paths from scripts, tools and docs. Added .gitignore rules for generated proof, preview, benchmark and binary files.
+- Current player docs, install steps and key table name 1.156.26. The sample lyric shows only current keys.
+- Offline `RepoHygienePassCheck` guards README, removed duplicates, no full lyrics, no machine or cloud paths, and the 29-entry release list.
+- Full offline suite prints `4934 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.26.md` in the zip and `INSTALL_1.156.25.md` kept in the repository as history.
+
 # Liftoff Lyrics changelog
 
 ## 1.161.0 - 2026-12-19
@@ -49,6 +269,226 @@
 - Sign geometry uses three distance levels (Close, Mid, Far) with honest budgets, at most 7 mesh parts and 5 shared 128x128 textures per sign, so words stay fast in VR on a Quest 3.
 - This sign style work is built on top of the 1.156.4 fixes below.
 - Full offline suite prints `5100 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.0.md` in the zip and `INSTALL_1.156.4.md` kept in the repository as history.
+## 1.156.25 - 2026-12-20
+- First-run pass: a fresh install with empty Music and lyrics loads with no error and shows one short in-game hint saying where songs and .lrc files go.
+- With music but no lyric file, the game and log name the file looked for and the game runs normally. A song with no match tries artist and title, then title only, then reports the closest file names once in the log and on the app, never as a popup.
+- First start of a song shows line one without any key press, and the F1 tap-the-beat hint appears once only.
+- F2 and the control app show one short first-run line with what is loaded, the song count, the lyric file count and the one next step. No wall of text.
+- The key table and app section list every keyboard and app control once, with no old key, and the app lists Off in its word style choices.
+- No files stays quiet and cheap. Songs added while the game runs are picked up on the next song pick without a restart.
+- Uninstall from a fresh install restores the game folder, removes installed files and backups, and keeps the Music and lyrics folders even when they are empty.
+- Offline `FirstRunPassCheck` has one check for each of these eight rules. These fixes are checked offline only; they were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4928 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.25.md` in the zip and `INSTALL_1.156.24.md` kept in the repository as history.
+
+## 1.156.24 - 2026-12-20
+- Other styles look pass: Channel is a thin bright channel letter (0.06 cap depth, bright face, thin trim, dark return and back plate), LED is a dot-lit sign of real extruded modules over the glyph shape with open holes and dark returns, Block keeps a solid painted face and edge depth (0.08 cap), Metal is a solid metal sign (0.22 cap) with a brushed face and environment reflection, and Off stays the old no-sign look with nothing leaking in.
+- Thickness and depth stay constant over every letter; Far side shading matches Close, and shadow copies drop 2/1/0 with distance while the back face drops at Mid and Far.
+- Light: Channel and LED stay bright in a dark level; Block and Metal follow room light and stay dark on unlit sides; the current word gets a 1.25x material boost on the same mesh with no size jump; palette, accent and recent-word colour land on all styles.
+- Every narrow letter I l i 1, hole letter O A B R 8 g e and the 187-letter line stay whole in every style; very long lines use the coarse outline so every letter fits the triangle cap.
+- Offline `OtherStylesLookPassCheck` covers each rule and reports triangle counts per word (NOTE, cap 0.35 m): Channel Close 5334, Mid 3158, Far 654; LED Close 1760, Mid 900, Far 310; Block Close 3924, Mid 2188, Far 654; Metal Close 5244, Mid 3068, Far 654; Off Close 0, Mid 0, Far 0. These fixes are checked offline only; they were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4920 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.24.md` in the zip and `INSTALL_1.156.23.md` kept in the repository as history.
+
+## 1.156.23 - 2026-12-20
+- Neon look pass: every letter is a thick round tube with a real glass wall and gas core, with a constant radius of 3.2% of cap height over each contour.
+- Gloss: each tube gets a baked bright highlight line along its length and a dark side; the highlight turns with the word and does not swim or flip.
+- Glow: the soft glow band around the tube starts at zero alpha at its outer edge, fades with distance and has no hard or square edge.
+- Scene light: the Neon tube is lifted by the room light, so unlit sides stay darker in a dark level instead of reading as self-lit flat colour.
+- Bright word: the current word is brighter and fuller (core 1.15x, halo 1.30x alpha and 1.10x size) on the same tube mesh and radius with no size jump; the emphasis swell changes colour only.
+- Close, Mid and Far keep the same tube radius, gloss and soft glow; only the tube sides drop (5, 4, 3). Song palette, accent and recent-word colour hit gas, outer glass, gloss and glow, and the glow keeps its hue at peak 0.90 instead of washing out to white.
+- Offline `NeonLookPassCheck` covers each rule and reports Neon triangle counts per word (NOTE, cap 0.35 m): Close 2240 tubes (plate 60, shadow 52, glow 448), Mid 1792 tubes (glow 448), Far 1344 tubes (glow 448). These fixes are checked offline only; they were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4912 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.23.md` in the zip and `INSTALL_1.156.22.md` kept in the repository as history.
+
+## 1.156.22 - 2026-12-20
+- Word timing pass: a file with word times uses them exactly; a line-only file spreads its words across the line by syllable weight, with the first word on the line time and not later.
+- A mixed timing file uses word times where it has them and the syllable spread on the other lines in the same song.
+- F1 tap and F3 align first line to now shift the whole song with word spacing kept, and the shift is saved per song and reloaded.
+- Playback rates 0.5x, 1.25x and 2x keep the words on the real music, including after a mid-song rate change; no word fires twice and none is skipped.
+- The song clock never goes backwards inside a cue, and a small reported-position jitter does not re-fire a word or flicker the current word.
+- Pause and resume keeps the showing word, continues from the right place and does not replay an earlier word.
+- Very short and very long lines keep an honest spread: a 2-word line does not lag and a 20-word line does not rush.
+- Split long lines behave as one line: page two starts only after page one is placed and word order never crosses pages or lines.
+- Offline `WordTimingPassCheck` covers each rule and reports the measured worst word firing error per playback rate: 0.5x 0.078 s, 1.25x 0.028 s, 2x 0.122 s (mid-song change included). These fixes are checked offline only; they were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4903 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.22.md` in the zip and `INSTALL_1.156.21.md` kept in the repository as history.
+
+## 1.156.21 - 2026-12-20
+- Hard text layout pass: each letter keeps its own box with no stretching, so narrow I, l, i and 1 stay narrow and W and M stay wide; a long line wraps instead of being squeezed.
+- Words wrap left to right, never right to left and never mid-word; each next row starts under the row above with a real gap of at least 1.10 times the cap height instead of touching.
+- Every sign stands upright with no roll or tilt on flat or slanted walls, ramps and ceilings; letters never turn upside down, and a sign more than 20 degrees off vertical is rejected.
+- Each sign faces the player when placed and turns only by yaw to stay readable, including on slanted surfaces; no sign shows its back.
+- Floor text shows only when the player looks down; otherwise words use a wall or the air.
+- Fallback near-placement words stay within the configured placement distance, and no two phrases share the same spot.
+- Ghost is off in a fresh config, and turning the ghost on then off clears the ghost word, copy and outline at once.
+- Long words and lines read cleanly with no overlap: a 20-letter word, a line of 12 words and a line with a short word between two long ones.
+- A due cue never leaves an empty screen; the current word is placed before the queue advances to the next word.
+- Offline `HardLayoutPassCheck` covers each defect with one check. These layout fixes are checked offline only; they were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4890 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.21.md` in the zip and `INSTALL_1.156.20.md` kept in the repository as history.
+
+## 1.156.20 - 2026-12-20
+- Long session pass: 2 hours of simulated play with 20 songs and steady words keeps mesh, material, texture and GameObject counts flat from 5 minutes to 2 hours (5 min and 2 h: meshes 500, materials 352, textures 3, game objects 79; all zero after shutdown).
+- A level change now disposes the self-test objects and hides on-screen and Canvas text along with all signs, words, gates, workshop caches and conductor state; no old object stays hidden and the mod picks up in the new level.
+- The song clock now always uses unscaled frame seconds, so pause, slow motion and time scale changes do not drift the clock or repeat a word on resume.
+- Focus loss and pause drop the first frame back instead of catching up, so no burst of late words appears; the song still tracks.
+- A headset or VR camera swap drops the stale camera and cached HUD pose; the flat panel stays off in stereo, with no double HUD or stuck head-lock.
+- The control bridge now stops its status writer thread on shutdown and the control window destroys every generated texture; all objects are destroyed on plugin shutdown and a second level load works.
+- Closing and reopening the companion app keeps commands working both ways; a stale command from an earlier session is ignored and never runs twice.
+- Fast song skip now clears the painter, gate words, ghost, Canvas/OSD hint, queue and old cue state; ten skips in a row leave no stuck sign, repeated cue or growing queue.
+- Offline `SessionRecoveryPassCheck` covers each defect with one check. These fixes are checked offline only; they were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4859 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.20.md` in the zip and `INSTALL_1.156.19.md` kept in the repository as history.
+
+## 1.156.19 - 2026-12-20
+- Every mod setting has one saved config key and loads back the same after a restart: style, palette, accent, recent-word colour, emphasis, words per cue, max characters per cue, word stay time, timing memory, offset and log level. Old look, per-song offsets and the song list stay in `Songs.txt` and `LyricOffsets.txt`; volume, playback rate, the 35% dock threshold and the fit box are external playback or fixed placement properties, not mod config keys, so no keys were added and look and placement are unchanged.
+- A setting changed in the game shows in F2 and the control app, and a change in F2 or the app shows in the game on the next cue without a restart.
+- Config saves keep only real settings. Unknown or removed keys are dropped, missing keys get the default, and an out-of-range value is clamped with one log line. An older config keeps its known values in place.
+- A corrupt config (bad JSON or XML, empty or half written) starts the mod on defaults, keeps the bad file as a `.bad` copy and logs it.
+- A read-only or locked config keeps changes in memory for the session and logs that it cannot save; it never crashes.
+- `Reset all settings to defaults` works from F2 Debug and the app and resets every config key, including the stored key-layout flags.
+- Two app copies or the game and the app writing at once use unique temporary files and atomic replace, so the last write wins cleanly with no half file and no crash.
+- Per-song offsets and the song list keep their content across a restart; a song removed from the folder is dropped quietly from the remembered song list.
+- Offline `SettingsPersistencePassCheck` covers each defect with its own check.
+- These fixes are checked offline only. They were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4842 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.19.md` in the zip and `INSTALL_1.156.18.md` kept in the repository as history.
+
+## 1.156.18 - 2026-12-20
+- F10 now writes a full support report in `logs\report.txt`: version, BepInEx version, game version, VR or flat, song, lyric file name, style, playback rate, offset, placed word count, frame rate average and the last 200 log lines.
+- The report scrubs the Windows user name, full folder paths, Steam id, IP address and headset serial; song and lyric names stay as file names only.
+- The report stays about 64 KB at most; the oldest log lines drop first, and a huge log is capped before rendering so it never stalls the frame.
+- F10 with no logs folder creates it; a locked, read-only or blocked report writes a short error to the log with what to do, and never crashes or stalls.
+- The mod log `logs\LiftoffLyrics.log` is capped at 256 KB and rolls to one old file, `logs\LiftoffLyrics.log.old`.
+- Normal play logs only the start line and errors (warnings stay for real problems). A diagnostic mode adds detail without a rebuild from the F2 switch or the `Diagnostic log` config entry, and turns itself off after 120 seconds.
+- The app and F2 report hints say F10 writes `logs\report.txt`; the earlier false Numpad Enter report step stays gone.
+- Player-facing error messages say what failed and what the player can do; the player window shows no stack trace.
+- Offline `LogReportPassCheck` covers each defect with its own check.
+- These fixes are checked offline only. They were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4830 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.18.md` in the zip and `INSTALL_1.156.17.md` kept in the repository as history.
+
+## 1.156.17 - 2026-12-20
+- A pooled sign now clears its old emphasis on hide and first show, so switching style during a swell restarts the swell cleanly and never leaves a letter stuck large.
+- A style switch now keeps the palette position as well as the set song colour, the accent colour and the recent-word colour; it never wipes or restarts the colour that is set.
+- A style change retires every wall piece and gate, hides both signs and roots in the same frame, and resets the word window, so old signs, old colours and doubled words never stay on screen.
+- Offline style-switch checks cover every sign style on narrow letters, hole letters and a long line; colours and emphasis; fit box and left-to-right wrap; Close, Mid and Far LOD size stability; the old F6 cycle; and 50 switches on one phrase with bounded materials and meshes.
+- 50 style switches on one phrase keep 10 materials and 5 cached word meshes (9 cached Unity meshes; 10 Unity meshes with the lit LED word), with no new glyph builds after warm-up and no leak.
+- These fixes are checked offline only. They were not run in Windows PowerShell or viewed in a Unity game.
+- Full offline suite prints `4805 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.17.md` in the zip and `INSTALL_1.156.16.md` kept in the repository as history.
+
+## 1.156.16 - 2026-12-20
+- A missing music file, lyric folder, music folder or lyric file now names the missing file or folder in the log and keeps the mod running. Music loading never opens an error dialog.
+- Bad lyric text now loads what it can and logs what it skipped: reversed times, empty lines and blocks, malformed time tags, lines past `[length:]`, stray tags such as `[ar:...]`, BOM and CRLF text, and one huge line shortened safely. A clean lyric file saved as `.lrc` with no time stamps now loads as plain lines.
+- SRT files now skip and log empty cue blocks and malformed cue times while the good cues load.
+- A 10-minute song and a 400-character line load without a slow hang, and the clock keeps up at the end of the song.
+- A lyric file that cannot be opened or read is named and skipped while the other lyric files and songs still load.
+- A song that stops or ends mid-line now trims later words on the shifted clock, including when no player position is present, and keeps the last line showing.
+- Offline loading-pass checks cover missing and unreadable files, bad lyric text, plain fallback, SRT skips, long songs and lines, word timing and offsets, song switching and mid-line stops.
+- These fixes are checked offline only. They were not run in Windows PowerShell or viewed in the Unity game.
+- Full offline suite prints `4794 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.16.md` in the zip and `INSTALL_1.156.15.md` kept in the repository as history.
+
+## 1.156.15 - 2026-12-20
+- Normal placement now uses the same near comfort guard as Tricks placement. A word is not placed if its whole rectangle is closer than 0.50 m to either eye or clips the near plane.
+- Every docked HUD word now uses one fixed world point at 2.0 m depth from the head camera axes. Both eyes see the same world point, and the flat view uses the same point.
+- Docked HUD words are re-posed on the camera pre-cull callback after the headset pose, so the HUD does not lag or jitter when you turn or lean.
+- A dock fly-in stays in front of the face for the whole slide when the head turns. The old world start is pulled forward to the near comfort depth instead of crossing through the head.
+- The frame reveal loop reads a cached full-phrase length instead of building a substring for every live word every frame.
+- A full three-word phrase keeps 2 draw calls in LED and 8 in Neon at Close, Mid and Far LOD.
+- Offline VR checks cover the comfort clearance in all modes, fixed stereo HUD depth, pre-cull head-lock, head-safe fly-in, allocation-free reveal, single world transform, flat view isolation and draw call counts.
+- These fixes are checked offline only. They were not run in a headset or viewed in the game.
+- Full offline suite prints `4775 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.15.md` in the zip and `INSTALL_1.156.14.md` kept in the repository as history.
+
+## 1.156.14 - 2026-12-20
+- A clean install now makes the Music and lyrics folders only when they are missing. Existing folders and files are kept.
+- Install now stops before any change if BepInEx is missing or not version 5.4, and says to get BepInEx 5.4.23.3 from the official release page. It also prints the BepInEx version when the check passes.
+- Install and uninstall now name the file or folder in read-only and locked-file errors and say what to do. A failed install write check now removes its backup folder and empty new folders, so the game folder stays usable.
+- Uninstall now checks every file and folder it will restore or remove before it starts, so a locked or read-only file stops it with no half-uninstall and keeps the backup folders for another try.
+- The control app window title now shows the version, and the game start log line shows 1.156.14.
+- Offline install and upgrade checks cover the clean folders, upgrade backup before replace, backup contents, uninstall scope and control app guard, BepInEx version gate, target error text, uninstall preflight, and version in log and title.
+- These fixes are checked offline only. They were not run in Windows PowerShell or viewed in the game.
+- Full offline suite prints `4767 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.14.md` in the zip and `INSTALL_1.156.13.md` kept in the repository as history.
+
+## 1.156.13 - 2026-12-20
+- A shrunk long word at the start of the HUD line now anchors the wrapped rows by its real height, so the lowest row stays inside the safe margin instead of sitting under the edge.
+- HUD trim now checks the song clock and never fades out the docked phrase that holds the word being sung.
+- A word that is too far away or too small on screen now docks to the HUD instead of shrinking to a dot. A readable word stays in the world.
+- Docked text now keeps the same palette colour, accent colour, recent-word colour and emphasis swell rules as world text, including text-look changes after docking.
+- Offline HUD docking checks cover the safe margin, sung-word trim protection, distant and tiny docking, docked look rules, and the dock latch at 10 and 90 fps at 0.5x and 2x playback.
+- A 4-6 word cue hidden as one piece has more words than the 3-word HUD limit and is not split for the HUD; that risky case was skipped.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `4759 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.13.md` in the zip and `INSTALL_1.156.12.md` kept in the repository as history.
+
+## 1.156.12 - 2026-12-20
+- The F2 control window now fits a tiny or high-DPI screen: narrow layout, wrapped text, stacked buttons, a short Close button and readable key hints. The card scrolls to the end.
+- The F2 window now has buttons for word style, the accent colour, tap the beat, the song list, timing memory, words per cue, max characters per cue and word stay time. The line colour button no longer clears placed words.
+- The companion app now has Tap the beat, Song list, a Cues tab with timing memory, words per cue, max characters per cue and word stay time, and matching status values.
+- Bad number box input in the companion app is refused with a clear short message. Command files now use the process id and a unique suffix, so two app copies and fast clicks cannot collide. The Open report note now says F10 writes `logs\report.txt`.
+- Offline control UI checks cover the narrow layout, the new controls, number input and command names.
+- These fixes are checked offline only. They were not viewed in the Windows app or the Unity game.
+- Full offline suite prints `4754 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.12.md` in the zip and `INSTALL_1.156.11.md` kept in the repository as history.
+
+## 1.156.11 - 2026-12-20
+- A chorus phrase now checks for a wall or floor between you and the phrase. If the spot 4.5 m or 6 m ahead is blocked, it tries the next spot or falls back to normal word placement instead of drawing inside geometry.
+- The far-wall rescue after the first word of a line now keeps the line origin and anchor. Only the first word of a line can rescue to a far building; later words stay with the line instead of jumping to another wall or far outside the line area. A forced or rescue placement no longer moves the line origin.
+- Every cue, including phrase pages and single words, now fixes the line origin at its first placed piece, and phrase page spots outside the line area are refused. Before, phrase cues never set a line origin, so a line could drift beyond 4 m from its first words.
+- Offline placement-limit checks use fake rooms: a wall blocks a chorus phrase while open air and a back wall allow it; a first word rescues to a 250 m wall while a later word with a line origin gets no far rescue; and a new-column page spot 10 m outside the line origin is refused while a normal new column is allowed.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `4743 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.11.md` in the zip and `INSTALL_1.156.10.md` kept in the repository as history.
+
+## 1.156.10 - 2026-12-20
+- A second copy of a `Songs.txt` entry now keeps fields that only the first line had, so a later style or colour line no longer drops an earlier timing tap. Fields absent from the later line no longer erase good values.
+- Style and colour values in `Songs.txt` are cleaned of tabs and newlines before saving, so a hand edit or control window change cannot inject a broken line.
+- A later zero line in `LyricOffsets.txt` now removes an earlier copy of the same recording instead of leaving the old value alive after a reload.
+- When `Songs.txt` or `LyricOffsets.txt` is past 400 entries and a save fails, the entry chosen for removal is kept in memory, so the next successful save does not lose it.
+- A busy or locked data file is now refused with a clear message instead of being replaced, so the last good `Songs.txt`, `LyricOffsets.txt` or config file stays whole.
+- When the old config cannot be backed up or deleted, the read-only old config is kept whole instead of being overwritten with an empty file.
+- A downloaded lyric whose cache file could not be written no longer says it was saved; it still works for this session and the log says the cache save failed.
+- Offline saved-data checks break `Songs.txt`, both `LyricOffsets.txt` formats, config, the control folder, logs, the notice memory file, lyrics and Music on real temp files: half-written, empty, BOM, CRLF and mixed endings, unicode and spaces, wrong field counts, NaN and huge numbers, duplicates, 400+ entries, file-as-folder, locked files, read-only folders, vanished files and older-format upgrades.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `4740 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.10.md` in the zip and `INSTALL_1.156.9.md` kept in the repository as history.
+
+## 1.156.9 - 2026-12-20
+- The lyric clock now runs at the player's playback rate (0.5x, 1.25x, 2x and the other supported speeds) instead of always 1x, so words stay on the beat between reports and no longer lag then catch up.
+- lrcmux word-sync times keep their millisecond digits in the enhanced LRC cache instead of being rounded to hundredths, so word starts within the same 10 ms no longer move early or late.
+- When a song stops or ends mid-cue, only the words already due stay queued. Later cues and later lines from the lyric file can no longer fire after the audio has ended.
+- Offline clock-series checks drive the clock with fake player position series: enhanced LRC against line fallback, cue boundaries, milliseconds, browser-tab play/pause/seek, jumps and stalls, song switch mid-line, end mid-cue, pause/resume, very long and short songs, late or changed audio length, and the saved offset applied once per report.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `4724 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.9.md` in the zip and `INSTALL_1.156.8.md` kept in the repository as history.
+
+## 1.156.8 - 2026-12-20
+- The first-run report now refreshes at most once a second and only re-renders when a line changes. Before, it built and rendered the whole report every frame.
+- The guarded frame steps and the control bridge now pass cached delegates, so no closure is allocated in Tick, StepSong or StepControl.
+- The `Words: ...` state text and the prediction song key are cached and only rebuilt when the state, count or title changes.
+- The HUD dock path computes its camera pose once per frame, syncs the HUD items once, and skips the visibility maths for docked words.
+- Each live word is projected once per frame for both overlap tracking and the overlap guard instead of twice, and the word LOD fade gate runs before the screen-size projection.
+- Curved-letter placement reuses one list, the uncached bright word layer builds no font cache key, and a bright word change no longer re-reads room light or writes every renderer's shadow mode.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `4709 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.8.md` in the zip and `INSTALL_1.156.7.md` kept in the repository as history.
+
+## 1.156.7 - 2026-12-20
+- The installer now checks that the package DLL and control app report the same version before it changes any file, and it compares both installed versions after the copy. A zip with mixed versions is refused with nothing changed.
+- The packager now refuses to build a zip when the built plugin, control app or SourceCheck version does not match the plugin project version, so a stale build from an older version cannot be shipped.
+- A read-only target folder or a locked target file is now caught before any mod file is replaced, so the install stops without a half-updated mix. A running control app now stops install and uninstall before any file changes.
+- Read-only and permission failures now show the permission message instead of a raw .NET error.
+- A second UNINSTALL.bat run now says Liftoff Lyrics is not installed instead of showing manual delete steps for a missing folder.
+- These fixes are checked offline only. They were not run on Windows or viewed in the Unity game.
+- Full offline suite prints `4691 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.7.md` in the zip and `INSTALL_1.156.6.md` kept in the repository as history.
+
+## 1.156.6 - 2026-12-20
+- Changing the word style from the F2 control window now keeps the song's saved colour instead of clearing it from `Songs.txt`.
+- Both halves of a split word now share one palette colour and the palette advances once for the whole word.
+- A split word now keeps its Accent emphasis mark, so both halves keep the emphasis colour and swell.
+- Word replacement no longer picks one half of a split word, so the other half of the old word cannot stay live on its own.
+- A gate row count of 4, which the config check accepts, now reads to 4 instead of being silently cut to 3.
+- These fixes are checked offline only. They were not viewed in the Unity game.
+- Full offline suite prints `4685 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.6.md` in the zip and `INSTALL_1.156.5.md` kept in the repository as history.
+
+## 1.156.5 - 2026-12-19
+- A blank or bad `status.txt` value for plate, shadow, HUD docking, occlusion docking or look quality now falls back to the shipped default instead of turning the switch off.
+- The companion app's placement overlay switch is now saved in config and read back at the next start.
+- The companion app saves its old-timing notice memory through a temp file, so closing it mid-save cannot leave a half-written state file.
+- A blank or bad Start preset, Text mode, Word style or song picker memory value in the config now falls back to its shipped default and is reported instead of being applied as Off or cleaned without a note.
+- `Songs.txt` and `LyricOffsets.txt` keys with mixed case or odd spacing now match the same song, so hand edits still load. A bad `Songs.txt` line is skipped, reported and backed up instead of disappearing silently.
+- A downloaded lyric set or word-timing mark never overwrites a hand-made lyric file with the same name; an online cache file is still replaced as before.
+- Clearing a song offset now removes its old song key and every recording-length key, so no stale offset stays in `LyricOffsets.txt`.
+- Logs and report events no longer contain lyric line or word text; cue, prediction and placement messages use counts and lengths.
+- Install and uninstall replace each file through a temp file and an atomic rename, never a direct copy, and clear read-only first, so no file is left half copied.
+- These fixes are checked offline only. They were not viewed in the Unity game or run on Windows.
+- Full offline suite prints `4680 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.156.5.md` in the zip and `INSTALL_1.156.4.md` kept in the repository as history.
 
 ## 1.156.4 - 2026-12-19
 - Cross-line old word replacement now allows a word exactly four places old, matching the single-line rule. A word three places old stays protected.

@@ -190,8 +190,8 @@ namespace LiftoffLyrics.Tests
                 maxZ = Math.Max(maxZ, channelWord.Mesh.Positions[i].Z);
             }
 
-            Program.Check(DistinctColours(channelWord.Mesh) >= 5 && minZ <= -17.0 && maxZ >= -0.01,
-                "channel face, return and inner plate are separate depths in one mesh, colours=" +
+            Program.Check(DistinctColours(channelWord.Mesh) >= 5 && minZ <= -8.0 && maxZ >= -0.01,
+                "channel face, thin return and inner plate are separate depths in one mesh, colours=" +
                 DistinctColours(channelWord.Mesh) + ", z=" + minZ.ToString("0.0") + " to " +
                 maxZ.ToString("0.0"));
 
@@ -299,8 +299,8 @@ namespace LiftoffLyrics.Tests
             Program.Check(painter.Contains("private WorldStyle _style = WorldStyle.Neon") &&
                           midair.Contains("private WorldStyle _style = WorldStyle.Neon"),
                 "Neon is the default style in the wall painter and the gates");
-            Program.Check(runtime.Contains("music.Start(false)"),
-                "music never starts by itself on load");
+            Program.Check(runtime.Contains("music.Start(_settings.MusicOnStart.Value)"),
+                "music follows the saved music setting on load (off by default)");
             Program.Check(runtime.Contains("_finder.OpenPage()") && runtime.Contains("_music.Rescan()"),
                 "the menu opens Song Finder and rescans the music folder");
             Program.Check(settings.Contains("KeyMenu = config.Bind(keys, \"The settings menu\", KeyCode.Keypad0"),

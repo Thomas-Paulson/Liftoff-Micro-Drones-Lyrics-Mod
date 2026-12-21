@@ -32,6 +32,7 @@ namespace LiftoffLyrics
             void Changed(string what);
             void SaveConfig();
             LocalMusic Music { get; }
+            string FirstRunLine { get; }
         }
 
         private sealed class Item
@@ -46,6 +47,7 @@ namespace LiftoffLyrics
         private static readonly float[] DwellLong = { 2.5f, 4.0f, 6.0f };
         private static readonly int[] CueWordValues = { 1, 2, 3, 4, 5, 6 };
         private static readonly int[] CueCharValues = { 8, 10, 12, 15, 20, 25, 30 };
+        private static readonly int[] VisibleWordValues = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24 };
         private static readonly float[] TapWindows = { 0.4f, 0.6f, 0.9f, 1.2f, 1.6f, 2.0f };
         private static readonly int[] ShaderStops = { 2, 3, 4 };
         private static readonly float[] ShaderSpeeds = { 0f, 0.04f, 0.08f, 0.16f, 0.32f };
@@ -67,9 +69,12 @@ namespace LiftoffLyrics
             Add("Music", () => _host.MusicState, () => { _host.ToggleMusic(); _host.Changed("Music"); });
             Add("Line colour", () => _host.ColourName, () => { _host.CycleColour(); _host.Changed("Colour"); });
             Add("Word height (m)", () => Number(_settings.WordHeight.Value, "0.00"), () => StepHeight());
+            Add("Max visible words", () => _settings.MaxVisibleWords.Value.ToString(), StepVisibleWords);
             Add("Word stay time (s)", DwellLabel, StepDwell);
             Add("Words per cue", () => _settings.CueWords.Value.ToString(), StepCueWords);
             Add("Max characters per cue", () => _settings.CueChars.Value.ToString(), StepCueChars);
+            Add("Remember timing per song", () => OnOff(_settings.RememberTiming.Value),
+                () => StepBool(_settings.RememberTiming, "Timing memory"));
             Add("Tap window (s)", () => Number(_settings.TapWindow.Value, "0.0"), StepTapWindow);
             Add("Word size", () => _host.PresetName, () => { _host.CyclePreset(); _host.Changed("Word size"); });
             Add("Letter glow", () => OnOff(_settings.LetterGlow.Value), () => StepBool(_settings.LetterGlow, "Letter glow"));
@@ -217,6 +222,12 @@ namespace LiftoffLyrics
         {
             _settings.CueChars.Value = NextInt(CueCharValues, _settings.CueChars.Value);
             _host.Changed("A cue stops at " + _settings.CueChars.Value + " characters.");
+        }
+
+        private void StepVisibleWords()
+        {
+            _settings.MaxVisibleWords.Value = NextInt(VisibleWordValues, _settings.MaxVisibleWords.Value);
+            _host.Changed("Max visible words " + _settings.MaxVisibleWords.Value);
         }
 
         private void StepTapWindow()

@@ -70,7 +70,7 @@ namespace LiftoffLyrics.SourceCheck
             };
 
             say("Liftoff Lyrics SourceCheck " + Version + " - what the mod sees, without the game");
-            say("Routes in order: 1. Windows media session (WinRT)   2. browser or player window title   3. manual keys in the game");
+            say("Routes in order: 1. local media player position   2. Windows media session (WinRT) and window title   3. local file in Music   4. Steam music setting   (manual keys work with all)");
             say("Audio tap: skipped. Windows loopback capture is heavy and mixes the game's own sound with the music.");
             say("Lyrics folder: " + lyricsFolder);
             say("Lookup cache:  " + songsFolder);

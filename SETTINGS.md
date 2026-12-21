@@ -15,16 +15,16 @@ One table lists every F key and every numpad key. The default keys are shown.
 | `F4` | No default action | Free unless set in section `9 - Keys`. |
 | `F5` | No default action | Free unless set in section `9 - Keys`. |
 | `F6` | Word style | Steps through Neon, Channel, LED, Block, Metal and Off. `Shift+F6` changes the line colour. |
-| `F7` | Write the report | Same as `Numpad Enter`. Writes the game-root report and the `logs\report-<song>-<time>.txt` fault report. |
+| `F7` | Write the first run report | Same as `Numpad Enter` when the self-test screen is closed. Writes the game-root report and the `logs\report-<song>-<time>.txt` fault report. |
 | `F8` | Song picker | Type to search. `Tab` sorts title, artist or length. `Enter` plays. `Esc` closes. |
-| `F9` | Placement debug overlay (reason box) | Off by default. Shows the nearest word score and the model cell, direction, confidence and why. |
-| `F10` | Placement self-test screen | Runs 11 checks near you. Each line ends with PASS or FAIL and prints the calm and clean limits (1-15 m, area 4 m, fade 0.25 s, gaps 0.25/0.5 m, face 1.5 m/40 deg, curve 10/25 deg). Total at the bottom. `Numpad Enter` copies to `logs\selftest-<time>.txt`. `F10` or `Esc` closes and clears its words. |
+| `F9` | The placement debug overlay | Off by default. Shows where the next words are planned before they land, the landed spot of the nearest word, and the model cell, direction, confidence and why. |
+| `F10` | The placement self-test screen | Opens the screen and writes `logs\report.txt`. Runs 11 checks for the current view, shows the measured numbers, and updates as you turn or move. Each line ends with PASS or FAIL and prints the calm and clean limits (1-15 m, area 4 m, fade 0.25 s, gaps 0.25/0.5 m, face 1.5 m/40 deg, curve 10/25 deg). Total at the bottom. `Numpad Enter` copies to `logs\selftest-<time>.txt` and updates `logs\report.txt`. `F10` or `Esc` closes and clears its words. |
 | `F11` | No default action | Free unless set in section `9 - Keys`. |
 | `F12` | No default action | Free unless set in section `9 - Keys`. Old configs with F6 on both style and later move later to F12. |
 | `Numpad 0` | Settings menu | `Numpad 8` next, `Numpad 7` back, `Numpad +` changes the value, `Numpad 9`, `Numpad 0` or `Escape` closes and saves. |
 | `Numpad 1` | Toggle surface paint | Words on the level on or off. On by default. |
-| `Numpad 2` | Remove old on-screen HUD text | Clears old HUD text; words stay on the level. Does not turn on an on-screen overlay. |
-| `Numpad 3` | Toggle midair gates | Words between the gates on or off. |
+| `Numpad 2` | Toggle on-screen lyrics | Shows or hides the current lyric line on screen, inside the safe area and clear of the HUD. |
+| `Numpad 3` | Toggle midair gates | Words between the gates on or off, with no collider in the way. |
 | `Numpad 4` | Word style | Steps through Neon, Channel, LED, Block, Metal and Off. `Shift+Numpad 4` changes the line colour. |
 | `Shift+Numpad 4` | Next line colour | With `Shift+Numpad 4` or `Shift+F6`. |
 | `Numpad 5` | Diagnostic panel | Version, loop, routes, song, cue and FAIL lines. |
@@ -36,9 +36,9 @@ One table lists every F key and every numpad key. The default keys are shown.
 | `Numpad *` | Flat-screen test view | Monitor only: walls, gates, off. |
 | `Numpad -` | Start from 0:00 or play-pause | Starts the song from 0:00 with no local file. Plays or pauses a local file in the `Song folder`. |
 | `Numpad +` | This song starts now | Moves the whole song so line one starts now. |
-| `Numpad .` | Run the 12 second demo proof | Writes `liftofflyrics-proof.txt` with nine PASS/FAIL lines. |
+| `Numpad .` | Run the 12 second demo proof | Writes `liftofflyrics-proof.txt` with nine PASS/FAIL check lines, three frame lines and one plain final PASS or FAIL line. Never changes saved settings. |
 | `Numpad Enter` | Write the report | Same as `F7`. When the F10 self-test screen is open, writes `logs\selftest-<time>.txt` instead. |
-| `Numpad =` | All words off and on | Cost meter keeps counting both states. |
+| `Numpad =` | All words off and on (cost meter) | Cost meter keeps counting both states. |
 
 Song picker keys: `Up`/`Down` or stick scroll, `Enter` plays, `Tab` sorts, `Backspace` deletes a letter, `Esc` closes. The last ten played songs show at the top of the list.
 
@@ -64,12 +64,13 @@ Every setting and its default is in this one table.
 | Paint on surfaces at start | 1 - General | on or off | true (on) |
 | Use Harmony camera hooks (advanced) | 1 - General | on or off | false (off) |
 | Play the song in the Music folder at start | 1 - General | on or off | false (off) |
-| On-screen lyrics at start | 1 - General | on or off | false (no effect; old setting kept for old configs) |
+| On-screen lyrics at start | 1 - General | on or off | false (off: starts hidden; on: starts shown) |
 | Rays per second | 1 - General | 1 to 4000 | 600 |
 | Curve flatness (m) | 1 - General | 0.01 to 0.30 | 0.05 |
 | Max surfaces with words | 1 - General | 1 to 24 | 14 |
 | Visible words | 1 - General | 1 to 24 | 12 (or the current line, if it has fewer words) |
 | Profile frames | 1 - General | on or off | false (off) |
+| Diagnostic log | 1 - General | on or off | false (off; adds detail for 120 s, then turns itself off) |
 | New surfaces per scan | 1 - General | 1 to 3 | 2 |
 | Placement debug overlay at start | 1 - General | on or off | false (off) |
 | Predictive placement | 1 - General | on or off | true (on) |
@@ -105,7 +106,7 @@ Every setting and its default is in this one table.
 | Bright current word | 3 - Timing | on or off | true (on) |
 | Word style (Neon, Channel, LED, Block or Metal) | 4 - Look | Neon, Channel, LED, Block, Metal or Off | LED |
 | Outline font file | 5 - Text | a `.ttf` path or name; empty uses `Fonts\` or the shipped font | empty |
-| Surface text faces the player | 2 - Placement | on or off | false (off: wall words never turn) |
+| Surface text faces the player | 2 - Placement | on or off | false (no effect; legacy setting kept for old configs) |
 | Text mode (Normal or Tricks) | 2 - Placement | Normal, Tricks | Normal (Tricks: words in the air far ahead, fixed, collision, no HUD, 10 s) |
 | Neon tube radius (fraction of word height) | 4 - Look | 0.010 to 0.080 | 0.030 |
 | Neon tube thickness (fraction of word height) | 4 - Look | 0.012 to 0.060 | 0.032 |
@@ -118,6 +119,7 @@ Every setting and its default is in this one table.
 | Sign style (Neon, Rooftop, Industrial, Marquee or Bracket) | 4 - Look | Neon, Rooftop, Industrial, Marquee, Bracket, Painted | Neon (the current look; a bad value falls back to Neon) |
 | Emphasis colour | 4 - Look | on or off | true (on; gold ffd23a and warm white fff1d0, off gives the old look) |
 | Most recent word colour | 4 - Look | on or off | false (off; fff1d0 on the newest word only) |
+| AI emphasis (uses Groq) | 4 - Look | on or off | false (off; the app action Make AI marks uses Groq and writes .emph.json/.emph.txt; the plugin only reads the files) |
 | Outline width | 4 - Look | 0 to 0.6 | 0.18 |
 | Scene light tint | 4 - Look | 0 to 1 | 0.45 |
 | Letter glow (TextMeshPro) | 4 - Look | on or off | true (on) |
@@ -263,9 +265,9 @@ the ghost outline. No spot is placed closer than 1.5 m inside 40 degrees of the 
 ## Placement self-test screen
 
 `F10` (section `9 - Keys`, key `The placement self-test screen`) runs eleven placement
-checks once near the player and shows a panel in front of you. Each line says what it
-tested, what happened and `PASS` or `FAIL`; the bottom shows the total, for example
-`11 of 11 passed`. The checks cover a due line always appearing, left-to-right reading
+checks near the player, shows a panel in front of you, and measures the current view
+again as you turn or move. Each line says what it tested, what happened and `PASS` or
+`FAIL`; the bottom shows the total, for example `11 of 11 passed`. The checks cover a due line always appearing, left-to-right reading
 order, wrapping at the left on the row below, the 30 degree floor gate, upright words, no
 word on a rail or post, a reason line for every word, the calm limits (each placed word
 within its line area of 4 m, between 1 m and 15 m from the player), the curved wall case
@@ -339,6 +341,8 @@ All in `BepInEx\plugins\LiftoffLyrics`:
 | `prediction\` | one `.pred` cache file per song and map: 2 m cell visits, moves and good line spots |
 | `ArchivoBlack-Regular.ttf` | the outline font every drawing style uses |
 | `NeonGlyphs.txt` | the old tube shapes, used only when the font is missing |
+| `logs\report.txt` | the F10 support report: version, BepInEx and game version, VR or flat, song, lyric file, style, rate, offset, placed words, frame rate, last 200 log lines and F10 checks; no user name, full path, Steam id, IP or headset serial |
+| `logs\LiftoffLyrics.log` | the mod log, capped at 256 KB; rolls to one old copy `logs\LiftoffLyrics.log.old` |
 | `logs\report-<song>-<time>.txt` | the last five `F7` fault reports |
 | `logs\selftest-<time>.txt` | the F10 placement self-test result, written by `Numpad Enter` on the open screen |
 
@@ -348,7 +352,7 @@ what the mod found on the first frame, at the report keys and at quit. The previ
 and artist, lyric source, line counts and index, draw counts and time, camera, scale,
 distance, near plane, shader and material names, hook check lines and the self-test result.
 After `Numpad .` the proof file `liftofflyrics-proof.txt` sits beside them with nine
-PASS/FAIL lines plus three frame timing lines. `Collect.bat` makes `send-me.zip` with the
+PASS/FAIL check lines, three frame timing lines and one plain final PASS or FAIL line. `Collect.bat` makes `send-me.zip` with the
 log, proof, report, state, cached `.lrc`, config and `machine.txt`.
 
 `Songs.txt` is one line per song, with tabs between the parts: the song key, the tap shift,

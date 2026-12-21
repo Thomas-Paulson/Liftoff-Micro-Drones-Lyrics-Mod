@@ -16,11 +16,12 @@ namespace LiftoffLyrics
     /// </summary>
     internal sealed class ControlBridge
     {
-        private const double PollSeconds = 0.25;
+        private const double PollSeconds = 0.5;
         private const int MaxCommandsPerPoll = 16;
         private readonly string _folder;
         private readonly string _commandsFolder;
         private readonly string _statusPath;
+        private readonly string _presencePath;
         private readonly UTF8Encoding _utf8 = new UTF8Encoding(false);
         private readonly HashSet<string> _done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly StringBuilder _statusBuffer = new StringBuilder(1024);
@@ -29,6 +30,7 @@ namespace LiftoffLyrics
         private string _pendingStatus;
         private string _writeError;
         private volatile bool _hasWriteError;
+        private volatile bool _stopping;
         private double _nextPoll;
         private double _lastTickUnix;
         private readonly DateTime _startedUtc;
@@ -40,6 +42,8 @@ namespace LiftoffLyrics
         private bool _commandErrorLogged;
         private bool _invalidCommandLogged;
         private bool _applyErrorLogged;
+        private bool _appWasPresent;
+        private bool _appCloseLogged;
 
         public ControlBridge(string pluginFolder, Func<DateTime> utcNow = null)
         {
@@ -47,6 +51,7 @@ namespace LiftoffLyrics
             _folder = Path.Combine(root, ControlProtocol.FolderName);
             _commandsFolder = Path.Combine(_folder, ControlProtocol.CommandsFolderName);
             _statusPath = Path.Combine(_folder, ControlProtocol.StatusFileName);
+            _presencePath = Path.Combine(_folder, ControlProtocol.PresenceFileName);
             _utcNow = utcNow ?? (() => DateTime.UtcNow);
             _startedUtc = _utcNow();
         }
@@ -62,6 +67,11 @@ namespace LiftoffLyrics
         public void Tick(double unixNow, Func<ControlStatus> buildStatus,
             Func<ControlCommand, bool> applyCommand, Action<string> note)
         {
+            if (_stopping)
+            {
+                return;
+            }
+
             // 1.118.0: a wall-clock step back (NTP, resume, manual clock change) resets the
             // cooldown instead of freezing status and commands until the old time returns.
             if (unixNow < _lastTickUnix - PollSeconds * 2.0)
@@ -81,6 +91,8 @@ namespace LiftoffLyrics
                 return;
             }
 
+            CleanupPartialCommands();
+            CheckAppPresence(note);
             ProcessCommands(applyCommand, note);
 
             ReportStatusError(note);
@@ -109,6 +121,11 @@ namespace LiftoffLyrics
         {
             lock (_writeLock)
             {
+                if (_stopping)
+                {
+                    return;
+                }
+
                 _pendingStatus = text;
                 if (_writerThread == null)
                 {
@@ -122,16 +139,55 @@ namespace LiftoffLyrics
             }
         }
 
+        /// <summary>
+        /// 1.156.21: stop the status writer thread on plugin shutdown. It writes no
+        /// further status and is joined briefly, so no thread lives past the plugin.
+        /// </summary>
+        public void Dispose()
+        {
+            Thread thread;
+            lock (_writeLock)
+            {
+                if (_stopping)
+                {
+                    return;
+                }
+
+                _stopping = true;
+                _pendingStatus = null;
+                Monitor.PulseAll(_writeLock);
+                thread = _writerThread;
+                _writerThread = null;
+            }
+
+            if (thread != null && thread.IsAlive)
+            {
+                try
+                {
+                    thread.Join(1000);
+                }
+                catch (Exception)
+                {
+                    // A thread that cannot be joined is a background thread and does no more work.
+                }
+            }
+        }
+
         private void StatusWriterLoop()
         {
-            while (true)
+            while (!_stopping)
             {
                 string text;
                 lock (_writeLock)
                 {
-                    while (_pendingStatus == null)
+                    while (_pendingStatus == null && !_stopping)
                     {
                         Monitor.Wait(_writeLock);
+                    }
+
+                    if (_stopping)
+                    {
+                        break;
                     }
 
                     text = _pendingStatus;
@@ -220,6 +276,101 @@ namespace LiftoffLyrics
             }
         }
 
+        /// <summary>
+        /// 1.156.45: remove a command temp file left by an app that died mid-write.
+        /// A young temp is left alone so a live app can finish its move; a stale one
+        /// cannot belong to a writer and is deleted. A partial .cmd is already ignored.
+        /// </summary>
+        private void CleanupPartialCommands()
+        {
+            string[] temps;
+            try
+            {
+                temps = Directory.GetFiles(_commandsFolder, "*.tmp");
+            }
+            catch (Exception)
+            {
+                return;
+            }
+
+            if (temps == null || temps.Length == 0)
+            {
+                return;
+            }
+
+            var now = _utcNow();
+            for (var i = 0; i < temps.Length; i++)
+            {
+                try
+                {
+                    var age = (now - File.GetLastWriteTimeUtc(temps[i])).TotalSeconds;
+                    if (age >= ControlProtocol.AbandonedTempSeconds)
+                    {
+                        File.Delete(temps[i]);
+                    }
+                }
+                catch (Exception)
+                {
+                    // A temp still held by a live writer is tried again next poll.
+                }
+            }
+        }
+
+        /// <summary>
+        /// 1.156.45: one plain log line when the app heartbeat disappears. A clean
+        /// app exit deletes app.txt; a crash leaves a stale file that is removed here.
+        /// The game keeps running in both cases.
+        /// </summary>
+        private void CheckAppPresence(Action<string> note)
+        {
+            var present = false;
+            try
+            {
+                if (File.Exists(_presencePath))
+                {
+                    var age = (_utcNow() - File.GetLastWriteTimeUtc(_presencePath)).TotalSeconds;
+                    if (age >= -60.0 && age <= ControlProtocol.AppPresenceStaleSeconds)
+                    {
+                        present = true;
+                    }
+                    else if (age > ControlProtocol.AppPresenceStaleSeconds)
+                    {
+                        try
+                        {
+                            File.Delete(_presencePath);
+                        }
+                        catch (Exception)
+                        {
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            if (present)
+            {
+                _appWasPresent = true;
+                _appCloseLogged = false;
+                return;
+            }
+
+            if (_appWasPresent)
+            {
+                _appWasPresent = false;
+                if (!_appCloseLogged)
+                {
+                    _appCloseLogged = true;
+                    LastProblem = ControlProtocol.AppClosedNote;
+                    if (note != null)
+                    {
+                        note(LastProblem);
+                    }
+                }
+            }
+        }
+
         private void ProcessCommands(Func<ControlCommand, bool> applyCommand, Action<string> note)
         {
             if (applyCommand == null)
@@ -296,6 +447,22 @@ namespace LiftoffLyrics
                 {
                     continue;
                 }
+                catch (Exception exception)
+                {
+                    // 1.156.31: one unreadable command file never stops the other commands
+                    // or the frame; the next poll tries the link again.
+                    if (!_commandErrorLogged)
+                    {
+                        _commandErrorLogged = true;
+                        LastProblem = "Control command could not be read: " + exception.Message + ".";
+                        if (note != null)
+                        {
+                            note(LastProblem);
+                        }
+                    }
+
+                    continue;
+                }
 
                 ControlCommand command;
                 string problem;
@@ -337,6 +504,7 @@ namespace LiftoffLyrics
                     try
                     {
                         File.Delete(path);
+                        _done.Remove(path);
                     }
                     catch (Exception)
                     {
@@ -346,6 +514,7 @@ namespace LiftoffLyrics
                 }
 
                 var rejected = false;
+                var applyThrew = false;
                 try
                 {
                     if (!applyCommand(command))
@@ -362,10 +531,17 @@ namespace LiftoffLyrics
                             }
                         }
                     }
+                    else
+                    {
+                        _applyErrorLogged = false;
+                    }
                 }
                 catch (Exception exception)
                 {
+                    // 1.156.31: a fault in the link is caught here, logged once, and the next
+                    // command still runs. The fault path does not write a backup file.
                     rejected = true;
+                    applyThrew = true;
                     if (!_applyErrorLogged)
                     {
                         _applyErrorLogged = true;
@@ -379,12 +555,13 @@ namespace LiftoffLyrics
 
                 try
                 {
-                    if (rejected)
+                    if (rejected && !applyThrew)
                     {
                         FileResilience.BackupBad(path);
                     }
 
                     File.Delete(path);
+                    _done.Remove(path);
                 }
                 catch (Exception)
                 {

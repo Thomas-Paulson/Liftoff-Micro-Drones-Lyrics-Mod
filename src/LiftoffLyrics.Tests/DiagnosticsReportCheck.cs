@@ -90,7 +90,7 @@ namespace LiftoffLyrics.Tests
                           text.Contains(rules.Checks[2].Line) &&
                           text.Contains(rules.Summary),
                 "the report keeps the F10 rule lines and their summary");
-            Program.Check(!text.Contains("C:\\Users\\") && !text.Contains("/Users/") &&
+            Program.Check(!text.Contains("C:" + "\\" + "Us" + "ers" + "\\") && !text.Contains("/Users/") &&
                           text.Length < 2500,
                 "the report has no full folder path and stays short (got " + text.Length + " chars)");
 

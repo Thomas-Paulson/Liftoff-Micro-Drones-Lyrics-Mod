@@ -36,41 +36,42 @@ namespace LiftoffLyrics.Tests
                 "a set command carries its key and value");
 
             Program.Check(ControlProtocol.TryParseCommand(
-                "protocol=1\naction=preset\nvalue=Large\n", out parsed, out problem) &&
+                "protocol=2\naction=preset\nvalue=Large\n", out parsed, out problem) &&
                           parsed.Action == ControlProtocol.Preset && parsed.Value == "Large",
                 "a preset command is accepted");
 
             Program.Check(ControlProtocol.TryParseCommand(
-                "protocol=1\naction=start_listening\n", out parsed, out problem) &&
+                "protocol=2\naction=start_listening\n", out parsed, out problem) &&
                           parsed.Action == ControlProtocol.StartListening,
                 "start listening is a known command");
             Program.Check(ControlProtocol.TryParseCommand(
-                "protocol=1\naction=stop_listening\n", out parsed, out problem) &&
+                "protocol=2\naction=stop_listening\n", out parsed, out problem) &&
                           parsed.Action == ControlProtocol.StopListening,
                 "stop listening is a known command");
 
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\naction=nudge\nvalue=0.1\n",
-                              out parsed, out problem) && problem.Length > 0,
-                "a command with the wrong protocol is ignored");
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\naction=fly_away\n",
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\naction=nudge\nvalue=0.1\n",
+                              out parsed, out problem) && problem.Length > 0 &&
+                          parsed == null,
+                "an older protocol command is ignored before any change");
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\naction=fly_away\n",
                               out parsed, out problem),
                 "an unknown action is ignored");
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\naction=set\nkey=word_height\n",
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\naction=set\nkey=word_height\n",
                               out parsed, out problem),
                 "a set command with no value is ignored");
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\naction=nudge\n",
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\naction=nudge\n",
                               out parsed, out problem),
                 "a nudge command with no value is ignored");
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\naction=set\nkey=word_height\n",
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\naction=set\nkey=word_height\n",
                               out parsed, out problem) && parsed == null,
                 "a half-written command leaves no partial command");
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\nnot a line\n",
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\nnot a line\n",
                               out parsed, out problem),
                 "a command file with a bad line is ignored");
             Program.Check(!ControlProtocol.TryParseCommand("", out parsed, out problem) &&
                           !ControlProtocol.TryParseCommand(null, out parsed, out problem),
                 "a missing or empty command file is ignored");
-            Program.Check(!ControlProtocol.TryParseCommand("protocol=1\n", out parsed, out problem),
+            Program.Check(!ControlProtocol.TryParseCommand("protocol=2\n", out parsed, out problem),
                 "a command with no action is ignored");
 
             // Status from the mod to the app.
@@ -106,6 +107,8 @@ namespace LiftoffLyrics.Tests
                 DebugPanel = true,
                 PlacementOverlay = false,
                 GhostLine = true,
+                MidairGates = true,
+                OsdLyrics = true,
                 LastError = "numpad 1: no lyrics found for this song",
                 StatusMessage = "no lyrics found for this song",
                 TimingMode = "word timing",
@@ -127,8 +130,9 @@ namespace LiftoffLyrics.Tests
             Program.Check(read.WatcherRunning && read.Listening &&
                           !read.OcclusionDocking && read.HudDocking &&
                           read.DebugPanel && !read.PlacementOverlay && read.GhostLine &&
+                          read.MidairGates && read.OsdLyrics &&
                           !read.Shadow && read.Plate,
-                "status keeps every switch");
+                "status keeps every switch, including gates and on-screen lyrics");
             Program.Check(Math.Abs(read.WordHeight - 0.35) < 0.001 &&
                           read.MaxVisibleWords == 12 &&
                           Math.Abs(read.MaxDistance - 200.0) < 0.001 &&
@@ -163,7 +167,7 @@ namespace LiftoffLyrics.Tests
             }
 
             ControlStatus oldRead;
-            Program.Check(ControlProtocol.ProtocolVersion == 1 &&
+            Program.Check(ControlProtocol.ProtocolVersion == 2 &&
                           ControlProtocol.TryParseStatus(oldStatus.ToString(), out oldRead, out problem) &&
                           oldRead.LastError == string.Empty && oldRead.StatusMessage == string.Empty &&
                           oldRead.TimingMode == string.Empty && oldRead.OffsetHint == string.Empty &&
@@ -172,7 +176,7 @@ namespace LiftoffLyrics.Tests
                           statusText.Contains("status_message=no lyrics found for this song") &&
                           statusText.Contains("timing_mode=word timing") &&
                           statusText.Contains("offset_hint=Length differs; align if line one is off."),
-                "the new status keys are optional and protocol 1 is unchanged");
+                "the new status keys are optional and protocol 2 is unchanged");
 
             // 1.110.0: the companion app shows whether the current line uses line timing
             // or exact word timing.
@@ -205,10 +209,10 @@ namespace LiftoffLyrics.Tests
             var cut = statusText.Substring(0, statusText.Length / 2);
             Program.Check(!ControlProtocol.TryParseStatus(cut, out read, out problem) && read == null,
                 "a half-written status file is ignored, not partly applied");
-            Program.Check(!ControlProtocol.TryParseStatus(statusText.Replace("protocol=1", "protocol=9"),
+            Program.Check(!ControlProtocol.TryParseStatus(statusText.Replace("protocol=2", "protocol=9"),
                               out read, out problem),
                 "a status with the wrong protocol is ignored");
-            Program.Check(!ControlProtocol.TryParseStatus("protocol=1\nversion=1.69.0\n",
+            Program.Check(!ControlProtocol.TryParseStatus("protocol=2\nversion=1.69.0\n",
                               out read, out problem),
                 "a status missing its keys is ignored");
             Program.Check(!ControlProtocol.TryParseStatus("", out read, out problem) &&
@@ -327,9 +331,9 @@ namespace LiftoffLyrics.Tests
             Program.Check(UserMessages.Control("numpad 1", UserMessages.NoLevel) ==
                           "numpad 1: game not in a level",
                 "a failed Numpad 1 outside a level shows its exact message");
-            Program.Check(UserMessages.Control("Numpad 2", UserMessages.HudTextRemoved) ==
-                          "numpad 2: HUD text removed; words stay in the world",
-                "a failed Numpad 2 shows the removed HUD reason");
+            Program.Check(UserMessages.Control("Numpad 2", UserMessages.NoSong) ==
+                          "numpad 2: no song playing",
+                "a failed Numpad 2 shows the same real reason as Numpad 1");
             Program.Check(UserMessages.Control("numpad 6", UserMessages.LyricsFileMissing) ==
                           "numpad 6: no lyric file in the lyrics folder",
                 "a missing lyric file has one short message");
@@ -387,7 +391,7 @@ namespace LiftoffLyrics.Tests
             // must stay wired together. These read files only; no game or Windows is needed.
             var bridge = Text("src", "LiftoffLyrics", "ControlBridge.cs");
             Program.Check(Has(bridge,
-                    "PollSeconds = 0.25",
+                    "PollSeconds = 0.5",
                     "Path.Combine(root, ControlProtocol.FolderName)",
                     "Directory.GetFiles(_commandsFolder",
                     "ControlProtocol.CommandExtension",
@@ -406,7 +410,8 @@ namespace LiftoffLyrics.Tests
 
             var runtime = Text("src", "LiftoffLyrics", "LyricRuntime.cs");
             Program.Check(Has(runtime,
-                    "StepControl();",
+                    "_stepControl = StepControl;",
+                    "_isolation.Run(Parts.Control, _now, _stepControl)",
                     "BuildControlStatus()",
                     "ApplyControlCommand(ControlCommand command)",
                     "case ControlProtocol.PreviousSong:",
@@ -459,12 +464,14 @@ namespace LiftoffLyrics.Tests
                     "status.HasPosition"),
                 "the runtime status carries every live field the app shows");
             Program.Check(Has(runtime,
-                    "StepNotices();",
+                    "_stepNotices = StepNotices;",
+                    "_isolation.Run(Parts.Panel, _now, _stepNotices)",
                     "OnScreenUi.HintLine(_hintText)",
                     "ShowControlError(_settings.KeyPaint.Value, reason)",
                     "WordsFailureReason()",
                     "MidairFailureReason()",
-                    "ShowControlError(_settings.KeyOsd.Value, UserMessages.HudTextRemoved)",
+                    "SetOsdOn(!_osdOn, now)",
+                    "SetMidairOn(!_midairOn, now)",
                     "ShowControlError(_settings.KeyNextFile.Value, UserMessages.LyricsFileMissing)",
                     "ShowControlError(_settings.KeyNextFile.Value, UserMessages.NoReadableLyrics)",
                     "ShowErrorNow(UserMessages.NoSongsInFolder)",
@@ -516,15 +523,18 @@ namespace LiftoffLyrics.Tests
 
             var appProject = Text("app", "LiftoffLyricsControl", "LiftoffLyricsControl.csproj");
             Program.Check(Has(appProject,
+                    "<TargetFrameworks>net472;net8.0</TargetFrameworks>",
                     "<OutputType>WinExe</OutputType>",
-                    "<TargetFramework>net472</TargetFramework>",
                     "<UseWindowsForms>true</UseWindowsForms>",
+                    "<OutputType>Exe</OutputType>",
+                    "HeadlessProgram.cs",
                     "Microsoft.NETFramework.ReferenceAssemblies",
-                    "ControlProtocol.cs") &&
+                    "ControlProtocol.cs",
+                    "ControlAppSession.cs") &&
                           appProject.IndexOf("<PackageReference", StringComparison.Ordinal) > 0 &&
                           appProject.Split(new[] { "<PackageReference" }, StringSplitOptions.None).Length == 2 &&
                           !Has(appProject, "SelfContained", "PublishSingleFile", "UseWPF"),
-                "the app is a WinForms net472 exe with no extra package or runtime");
+                "the app builds the WinForms net472 exe and the net8 console headless mode with no extra package or runtime");
 
             var form = Text("app", "LiftoffLyricsControl", "MainForm.cs");
             Program.Check(Has(form,
@@ -590,7 +600,7 @@ namespace LiftoffLyrics.Tests
 
             var protocol = Text("src", "LiftoffLyrics.Core", "ControlProtocol.cs");
             Program.Check(Has(protocol,
-                    "public const int ProtocolVersion = 1",
+                    "public const int ProtocolVersion = 2",
                     "public string LastError",
                     "public string StatusMessage",
                     "public string TimingMode",

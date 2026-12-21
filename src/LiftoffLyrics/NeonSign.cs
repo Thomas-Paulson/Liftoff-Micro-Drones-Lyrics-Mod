@@ -74,11 +74,20 @@ namespace LiftoffLyrics
         private readonly bool _fontMode;
         private readonly bool _plateEnabled;
         private readonly bool _shadowEnabled;
+        private WorldStyle _shadowStyle;
+        private bool _shadowWall;
+        private bool _shadowApplied;
+        private bool _metalActive;
         private readonly float _glowStrength;
         private float _distanceGrow = 1f;
         private float _emphasisWhite;
         private float _emphasisSwell;
         private float _emphasisGain;
+        private float _emphasisDim;
+        private float _emphasisGlow;
+        private float _emphasisOutline;
+        private float _emphasisColourMix;
+        private Color _emphasisColour = Color.white;
         private bool _disposed;
         private static int _refreshCounter;
         private readonly double _refreshPhase;
@@ -361,17 +370,31 @@ namespace LiftoffLyrics
             }
 
             ApplyShadowMode(style, wallSign);
-            if (!_shown)
+            var firstShow = !_shown;
+            if (firstShow)
             {
+                // 1.156.17: a pooled sign starts every fresh show with no old emphasis, so a
+                // style switch during a swell can never leave the new letters stuck large.
+                _emphasisWhite = 0f;
+                _emphasisSwell = 0f;
+                _emphasisGain = 0f;
+                _emphasisDim = 0f;
+                _emphasisGlow = 0f;
+                _emphasisOutline = 0f;
+                _emphasisColourMix = 0f;
+                _emphasisColour = Color.white;
                 _nextLight = 0.0;
                 _nextReflection = 0.0;
                 _reflectionNight = -1f;
             }
 
             _led = mesh.Led;
+            var metal = style == WorldStyle.Metal && mesh.Glass == null;
             _shownMesh = mesh;
-            _coreFilter.sharedMesh = mesh.Core;
-            _glassFilter.sharedMesh = mesh.Glass;
+            // Metal uses the reflective Standard material on the glass slot so its face gets
+            // the brushed texture, environment reflection and real scene lighting.
+            _coreFilter.sharedMesh = metal ? null : mesh.Core;
+            _glassFilter.sharedMesh = metal ? mesh.Core : mesh.Glass;
             _haloFilter.sharedMesh = mesh.Led ? null : mesh.Halo;
             for (var i = 0; i < _extraGlowFilters.Length; i++)
             {
@@ -443,7 +466,9 @@ namespace LiftoffLyrics
             _colour = colour;
             _shown = true;
             SetVisible(true);
-            RefreshLight(workshop, position, normal, Time.time, true);
+            // 1.156.10: the room light at one sign only needs a forced read when the sign is first shown.
+            // A bright word change keeps the same spot and uses the slow light tick instead.
+            RefreshLight(workshop, position, normal, Time.time, firstShow);
             if (!_layer && refreshReflection)
             {
                 RefreshReflection(workshop, mesh, position, rotation, normal, Time.time, true);
@@ -491,12 +516,33 @@ namespace LiftoffLyrics
         /// </summary>
         public void SetEmphasis(float whiteMix, float swell, float gain)
         {
+            SetEmphasisFx(whiteMix, swell, gain, 0f, 0f, 0f, 0f, Color.white, true);
+        }
+
+        /// <summary>
+        /// Extended emphasis: the same materials, with dim, glow, outline and colour mix.
+        /// The legacy three-value call resets the extended values to zero, so a word
+        /// without an effect pays nothing and a pooled sign never keeps an old look.
+        /// </summary>
+        public void SetEmphasisFx(float whiteMix, float swell, float gain, float dim, float glow,
+            float outline, float colourMix, Color colour, bool legacy = false)
+        {
             whiteMix = Mathf.Clamp01(whiteMix);
             swell = Mathf.Clamp01(swell);
             gain = Mathf.Clamp01(gain);
+            dim = Mathf.Clamp01(dim);
+            glow = Mathf.Clamp01(glow);
+            outline = Mathf.Clamp01(outline);
+            colourMix = Mathf.Clamp01(colourMix);
             if (Mathf.Abs(whiteMix - _emphasisWhite) < 0.001f &&
                 Mathf.Abs(swell - _emphasisSwell) < 0.001f &&
-                Mathf.Abs(gain - _emphasisGain) < 0.001f)
+                Mathf.Abs(gain - _emphasisGain) < 0.001f &&
+                Mathf.Abs(dim - _emphasisDim) < 0.001f &&
+                Mathf.Abs(glow - _emphasisGlow) < 0.001f &&
+                Mathf.Abs(outline - _emphasisOutline) < 0.001f &&
+                Mathf.Abs(colourMix - _emphasisColourMix) < 0.001f &&
+                Mathf.Abs(colour.r - _emphasisColour.r) + Mathf.Abs(colour.g - _emphasisColour.g) +
+                Mathf.Abs(colour.b - _emphasisColour.b) < 0.002f)
             {
                 return;
             }
@@ -504,6 +550,11 @@ namespace LiftoffLyrics
             _emphasisWhite = whiteMix;
             _emphasisSwell = swell;
             _emphasisGain = gain;
+            _emphasisDim = dim;
+            _emphasisGlow = glow;
+            _emphasisOutline = outline;
+            _emphasisColourMix = colourMix;
+            _emphasisColour = colour;
             ApplyColours();
         }
 
@@ -520,7 +571,9 @@ namespace LiftoffLyrics
             if (_shown && _haloObject != null)
             {
                 var values = SignLighting.For(Mathf.Clamp01(_light.Night));
-                _haloObject.transform.localScale = Vector3.one * ((float)values.HaloScale * _distanceGrow);
+                var layerScale = _layer && _shadowStyle == WorldStyle.Neon ? 1.10f : 1f;
+                _haloObject.transform.localScale = Vector3.one *
+                    ((float)values.HaloScale * _distanceGrow * layerScale);
             }
         }
 
@@ -545,6 +598,15 @@ namespace LiftoffLyrics
         /// </summary>
         private void ApplyShadowMode(WorldStyle style, bool wallSign)
         {
+            // 1.156.10: the shadow mode is fixed for a sign; do not write every renderer per word.
+            if (_shadowApplied && _shadowStyle == style && _shadowWall == wallSign)
+            {
+                return;
+            }
+
+            _shadowApplied = true;
+            _shadowStyle = style;
+            _shadowWall = wallSign;
             var cast = SignShadow.Casts(style, wallSign) && _shadowEnabled;
             var receive = SignShadow.Receives(style, wallSign) && _shadowEnabled;
             ApplyShadow(_glassRenderer, cast, receive);
@@ -682,10 +744,60 @@ namespace LiftoffLyrics
 
             // A bright room lifts the tube above the room so it reads as a lit sign; the halo
             // stays tight there. A dark room lets the glass sit lower while the halo opens up.
+            var neonStyle = _shadowStyle == WorldStyle.Neon && !_led;
+            var channelStyle = _shadowStyle == WorldStyle.Channel;
+            var ledStyle = _shadowStyle == WorldStyle.Led || _led;
+            var metalStyle = _shadowStyle == WorldStyle.Metal;
+            if (_metalActive != metalStyle)
+            {
+                _metalActive = metalStyle;
+                NeonMaterials.MetalMode(_glassMaterial, metalStyle,
+                    metalStyle ? BrushedTextures.Get(64) : null);
+            }
+
+            var solidStyle = _shadowStyle == WorldStyle.Block || metalStyle;
             var lightHue = Hue(_light.Colour);
-            var core = _colour * (0.85f + 0.35f * Mathf.Clamp01(luminance));
+            var room = Mathf.Clamp01(luminance);
+            // 1.156.24: each style answers the room light by its own rule. Neon keeps its
+            // exact 1.156.23 curve. LED and Channel stay bright in a dark level; Block and
+            // Metal follow the room and go dark on their unlit sides instead of glowing.
+            var sceneGain = neonStyle
+                ? (float)NeonColour.SceneGain(luminance)
+                : (channelStyle
+                    ? 0.95f + 0.20f * night
+                    : (ledStyle
+                        ? 0.95f + 0.15f * night
+                        : (solidStyle
+                            ? 0.18f + 0.82f * room
+                            : 0.85f + 0.35f * room)));
+            var core = _colour * sceneGain;
             core = Color.Lerp(core, core * lightHue * 1.35f, 0.5f * _tint);
-            core *= (float)(_led ? values.DotGain : values.GlassGain);
+            if (!solidStyle)
+            {
+                core *= (float)(_led ? values.DotGain : values.GlassGain);
+            }
+
+            if (neonStyle && _layer)
+            {
+                // 1.156.23: the current word reads brighter and fuller on the same mesh.
+                core.r *= 1.15f;
+                core.g *= 1.15f;
+                core.b *= 1.15f;
+            }
+            else if (_layer)
+            {
+                // 1.156.24: the other styles get the same material-only bright word step,
+                // with no mesh or size change, so palette, accent and recent colour read.
+                core.r *= 1.25f;
+                core.g *= 1.25f;
+                core.b *= 1.25f;
+            }
+            if (_emphasisColourMix > 0f)
+            {
+                core = Color.Lerp(core, new Color(_emphasisColour.r, _emphasisColour.g,
+                    _emphasisColour.b, core.a), _emphasisColourMix);
+            }
+
             if (_emphasisWhite > 0f)
             {
                 core = Color.Lerp(core, new Color(1f, 1f, 1f, core.a), _emphasisWhite);
@@ -696,10 +808,34 @@ namespace LiftoffLyrics
                 core *= 1f + _emphasisGain * _emphasisSwell;
             }
 
+            if (_emphasisDim > 0f)
+            {
+                core *= 1f - 0.45f * _emphasisDim;
+            }
+
+            if (_emphasisOutline > 0f)
+            {
+                // A darker tube centre with a fuller halo reads as an outline on the
+                // existing materials; the word keeps its exact place and mesh.
+                core *= 1f - 0.40f * _emphasisOutline;
+            }
+
             core.a = alpha;
 
-            var halo = core * 0.6f;
-            halo.a = alpha * (float)values.HaloAlpha;
+            Color halo;
+            if (neonStyle)
+            {
+                // Keep the glow hue saturated: scale the strongest channel instead of
+                // clipping every channel to white on a bright palette colour.
+                var glowRgb = NeonColour.PreserveHue(
+                    new ColorRGBA(core.r, core.g, core.b, alpha), NeonColour.GlowPeak);
+                halo = new Color(glowRgb.R, glowRgb.G, glowRgb.B, alpha * (float)values.HaloAlpha);
+            }
+            else
+            {
+                halo = core * 0.6f;
+                halo.a = alpha * (float)values.HaloAlpha;
+            }
 
             // The dim base of the word highlight, and the bright layer that arrives with the
             // song. The base is one shade lower; the overlay keeps the full colour.
@@ -713,13 +849,58 @@ namespace LiftoffLyrics
             // layer alpha). Distance only changes the halo size; multiplying alpha too made
             // far words 28% dimmer and near words 69% brighter than the mid-range value.
             baseHalo.a *= _glowStrength;
+            if (neonStyle && _layer)
+            {
+                baseHalo.a = Mathf.Min(1f, baseHalo.a * 1.30f);
+            }
+
+            if (_emphasisGlow > 0f)
+            {
+                baseHalo.a = Mathf.Min(1f, baseHalo.a * (1f + 0.85f * _emphasisGlow));
+            }
+
+            if (_emphasisOutline > 0f)
+            {
+                baseHalo.a = Mathf.Min(1f, baseHalo.a * (1f + 1.20f * _emphasisOutline));
+            }
+
+            if (_emphasisDim > 0f)
+            {
+                baseHalo.a *= 1f - 0.50f * _emphasisDim;
+            }
+
             NeonMaterials.ApplyColour(_haloMaterial, baseHalo);
 
-            // Outer glass: cool sky reflection tint mixed with the room's light.
+            // Outer glass: cool sky reflection tint mixed with the room's light. In Neon
+            // the song colour leads the glass too, so palette, accent and recent colour
+            // reach the tube and the gloss.
             var sky = new Color(0.32f, 0.42f, 0.58f, 1f);
-            var glassTint = Color.Lerp(sky, _light.Colour, 0.45f * _tint);
-            glassTint.a = alpha * 0.58f;
-            NeonMaterials.ApplyColour(_glassMaterial, glassTint);
+            Color glassTint;
+            if (neonStyle)
+            {
+                var glassRgb = NeonColour.Glass(
+                    new ColorRGBA(_colour.r, _colour.g, _colour.b, 1f),
+                    new ColorRGBA(sky.r, sky.g, sky.b, 1f),
+                    new ColorRGBA(_light.Colour.r, _light.Colour.g, _light.Colour.b, 1f),
+                    _tint, alpha * 0.46);
+                glassTint = new Color(glassRgb.R, glassRgb.G, glassRgb.B, glassRgb.A);
+
+                NeonMaterials.ApplyColour(_glassMaterial, glassTint);
+            }
+            else if (metalStyle)
+            {
+                // Solid metal: song colour, accent and recent colour tint the opaque brushed
+                // face; the Standard material supplies the environment reflection and shading.
+                var metalTint = baseCore;
+                metalTint.a = alpha;
+                NeonMaterials.ApplyColour(_glassMaterial, metalTint);
+            }
+            else
+            {
+                glassTint = Color.Lerp(sky, _light.Colour, 0.45f * _tint);
+                glassTint.a = alpha * 0.58f;
+                NeonMaterials.ApplyColour(_glassMaterial, glassTint);
+            }
 
             // Thin dark backing plate, lit slightly by the room.
             var shade = new Color(0.045f, 0.052f, 0.065f);
@@ -729,7 +910,9 @@ namespace LiftoffLyrics
             glass.a = alpha;
             NeonMaterials.ApplyColour(_plateMaterial, glass);
 
-            _haloObject.transform.localScale = Vector3.one * ((float)values.HaloScale * _distanceGrow);
+            var layerScale = neonStyle && _layer ? 1.10f : 1f;
+            _haloObject.transform.localScale = Vector3.one *
+                ((float)values.HaloScale * _distanceGrow * layerScale);
 
             if (_textureMaterial != null)
             {
@@ -782,7 +965,7 @@ namespace LiftoffLyrics
         /// </summary>
         private void UpdateVisibility(bool visible)
         {
-            _coreRenderer.enabled = visible;
+            _coreRenderer.enabled = visible && _coreFilter.sharedMesh != null;
             _glassRenderer.enabled = visible && _glassFilter.sharedMesh != null;
             _haloRenderer.enabled = visible && !_led && _glowStrength > 0f && _haloFilter.sharedMesh != null;
             _hardwareRenderer.enabled = visible && _hasHardware && _plateEnabled;
@@ -824,6 +1007,17 @@ namespace LiftoffLyrics
         public void Hide()
         {
             _shown = false;
+            // 1.156.17: clear the cached emphasis on hide. A hidden pooled sign must not keep
+            // a swell or white mix for the next phrase or style. Do not call ApplyColours here:
+            // the renderers are off and the next Show sets the new colour and light.
+            _emphasisWhite = 0f;
+            _emphasisSwell = 0f;
+            _emphasisGain = 0f;
+            _emphasisDim = 0f;
+            _emphasisGlow = 0f;
+            _emphasisOutline = 0f;
+            _emphasisColourMix = 0f;
+            _emphasisColour = Color.white;
             SetVisible(false);
             if (_reflection != null)
             {

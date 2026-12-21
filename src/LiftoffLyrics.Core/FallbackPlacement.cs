@@ -38,6 +38,40 @@ namespace LiftoffLyrics.Core
         private static readonly double[] WidthShares = { MaxViewWidthShare, 0.42, 0.26, 0.18 };
         private static readonly double[] WorldDistances = { NearDistance, 5.0, 3.0, 2.2, 1.2, 0.8 };
         private static readonly double[] SingleDistance = { NearDistance };
+
+        /// <summary>
+        /// 1.156.21: near-player fallback distances kept inside the player's configured
+        /// minimum and maximum placement distance. The capped near distance comes first so
+        /// the closest allowed slot is tried before the closer backups.
+        /// </summary>
+        public static double[] NearDistancesWithin(double minMetres, double maxMetres)
+        {
+            var min = minMetres > 0.0 ? minMetres : 0.0;
+            var max = maxMetres > 0.0 ? maxMetres : NearDistance;
+            var list = new List<double>(WorldDistances.Length + 1);
+            var capped = Math.Min(max, NearDistance);
+            if (capped >= min - 1e-6 && capped <= max + 1e-6)
+            {
+                list.Add(capped);
+            }
+
+            for (var i = 0; i < WorldDistances.Length; i++)
+            {
+                var d = WorldDistances[i];
+                if (d >= min - 1e-6 && d <= max + 1e-6 &&
+                    Math.Abs(d - capped) > 1e-6)
+                {
+                    list.Add(d);
+                }
+            }
+
+            if (list.Count == 0)
+            {
+                list.Add(min <= max ? min : max);
+            }
+
+            return list.ToArray();
+        }
         private static readonly int[] CentreOrder = BuildCentreOrder();
 
         [ThreadStatic] private static ScaledWordMeasure _scaledScratch;

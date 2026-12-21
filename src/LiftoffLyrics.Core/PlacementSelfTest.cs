@@ -1102,6 +1102,21 @@ namespace LiftoffLyrics.Core
         public DateTime RunAt { get; private set; }
         public int Runs { get; private set; }
         public int StepCallsWhileClosed { get; private set; }
+        public int Refreshes { get; private set; }
+
+        /// <summary>At most four screen updates each second while the view changes.</summary>
+        public const double RefreshSeconds = 0.25;
+
+        /// <summary>About 1.8 degrees of turn is enough to measure the new view.</summary>
+        public const double TurnDotThreshold = 0.9995;
+
+        /// <summary>A 5 cm move is enough to measure the new view.</summary>
+        public const double MoveMetres = 0.05;
+
+        private Vec3 _lastEye;
+        private Vec3 _lastForward = new Vec3(0.0, 0.0, 1.0);
+        private bool _hasView;
+        private double _lastRefreshAt;
 
         public bool Toggle(double now, Func<PlacementSelfTestResult> run)
         {
@@ -1125,8 +1140,68 @@ namespace LiftoffLyrics.Core
                 FileNote = "self-test could not run";
             }
 
+            _hasView = false;
             Open = true;
             return true;
+        }
+
+        /// <summary>Remember the view the open screen measured.</summary>
+        public void NoteView(double now, Vec3 eye, Vec3 forward)
+        {
+            _lastEye = eye;
+            _lastForward = FlatForward(forward);
+            _lastRefreshAt = now;
+            _hasView = true;
+        }
+
+        /// <summary>True when the open screen should measure the view again.</summary>
+        public bool NeedsRefresh(double now, Vec3 eye, Vec3 forward)
+        {
+            if (!Open || !_hasView)
+            {
+                return false;
+            }
+
+            if (now - _lastRefreshAt < RefreshSeconds)
+            {
+                return false;
+            }
+
+            if ((eye - _lastEye).Length >= MoveMetres)
+            {
+                return true;
+            }
+
+            return Vec3.Dot(FlatForward(forward), _lastForward) < TurnDotThreshold;
+        }
+
+        /// <summary>Measure the current view again and replace only the open screen result.</summary>
+        public bool Refresh(double now, Vec3 eye, Vec3 forward, Func<PlacementSelfTestResult> run)
+        {
+            if (!Open || run == null)
+            {
+                return false;
+            }
+
+            var next = run();
+            if (next == null)
+            {
+                return false;
+            }
+
+            Result = next;
+            RunAt = DateTime.Now;
+            FileNote = string.Empty;
+            SavedPath = string.Empty;
+            Refreshes++;
+            NoteView(now, eye, forward);
+            return true;
+        }
+
+        private static Vec3 FlatForward(Vec3 forward)
+        {
+            var flat = new Vec3(forward.X, 0.0, forward.Z);
+            return flat.SqrLength < 1e-6 ? new Vec3(0.0, 0.0, 1.0) : Vec3.Normalize(flat);
         }
 
         /// <summary>False and no work when the screen is closed.</summary>
@@ -1159,6 +1234,7 @@ namespace LiftoffLyrics.Core
             Result = null;
             FileNote = string.Empty;
             SavedPath = string.Empty;
+            _hasView = false;
         }
     }
 

@@ -104,6 +104,7 @@ namespace LiftoffLyrics.Core
             public SimpleMesh Glass;
             public SimpleMesh Gas;
             public SimpleMesh Silhouette;
+            public SimpleMesh Glow;
             public double OutlineFlatness;
             public int OutlinePoints;
         }
@@ -858,7 +859,9 @@ namespace LiftoffLyrics.Core
             double scale = capHeight / capUnits;
             double tracking = capHeight * TrackingShare;
             double space = SpaceWidth(font, capHeight);
-            double rowStep = capHeight * lineSpacing;
+            // 1.156.21: a wrapped row always keeps a real gap under the row above, even
+            // at the lowest row-spacing setting.
+            double rowStep = capHeight * Math.Max(lineSpacing, LetterRow.MinRowSpacing);
             var profile = look.Profile;
             var neonWallZ = Math.Max(0.0005, capHeight * 0.0020);
             var shadowFront = style == WorldStyle.Neon && look.Shadow ? new SimpleMesh() : null;
@@ -896,6 +899,70 @@ namespace LiftoffLyrics.Core
             double outlineFlatness = 0.0;
             int row = 0;
             EnsureRow(rowMin, rowMax, rowBaseline, row, yCursor);
+
+            // 1.156.38: reserve the final word mesh size once before the glyph loop. Append
+            // otherwise grows every list again for each letter, which copies the earlier
+            // vertices and allocates several times the final mesh as garbage.
+            if (style == WorldStyle.Neon)
+            {
+                int glassVertices = 0, glassTriangles = 0;
+                int gasVertices = 0, gasTriangles = 0;
+                int coreVertices = 0, coreTriangles = 0;
+                int silhouetteVertices = 0, silhouetteTriangles = 0;
+                int glowVertices = 0, glowTriangles = 0;
+                int copies = Math.Max(1, profile.ShadowCopies);
+                int reserveEnd = Math.Min(text.Length, Math.Max(fromChar, visibleChars));
+                for (int i = Math.Max(0, fromChar); i < reserveEnd; i++)
+                {
+                    char c = text[i];
+                    if (c == '\n' || c == ' ')
+                    {
+                        continue;
+                    }
+
+                    GlyphOutline reserveGlyph;
+                    if (!font.TryGetGlyph(c, out reserveGlyph))
+                    {
+                        continue;
+                    }
+
+                    var parts = GetGlyph(font, c, style, level, quality, look);
+                    if (parts.Glass != null && parts.Gas != null)
+                    {
+                        glassVertices += parts.Glass.Positions.Count;
+                        glassTriangles += parts.Glass.TriangleCount;
+                        gasVertices += parts.Gas.Positions.Count;
+                        gasTriangles += parts.Gas.TriangleCount;
+                    }
+                    else if (parts.Core != null)
+                    {
+                        coreVertices += parts.Core.Positions.Count;
+                        coreTriangles += parts.Core.TriangleCount;
+                    }
+
+                    if (look.Shadow && parts.Silhouette != null && parts.Silhouette.Positions.Count > 0)
+                    {
+                        silhouetteVertices += parts.Silhouette.Positions.Count * copies;
+                        silhouetteTriangles += parts.Silhouette.TriangleCount * copies;
+                    }
+
+                    if (letterGlow != null && parts.Glow != null && parts.Glow.Positions.Count > 0)
+                    {
+                        glowVertices += parts.Glow.Positions.Count;
+                        glowTriangles += parts.Glow.TriangleCount;
+                    }
+                }
+
+                if (glassFront != null) glassFront.Reserve(glassVertices, glassTriangles);
+                if (gasFront != null) gasFront.Reserve(gasVertices, gasTriangles);
+                front.Reserve(coreVertices, coreTriangles);
+                if (shadowFront != null)
+                {
+                    shadowFront.Reserve(silhouetteVertices + copies * 4, silhouetteTriangles + copies * 2);
+                }
+                if (letterShadow != null) letterShadow.Reserve(silhouetteVertices, silhouetteTriangles);
+                if (letterGlow != null) letterGlow.Reserve(glowVertices, glowTriangles);
+            }
 
             for (int i = 0; i < text.Length; i++)
             {
@@ -964,28 +1031,35 @@ namespace LiftoffLyrics.Core
                             }
                         }
 
-                        if (letterGlow != null && parts.Silhouette != null && parts.Silhouette.Positions.Count > 0)
+                        if (letterGlow != null && parts.Glow != null && parts.Glow.Positions.Count > 0)
                         {
-                            var layers = Math.Max(1, profile.GlowLayers);
-                            for (var layer = 0; layer < layers; layer++)
-                            {
-                                var grow = 1.12 + layer * 0.15;
-                                // 1.155.0: glow strength is applied once, by the halo material in
-                                // NeonSign.ApplyColours. Baking it here as well squared the setting
-                                // in font mode (0.5 gave 0.25x glow, 2.0 gave 4x).
-                                var alpha = (float)(0.26 / (layer + 1));
-                                AppendGrown(letterGlow, parts.Silhouette, x, y, letterGlowZ,
-                                    scale, grow, new ColorRGBA(1f, 1f, 1f, alpha));
-                            }
+                            // 1.156.23: the glow is a soft band around the tube, with zero alpha at
+                            // its outer edge, so it has no hard or square edge at any size.
+                            FontMeshBuilder.Append(letterGlow, parts.Glow, x, y, letterGlowZ, scale);
                         }
                     }
                     else
                     {
-                        FontMeshBuilder.Append(front, parts.Core, x + 0.02 * capHeight,
-                            y - 0.02 * capHeight, -0.01 * capHeight, scale,
-                            new ColorRGBA(0.04f, 0.05f, 0.06f, 0.35f));
-                        FontMeshBuilder.Append(front, parts.Core, x, y, -0.014 * capHeight, scale,
-                            new ColorRGBA(0.02f, 0.02f, 0.03f, 0.48f));
+                        // 1.156.24: shadow copies drop with distance (2/1/0), and LED dot
+                        // modules carry their own dark returns with no offset shadow copy.
+                        if (style != WorldStyle.Led && (quality < 2 || text.Length <= 32))
+                        {
+                            if (level == WordLodLevel.Close)
+                            {
+                                FontMeshBuilder.Append(front, parts.Core, x + 0.02 * capHeight,
+                                    y - 0.02 * capHeight, -0.01 * capHeight, scale,
+                                    new ColorRGBA(0.04f, 0.05f, 0.06f, 0.35f));
+                                FontMeshBuilder.Append(front, parts.Core, x, y, -0.014 * capHeight, scale,
+                                    new ColorRGBA(0.02f, 0.02f, 0.03f, 0.48f));
+                            }
+                            else if (level == WordLodLevel.Mid)
+                            {
+                                FontMeshBuilder.Append(front, parts.Core, x + 0.02 * capHeight,
+                                    y - 0.02 * capHeight, -0.01 * capHeight, scale,
+                                    new ColorRGBA(0.04f, 0.05f, 0.06f, 0.35f));
+                            }
+                        }
+
                         FontMeshBuilder.Append(front, parts.Core, x, y, 0.0, scale);
                     }
 
@@ -1136,7 +1210,7 @@ namespace LiftoffLyrics.Core
         private static void AddChannelBack(SimpleMesh back, List<double> rowMin, List<double> rowMax,
             List<double> rowBaseline, double capHeight)
         {
-            double depth = 0.12 * capHeight;
+            double depth = 0.06 * capHeight;
             double standOff = 0.03 * capHeight;
             double zBack = -(depth + standOff);
             double zFront = zBack - 0.01 * capHeight;
@@ -1234,6 +1308,14 @@ namespace LiftoffLyrics.Core
                 : (level == WordLodLevel.Close ? 5 : 3);
             var glyph = font.GetGlyph(character);
             var flat = glyph.FlattenedContours(flatness);
+            if (quality >= 2 && style != WorldStyle.Neon)
+            {
+                // Very long lines use the coarsest outline quality. Drop nearly straight
+                // points too, so every one of the 187 letters fits the triangle cap whole.
+                double size = Math.Min(glyph.XMax - glyph.XMin, glyph.YMax - glyph.YMin);
+                flat = SimplifyContours(flat, Math.Max(0.5, 0.04 * size));
+            }
+
             parts = new GlyphParts();
             parts.OutlineFlatness = flatness;
             parts.OutlinePoints = CountPoints(flat);
@@ -1253,52 +1335,75 @@ namespace LiftoffLyrics.Core
                     NeonSignLook.SplitParts(parts.Core, out parts.Glass, out parts.Gas,
                         out splitGlass, out splitGas);
                     parts.Silhouette = NeonSignLook.BuildSilhouette(flat);
+                    parts.Glow = new SimpleMesh();
+                    if (look.CleanGlow > 0.0)
+                    {
+                        var layers = Math.Max(1, profile.GlowLayers);
+                        for (var layer = 0; layer < layers; layer++)
+                        {
+                            // 1.155.0: glow strength is applied once, by the halo material in
+                            // NeonSign.ApplyColours. Baking it here as well squared the setting
+                            // in font mode (0.5 gave 0.25x glow, 2.0 gave 4x).
+                            var alpha = (float)(0.26 / (layer + 1));
+                            var reach = (NeonSignLook.SoftGlowWidth +
+                                         layer * NeonSignLook.SoftGlowWidthStep) * capUnits;
+                            NeonSignLook.AppendSoftGlow(parts.Glow, flat, radius, reach, alpha);
+                        }
+                    }
                     break;
                 }
                 case WorldStyle.Channel:
-                    if (level == WordLodLevel.Far)
+                    if (level == WordLodLevel.Far || quality >= 2)
                     {
-                        parts.Core = FontMeshBuilder.BuildFlatReturn(flat, 0.12 * capUnits,
-                            new ColorRGBA(0.86f, 0.88f, 0.92f, 1f),
-                            new ColorRGBA(0.34f, 0.36f, 0.42f, 1f));
+                        parts.Core = FontMeshBuilder.BuildFlatReturn(flat, 0.06 * capUnits,
+                            new ColorRGBA(0.98f, 0.99f, 1f, 1f),
+                            new ColorRGBA(0.16f, 0.18f, 0.23f, 1f));
                     }
                     else
                     {
-                        parts.Core = FontMeshBuilder.BuildChannel(flat, 0.12 * capUnits, segments);
+                        parts.Core = FontMeshBuilder.BuildChannel(flat, 0.06 * capUnits, segments,
+                            level == WordLodLevel.Close);
                     }
                     break;
                 case WorldStyle.Block:
-                    if (level == WordLodLevel.Far)
+                    if (level == WordLodLevel.Far || quality >= 2)
                     {
                         parts.Core = FontMeshBuilder.BuildFlatReturn(flat, 0.08 * capUnits,
-                            ColorRGBA.White, ColorRGBA.White);
+                            ColorRGBA.White, new ColorRGBA(0.76f, 0.79f, 0.84f, 1f));
                     }
                     else
                     {
-                        parts.Core = FontMeshBuilder.BuildBlock(flat, 0.08 * capUnits, segments);
+                        parts.Core = FontMeshBuilder.BuildBlock(flat, 0.08 * capUnits, segments,
+                            level == WordLodLevel.Close);
                     }
                     break;
                 case WorldStyle.Led:
-                    if (level == WordLodLevel.Far)
+                {
+                    // Coarse outlines on a very long line also step the dot grid down, so
+                    // every letter stays in the mesh instead of trimming the last ones off.
+                    var dotDetail = level == WordLodLevel.Close
+                        ? 2
+                        : (level == WordLodLevel.Mid ? 1 : 0);
+                    if (quality >= 2)
                     {
-                        parts.Core = FontMeshBuilder.BuildFlatReturn(flat, 0.03 * capUnits,
-                            ColorRGBA.White, ColorRGBA.White);
+                        dotDetail = 0;
                     }
-                    else
-                    {
-                        parts.Core = FontMeshBuilder.BuildLed(flat, 0.03 * capUnits, segments);
-                    }
+
+                    parts.Core = FontMeshBuilder.BuildLed(flat, 0.03 * capUnits, segments, capUnits,
+                        dotDetail);
                     break;
+                }
                 case WorldStyle.Metal:
-                    if (level == WordLodLevel.Far)
+                    if (level == WordLodLevel.Far || quality >= 2)
                     {
                         parts.Core = FontMeshBuilder.BuildFlatReturn(flat, 0.22 * capUnits,
-                            new ColorRGBA(0.82f, 0.85f, 0.90f, 1f),
-                            new ColorRGBA(0.40f, 0.44f, 0.51f, 1f));
+                            new ColorRGBA(0.86f, 0.89f, 0.94f, 1f),
+                            new ColorRGBA(0.42f, 0.46f, 0.54f, 1f));
                     }
                     else
                     {
-                        parts.Core = FontMeshBuilder.BuildMetal(flat, 0.22 * capUnits, segments);
+                        parts.Core = FontMeshBuilder.BuildMetal(flat, 0.22 * capUnits, segments,
+                            level == WordLodLevel.Close);
                     }
                     break;
                 default:
@@ -1324,6 +1429,58 @@ namespace LiftoffLyrics.Core
             {
                 mesh.Triangles.RemoveRange(keep, mesh.Triangles.Count - keep);
             }
+        }
+
+        private static List<List<PointD>> SimplifyContours(List<List<PointD>> contours, double tolerance)
+        {
+            var result = new List<List<PointD>>(contours.Count);
+            for (int c = 0; c < contours.Count; c++)
+            {
+                var contour = contours[c];
+                if (contour == null || contour.Count < 4)
+                {
+                    if (contour != null)
+                    {
+                        result.Add(contour);
+                    }
+
+                    continue;
+                }
+
+                var points = new List<PointD>(contour);
+                for (int pass = 0; pass < 8 && points.Count > 4; pass++)
+                {
+                    var kept = new List<PointD>(points.Count);
+                    int n = points.Count;
+                    for (int i = 0; i < n; i++)
+                    {
+                        var prev = points[(i + n - 1) % n];
+                        var cur = points[i];
+                        var next = points[(i + 1) % n];
+                        double dx = next.X - prev.X;
+                        double dy = next.Y - prev.Y;
+                        double len = Math.Sqrt(dx * dx + dy * dy);
+                        double dist = len < 1e-12
+                            ? Math.Sqrt((cur.X - prev.X) * (cur.X - prev.X) + (cur.Y - prev.Y) * (cur.Y - prev.Y))
+                            : Math.Abs((cur.X - prev.X) * dy - (cur.Y - prev.Y) * dx) / len;
+                        if (dist > tolerance)
+                        {
+                            kept.Add(cur);
+                        }
+                    }
+
+                    if (kept.Count < 3 || kept.Count == points.Count)
+                    {
+                        break;
+                    }
+
+                    points = kept;
+                }
+
+                result.Add(points);
+            }
+
+            return result;
         }
 
         private static int CountPoints(List<List<PointD>> contours)
@@ -1378,7 +1535,7 @@ namespace LiftoffLyrics.Core
     /// Word width as the outline font lays it out, in metres. The surface fitter uses this so
     /// the room left for a word matches the mesh that will be drawn on the wall.
     /// </summary>
-    public sealed class FontWordMeasure : IWordMeasure
+    public sealed class FontWordMeasure : IWordMeasure, IRowMeasure
     {
         private readonly TrueTypeFont _font;
         private readonly double _capHeight;
@@ -1397,6 +1554,11 @@ namespace LiftoffLyrics.Core
         public double Measure(string word)
         {
             return FontWordBuilder.Measure(_font, word, _capHeight);
+        }
+
+        public double RowWidth(string row)
+        {
+            return FontWordBuilder.Measure(_font, row, _capHeight);
         }
     }
 }

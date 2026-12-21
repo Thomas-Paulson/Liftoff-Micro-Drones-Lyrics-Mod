@@ -195,6 +195,52 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
+        /// True when the eye can see the centre and all four corners of a rectangle: no world
+        /// collider lies between the eye and the rectangle. The eye's own root is ignored.
+        /// </summary>
+        public static bool SightClear(IRayWorld world, Vec3 eye, Vec3 centre, Vec3 right, Vec3 up,
+            double width, double height, double pullback = 0.25)
+        {
+            if (world == null)
+            {
+                return true;
+            }
+
+            var hx = Math.Max(0.0, width * 0.5);
+            var hy = Math.Max(0.0, height * 0.5);
+            for (var i = -1; i < 4; i++)
+            {
+                Vec3 point;
+                if (i < 0)
+                {
+                    point = centre;
+                }
+                else
+                {
+                    var sx = i == 0 || i == 3 ? -1.0 : 1.0;
+                    var sy = i < 2 ? -1.0 : 1.0;
+                    point = centre + right * (hx * sx) + up * (hy * sy);
+                }
+
+                var to = point - eye;
+                var distance = to.Length;
+                if (distance <= 1e-6)
+                {
+                    continue;
+                }
+
+                RayHit hit;
+                if (world.Cast(eye, to * (1.0 / distance),
+                        Math.Max(0.0, distance - Math.Max(0.0, pullback)), out hit) && !hit.Own)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
         /// Check one candidate line spot. Returns an empty string when valid, otherwise one of
         /// "behind", "in face", "off view" or "cut by wall edge".
         /// </summary>

@@ -450,7 +450,8 @@ namespace LiftoffLyrics.Tests
                           predictor.Contains("_settings.GhostLineOn.Value"),
                 "the ghost line is a guarded OnGUI outline, off by default and costs nothing when off");
             Program.Check(predictor.Contains("_engine.FlightRecorded") && predictor.Contains("Log(record.LogLine())") &&
-                          predictor.Contains("_engine.NoteLineSeen") && predictor.Contains("Save()"),
+                          predictor.Contains("_engine.NoteLineSeen") &&
+                          predictor.Contains("SaveBackground()"),
                 "the runtime logs each half-second flight record, each seen line and saves the cache");
             report.AppendLine("source guards: settings, runtime, painter, scanner, ghost, logs checked");
         }

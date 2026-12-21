@@ -25,6 +25,7 @@ namespace LiftoffLyrics
         private string _lastSaveProblem = string.Empty;
 
         private readonly GhostLineState _ghost = new GhostLineState();
+        private readonly SongKeyCache _songKeyCache = new SongKeyCache();
 
         public Action<string> Log;
         public Action<string> Event;
@@ -54,7 +55,8 @@ namespace LiftoffLyrics
             };
             _engine.LineSeen = text =>
             {
-                var line = "Line seen: " + Trim(text);
+                // Never write lyric text into the log or report: only its size is useful here.
+                var line = "Line seen: " + (text ?? string.Empty).Length + " chars";
                 if (Event != null)
                 {
                     Event(line);
@@ -69,7 +71,7 @@ namespace LiftoffLyrics
             {
                 if (Event != null)
                 {
-                    Event("Line placed well: " + Trim(text));
+                    Event("Line placed well: " + (text ?? string.Empty).Length + " chars");
                 }
             };
         }
@@ -106,11 +108,8 @@ namespace LiftoffLyrics
                 return;
             }
 
-            var song = ((artist ?? string.Empty) + " - " + (title ?? string.Empty)).Trim();
-            if (song == "-" || song.Length == 0)
-            {
-                song = "unknown song";
-            }
+            // 1.156.10: cached so a steady frame does not concatenate and trim the title again.
+            var song = _songKeyCache.Key(artist, title);
 
             var map = string.IsNullOrEmpty(mapName) ? "unknown map" : mapName;
             if (!string.Equals(song, _songKey, StringComparison.Ordinal) ||
@@ -188,7 +187,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            if (_engine.Save())
+            if (_engine.SaveBackground())
             {
                 _dirty = false;
                 _lastSaveProblem = string.Empty;

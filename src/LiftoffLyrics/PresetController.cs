@@ -5,9 +5,10 @@ namespace LiftoffLyrics
 {
     /// <summary>
     /// Small, Medium, Large, cycled with one key. A preset writes the numbers into the same
-    /// config entries the rest of the mod reads, then the text handles and the gates are
-    /// rebuilt at the new size. Hand edits in the config file still work: set the start
-    /// preset to Off and nothing is written on load.
+    /// config entries the rest of the mod reads, then the text handles and the gates use the
+    /// new size. Words already on screen stay up; only new words take the new size.
+    /// Hand edits in the config file still work: set the start preset to Off and nothing is
+    /// written on load.
     /// </summary>
     internal sealed class PresetController
     {
@@ -59,11 +60,13 @@ namespace LiftoffLyrics
         public void Apply(PresetKind kind, bool announce)
         {
             var preset = Presets.Get(kind);
+            _settings.StartPreset.Value = preset.Name;
 
             _settings.WordHeight.Value = (float)preset.WordHeight;
             _settings.MinDistance.Value = (float)preset.MinDistance;
             _settings.MaxDistance.Value = (float)preset.MaxDistance;
             _settings.MaxBlockWidth.Value = (float)preset.MaxBlockWidth;
+            _settings.SetFitBoxOverride((float)preset.MaxBlockWidth);
 
             // The number of pieces is the quality preset's job now, not the size preset's, so
             // Low, Normal and High keep the cost they promise when the size changes.
@@ -85,13 +88,14 @@ namespace LiftoffLyrics
 
             if (_painter != null)
             {
-                // Old blocks keep the old scale, so they go.
-                _painter.Clear();
+                // Keep the words already on screen. New words take the new size at once.
+                _painter.RefreshTextLook();
             }
 
             if (_midair != null)
             {
-                _midair.Rebuild();
+                // Keep live gates up and read the new gate numbers for the next gate.
+                _midair.RefreshLayout();
             }
 
             Current = preset;

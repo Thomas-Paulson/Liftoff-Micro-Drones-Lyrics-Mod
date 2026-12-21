@@ -1,6 +1,8 @@
 # Liftoff Lyrics one-click installer. Double-click INSTALL.bat, or drag the game folder
 # onto INSTALL.bat. Everything this script changes is inside the game folder. Anything
 # it replaces is saved first in BepInEx\LiftoffLyrics-backup-<date>\.
+# A second install on the same day gets a -2, -3 ... suffix and never overwrites an
+# earlier backup. After a good install only the newest 5 backup folders are kept.
 
 param(
     [string]$GameDir = "",
@@ -49,6 +51,28 @@ function Get-FileVersionText {
     return "unknown"
 }
 
+function Get-NormalizedVersion {
+    param([string]$Text)
+    if ([string]::IsNullOrWhiteSpace($Text)) { return "" }
+    $parts = @($Text.Trim().Split('.'))
+    while ($parts.Count -gt 3 -and $parts[$parts.Count - 1] -eq "0") {
+        $parts = @($parts[0..($parts.Count - 2)])
+    }
+    return ($parts -join ".")
+}
+
+# .NET method calls throw MethodInvocationException around the real error, so check
+# both the error and its inner exceptions before choosing the permission message.
+function Test-PermissionError {
+    param($ErrorObject)
+    $current = $ErrorObject
+    while ($null -ne $current) {
+        if ($current -is [System.UnauthorizedAccessException] -or $current -is [System.Security.SecurityException]) { return $true }
+        if ($current -is [System.Management.Automation.ErrorRecord]) { $current = $current.Exception } else { $current = $current.InnerException }
+    }
+    return $false
+}
+
 function Get-Sha256 {
     param([string]$Path)
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
@@ -62,7 +86,9 @@ function New-DirectorySafe {
 }
 
 function Stop-FailPermission {
-    Write-Host ("FAIL  Permission: Cannot write to the game folder " + $script:gameRootForMessage + ". Close the game, then run INSTALL.bat as administrator, or move the game to a folder you can write to.") -ForegroundColor Red
+    $where = $script:targetForMessage
+    if ([string]::IsNullOrWhiteSpace($where)) { $where = $script:gameRootForMessage }
+    Write-Host ("FAIL  Permission: Cannot write " + $where + " in the game folder " + $script:gameRootForMessage + ". Close the game and LiftoffLyricsControl.exe, then run INSTALL.bat as administrator, or move the game to a folder you can write to. Fix this and run INSTALL.bat again.") -ForegroundColor Red
     exit 1
 }
 
@@ -71,6 +97,23 @@ function Get-BackupFolderName {
     $name = "LiftoffLyrics-backup-" + $When.ToString("yyyyMMdd-HHmmss", [System.Globalization.CultureInfo]::InvariantCulture)
     if ($Suffix -gt 1) { $name = $name + "-" + $Suffix }
     return $name
+}
+
+function Get-BackupSortKey {
+    param([string]$Name)
+    if ([string]::IsNullOrWhiteSpace($Name)) { return [long]0 }
+    $trimmed = $Name.Trim().TrimEnd('/', '\')
+    $slash = $trimmed.LastIndexOfAny(@('/', '\'))
+    if ($slash -ge 0) { $trimmed = $trimmed.Substring($slash + 1) }
+    if (-not $trimmed.StartsWith('LiftoffLyrics-backup-', [System.StringComparison]::OrdinalIgnoreCase)) { return [long]0 }
+    $rest = $trimmed.Substring('LiftoffLyrics-backup-'.Length)
+    if ($rest -notmatch '^(\d{8})-(\d{6})(?:-(\d+))?$') { return [long]0 }
+    $suffix = 1
+    if ($Matches.Count -gt 3 -and $Matches[3]) {
+        $suffix = 0
+        if (-not [int]::TryParse($Matches[3], [ref]$suffix) -or $suffix -lt 1) { return [long]0 }
+    }
+    return [long]::Parse($Matches[1] + $Matches[2], [System.Globalization.CultureInfo]::InvariantCulture) * 100000L + $suffix
 }
 
 function Test-ProtectedRelativePath {
@@ -83,6 +126,9 @@ function Test-ProtectedRelativePath {
     if ($norm.StartsWith($prefix)) { $inside = $norm.Substring($prefix.Length) }
     if ($inside -eq 'lyricoffsets.txt' -or $inside -eq 'songs.txt') { return $true }
     foreach ($name in @('music', 'lyrics', 'logs', 'control')) {
+        if ($inside -eq $name -or $inside.StartsWith($name + '\')) { return $true }
+    }
+    foreach ($name in @('cache', 'songs')) {
         if ($inside -eq $name -or $inside.StartsWith($name + '\')) { return $true }
     }
     return $false
@@ -117,8 +163,15 @@ if (-not [string]::IsNullOrEmpty($found.Problem)) {
 }
 $gameRoot = $found.Path
 $script:gameRootForMessage = $gameRoot
+$script:targetForMessage = $gameRoot
 Write-Pass "Game folder" ($gameRoot + " (found by " + $found.FoundBy + ")")
-Write-Pass "Game files" "winhttp.dll and BepInEx\core present"
+$bepDll = Join-Path (Join-Path (Join-Path $gameRoot "BepInEx") "core") "BepInEx.dll"
+$bepVersion = Get-FileVersionText $bepDll
+$bepMatch = [regex]::Match($bepVersion, '^(\d+)\.(\d+)')
+if (-not $bepMatch.Success -or $bepMatch.Groups[1].Value -ne "5" -or $bepMatch.Groups[2].Value -ne "4") {
+    Stop-Fail "BepInEx version" ("BepInEx 5.4.23.3 is required, and this game folder has BepInEx version " + $bepVersion + ". Get BepInEx 5.4.23.3 from https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.3, install it into the game folder, then run INSTALL.bat again. Nothing was changed.")
+}
+Write-Pass "Game files" ("winhttp.dll and BepInEx\core present; BepInEx " + $bepVersion)
 
 # 2. The game must be closed before any file is replaced.
 $running = $false
@@ -132,6 +185,20 @@ if ($running) {
     Stop-Fail "Game closed" "Liftoff Micro Drones is running. Close the game, then run INSTALL.bat again."
 }
 Write-Pass "Game closed" "Liftoff Micro Drones is not running"
+
+# The companion app is replaced too; a running copy locks the exe and would stop the
+# install halfway through the file list.
+$appRunning = $false
+try {
+    $appRunning = @(Get-Process -Name "LiftoffLyricsControl" -ErrorAction SilentlyContinue).Count -gt 0
+}
+catch {
+    $appRunning = $false
+}
+if ($appRunning) {
+    Stop-Fail "Control app closed" "LiftoffLyricsControl.exe is running. Close it, then run INSTALL.bat again."
+}
+Write-Pass "Control app closed" "LiftoffLyricsControl.exe is not running"
 
 # 3. Source files: plugin payload, docs and the sample lyric.
 $payload = Join-Path (Join-Path (Join-Path $scriptDir "BepInEx") "plugins") "LiftoffLyrics"
@@ -186,6 +253,19 @@ $existingMusic = @()
 if (Test-Path -LiteralPath $musicDir -PathType Container) {
     $existingMusic = @(Get-ChildItem -LiteralPath $musicDir -File -ErrorAction SilentlyContinue)
 }
+# Old default folders are kept and the game migrates them safely on first start.
+# Count their files so example.lrc is not added over an existing old library.
+foreach ($oldDirName in @('Cache', 'Lyrics')) {
+    $oldDir = Join-Path $gameRoot (Join-Path $pluginRel $oldDirName)
+    if (Test-Path -LiteralPath $oldDir -PathType Container) {
+        $existingLyrics += @(Get-ChildItem -LiteralPath $oldDir -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Extension -in '.lrc', '.srt', '.vtt', '.txt', '.json' })
+    }
+}
+$oldSongsDir = Join-Path $gameRoot (Join-Path $pluginRel 'Songs')
+if (Test-Path -LiteralPath $oldSongsDir -PathType Container) {
+    $existingMusic += @(Get-ChildItem -LiteralPath $oldSongsDir -Recurse -File -ErrorAction SilentlyContinue)
+}
 $sampleSource = Join-Path $payload "example.lrc"
 $samplePayload = Join-Path (Join-Path $payload "lyrics") "example.lrc"
 if (Test-Path -LiteralPath $samplePayload -PathType Leaf) { $sampleSource = $samplePayload }
@@ -197,6 +277,10 @@ Write-Pass "User files" ("kept existing Music and lyrics: " + $existingMusic.Cou
 
 $sourceDll = Join-Path $payload "LiftoffLyrics.dll"
 $sourceVersion = Get-FileVersionText $sourceDll
+$sourceAppVersion = Get-FileVersionText (Join-Path $payload "LiftoffLyricsControl.exe")
+if ((Get-NormalizedVersion $sourceVersion) -ne (Get-NormalizedVersion $sourceAppVersion)) {
+    Stop-Fail "Source files" ("package version mismatch: DLL " + $sourceVersion + " vs control app " + $sourceAppVersion + ". Unzip the whole release zip again; nothing was changed.")
+}
 Write-Host ("Liftoff Lyrics " + $sourceVersion + " - install")
 
 # 4. Work out which folders and files are new, then save anything that will be replaced.
@@ -213,6 +297,14 @@ foreach ($entry in $files) {
         $relDir = Get-RelativePath $gameRoot $parent
         if ($missingSet.Add($relDir)) { $missingDirs.Add($relDir) }
         $parent = Split-Path -Parent $parent
+    }
+}
+# 1.156.15: the two user folders are made only when they are missing.
+foreach ($userRel in @($musicRel, $lyricsRel)) {
+    $userDest = Assert-InsideGame $gameRoot (Join-Path $gameRoot $userRel) ("user folder " + $userRel)
+    if (-not (Test-Path -LiteralPath $userDest -PathType Container)) {
+        $relDir = Get-RelativePath $gameRoot $userDest
+        if ($missingSet.Add($relDir)) { $missingDirs.Add($relDir) }
     }
 }
 
@@ -257,6 +349,24 @@ foreach ($legacyFolder in $legacyFolders) {
         if ($legacyChild -ne $null) { $legacyPaths.Add($legacyChild.FullName) }
     }
 }
+# 1.156.45: files from older releases that are not in the current release (old helpers,
+# old DLLs or EXEs, temp or partial files, a leftover sync script) must not stay loadable.
+# They are backed up and removed. User files and folders are protected above.
+if (Test-Path -LiteralPath $pluginDir -PathType Container) {
+    foreach ($oldFile in @(Get-ChildItem -LiteralPath $pluginDir -File -ErrorAction SilentlyContinue)) {
+        if ($oldFile -eq $null) { continue }
+        $oldRel = Get-RelativePath $gameRoot $oldFile.FullName
+        if ($seenRel.Contains($oldRel) -or (Test-ProtectedRelativePath $oldRel)) { continue }
+        $oldExt = $oldFile.Extension.ToLowerInvariant()
+        $oldStale = ($oldFile.Name -match '(?i)^sync') -or
+                    ($oldExt -in ".dll", ".exe", ".ps1", ".bat", ".cmd", ".bundle", ".manifest",
+                        ".tmp", ".temp", ".partial", ".part", ".new", ".old", ".yml", ".yaml") -or
+                    ($oldFile.Name -match '(?i)\.(tmp|temp|partial|part|new|old)$')
+        if ($oldStale -and -not ($legacyPaths -contains $oldFile.FullName)) {
+            $legacyPaths.Add($oldFile.FullName)
+        }
+    }
+}
 $installedDocsDir = Join-Path $gameRoot $docsRel
 if (Test-Path -LiteralPath $installedDocsDir -PathType Container) {
     foreach ($oldDoc in @(Get-ChildItem -LiteralPath $installedDocsDir -Recurse -File -ErrorAction SilentlyContinue |
@@ -279,9 +389,11 @@ $newFiles = 0
 $fullBackupCopied = $false
 $legacyRemoved = 0
 try {
+    $script:targetForMessage = $backupDir
     New-DirectorySafe $backupDir
     if (Test-Path -LiteralPath $pluginDir -PathType Container) {
         $fullBackup = Join-Path $backupDir "plugin"
+        $script:targetForMessage = $fullBackup
         Copy-Item -LiteralPath $pluginDir -Destination $fullBackup -Recurse -Force
         $fullBackupCopied = $true
     }
@@ -291,8 +403,10 @@ try {
             $backupFile = Join-Path (Join-Path $backupDir "files") $entry.Relative
             $backupParent = Split-Path -Parent $backupFile
             if (-not [string]::IsNullOrEmpty($backupParent)) {
+                $script:targetForMessage = $backupParent
                 New-DirectorySafe $backupParent
             }
+            $script:targetForMessage = $backupFile
             Copy-Item -LiteralPath $dest -Destination $backupFile -Force
             $manifestLines.Add("file|" + $entry.Relative + "|" + $entry.Relative)
             $backedUp++
@@ -307,8 +421,10 @@ try {
         $backupFile = Join-Path (Join-Path $backupDir "files") $legacyRel
         $backupParent = Split-Path -Parent $backupFile
         if (-not [string]::IsNullOrEmpty($backupParent)) {
+            $script:targetForMessage = $backupParent
             New-DirectorySafe $backupParent
         }
+        $script:targetForMessage = $backupFile
         Copy-Item -LiteralPath $legacyPath -Destination $backupFile -Force
         # Legacy leftovers are backed up here but removed on uninstall, not restored.
         $manifestLines.Add("new|" + $legacyRel)
@@ -316,6 +432,7 @@ try {
     }
 
     $manifestPath = Join-Path $backupDir "manifest.txt"
+    $script:targetForMessage = $manifestPath
     [System.IO.File]::WriteAllLines($manifestPath, $manifestLines.ToArray(), (New-Object System.Text.UTF8Encoding($false)))
 }
 catch {
@@ -327,7 +444,7 @@ catch {
     }
     catch {
     }
-    if ($backupError -is [System.UnauthorizedAccessException]) { Stop-FailPermission }
+    if (Test-PermissionError $backupError) { Stop-FailPermission }
     Stop-Fail "Backup" $backupError.Message
 }
 $backupSummary = (Get-RelativePath $gameRoot $backupDir) + " (" + $backedUp + " file(s) saved, " + $newFiles + " new file(s) recorded"
@@ -335,11 +452,81 @@ if ($fullBackupCopied) { $backupSummary = $backupSummary + ", full plugin folder
 $backupSummary = $backupSummary + ")"
 Write-Pass "Backup" $backupSummary
 
+# Before removing or replacing anything, check every target folder can be written and
+# every existing target file can be opened for write. A read-only folder or a locked
+# file then stops the install before any mod file changes, not halfway through.
+$probePaths = New-Object 'System.Collections.Generic.List[string]'
+$probeDirs = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+$preflightError = $null
+$preflightTarget = $gameRoot
+try {
+    foreach ($entry in $files) {
+        $dest = Assert-InsideGame $gameRoot (Join-Path $gameRoot $entry.Relative) $entry.Label
+        $script:targetForMessage = $dest
+        $parent = Split-Path -Parent $dest
+        if (-not [string]::IsNullOrEmpty($parent)) {
+            $script:targetForMessage = $parent
+            New-DirectorySafe $parent
+            if ($probeDirs.Add($parent)) {
+                $probe = Join-Path $parent (".liftoff-write-test-" + [guid]::NewGuid().ToString("N"))
+                $probePaths.Add($probe)
+                [System.IO.File]::WriteAllText($probe, "")
+                [System.IO.File]::Delete($probe)
+            }
+        }
+        if ([System.IO.File]::Exists($dest)) {
+            $script:targetForMessage = $dest
+            try { (Get-Item -LiteralPath $dest -Force).Attributes = [System.IO.FileAttributes]::Normal } catch { }
+            $probeStream = [System.IO.File]::Open($dest, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+            $probeStream.Dispose()
+        }
+    }
+    foreach ($relDir in $missingDirs) {
+        $dirFull = Assert-InsideGame $gameRoot (Join-Path $gameRoot $relDir) ("folder " + $relDir)
+        if (-not (Test-Path -LiteralPath $dirFull -PathType Container)) {
+            $script:targetForMessage = $dirFull
+            New-DirectorySafe $dirFull
+        }
+    }
+}
+catch {
+    $preflightError = $_.Exception
+    $preflightTarget = $script:targetForMessage
+}
+finally {
+    foreach ($probe in $probePaths) {
+        try { if ([System.IO.File]::Exists($probe)) { [System.IO.File]::Delete($probe) } } catch { }
+    }
+}
+if ($null -ne $preflightError) {
+    # Leave the folder usable: remove the backup and empty folders made only for this failed try.
+    try {
+        if (Test-Path -LiteralPath $backupDir -PathType Container) { Remove-Item -LiteralPath $backupDir -Recurse -Force }
+    }
+    catch {
+    }
+    foreach ($relDir in @($missingDirs | Sort-Object { $_.Length } -Descending)) {
+        try {
+            $dirFull = Join-Path $gameRoot $relDir
+            if ((Test-Path -LiteralPath $dirFull -PathType Container) -and
+                @(Get-ChildItem -LiteralPath $dirFull -Force -ErrorAction SilentlyContinue).Count -eq 0) {
+                Remove-Item -LiteralPath $dirFull -Force
+            }
+        }
+        catch {
+        }
+    }
+    $script:targetForMessage = $preflightTarget
+    if (Test-PermissionError $preflightError) { Stop-FailPermission }
+    Stop-Fail "Write check" ("Cannot replace " + $preflightTarget + " in the game folder: " + $preflightError.Message + " Close the game and LiftoffLyricsControl.exe, then try again. No files were replaced.")
+}
+
 # 5. Remove old root leftovers and stale files after they are safely in the backup,
 # then copy the new files.
 try {
     foreach ($legacyPath in $legacyPaths) {
         if (Test-Path -LiteralPath $legacyPath -PathType Leaf) {
+            $script:targetForMessage = $legacyPath
             Remove-Item -LiteralPath $legacyPath -Force
             $legacyRemoved++
         }
@@ -347,18 +534,22 @@ try {
     foreach ($legacyFolder in $legacyFolders) {
         if (Test-Path -LiteralPath $legacyFolder -PathType Container) {
             $left = @(Get-ChildItem -LiteralPath $legacyFolder -Recurse -File -ErrorAction SilentlyContinue)
-            if ($left.Count -eq 0) { Remove-Item -LiteralPath $legacyFolder -Recurse -Force }
+            if ($left.Count -eq 0) {
+                $script:targetForMessage = $legacyFolder
+                Remove-Item -LiteralPath $legacyFolder -Recurse -Force
+            }
         }
     }
 }
 catch {
-    if ($_.Exception -is [System.UnauthorizedAccessException]) { Stop-FailPermission }
+    if (Test-PermissionError $_.Exception) { Stop-FailPermission }
     Stop-Fail "Old leftovers" $_.Exception.Message
 }
 
 try {
     foreach ($entry in $files) {
         $dest = Assert-InsideGame $gameRoot (Join-Path $gameRoot $entry.Relative) $entry.Label
+        $script:targetForMessage = $dest
         if (Test-ProtectedRelativePath $entry.Relative) {
             if (-not $entry.AllowNew) {
                 Stop-Fail "Protected file" ("refusing to write " + $entry.Relative)
@@ -382,8 +573,9 @@ try {
                     try {
                         [System.IO.File]::Replace($temp, $dest, $null)
                     } catch {
-                        [System.IO.File]::Copy($temp, $dest, $true)
-                        [System.IO.File]::Delete($temp)
+                        try { (Get-Item -LiteralPath $dest -Force).Attributes = [System.IO.FileAttributes]::Normal } catch { }
+                        [System.IO.File]::Delete($dest)
+                        [System.IO.File]::Move($temp, $dest)
                     }
                 } else {
                     [System.IO.File]::Move($temp, $dest)
@@ -397,7 +589,7 @@ try {
     }
 }
 catch {
-    if ($_.Exception -is [System.UnauthorizedAccessException]) { Stop-FailPermission }
+    if (Test-PermissionError $_.Exception) { Stop-FailPermission }
     Stop-Fail "Install files" $_.Exception.Message
 }
 Write-Pass "Install files" ($files.Count.ToString() + " file(s) copied into BepInEx\plugins\LiftoffLyrics")
@@ -413,9 +605,8 @@ if ($bad -gt 0) {
     Stop-Fail "Verify" ($bad.ToString() + " installed file(s) did not match the zip. Run UNINSTALL.bat to put the backup back.")
 }
 $installedVersion = Get-FileVersionText (Join-Path $gameRoot (Join-Path $pluginRel "LiftoffLyrics.dll"))
-$sourceAppVersion = Get-FileVersionText (Join-Path $payload "LiftoffLyricsControl.exe")
 $installedAppVersion = Get-FileVersionText (Join-Path $gameRoot (Join-Path $pluginRel "LiftoffLyricsControl.exe"))
-if ($installedVersion -ne $sourceVersion -or $installedAppVersion -ne $sourceAppVersion) {
+if ((Get-NormalizedVersion $installedVersion) -ne (Get-NormalizedVersion $sourceVersion) -or (Get-NormalizedVersion $installedAppVersion) -ne (Get-NormalizedVersion $sourceAppVersion)) {
     Stop-Fail "Verify" ("version mismatch: DLL " + $installedVersion + " vs " + $sourceVersion + ", app " + $installedAppVersion + " vs " + $sourceAppVersion)
 }
 Write-Pass "Verify" ("LiftoffLyrics " + $installedVersion + "; " + $files.Count + " installed file(s) match the zip; DLL and app versions match " + $sourceVersion)
@@ -425,6 +616,39 @@ $backupDetail = Get-RelativePath $gameRoot $backupDir
 if ($fullBackupCopied) { $backupDetail = $backupDetail + " (full plugin folder copy)" } else { $backupDetail = $backupDetail + " (manifest only; no old plugin folder)" }
 Write-Pass "Backup folder" $backupDetail
 Write-Pass "Kept folders" "Music, lyrics, LyricOffsets.txt, Songs.txt, logs, control, BepInEx\config"
+# 1.156.39: keep the newest 5 backup folders. The backup made by this run is always
+# kept, even if the clock moved back and its date looks older.
+try {
+    $backupKeepCount = 5
+    $allBackupDirs = @(Get-ChildItem -LiteralPath $bepDir -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like "LiftoffLyrics-backup-*" -and (Get-BackupSortKey $_.Name) -gt 0 })
+    $keptBackupNames = New-Object 'System.Collections.Generic.List[string]'
+    $keptBackupNames.Add($backupName)
+    $sortedBackups = @($allBackupDirs | Sort-Object @{ Expression = { Get-BackupSortKey $_.Name }; Descending = $true }, Name)
+    foreach ($candidate in $sortedBackups) {
+        if ($keptBackupNames.Count -ge $backupKeepCount) { break }
+        if (-not $keptBackupNames.Contains($candidate.Name)) { $keptBackupNames.Add($candidate.Name) }
+    }
+    $removedBackups = 0
+    foreach ($candidate in $sortedBackups) {
+        if ($keptBackupNames.Contains($candidate.Name)) { continue }
+        try {
+            Remove-Item -LiteralPath $candidate.FullName -Recurse -Force
+            $removedBackups++
+        }
+        catch {
+        }
+    }
+    if ($removedBackups -gt 0) {
+        Write-Pass "Old backups" ("removed " + $removedBackups + " older backup(s); newest " + $backupKeepCount + " backup folders are kept")
+    }
+    else {
+        Write-Pass "Old backups" ("none to remove; newest " + $backupKeepCount + " backup folders are kept")
+    }
+}
+catch {
+    Write-Pass "Old backups" "none removed; newest 5 backup folders are kept"
+}
 if ($legacyRemoved -gt 0) { Write-Pass "Old leftovers" ($legacyRemoved.ToString() + " old file(s) moved to backup") }
 Write-Pass "Done" ("Liftoff Lyrics " + $installedVersion + " installed in " + $gameRoot)
 Write-Host "Next: start Liftoff Micro Drones and play a song. Double-click LiftoffLyricsControl.exe to open the desktop control app."

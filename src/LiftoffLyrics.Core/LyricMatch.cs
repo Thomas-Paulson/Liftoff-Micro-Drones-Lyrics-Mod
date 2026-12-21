@@ -46,6 +46,29 @@ namespace LiftoffLyrics.Core
             return titleScore * 0.75 + artistScore * 0.25;
         }
 
+        /// <summary>
+        /// 1.156.25: how close a local lyric file name is to the playing song, used only to
+        /// list the closest names when no file matched. It never makes a match.
+        /// </summary>
+        public static double ClosestScore(string candidateTitle, string artist, string title)
+        {
+            var file = TitleClean.Normalize(TitleClean.Clean(candidateTitle));
+            var track = TitleClean.Normalize(TitleClean.Clean(title));
+            if (file.Length == 0 || track.Length == 0)
+            {
+                return 0.0;
+            }
+
+            var score = Similarity(file, track);
+            var a = TitleClean.Normalize(TitleClean.CleanArtist(artist));
+            if (a.Length > 0 && file.IndexOf(a, StringComparison.Ordinal) >= 0)
+            {
+                score += 0.2;
+            }
+
+            return score;
+        }
+
         /// <summary>True when the names are close enough for the fuzzy tier.</summary>
         public static bool FuzzyNamesMatch(string candidateArtist, string candidateTitle, string artist, string title)
         {

@@ -159,6 +159,11 @@ namespace LiftoffLyrics.Core
         public string PanelLine(bool wordsOff)
         {
             // No percentile sort here: the panel asks every frame while it is open.
+            if (_count == 0)
+            {
+                return "no frames yet (words " + (wordsOff ? "off" : "on") + ")";
+            }
+
             return "avg " + Ms(AverageMs) + ", worst " + Ms(WorstMs) +
                    (wordsOff ? " (words off)" : " (words on)");
         }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace LiftoffLyrics.Core
@@ -11,6 +12,8 @@ namespace LiftoffLyrics.Core
     {
         public const string BackupPrefix = "LiftoffLyrics-backup-";
         public const string BackupStampFormat = "yyyyMMdd-HHmmss";
+        /// <summary>1.156.39: keep the newest 5 timestamped backup folders.</summary>
+        public const int BackupKeepCount = 5;
 
         public static readonly string[] PluginFileNames =
         {
@@ -28,7 +31,11 @@ namespace LiftoffLyrics.Core
             "lyrics",
             "LyricOffsets.txt",
             "logs",
-            "control"
+            "control",
+            // 1.156.39: old default folders are kept until the game migrates them safely.
+            "Cache",
+            "Songs",
+            "Lyrics"
         };
 
         public static string BackupFolderName(DateTime when, int suffix)
@@ -83,6 +90,88 @@ namespace LiftoffLyrics.Core
             }
 
             return stamp * 100000L + suffix;
+        }
+
+        /// <summary>
+        /// 1.156.39: backup folders to delete after a good install. The newest
+        /// keepCount folders stay, and the current backup is always protected even if
+        /// the computer clock moved back and its name looks old.
+        /// </summary>
+        public static string[] OldBackupsToRemove(string[] folderNames, int keepCount,
+            string protectedName)
+        {
+            var result = new List<string>();
+            if (folderNames == null)
+            {
+                return result.ToArray();
+            }
+
+            if (keepCount < 1)
+            {
+                keepCount = 1;
+            }
+
+            var candidates = new List<KeyValuePair<long, string>>();
+            for (var i = 0; i < folderNames.Length; i++)
+            {
+                var name = BaseName(folderNames[i]);
+                var key = BackupSortKey(name);
+                if (key > 0)
+                {
+                    candidates.Add(new KeyValuePair<long, string>(key, name));
+                }
+            }
+
+            candidates.Sort(delegate(KeyValuePair<long, string> a, KeyValuePair<long, string> b)
+            {
+                var order = b.Key.CompareTo(a.Key);
+                return order != 0 ? order : string.Compare(a.Value, b.Value, StringComparison.OrdinalIgnoreCase);
+            });
+
+            var protectedBase = BaseName(protectedName);
+            var kept = new List<string>();
+            if (protectedBase.Length > 0)
+            {
+                kept.Add(protectedBase);
+            }
+
+            for (var i = 0; i < candidates.Count && kept.Count < keepCount; i++)
+            {
+                if (!ContainsName(kept, candidates[i].Value))
+                {
+                    kept.Add(candidates[i].Value);
+                }
+            }
+
+            for (var i = 0; i < candidates.Count; i++)
+            {
+                if (!ContainsName(kept, candidates[i].Value))
+                {
+                    result.Add(candidates[i].Value);
+                }
+            }
+
+            return result.ToArray();
+        }
+
+        private static string BaseName(string name)
+        {
+            var text = (name ?? string.Empty).Trim().TrimEnd('/', '\\');
+            var slash = text.LastIndexOfAny(new[] { '/', '\\' });
+            return slash >= 0 ? text.Substring(slash + 1) : text;
+        }
+
+        private static bool ContainsName(List<string> names, string wanted)
+        {
+            for (var i = 0; i < names.Count; i++)
+            {
+                if (string.Equals(names[i], wanted, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public static bool IsProtectedRelativePath(string relative)

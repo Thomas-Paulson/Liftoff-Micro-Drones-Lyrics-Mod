@@ -4,7 +4,7 @@
 Reads the game's own files and reports which audio back end Unity uses, and whether any of
 them could hand a plugin a sample of another app's output.
 
-Use:  python tools/check-game-audio.py "T:\\SteamLibrary\\steamapps\\common\\Liftoff Micro Drones"
+Use:  python tools/check-game-audio.py "X:\\path\\to\\Liftoff Micro Drones"
 Exit: 0 always: this is a report, not a pass/fail check.
 """
 
@@ -42,7 +42,7 @@ def strings_in(path, needles, limit=4096):
 
 
 def main(argv):
-    game = argv[1] if len(argv) > 1 else r"T:\SteamLibrary\steamapps\common\Liftoff Micro Drones"
+    game = argv[1] if len(argv) > 1 else r"X:\path\to\Liftoff Micro Drones"
     if not os.path.isdir(game):
         print("no game folder at " + game)
         print("RESULT: no game on this machine, so nothing was read")

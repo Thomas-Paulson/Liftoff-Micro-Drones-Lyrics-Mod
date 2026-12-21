@@ -40,6 +40,9 @@ namespace LiftoffLyrics.Core
             get { return _items.Count; }
         }
 
+        /// <summary>1.156.10: rises only when a line really changed, so a steady report does not re-render.</summary>
+        public int Version { get; private set; }
+
         public List<ReportItem> Items
         {
             get { return _items; }
@@ -63,7 +66,15 @@ namespace LiftoffLyrics.Core
             int index;
             if (_index.TryGetValue(name, out index))
             {
+                var old = _items[index];
+                if (old.State == item.State &&
+                    string.Equals(old.Detail, item.Detail, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
                 _items[index] = item;
+                Version++;
                 return;
             }
 
@@ -74,6 +85,7 @@ namespace LiftoffLyrics.Core
 
             _index[name] = _items.Count;
             _items.Add(item);
+            Version++;
         }
 
         public void Pass(string name, string detail)
@@ -191,6 +203,34 @@ namespace LiftoffLyrics.Core
         public double StartedAt
         {
             get { return _start; }
+        }
+
+        /// <summary>Seconds between fills while the report is being refreshed.</summary>
+        public const double RefreshSeconds = 1.0;
+
+        private double _lastRefresh = -1.0;
+
+        /// <summary>1.156.10: true at most once a second, so the report is filled at 1 Hz not every frame.</summary>
+        public bool RefreshDue(double now)
+        {
+            if (_lastRefresh >= 0.0 && now - _lastRefresh < RefreshSeconds)
+            {
+                return false;
+            }
+
+            _lastRefresh = now;
+            return true;
+        }
+
+        /// <summary>1.156.10: true when the first ten seconds ask for a fresh page even without a version change.</summary>
+        public bool PhaseDue(double now)
+        {
+            if (_start < 0.0)
+            {
+                _start = now;
+            }
+
+            return now - _start < FirstPhase && now - _lastWrite >= 1.0;
         }
 
         /// <summary>True when the file should be written now.</summary>

@@ -51,13 +51,13 @@ namespace LiftoffLyrics.Tests
             clockBridge.Tick(1000.0, null, delegate { clockApplied++; return true; }, clockNotes.Add);
             Directory.CreateDirectory(clockCommands);
             var oldPath = Path.Combine(clockCommands, "old.cmd");
-            File.WriteAllText(oldPath, "protocol=1\naction=nudge\nvalue=0.1\n");
+            File.WriteAllText(oldPath, "protocol=2\naction=nudge\nvalue=0.1\n");
             File.SetLastWriteTimeUtc(oldPath, now.AddMinutes(-5));
-            clockBridge.Tick(1000.3, null, delegate { clockApplied++; return true; }, clockNotes.Add);
+            clockBridge.Tick(1000.6, null, delegate { clockApplied++; return true; }, clockNotes.Add);
             var oldIgnored = clockApplied == 0 && !File.Exists(oldPath);
             now = now.AddMinutes(-10);
             var freshPath = Path.Combine(clockCommands, "fresh.cmd");
-            File.WriteAllText(freshPath, "protocol=1\naction=nudge\nvalue=0.1\n");
+            File.WriteAllText(freshPath, "protocol=2\naction=nudge\nvalue=0.1\n");
             File.SetLastWriteTimeUtc(freshPath, now.AddSeconds(-0.5));
             clockBridge.Tick(990.0, null, delegate { clockApplied++; return true; }, clockNotes.Add);
             Program.Check(oldIgnored && clockApplied == 1 && !File.Exists(freshPath) &&
@@ -109,33 +109,26 @@ namespace LiftoffLyrics.Tests
                           !desktopBlock.Contains("$lines.Add"),
                 "a failed Desktop copy of verify.txt shows a note and does not fail a healthy install");
 
-            // 10. Docs and setting agree that there is no on-screen overlay; Numpad 2 clears old HUD text.
+            // 1.156.45: Numpad 2 toggles the on-screen lyric line again.
             var settingsDoc = Read("SETTINGS.md");
             var controlsDoc = Read("docs", "CONTROLS.md");
             var readme = Read("README.md");
             var settings = Read("src", "LiftoffLyrics", "Settings.cs");
-            Program.Check(settingsDoc.Contains("Remove old on-screen HUD text") &&
-                          settingsDoc.Contains("no effect; old setting kept for old configs") &&
-                          !settingsDoc.Contains("Toggle on-screen lyrics | Words in front of your eyes") &&
-                          controlsDoc.Contains("Remove old on-screen HUD text") &&
-                          !controlsDoc.Contains("Toggle on-screen lyrics (words in front of your eyes).") &&
+            Program.Check(settingsDoc.Contains("Toggle on-screen lyrics") &&
+                          settingsDoc.Contains("clear of the HUD") &&
+                          controlsDoc.Contains("Toggle on-screen lyrics") &&
+                          controlsDoc.Contains("clear of the HUD") &&
                           readme.Contains("docs/CONTROLS.md") &&
-                          settings.Contains("\"No effect. The old on-screen overlay was removed; words show in the world. \"") &&
-                          settings.Contains("Removes old on-screen HUD text; words stay in the world.") &&
-                          !Read("src", "LiftoffLyrics", "SettingsMenu.cs").Contains("On-screen line") &&
-                          !runtime.Contains("removed (Numpad 2 clears old HUD text)") &&
-                          runtime.Contains("ShowControlError(_settings.KeyOsd.Value, UserMessages.HudTextRemoved)") &&
-                          runtime.Contains("_osdOn = false;") &&
-                          !readme.Contains("the on-screen line comes on") &&
-                          !settingsDoc.Contains("on-screen line and gate") &&
-                          !settingsDoc.Contains("gate columns and the on-screen line") &&
-                          !settingsDoc.Contains("the\n      on-screen line and the gate columns") &&
-                          !settingsDoc.Contains("on-screen line") &&
+                          settings.Contains("Start with the current lyric line on screen in front of you.") &&
+                          settings.Contains("Shows or hides the current lyric line on screen, clear of the HUD.") &&
+                          runtime.Contains("SetOsdOn(!_osdOn, now)") &&
+                          runtime.Contains("_osdOn = settings.OsdOnStart.Value;") &&
+                          !runtime.Contains("HUD text removed") &&
                           !readme.Contains("docs/audit-1to1.md") &&
                           !settingsDoc.Contains("docs/audit-1to1.md") &&
                           !settingsDoc.Contains("docs/look-parity.md") &&
                           !settingsDoc.Contains("docs/SMOOTH-SPAWN.md"),
-                "docs, config text and the settings menu agree that Numpad 2 clears old HUD text and there is no on-screen overlay");
+                "docs, config text and the runtime agree that Numpad 2 toggles the on-screen lyric line inside the safe area and clear of the HUD");
 
             // 11. Quitting mid-lookup does not join the network worker for 5.5 s on the game thread.
             var fetcher = Read("src", "LiftoffLyrics", "LyricFetcher.cs");

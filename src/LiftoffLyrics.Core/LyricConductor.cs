@@ -109,14 +109,39 @@ namespace LiftoffLyrics.Core
         private bool _paused;
         private bool _holding;
         private bool _ticked;
+        private bool _dropNextDelta;
         private bool _manualOwn;
         private bool _finishing;
         private bool _offsetTouched;
         private double _audioLength;
         private double _holdingSince = -1.0;
+        private double _missingSince = -1.0;
+        private string _positionNotice = string.Empty;
+        private double _playbackRate = 1.0;
+        private double _finishingStop = -1.0;
 
-        /// <summary>1.96.0: a closed player or empty title ends the words after this hold.</summary>
+        /// <summary>1.156.18: the playback rate the conductor is using, for the F10 report.</summary>
+        public double PlaybackRate
+        {
+            get { return _playbackRate; }
+        }
+
+        private static double PlaybackRateOf(NowPlayingSnapshot snapshot)
+        {
+            var rate = snapshot.PlaybackRate;
+            if (double.IsNaN(rate) || double.IsInfinity(rate) || rate < 0.05 || rate > 8.0)
+            {
+                return 1.0;
+            }
+
+            return rate;
+        }
+
+        /// <summary>1.96.0: an advert or placeholder title ends the words after this hold.</summary>
         public const double HeldEndSeconds = 1.5;
+
+        /// <summary>1.156.31: a source that reports nothing keeps the words moving for this long.</summary>
+        public const double NoReportEndSeconds = 5.0;
 
         /// <summary>Seconds per line for .txt files with no time stamps.</summary>
         public double PlainLineSeconds = 3.4;
@@ -128,7 +153,7 @@ namespace LiftoffLyrics.Core
         public const double PausedSeekSeconds = 0.25;
 
         /// <summary>A session older than this is not believed: the words keep their own time.</summary>
-        public double StaleSeconds = 4.0;
+        public double StaleSeconds = 3.0;
 
         public int LookaheadLines = 2;
 
@@ -186,6 +211,12 @@ namespace LiftoffLyrics.Core
             get { return _usingMediaPosition; }
         }
 
+        /// <summary>1.156.31: why the words run on our own clock, or empty when live.</summary>
+        public string PositionNotice
+        {
+            get { return _positionNotice; }
+        }
+
         /// <summary>True when the session shows nothing useful: the current words stay put.</summary>
         public bool Holding
         {
@@ -236,9 +267,22 @@ namespace LiftoffLyrics.Core
         /// One frame of our own time, between the player's polls. The words move every frame,
         /// so a player that reports twice a second still gives smooth words.
         /// </summary>
+        public void NoteFocusGap()
+        {
+            _dropNextDelta = true;
+        }
+
         public void Tick(double deltaSeconds)
         {
             _ticked = true;
+            if (_dropNextDelta)
+            {
+                // 1.156.21: the first frame after a focus change is not song time.
+                _dropNextDelta = false;
+                _clockStep.Reset();
+                return;
+            }
+
             if (_paused || _holding || !_clock.Running)
             {
                 // A pause or an advert holds the words exactly where they are. The next real
@@ -255,17 +299,24 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
-            _clock.Advance(step);
+            _clock.Advance(step * _playbackRate);
             UpdateLines();
         }
 
         /// <summary>Advance our own clock on a caller that does not tick every frame.</summary>
         private void AdvanceClock(double deltaSeconds)
         {
+            if (_dropNextDelta)
+            {
+                _dropNextDelta = false;
+                _clockStep.Reset();
+                return;
+            }
+
             var step = _clockStep.Step(deltaSeconds);
             if (step > 0.0)
             {
-                _clock.Advance(step);
+                _clock.Advance(step * _playbackRate);
             }
         }
 
@@ -281,11 +332,51 @@ namespace LiftoffLyrics.Core
             _ticked = false;
             UpdateCleanNames(snapshot);
 
-            if (string.IsNullOrEmpty(snapshot.Title) || IsPlaceholder(_cleanTitle))
+            if (string.IsNullOrEmpty(snapshot.Title))
             {
-                // A short blip from another app, an advert or an empty title must not wipe
-                // the words. Hold what is on the walls and keep our own time. 1.96.0: a
-                // player that stays closed ends the song and lets the words fade away.
+                // 1.156.31: a source that reports nothing does not freeze the words. Keep
+                // them moving on our own clock from the last good position, with no jump
+                // and no clear, for the short grace, then end the song as before.
+                _holding = false;
+                _holdingSince = -1.0;
+                _usingMediaPosition = false;
+                if (_track == null)
+                {
+                    _missingSince = -1.0;
+                    return ConductorEvent.None;
+                }
+
+                if (_missingSince < 0.0)
+                {
+                    _missingSince = unixNow;
+                    _positionNotice = "no player report; own clock from the last good position " +
+                                      _clock.Position.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s";
+                }
+
+                if (unixNow - _missingSince > NoReportEndSeconds)
+                {
+                    return EndSong();
+                }
+
+                if (!_paused && !_clock.Running)
+                {
+                    _clock.Start(_clock.Position);
+                }
+
+                if (!_paused && !ticked)
+                {
+                    AdvanceClock(deltaSeconds);
+                    UpdateLines();
+                }
+
+                return ConductorEvent.None;
+            }
+
+            _missingSince = -1.0;
+            if (IsPlaceholder(_cleanTitle))
+            {
+                // An advert or another placeholder holds the current song and stops the
+                // clock, so the words stay put until the real song comes back.
                 _holding = true;
                 if (_holdingSince < 0.0)
                 {
@@ -307,6 +398,7 @@ namespace LiftoffLyrics.Core
 
             _holding = false;
             _holdingSince = -1.0;
+            _playbackRate = PlaybackRateOf(snapshot);
             var artist = _cleanArtist;
             var title = _cleanTitle;
             var key = _cleanKey;
@@ -372,6 +464,10 @@ namespace LiftoffLyrics.Core
                             {
                                 _clock.Seek(manualReported);
                             }
+
+                            // Compare cues on the shifted clock time, not the raw player
+                            // position, so a saved offset cannot let later words fire.
+                            _finishingStop = _clock.Time;
                         }
 
                         if (!_clock.Running)
@@ -423,7 +519,13 @@ namespace LiftoffLyrics.Core
 
             if (!snapshot.IsFresh(unixNow, StaleSeconds))
             {
-                // The watcher stopped writing. Keep the words moving on our own clock.
+                // The watcher stopped writing. Keep the words moving on our own clock and
+                // say in the log that the position is stale.
+                if (_usingMediaPosition || _positionNotice.Length == 0)
+                {
+                    _positionNotice = "player position stale for 3 s; own clock from the last good position";
+                }
+
                 _usingMediaPosition = false;
                 if (!_paused && !ticked)
                 {
@@ -452,6 +554,10 @@ namespace LiftoffLyrics.Core
                         {
                             _clock.Seek(reported);
                         }
+
+                        // Stop later words on the shifted clock time, with or without a
+                        // player position, and keep the last line that is already on screen.
+                        _finishingStop = _clock.Time;
                     }
 
                     if (!_clock.Running)
@@ -479,8 +585,11 @@ namespace LiftoffLyrics.Core
                     // position from the player.
                     _paused = true;
                     _usingMediaPosition = false;
-                    if (hasPosition)
+                    if (hasPosition && (reported > _clock.Position ||
+                                        _clock.Position - reported > PausedSeekSeconds))
                     {
+                        // Take a forward place or a real place change; ignore a small report
+                        // behind, which is coarse jitter and would flicker the current word.
                         _clock.Seek(reported);
                     }
 
@@ -510,6 +619,21 @@ namespace LiftoffLyrics.Core
                 {
                     _paused = false;
                     _finishing = false;
+                    _finishingStop = -1.0;
+                    _clock.Start(reported);
+                    _clock.Settle(gameNow, 1.0);
+                    _usingMediaPosition = true;
+                    RestartFromClock();
+                    return ConductorEvent.Seek;
+                }
+
+                // 1.156.22: a paused seek back inside a cue is a real seek, not a resume.
+                // A smaller step back is player jitter and must not replay an earlier word.
+                if (hasPosition && reported < _clock.Position - PausedSeekSeconds)
+                {
+                    _paused = false;
+                    _finishing = false;
+                    _finishingStop = -1.0;
                     _clock.Start(reported);
                     _clock.Settle(gameNow, 1.0);
                     _usingMediaPosition = true;
@@ -518,7 +642,8 @@ namespace LiftoffLyrics.Core
                 }
 
                 _paused = false;
-                _clock.Start(hasPosition ? reported : _clock.Position);
+                var resumeAt = hasPosition && reported > _clock.Position ? reported : _clock.Position;
+                _clock.Start(resumeAt);
                 _clock.Settle(gameNow, 1.0);
                 _usingMediaPosition = hasPosition;
                 RestartFromClock();
@@ -526,10 +651,17 @@ namespace LiftoffLyrics.Core
             }
 
             _finishing = false;
+            _finishingStop = -1.0;
             if (!hasPosition)
             {
                 // A browser title names the song but gives no place in it. Run on our own
                 // clock from the last known position; a later report resyncs it.
+                if (_usingMediaPosition || _positionNotice.Length == 0)
+                {
+                    _positionNotice = "no player position; own clock from the last good position " +
+                                      _clock.Position.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s";
+                }
+
                 _usingMediaPosition = false;
                 if (!ticked)
                 {
@@ -558,6 +690,7 @@ namespace LiftoffLyrics.Core
                 _clock.Start(reported);
                 _clock.Settle(gameNow, 1.0);
                 _usingMediaPosition = true;
+                _positionNotice = string.Empty;
                 RestartFromClock();
                 return ConductorEvent.Seek;
             }
@@ -566,6 +699,7 @@ namespace LiftoffLyrics.Core
             // and never a step back.
             _clock.Follow(reported, gameNow);
             _usingMediaPosition = true;
+            _positionNotice = string.Empty;
             UpdateLines();
             return ConductorEvent.None;
         }
@@ -587,9 +721,28 @@ namespace LiftoffLyrics.Core
                 return false;
             }
 
-            _track = track;
-            RestartFromClock();
-            return true;
+            var previous = _track;
+            try
+            {
+                _track = track;
+                RestartFromClock();
+                return true;
+            }
+            catch (Exception)
+            {
+                // 1.156.31: a bad lyric file leaves the previous words usable.
+                _track = previous;
+                try
+                {
+                    RestartFromClock();
+                }
+                catch (Exception)
+                {
+                    _queue.Reset(null);
+                }
+
+                throw;
+            }
         }
 
         /// <summary>Mark a song as having no lyrics, so it is not looked up again this session.</summary>
@@ -612,16 +765,35 @@ namespace LiftoffLyrics.Core
         /// <summary>The manual file choice: load this track now, whatever the session says.</summary>
         public void UseTrack(LyricTrack track)
         {
-            if (track == null || track.Count == 0)
+            var previous = _track;
+            try
             {
-                // 1.118.0: null clears the track, so a wrong-length manual pick leaves no old words.
-                _track = null;
-                RestartFromClock();
-                return;
-            }
+                if (track == null || track.Count == 0)
+                {
+                    // 1.118.0: null clears the track, so a wrong-length manual pick leaves no old words.
+                    _track = null;
+                    RestartFromClock();
+                    return;
+                }
 
-            _track = track;
-            RestartFromClock();
+                _track = track;
+                RestartFromClock();
+            }
+            catch (Exception)
+            {
+                // 1.156.31: a failed lyric load keeps the previous track usable.
+                _track = previous;
+                try
+                {
+                    RestartFromClock();
+                }
+                catch (Exception)
+                {
+                    _queue.Reset(null);
+                }
+
+                throw;
+            }
         }
 
         /// <summary>
@@ -649,8 +821,11 @@ namespace LiftoffLyrics.Core
             _audioLength = 0.0;
             _offsetTouched = false;
             _holdingSince = -1.0;
+            _playbackRate = 1.0;
+            _finishingStop = -1.0;
             _queue.Reset(null);
             _clockStep.Reset();
+            _dropNextDelta = false;
             _clock.ResetOffset();
             _clock.ClearTapShift();
             _clock.Seek(0.0);
@@ -668,6 +843,7 @@ namespace LiftoffLyrics.Core
         /// <summary>Shift the words and remember the shift for this song.</summary>
         public void ResetForSceneChange()
         {
+            _dropNextDelta = false;
             _queue.Reset(null);
             _lineIndex = -1;
             UpdateLines();
@@ -743,6 +919,62 @@ namespace LiftoffLyrics.Core
 
             RestartFromClock();
             return true;
+        }
+
+        /// <summary>
+        /// 1.156.31: timing memory was switched off. Use the lyric file timing again
+        /// without deleting any saved offset or tap shift.
+        /// </summary>
+        public void ClearLiveTimingNow()
+        {
+            _clock.ResetOffset();
+            _clock.ClearTapShift();
+            Taps.Clear();
+            TapClearFailed = false;
+            _offsetTouched = false;
+            if (_track != null)
+            {
+                RestartFromClock();
+            }
+        }
+
+        /// <summary>
+        /// 1.156.31: timing memory was switched on. Bring back the saved timing for the
+        /// current song from the stores without changing the saved files.
+        /// </summary>
+        public void ApplySavedTimingNow()
+        {
+            _clock.ResetOffset();
+            _clock.ClearTapShift();
+            Taps.Clear();
+            TapClearFailed = false;
+            _offsetTouched = false;
+            if (_key.Length > 0)
+            {
+                if (Songs != null)
+                {
+                    var entry = Songs.Get(_artist, _title);
+                    if (entry.HasTap)
+                    {
+                        Taps.Restore(entry.TapShift, entry.Taps);
+                        _clock.SetTapShift(Taps.Offset);
+                    }
+                }
+
+                if (Nudges != null)
+                {
+                    var saved = RecordingOffsets.Get(Nudges, _artist, _title, _audioLength);
+                    if (Math.Abs(saved) >= 0.005)
+                    {
+                        _clock.Nudge(saved);
+                    }
+                }
+            }
+
+            if (_track != null)
+            {
+                RestartFromClock();
+            }
         }
 
         /// <summary>Forget the saved shift for this song and go back to zero.</summary>
@@ -929,6 +1161,8 @@ namespace LiftoffLyrics.Core
             _finishing = false;
             _audioLength = 0.0;
             _holdingSince = -1.0;
+            _playbackRate = 1.0;
+            _finishingStop = -1.0;
             _usingMediaPosition = false;
             _queue.Reset(null);
             _clockStep.Reset();
@@ -956,6 +1190,12 @@ namespace LiftoffLyrics.Core
             {
                 _lineIndex = -1;
                 _queue.Reset(null);
+                return;
+            }
+
+            if (_finishing && _finishingStop >= 0.0)
+            {
+                _queue.TrimAfter(_finishingStop, _track, CueRules);
                 return;
             }
 
@@ -996,59 +1236,26 @@ namespace LiftoffLyrics.Core
 
         private void StartSong(string artist, string title, string key, NowPlayingSnapshot snapshot, double unixNow)
         {
-            // 1.115.0: coming back to a song in the same session retries a lookup that was
-            // asked before, so an offline or time-out miss does not stick until a restart.
-            if (_key.Length > 0)
+            // 1.156.31: read the song file, saved data and lyric set BEFORE changing the
+            // current song. If any read or lookup throws, the previous song, track, word
+            // queue and clock stay usable and no half-loaded song is left behind.
+            var audioLength = OffsetKey.HasLength(snapshot.Duration) ? snapshot.Duration : 0.0;
+            var playbackRate = PlaybackRateOf(snapshot);
+            SongEntry entry = new SongEntry();
+            if (Songs != null && key != null && key.Length > 0)
             {
-                Forget(_asked, _askedOrder, _key);
-                Forget(_missing, _missingOrder, _key);
+                entry = Songs.Get(artist, title);
             }
 
-            _endedKey = string.Empty;
-            _key = key;
-            _artist = artist;
-            _title = title;
-            _audioLength = OffsetKey.HasLength(snapshot.Duration) ? snapshot.Duration : 0.0;
-            _offsetTouched = false;
-            _track = null;
-            _lineIndex = -1;
-            _manualOwn = false;
-            _finishing = false;
-            _holdingSince = -1.0;
-            _queue.Reset(null);
-            _clock.ResetOffset();
-            _clock.ClearTapShift();
-            Taps.Clear();
-            TapClearFailed = false;
-
-            // A saved tap shift for this song comes back with it, and replaces the offset.
-            if (Songs != null && _key.Length > 0)
-            {
-                var entry = Songs.Get(artist, title);
-                if (entry.HasTap)
-                {
-                    Taps.Restore(entry.TapShift, entry.Taps);
-                    _clock.SetTapShift(Taps.Offset);
-                }
-            }
-
-            // A saved shift for this recording comes back with it; an old song-only line
-            // is read as a fallback. One nudge, kept for good.
+            var savedNudge = 0.0;
             if (Nudges != null)
             {
-                var saved = RecordingOffsets.Get(Nudges, artist, title, _audioLength);
-                if (Math.Abs(saved) >= 0.005)
-                {
-                    _clock.Nudge(saved);
-                }
+                savedNudge = RecordingOffsets.Get(Nudges, artist, title, audioLength);
             }
 
             var local = FindLyrics != null ? FindLyrics(artist, title) : null;
-            if (local != null && local.Count > 0)
-            {
-                _track = local;
-            }
-            else if (!_missing.Contains(key) && !_asked.Contains(key))
+            var loadedTrack = local != null && local.Count > 0 ? local : null;
+            if (loadedTrack == null && !_missing.Contains(key) && !_asked.Contains(key))
             {
                 // 1.118.0: only mark the song as asked when the request was really queued.
                 if (TryRequestLookup == null && RequestLookup == null)
@@ -1075,20 +1282,148 @@ namespace LiftoffLyrics.Core
                 position = 0.0;
             }
 
-            if (snapshot.Playing)
-            {
-                _clock.Start(position);
-                _usingMediaPosition = snapshot.HasPosition && snapshot.IsFresh(unixNow, StaleSeconds);
-            }
-            else
-            {
-                _clock.Seek(position);
-                _clock.Stop();
-                _usingMediaPosition = false;
-            }
+            var oldEndedKey = _endedKey;
+            var oldKey = _key;
+            var oldArtist = _artist;
+            var oldTitle = _title;
+            var oldAudioLength = _audioLength;
+            var oldOffsetTouched = _offsetTouched;
+            var oldTrack = _track;
+            var oldLineIndex = _lineIndex;
+            var oldManualOwn = _manualOwn;
+            var oldFinishing = _finishing;
+            var oldFinishingStop = _finishingStop;
+            var oldPlaybackRate = _playbackRate;
+            var oldHoldingSince = _holdingSince;
+            var oldMissingSince = _missingSince;
+            var oldPositionNotice = _positionNotice;
+            var oldPaused = _paused;
+            var oldUsingMediaPosition = _usingMediaPosition;
+            var oldClockPosition = _clock.Position;
+            var oldClockOffset = _clock.Offset;
+            var oldClockTapShift = _clock.TapShift;
+            var oldClockHasTapShift = _clock.HasTapShift;
+            var oldClockRunning = _clock.Running;
+            var oldTapsOffset = Taps.Offset;
+            var oldTaps = Taps.Taps;
 
-            _paused = !snapshot.Playing;
-            RestartFromClock();
+            try
+            {
+                // 1.115.0: coming back to a song in the same session retries a lookup that was
+                // asked before, so an offline or time-out miss does not stick until a restart.
+                if (_key.Length > 0)
+                {
+                    Forget(_asked, _askedOrder, _key);
+                    Forget(_missing, _missingOrder, _key);
+                }
+
+                _endedKey = string.Empty;
+                _key = key;
+                _artist = artist;
+                _title = title;
+                _audioLength = audioLength;
+                _offsetTouched = false;
+                _track = loadedTrack;
+                _lineIndex = -1;
+                _manualOwn = false;
+                _finishing = false;
+                _finishingStop = -1.0;
+                _playbackRate = playbackRate;
+                _holdingSince = -1.0;
+                _missingSince = -1.0;
+                _positionNotice = string.Empty;
+                _queue.Reset(null);
+                _clock.ResetOffset();
+                _clock.ClearTapShift();
+                Taps.Clear();
+                TapClearFailed = false;
+
+                // A saved tap shift for this song comes back with it, and replaces the offset.
+                if (entry.HasTap)
+                {
+                    Taps.Restore(entry.TapShift, entry.Taps);
+                    _clock.SetTapShift(Taps.Offset);
+                }
+
+                // A saved shift for this recording comes back with it; an old song-only line
+                // is read as a fallback. One nudge, kept for good.
+                if (Math.Abs(savedNudge) >= 0.005)
+                {
+                    _clock.Nudge(savedNudge);
+                }
+
+                if (snapshot.Playing)
+                {
+                    _clock.Start(position);
+                    _usingMediaPosition = snapshot.HasPosition && snapshot.IsFresh(unixNow, StaleSeconds);
+                }
+                else
+                {
+                    _clock.Seek(position);
+                    _clock.Stop();
+                    _usingMediaPosition = false;
+                }
+
+                _paused = !snapshot.Playing;
+                RestartFromClock();
+            }
+            catch (Exception)
+            {
+                _endedKey = oldEndedKey;
+                _key = oldKey;
+                _artist = oldArtist;
+                _title = oldTitle;
+                _audioLength = oldAudioLength;
+                _offsetTouched = oldOffsetTouched;
+                _track = oldTrack;
+                _lineIndex = oldLineIndex;
+                _manualOwn = oldManualOwn;
+                _finishing = oldFinishing;
+                _finishingStop = oldFinishingStop;
+                _playbackRate = oldPlaybackRate;
+                _holdingSince = oldHoldingSince;
+                _missingSince = oldMissingSince;
+                _positionNotice = oldPositionNotice;
+                _paused = oldPaused;
+                _usingMediaPosition = oldUsingMediaPosition;
+                _clock.ResetOffset();
+                if (Math.Abs(oldClockOffset) >= 0.0001)
+                {
+                    _clock.Nudge(oldClockOffset);
+                }
+
+                if (oldClockHasTapShift)
+                {
+                    _clock.SetTapShift(oldClockTapShift);
+                }
+                else
+                {
+                    _clock.ClearTapShift();
+                }
+
+                _clock.Seek(oldClockPosition);
+                if (oldClockRunning)
+                {
+                    _clock.Start(oldClockPosition);
+                }
+                else
+                {
+                    _clock.Stop();
+                }
+
+                Taps.Restore(oldTapsOffset, oldTaps);
+                try
+                {
+                    RestartFromClock();
+                }
+                catch (Exception)
+                {
+                    _queue.Reset(null);
+                    _lineIndex = -1;
+                }
+
+                throw;
+            }
         }
 
         private bool AskLookup(string artist, string title)

@@ -54,6 +54,187 @@ namespace LiftoffLyrics.Core
         public const string StatusNoSong = "no song";
         public const string StatusLyricsReady = "lyrics ready";
 
+        /// <summary>
+        /// 1.156.18: add what the player can do when a message only names the failure.
+        /// A message that already says an action stays as it is. Never adds a stack trace.
+        /// </summary>
+        public static string WithAction(string message)
+        {
+            // Never put a stack trace in the player window: keep only the first line.
+            var firstLine = message ?? string.Empty;
+            var newline = firstLine.IndexOfAny(new[] { '\r', '\n' });
+            if (newline >= 0)
+            {
+                firstLine = firstLine.Substring(0, newline);
+            }
+
+            var clean = Clean(firstLine, MaxLength);
+            if (clean.Length == 0)
+            {
+                return clean;
+            }
+
+            var lower = clean.ToLowerInvariant();
+            if (lower.IndexOf(" try again", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf(" press ", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf(" start a", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf(" add ", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf(" check ", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf(" turn ", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf(" use ", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf(" restart ", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf(" reload ", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf(" choose ", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf(" wait ", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf(" set ", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf(" tap ", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf(" open ", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf(" close ", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf(" pick ", StringComparison.Ordinal) >= 0)
+            {
+                return clean;
+            }
+
+            var action = ActionFor(lower);
+            if (action.Length == 0)
+            {
+                return clean;
+            }
+
+            var room = MaxLength - action.Length - 2;
+            if (room < 16)
+            {
+                return clean;
+            }
+
+            var head = clean.Length > room ? Clean(clean, room) : clean;
+            return Clean(head + ". " + action, MaxLength);
+        }
+
+        private static string ActionFor(string lower)
+        {
+            if (lower.IndexOf("watcher", StringComparison.Ordinal) >= 0)
+            {
+                return "check MediaWatcher.ps1 is in the plugin folder, then restart the game";
+            }
+
+            if (lower.IndexOf("report", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf("selftest", StringComparison.Ordinal) >= 0)
+            {
+                return "check the disk has free space and the file is not locked, then press F10 again";
+            }
+
+            if (lower.IndexOf("hud text", StringComparison.Ordinal) >= 0)
+            {
+                return "use wall or gate words instead";
+            }
+
+            if (lower.IndexOf("self-test", StringComparison.Ordinal) >= 0)
+            {
+                return "press F10 again or check the log";
+            }
+
+            if (lower.IndexOf("song picker", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf("no song", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf("no song playing", StringComparison.Ordinal) >= 0)
+            {
+                if (lower.IndexOf("lyrics", StringComparison.Ordinal) >= 0)
+                {
+                    return "press Numpad 6 to pick a lyric file or check the Lyrics folder";
+                }
+
+                return "start a song first";
+            }
+
+            if (lower.IndexOf("game not in a level", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf("flat view", StringComparison.Ordinal) >= 0)
+            {
+                return "start a level first";
+            }
+
+            if (lower.IndexOf("no lyrics", StringComparison.Ordinal) >= 0)
+            {
+                return "press Numpad 6 to pick a lyric file or check the Lyrics folder";
+            }
+
+            if (lower.IndexOf("no lyric file", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf("no readable lyric", StringComparison.Ordinal) >= 0)
+            {
+                if (lower.IndexOf("fits this song", StringComparison.Ordinal) >= 0)
+                {
+                    return "press Numpad 6 for another file or F3 to align";
+                }
+
+                return "press Numpad 6 to pick a lyric file or add one to the Lyrics folder";
+            }
+
+            if (lower.IndexOf("local lyrics are off", StringComparison.Ordinal) >= 0)
+            {
+                return "turn local lyrics on in settings";
+            }
+
+            if (lower.IndexOf("online lookup is off", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf("online lookup is not available", StringComparison.Ordinal) >= 0)
+            {
+                return "turn online lookup on in settings or use a local lyric file";
+            }
+
+            if (lower.IndexOf("no songs in", StringComparison.Ordinal) >= 0)
+            {
+                return "add songs or set the song folder in settings";
+            }
+
+            if (lower.IndexOf("could not save the offset", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf("cannot save the offset", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf("could not update songs.txt", StringComparison.Ordinal) >= 0)
+            {
+                return "check the plugin folder is writable, then try again";
+            }
+
+            if (lower.IndexOf("timing memory is off", StringComparison.Ordinal) >= 0)
+            {
+                return "turn Remember timing per song on in settings";
+            }
+
+            if (lower.IndexOf("word style is off", StringComparison.Ordinal) >= 0)
+            {
+                return "press F6 to choose another word style";
+            }
+
+            if (lower.IndexOf("press ") >= 0 || lower.IndexOf("line colours", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf("palette", StringComparison.Ordinal) >= 0)
+            {
+                return "set a line colour in the app or settings";
+            }
+
+            if (lower.IndexOf("gate words", StringComparison.Ordinal) >= 0)
+            {
+                return "use wall words instead";
+            }
+
+            if (lower.IndexOf("media reader", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf("control window", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf("settings menu", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf("diagnostic panel", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf("presets", StringComparison.Ordinal) >= 0 ||
+                lower.IndexOf("words are not available", StringComparison.Ordinal) >= 0)
+            {
+                return "restart the level or the game, then try again";
+            }
+
+            if (lower.IndexOf("no lyric cue", StringComparison.Ordinal) >= 0)
+            {
+                return "tap near the start of a lyric line";
+            }
+
+            if (lower.IndexOf("no song to", StringComparison.Ordinal) >= 0)
+            {
+                return "start a song first";
+            }
+
+            return "try again after the next song starts";
+        }
+
         /// <summary>One failed control: "numpad 1: no lyrics found for this song".</summary>
         public static string Control(string key, string reason)
         {
@@ -79,6 +260,47 @@ namespace LiftoffLyrics.Core
             return cleanReason.Length == 0
                 ? WatcherCouldNotStart
                 : Clean(WatcherCouldNotStart + ": " + cleanReason, MaxLength);
+        }
+
+        /// <summary>1.156.25: the lyrics folder is empty; name the file the mod looked for.</summary>
+        public static string NoLyricsFor(string artist, string title)
+        {
+            var label = SongLabel(artist, title);
+            var looked = LyricLibrary.LookedForText(artist, title);
+            return label.Length == 0
+                ? LyricsFileMissing
+                : Clean("no lyrics for '" + label + "'; looked for " + looked + " in lyrics", MaxLength);
+        }
+
+        /// <summary>1.156.25: files exist but none matched; list the closest names.</summary>
+        public static string NoLyricsMatch(string artist, string title, string closest)
+        {
+            var label = SongLabel(artist, title);
+            if (label.Length == 0)
+            {
+                return NoLyrics;
+            }
+
+            var cleanClosest = Clean(closest, 80);
+            if (cleanClosest.Length == 0)
+            {
+                return NoLyricsFor(artist, title);
+            }
+
+            return Clean("no lyrics for '" + label + "'; looked for " +
+                         LyricLibrary.LookedForText(artist, title) + "; closest: " + cleanClosest, MaxLength);
+        }
+
+        private static string SongLabel(string artist, string title)
+        {
+            var a = (artist ?? string.Empty).Trim();
+            var t = (title ?? string.Empty).Trim();
+            if (a.Length > 0 && t.Length > 0)
+            {
+                return Clean(a + " - " + t, 60);
+            }
+
+            return Clean(t.Length > 0 ? t : a, 60);
         }
 
         /// <summary>The short status line for the desktop app.</summary>

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using LiftoffLyrics.Core;
 using UnityEngine;
@@ -31,6 +32,7 @@ namespace LiftoffLyrics
         private int _baseChars = -1;
         private int _brightChars = -1;
         private int _brightStart = -1;
+        private readonly List<LetterSlot> _curveSlots = new List<LetterSlot>(16);
 
         /// <summary>The shared stage meter, set by the painter before the first mesh build.</summary>
         public StageCostProfiler StageCosts;
@@ -45,6 +47,7 @@ namespace LiftoffLyrics
         private Color _baseColour = Color.white;
         private Color _hudColour = Color.white;
         private EmphasisMark _emphasis;
+        private Color _emphasisFxColour = Color.white;
         private int _emphasisLocalWord = -1;
         private float _emphasisShown;
         private Quaternion _rotation = Quaternion.identity;
@@ -148,6 +151,9 @@ namespace LiftoffLyrics
         private float _distanceAlpha = 1f;
         private float _comfortAlpha = 1f;
         private float _overlapAlpha = 1f;
+        private Vector3 _dockCameraPosition;
+        private Vector3 _dockCameraForward = Vector3.forward;
+        private bool _dockHasCamera;
 
         private float VisibleAlpha
         {
@@ -166,6 +172,11 @@ namespace LiftoffLyrics
         public float RowHeight;
         public float CapHeight = 0.35f;
         public string Text = string.Empty;
+        /// <summary>1.156.15: full phrase length, cached so the frame reveal loop builds no string.</summary>
+        public int FullChars
+        {
+            get { return string.IsNullOrEmpty(_fullText) ? 0 : _fullText.Length; }
+        }
         public WorldStyle Style = WorldStyle.Neon;
 
         /// <summary>The per-letter curve profile, so each letter follows the local surface.</summary>
@@ -386,6 +397,7 @@ namespace LiftoffLyrics
             Store(colour, timing, colliderId, lineIndex, showAt, capHeight, phrase, phraseWidth, phraseRows,
                 rowHeight, revealed, shownChars);
             _emphasis = emphasis;
+            _emphasisFxColour = EmphasisColourFor(emphasis);
             _emphasisLocalWord = emphasisLocalWord;
             _emphasisShown = 0f;
             _mostRecent = false;
@@ -620,7 +632,9 @@ namespace LiftoffLyrics
             }
 
             var meshStart = StageCosts != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-            var mesh = _workshop.BrightRange(_fullText, start, count, CapHeight, false, Style, LodLevel);
+            var mesh = Curve != null && Curve.HasCurve
+                ? _workshop.BrightRange(_fullText, start, count, CapHeight, false, Style, LodLevel)
+                : _workshop.BrightRangeShared(_fullText, start, count, CapHeight, false, Style, LodLevel);
             if (StageCosts != null)
             {
                 StageCosts.Add(StageCostProfiler.BuildMesh,
@@ -703,6 +717,31 @@ namespace LiftoffLyrics
                 return false;
             }
 
+            return ApplyLod(distanceMetres, screenShare, budget);
+        }
+
+        /// <summary>
+        /// 1.156.10: check the fade gate before projecting the word for ScreenShare. Most
+        /// fully shown words cannot switch level, so they no longer spend two viewport
+        /// projections per frame just to be rejected.
+        /// </summary>
+        public bool TryUpdateLod(Camera cam, double distanceMetres, WordLodBudget budget)
+        {
+            if (!Active || budget == null || !WantsSign)
+            {
+                return false;
+            }
+
+            if (!WordLodFade.CanSwitch(VisibleAlpha, Fading))
+            {
+                return false;
+            }
+
+            return ApplyLod(distanceMetres, ScreenShare(cam), budget);
+        }
+
+        private bool ApplyLod(double distanceMetres, double screenShare, WordLodBudget budget)
+        {
             if (!Lod.Update(distanceMetres, screenShare, budget))
             {
                 return false;
@@ -763,8 +802,11 @@ namespace LiftoffLyrics
             if (_brightChars > 0)
             {
                     var meshStart = StageCosts != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-                    var mesh = _workshop.BrightRange(_fullText, System.Math.Max(0, _brightStart), _brightChars,
-                        CapHeight, false, Style, LodLevel);
+                    var mesh = Curve != null && Curve.HasCurve
+                        ? _workshop.BrightRange(_fullText, System.Math.Max(0, _brightStart), _brightChars,
+                            CapHeight, false, Style, LodLevel)
+                        : _workshop.BrightRangeShared(_fullText, System.Math.Max(0, _brightStart), _brightChars,
+                            CapHeight, false, Style, LodLevel);
                     if (StageCosts != null)
                     {
                         StageCosts.Add(StageCostProfiler.BuildMesh,
@@ -809,7 +851,8 @@ namespace LiftoffLyrics
                 return;
             }
 
-            var slots = new List<LetterSlot>(16);
+            var slots = _curveSlots;
+            slots.Clear();
             double endX;
             if (!LetterRow.Place(_fullText, 0.0, 1000.0, _measure, CapHeight, slots, out endX) ||
                 slots.Count != Curve.Letters.Count || slots.Count == 0)
@@ -901,6 +944,21 @@ namespace LiftoffLyrics
         {
             return _textCentre + _rotation * new Vector3(-_fullSignWidth * 0.5f + offsetX,
                 -(_fullSignMinY + _fullSignMaxY) * 0.5f, 0f);
+        }
+
+        /// <summary>
+        /// The colour for the named effect path, parsed once when the mark is set. The
+        /// per-frame update reads this field, so it never builds a colour string or parses
+        /// a colour on a frame.
+        /// </summary>
+        private static Color EmphasisColourFor(EmphasisMark emphasis)
+        {
+            if (emphasis.Fx == EmphasisFx.Colour)
+            {
+                return Settings.ParseColour(emphasis.ColourHex) ?? Color.white;
+            }
+
+            return Color.white;
         }
 
         private float DimLevel
@@ -1050,7 +1108,7 @@ namespace LiftoffLyrics
         /// </summary>
         public void SetMostRecent(bool on, Color recentColour)
         {
-            if (Docked || FadingGhost)
+            if (FadingGhost)
             {
                 on = false;
             }
@@ -1087,6 +1145,7 @@ namespace LiftoffLyrics
             if (_emphasis.IsEmphasised || _emphasisShown > 0f)
             {
                 _emphasis = default(EmphasisMark);
+                _emphasisFxColour = Color.white;
                 _emphasisLocalWord = -1;
                 _emphasisShown = 0f;
                 _baseColour = _hudColour;
@@ -1123,12 +1182,13 @@ namespace LiftoffLyrics
         /// </summary>
         public void RestoreEmphasis(EmphasisMark emphasis, int localWord)
         {
-            if (!Active || Docked || FadingGhost || !emphasis.IsEmphasised)
+            if (!Active || FadingGhost || !emphasis.IsEmphasised)
             {
                 return;
             }
 
             _emphasis = emphasis;
+            _emphasisFxColour = EmphasisColourFor(emphasis);
             _emphasisLocalWord = localWord;
             _emphasisShown = 0f;
             _baseColour = Settings.ParseColour(emphasis.ColourHex) ?? _hudColour;
@@ -1154,9 +1214,9 @@ namespace LiftoffLyrics
         /// </summary>
         public void UpdateEmphasis(double songTime, bool hitch, double frameSeconds)
         {
-            if (!Active || !_emphasis.IsEmphasised || Docked || FadingGhost)
+            if (!Active || !_emphasis.IsEmphasised || FadingGhost)
             {
-                if (_emphasisShown > 0f && !(_emphasis.IsEmphasised && !Docked && !FadingGhost))
+                if (_emphasisShown > 0f && !(_emphasis.IsEmphasised && !FadingGhost))
                 {
                     _emphasisShown = 0f;
                     if (_sign != null)
@@ -1178,6 +1238,37 @@ namespace LiftoffLyrics
                 ? Phrase.WordTimes[_emphasisLocalWord]
                 : SongShowAt;
             var elapsed = songTime - start;
+            if (_emphasis.Fx != EmphasisFx.None)
+            {
+                // File or AI effect: the same tube and halo materials, with named looks
+                // (glow, dim, colour, pulse, flicker, bright tube, outline, size swell).
+                var seed = _emphasisLocalWord * 31 + (int)Math.Floor(start * 7.0);
+                var fxTarget = EmphasisEffect.FxLevel(_emphasis.Fx, elapsed, seed);
+                var fxShown = SmoothFrameClock.StepFade(_emphasisShown, fxTarget, hitch, frameSeconds,
+                    EmphasisEffect.LandRiseSeconds);
+                _emphasisShown = (float)fxShown;
+                var fxGain = (float)EmphasisEffect.FxGain(_emphasis.Fx, fxShown);
+                var fxWhite = (float)_emphasis.GasWhiteMix;
+                var fxDim = (float)EmphasisEffect.FxDim(_emphasis.Fx, fxShown);
+                var fxGlow = (float)EmphasisEffect.FxGlow(_emphasis.Fx, fxShown);
+                var fxOutline = (float)EmphasisEffect.FxOutline(_emphasis.Fx, fxShown);
+                var fxColourMix = (float)EmphasisEffect.FxColourMix(_emphasis.Fx, fxShown);
+                var fxColour = _emphasisFxColour;
+                if (_sign != null)
+                {
+                    _sign.SetEmphasisFx(fxWhite, _emphasisShown, fxGain, fxDim, fxGlow, fxOutline,
+                        fxColourMix, fxColour);
+                }
+
+                if (_brightSign != null)
+                {
+                    _brightSign.SetEmphasisFx(fxWhite, _emphasisShown, fxGain, fxDim, fxGlow, fxOutline,
+                        fxColourMix, fxColour);
+                }
+
+                return;
+            }
+
             var target = EmphasisEffect.SwellAt(_emphasis.Kind, elapsed, _emphasis.HoldSeconds);
             var shown = SmoothFrameClock.StepFade(_emphasisShown, target, hitch, frameSeconds,
                 EmphasisEffect.RiseSeconds(_emphasis.Kind));
@@ -1203,8 +1294,8 @@ namespace LiftoffLyrics
                 return;
             }
 
-            ClearEmphasis();
-
+            // 1.156.13: docked text keeps the same colour, accent and emphasis rules
+            // as the world text.
             if (Curve != null && Curve.HasCurve)
             {
                 Curve = null;
@@ -1277,6 +1368,15 @@ namespace LiftoffLyrics
             _dockFromPosition = fromPosition;
             _dockFromRotation = fromRotation;
             _dockFromScale = Mathf.Max(0.0001f, fromScale);
+            _dockHasCamera = false;
+        }
+
+        /// <summary>1.156.15: the camera frame for a head-safe dock fly-in, set once per frame.</summary>
+        public void SetDockCamera(Vector3 position, Vector3 forward)
+        {
+            _dockCameraPosition = position;
+            _dockCameraForward = forward;
+            _dockHasCamera = true;
         }
 
         /// <summary>Slide and scale the world sign to the camera-left dock pose.</summary>
@@ -1289,8 +1389,38 @@ namespace LiftoffLyrics
 
             DockProgress = Mathf.Clamp01(DockProgress + Mathf.Max(0f, dt) /
                 Mathf.Max(0.01f, (float)HudDockRules.SlideSeconds));
+            ApplyDockPose(targetPosition, targetRotation, targetScale);
+        }
+
+        /// <summary>1.156.15: sync the pose at the current slide progress without advancing it.</summary>
+        public void SyncDockPose(Vector3 targetPosition, Quaternion targetRotation, float targetScale)
+        {
+            if (!Active || !Docked || _root == null)
+            {
+                return;
+            }
+
+            ApplyDockPose(targetPosition, targetRotation, targetScale);
+        }
+
+        private void ApplyDockPose(Vector3 targetPosition, Quaternion targetRotation, float targetScale)
+        {
             var t = (float)HudDockRules.Ease(DockProgress);
             var position = Vector3.Lerp(_dockFromPosition, targetPosition, t);
+            if (_dockHasCamera)
+            {
+                // 1.156.15: keep the whole fly-in in front of the face. When the head turns
+                // during the slide, an old start behind the face is pulled forward to the
+                // near comfort depth instead of crossing through the head.
+                var safe = VrRules.SafeFlyPoint(
+                    new Vec3(_dockFromPosition.x, _dockFromPosition.y, _dockFromPosition.z),
+                    new Vec3(targetPosition.x, targetPosition.y, targetPosition.z), t,
+                    new Vec3(_dockCameraPosition.x, _dockCameraPosition.y, _dockCameraPosition.z),
+                    new Vec3(_dockCameraForward.x, _dockCameraForward.y, _dockCameraForward.z),
+                    HudDockRules.EdgeStartNearMetres);
+                position = new Vector3((float)safe.X, (float)safe.Y, (float)safe.Z);
+            }
+
             var rotation = Quaternion.Slerp(_dockFromRotation, targetRotation, t);
             var scale = Mathf.Lerp(_dockFromScale, Mathf.Max(0.0001f, targetScale), t);
             _root.transform.position = position;
@@ -1355,6 +1485,7 @@ namespace LiftoffLyrics
             Text = string.Empty;
             Phrase = null;
             _emphasis = default(EmphasisMark);
+            _emphasisFxColour = Color.white;
             _emphasisLocalWord = -1;
             _emphasisShown = 0f;
             _mostRecent = false;

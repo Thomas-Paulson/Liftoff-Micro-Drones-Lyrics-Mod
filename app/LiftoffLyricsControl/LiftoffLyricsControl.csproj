@@ -1,36 +1,64 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Liftoff Lyrics Control: a small Windows Forms desktop app that talks to the mod
-    through files in <plugin folder>\control\. It targets .NET Framework 4.7.2, which is
-    part of Windows 10 and 11, so it needs no runtime install.
+  Liftoff Lyrics Control: a small Windows Forms desktop app that talks to the mod
+  through files in <plugin folder>\control\. It targets .NET Framework 4.7.2, which is
+  part of Windows 10 and 11, so it needs no runtime install. The same project also
+  builds a small net8.0 console headless mode (HeadlessProgram.cs) for the offline
+  checks; the release zip still ships only the net472 WinExe.
   -->
   <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <TargetFramework>net472</TargetFramework>
+    <TargetFrameworks>net472;net8.0</TargetFrameworks>
     <LangVersion>7.3</LangVersion>
     <AssemblyName>LiftoffLyricsControl</AssemblyName>
     <RootNamespace>LiftoffLyrics.Desktop</RootNamespace>
     <Version>1.161.0</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net472'">
+    <OutputType>WinExe</OutputType>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
-  <ItemGroup>
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
     <Compile Include="Program.cs" />
     <Compile Include="MainForm.cs" />
     <Compile Include="SteamGameFinder.cs" />
     <!-- The mod and the app share the same file parser and setting checks. -->
     <Compile Include="..\..\src\LiftoffLyrics.Core\FileResilience.cs" Link="FileResilience.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\SimpleJson.cs" Link="SimpleJson.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\EmphasisEffects.cs" Link="EmphasisEffects.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\EmphasisExport.cs" Link="EmphasisExport.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\EmphasisAi.cs" Link="EmphasisAi.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlProtocol.cs" Link="ControlProtocol.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\SignStyle.cs" Link="SignStyle.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppPaths.cs" Link="ControlAppPaths.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppSession.cs" Link="ControlAppSession.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\ControlWindowLayout.cs" Link="ControlWindowLayout.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppSelfCheck.cs" Link="ControlAppSelfCheck.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\LegacyNoticeState.cs" Link="LegacyNoticeState.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\Diagnostics.cs" Link="Diagnostics.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\LogPrefix.cs" Link="LogPrefix.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\LogReport.cs" Link="LogReport.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <Compile Include="HeadlessProgram.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\FileResilience.cs" Link="FileResilience.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\ControlProtocol.cs" Link="ControlProtocol.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppPaths.cs" Link="ControlAppPaths.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppSession.cs" Link="ControlAppSession.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\Diagnostics.cs" Link="Diagnostics.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\LogPrefix.cs" Link="LogPrefix.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\LogReport.cs" Link="LogReport.cs" />
   </ItemGroup>
 </Project>

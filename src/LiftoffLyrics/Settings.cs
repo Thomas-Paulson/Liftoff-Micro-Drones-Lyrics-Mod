@@ -1,6 +1,7 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using BepInEx.Configuration;
 using LiftoffLyrics.Core;
 using UnityEngine;
@@ -26,6 +27,8 @@ namespace LiftoffLyrics
         }
 
         public readonly ConfigEntry<int> SettingsVersion;
+        public readonly ConfigEntry<bool> KeysMovedToNumberPad;
+        public readonly ConfigEntry<bool> KeysMovedForPanel;
         public readonly ConfigEntry<string> StartPreset;
         public readonly ConfigEntry<bool> PaintOnStart;
 
@@ -45,6 +48,9 @@ namespace LiftoffLyrics
 
         /// <summary>Off by default. Records frame time, words, triangles and draw calls while a word is up.</summary>
         public readonly ConfigEntry<bool> ProfileFrames;
+
+        /// <summary>1.156.18: off by default. Adds detail to the log for 120 s, then turns itself off.</summary>
+        public readonly ConfigEntry<bool> DiagnosticLog;
 
         /// <summary>Off by default. F9 shows the nearest word's score, runner-up, clear share and height.</summary>
         public readonly ConfigEntry<bool> PlacementDebugOnStart;
@@ -147,6 +153,9 @@ namespace LiftoffLyrics
         /// <summary>Off by default. Only the most recent word takes the chosen colour, until the next lands.</summary>
         public readonly ConfigEntry<bool> MostRecentColour;
 
+        /// <summary>Off by default. Allows the companion app to make AI emphasis marks with Groq. The plugin itself never calls the network.</summary>
+        public readonly ConfigEntry<bool> AiEmphasis;
+
         public readonly ConfigEntry<float> OutlineWidth;
         public readonly ConfigEntry<float> SceneLightTint;
 
@@ -236,6 +245,80 @@ namespace LiftoffLyrics
 
         public Color[] PaletteColors;
 
+        // 1.156.31: live per-song look overrides. The config entries above stay the start look;
+        // a song with a saved look applies its own palette, emphasis, recent colour and fit box
+        // here without changing the saved start settings.
+        private string _lookPaletteText;
+        private Color[] _lookPaletteColors;
+        private bool? _lookEmphasis;
+        private bool? _lookRecent;
+        private float? _lookFitBox;
+
+        public string ActivePaletteText
+        {
+            get { return string.IsNullOrEmpty(_lookPaletteText) ? Palette.Value : _lookPaletteText; }
+        }
+
+        public Color[] ActivePaletteColors
+        {
+            get { return _lookPaletteColors != null ? _lookPaletteColors : PaletteColors; }
+        }
+
+        public bool ActiveEmphasis
+        {
+            get { return _lookEmphasis.HasValue ? _lookEmphasis.Value : EmphasisColour.Value; }
+        }
+
+        public bool ActiveRecent
+        {
+            get { return _lookRecent.HasValue ? _lookRecent.Value : MostRecentColour.Value; }
+        }
+
+        public float ActiveMaxBlockWidth
+        {
+            get { return _lookFitBox.HasValue ? _lookFitBox.Value : MaxBlockWidth.Value; }
+        }
+
+        public void ApplySongLookOverrides(string palette, bool hasEmphasis, bool emphasis,
+            bool hasRecent, bool recent, bool hasFitBox, float fitBox)
+        {
+            _lookPaletteText = string.Empty;
+            _lookPaletteColors = null;
+            if (!string.IsNullOrEmpty(palette) && PaletteCheck.IsColour(palette.Split(',')[0]))
+            {
+                _lookPaletteText = palette;
+                _lookPaletteColors = ParsePalette(palette);
+            }
+
+            _lookEmphasis = hasEmphasis ? (bool?)emphasis : null;
+            _lookRecent = hasRecent ? (bool?)recent : null;
+            _lookFitBox = hasFitBox ? (float?)fitBox : null;
+        }
+
+        public void SetEmphasisOverride(bool value)
+        {
+            _lookEmphasis = value;
+        }
+
+        public void SetRecentOverride(bool value)
+        {
+            _lookRecent = value;
+        }
+
+        public void SetFitBoxOverride(float value)
+        {
+            _lookFitBox = value;
+        }
+
+        public void ClearSongLookOverrides()
+        {
+            _lookPaletteText = string.Empty;
+            _lookPaletteColors = null;
+            _lookEmphasis = null;
+            _lookRecent = null;
+            _lookFitBox = null;
+        }
+
         /// <summary>Every key the mod reads, for the clash check and the report.</summary>
         public List<KeyValuePair<string, ConfigEntry<KeyCode>>> KeyList()
         {
@@ -271,11 +354,9 @@ namespace LiftoffLyrics
         /// Older builds used the F row, which the game and the VR mods also use. A saved file
         /// is moved to the number pad once, so nothing has to be edited by hand.
         /// </summary>
-        private void MoveKeysOffTheFRow(ConfigFile config, string keys)
+        private void MoveKeysOffTheFRow(string keys)
         {
-            var moved = config.Bind(keys, "Keys moved to the number pad", false,
-                "Set by the mod once. It moves a saved F-row key to the number pad.");
-            if (moved.Value)
+            if (KeysMovedToNumberPad.Value)
             {
                 return;
             }
@@ -291,25 +372,23 @@ namespace LiftoffLyrics
             Move(KeyNextFile, KeyCode.F9, KeyCode.Keypad0);
             Move(KeyStartNow, KeyCode.F10, KeyCode.KeypadPlus);
             Move(KeyFlatView, KeyCode.F3, KeyCode.KeypadMultiply);
-            moved.Value = true;
+            KeysMovedToNumberPad.Value = true;
         }
 
         /// <summary>
         /// 1.13.0 gave Numpad 0 to the settings menu and Numpad 5 to the panel. A saved file
         /// keeps its old next-file and preset keys, so those two move once, by themselves.
         /// </summary>
-        private void MoveKeysForThePanel(ConfigFile config, string keys)
+        private void MoveKeysForThePanel(string keys)
         {
-            var moved = config.Bind(keys, "Keys moved for the panel", false,
-                "Set by the mod once. It moves next file and next size off Numpad 0 and Numpad 5.");
-            if (moved.Value)
+            if (KeysMovedForPanel.Value)
             {
                 return;
             }
 
             Move(KeyNextFile, KeyCode.Keypad0, KeyCode.Keypad6);
             Move(KeyPreset, KeyCode.Keypad5, KeyCode.KeypadDivide);
-            moved.Value = true;
+            KeysMovedForPanel.Value = true;
         }
 
         private static void Move(ConfigEntry<KeyCode> entry, KeyCode was, KeyCode now)
@@ -327,7 +406,7 @@ namespace LiftoffLyrics
             var general = "1 - General";
             SettingsVersion = config.Bind(general, SettingsFileGuard.VersionKey,
                 SettingsFileGuard.CurrentVersion,
-                "Set by the mod. An older or corrupt file is copied to a backup and defaults are used.");
+                "Set by the mod. An older file keeps its known values and gets the new defaults; a corrupt file is copied to a backup.");
             Quality = config.Bind(general, "Quality (Low, Normal or High)", "Normal",
                 "Cost preset. Low keeps 8 pieces with 2 glow layers and a slower 0.20 s per letter; " +
                 "Normal keeps 14 pieces and 4 layers at 0.12 s; High keeps 20 pieces, 8 layers " +
@@ -345,13 +424,14 @@ namespace LiftoffLyrics
                 "self-check turn Harmony patches on, only when every hook target reports PASS. " +
                 "If one target is NOT FOUND or a patch throws, all patches are removed and polling stays active.");
             MusicOnStart = config.Bind(general, "Play the song in the Music folder at start", false,
-                "Off by default: the mod does not start music when the game loads. Put one song file " +
+                "Off by default: the mod waits for Numpad - or the settings menu (Numpad 0) to play the " +
+                "song in the Music folder. On: the first song file in the Music folder starts when the " +
+                "game loads, and its lyric file with the same name is used. Put one song file " +
                 "(.ogg, .wav or .mp3) in the Song folder and its lyric file in the Lyrics folder " +
-                "(or beside the song) with the same name. Press Numpad - or use the settings menu " +
-                "(Numpad 0) to play it. The words follow that audio exactly.");
+                "(or beside the song). The words follow that audio exactly.");
             OsdOnStart = config.Bind(general, "On-screen lyrics at start", false,
-                "No effect. The old on-screen overlay was removed; words show in the world. " +
-                "This entry stays only for old config files.");
+                "Start with the current lyric line on screen in front of you. Off by default; " +
+                "Numpad 2 toggles it during a flight and the choice is saved.");
             // A dense scan: the grid is 24 by 14, so one pass of the whole view costs 336 rays.
             // 600 a second looks again about twice a second, which finds a corner or a curve
             // while he flies at it. Lower it if the frame time falls on a slow machine.
@@ -380,6 +460,11 @@ namespace LiftoffLyrics
                 "Off by default. While a wall word is visible, records frame time in ms, " +
                 "visible words, triangles and draw calls. Press F7 to write the min, average " +
                 "and worst frame to liftofflyrics-report.txt. When off it costs one bool check.");
+            DiagnosticLog = config.Bind(general, "Diagnostic log", false,
+                "Off by default. Adds detail to logs\\LiftoffLyrics.log so a bug can be found " +
+                "without a rebuild. It turns itself off after " + LogPolicy.DiagnosticSeconds +
+                " seconds. Use the F2 debug switch or set true in this file before starting; " +
+                "normal play logs only the start line and errors.");
             MaxPaintPerScan = config.Bind(general, "New surfaces per scan", 2f,
                 "How many new surfaces one scan may paint. 1 is calm, 2 fills the view faster.");
             PlacementDebugOnStart = config.Bind(general, "Placement debug overlay at start", false,
@@ -416,20 +501,15 @@ namespace LiftoffLyrics
                 "of it, the word docks to the HUD with no HUD gaps. Off keeps it in the world unless " +
                 "it leaves the view.");
             SurfaceFacesPlayer = config.Bind(paint, "Surface text faces the player", false,
-                "Off by default: words on a wall keep the wall angle and never rotate. On: wall " +
-                "words turn to face you, like words in the air. The companion app has this switch.");
+                "Legacy setting kept for old configs. It has no effect: apart from floor and " +
+                "ceiling words, world words always turn to face you.");
             TextMode = config.Bind(paint, "Text mode (Normal or Tricks)", "Normal",
                 "Normal keeps words following you and docking to the HUD. Tricks: every word " +
                 "stands in the air far ahead with collision, stays fixed in the world, never " +
                 "docks to the HUD, and disappears after 10 s. A word fades away and loses its " +
                 "collision when the drone gets within 4 m, so you can fly tricks through it. " +
                 "The companion app has this switch.");
-            if (!TextModes.TryParse(TextMode.Value, out var cleanMode))
-            {
-                cleanMode = TextModes.Normal;
-            }
-
-            TextMode.Value = cleanMode;
+            // A bad Text mode value is put back and reported by SettingsCheck at start.
             MaxRowsPerSurface = config.Bind(paint, "Rows per surface", 3,
                 "Most rows of words on one surface.");
             LineSpacing = config.Bind(paint, "Row spacing", 1.15f,
@@ -509,12 +589,7 @@ namespace LiftoffLyrics
                 "industrial metal 3D letters with heavy steel sides. Off shows no words. Each " +
                 "style uses the outline font; put your own .ttf in the Fonts folder beside the " +
                 "plugin or set Outline font file.");
-            if (!WorldStyles.TryParse(StartStyle.Value, out var cleanStyle))
-            {
-                cleanStyle = WorldStyle.Led;
-            }
-
-            StartStyle.Value = WorldStyles.Name(cleanStyle);
+            // A bad Word style value is put back and reported by SettingsCheck at start.
             SignStyleName = config.Bind(style, "Sign style (Neon, Rooftop, Industrial, Marquee or Bracket)",
                 "Neon",
                 "Physical sign style for the words. Neon is the current look and the default. Rooftop is " +
@@ -559,6 +634,10 @@ namespace LiftoffLyrics
                 "Off by default. Every word keeps its normal colour except the single most recent word, " +
                 "which uses " + PaletteCheck.MostRecentColour + " until the next word lands. No movement " +
                 "and no extra glow. A bad value uses the default, off.");
+            AiEmphasis = config.Bind(style, "AI emphasis (uses Groq)", false,
+                "Off by default. On: the companion app can make AI emphasis marks for the current song " +
+                "with Groq and save the .emph.json and .emph.txt next to the lyrics. The plugin never " +
+                "calls the network; it only reads those files. A bad value uses the default, off.");
             OutlineWidth = config.Bind(style, "Outline width", 0.18f,
                 "Dark outline around the letters, as a fraction of the glyph. 0 turns it off. " +
                 "0.18 gives the painted look; 0.10 is thin, 0.30 is heavy.");
@@ -693,11 +772,15 @@ namespace LiftoffLyrics
                 "blocks the game. A slower reply is reported as a timeout.");
 
             var keys = "9 - Keys";
+            KeysMovedToNumberPad = config.Bind(keys, "Keys moved to the number pad", false,
+                "Set by the mod once. It moves a saved F-row key to the number pad.");
+            KeysMovedForPanel = config.Bind(keys, "Keys moved for the panel", false,
+                "Set by the mod once. It moves next file and next size off Numpad 0 and Numpad 5.");
             // The number pad, because the F row belongs to the game and to the VR mods.
             KeyPaint = config.Bind(keys, "Toggle surface paint", KeyCode.Keypad1,
                 "Default Numpad 1. Words on the level.");
             KeyOsd = config.Bind(keys, "Toggle on-screen lyrics", KeyCode.Keypad2,
-                "Default Numpad 2. Removes old on-screen HUD text; words stay in the world.");
+                "Default Numpad 2. Shows or hides the current lyric line on screen, clear of the HUD.");
             KeyMidair = config.Bind(keys, "Toggle midair gates", KeyCode.Keypad3,
                 "Default Numpad 3. Words between the gates.");
             KeyNextFile = config.Bind(keys, "Next lyric file", KeyCode.Keypad6,
@@ -736,7 +819,7 @@ namespace LiftoffLyrics
             KeyFlatView = config.Bind(keys, "Flat-screen test view", KeyCode.KeypadMultiply,
                 "Default Numpad *. Walls, then gates, then off. For the monitor only; it switches off in VR.");
 
-            MoveKeysOffTheFRow(config, keys);
+            MoveKeysOffTheFRow(keys);
             KeyPanel = config.Bind(keys, "The diagnostic panel", KeyCode.Keypad5,
                 "Default Numpad 5. The corner panel: version, loop, text route, Source line " +
                 "(player, route, position live or own clock), song, " +
@@ -771,7 +854,7 @@ namespace LiftoffLyrics
                 "Default F2. Opens a movable mouse-driven window with the settings, the style " +
                 "look, the debug switches and the ranked placement grades for the next words. " +
                 "The game cursor is shown while it is open. Press F2 again to close it.");
-            MoveKeysForThePanel(config, keys);
+            MoveKeysForThePanel(keys);
             KeyTap = config.Bind(keys, "Tap the beat", KeyCode.F1,
                 "Default F1. The first press turns tap sync on; then press it on the beat of a line " +
                 "and the words move to match, averaged over the presses. " +
@@ -797,25 +880,7 @@ namespace LiftoffLyrics
             RecentSongs = config.Bind(picker, "Recent songs", string.Empty,
                 "Set by the mod when a song is played. The last ten songs show at the top of the " +
                 "picker list. Paths are separated by |. A bad or endless value is cleaned.");
-            var cleanSong = SongPickerPrefs.CleanSong(RememberedSong.Value);
-            if (!string.Equals(cleanSong, RememberedSong.Value ?? string.Empty, StringComparison.Ordinal))
-            {
-                RememberedSong.Value = cleanSong;
-            }
-
-            var cleanScroll = SongPickerPrefs.CleanScroll(SongPickerScroll.Value);
-            if (cleanScroll != SongPickerScroll.Value)
-            {
-                SongPickerScroll.Value = cleanScroll;
-            }
-
-            var cleanRecent = SongPickerPrefs.FormatRecent(
-                SongPickerPrefs.ParseRecent(RecentSongs.Value));
-            if (!string.Equals(cleanRecent, RecentSongs.Value ?? string.Empty, StringComparison.Ordinal))
-            {
-                RecentSongs.Value = cleanRecent;
-            }
-
+            // Bad song picker memory values are put back and reported by SettingsCheck at start.
             // 1.7.0 made F6 the word-style key, so the "100 ms later" nudge moved to F12.
             // A config file from an older version still says F6 for both: one key, one job.
             if (KeyStyle.Value == KeyLater.Value)
@@ -856,6 +921,57 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
+        /// 1.156.19: every saved key goes back to its shipped default, including helper keys
+        /// the mod binds for migration, so no straggler stays in the config file.
+        /// </summary>
+        public void ResetToDefaults()
+        {
+            if (_source == null)
+            {
+                return;
+            }
+
+            var fields = typeof(Settings).GetFields(BindingFlags.Public | BindingFlags.Instance);
+            for (var i = 0; i < fields.Length; i++)
+            {
+                if (!typeof(ConfigEntryBase).IsAssignableFrom(fields[i].FieldType))
+                {
+                    continue;
+                }
+
+                var entry = fields[i].GetValue(this) as ConfigEntryBase;
+                if (entry == null)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    entry.BoxedValue = entry.DefaultValue;
+                }
+                catch (Exception)
+                {
+                    // One bad entry must not stop the other keys from resetting.
+                }
+            }
+
+            try
+            {
+                SettingsVersion.Value = SettingsFileGuard.CurrentVersion;
+            }
+            catch (Exception)
+            {
+                // The version is written on save as well.
+            }
+
+            KeysMigrated = false;
+            ApplyQuality();
+            ClearSongLookOverrides();
+            PaletteColors = ParsePalette(Palette.Value);
+            ResolveFolders();
+        }
+
+        /// <summary>
         /// Read the quality name and write its four numbers into the live entries. A bad name
         /// falls back to Normal; nothing else changes.
         /// </summary>
@@ -891,7 +1007,12 @@ namespace LiftoffLyrics
         /// <summary>Metres between row origins.</summary>
         public float RowHeight
         {
-            get { return Mathf.Max(0.01f, WordHeight.Value * LineSpacing.Value); }
+            get
+            {
+                // 1.156.21: keep a real gap between wrapped rows at every allowed spacing.
+                var spacing = Math.Max(LineSpacing.Value, (float)LetterRow.MinRowSpacing);
+                return Mathf.Max(0.01f, WordHeight.Value * spacing);
+            }
         }
 
         /// <summary>One colour from six or eight hex digits, or null when it is not hex.</summary>

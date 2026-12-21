@@ -45,8 +45,22 @@ function New-DirectorySafe {
 }
 
 function Stop-FailPermission {
-    Write-Host ("FAIL  Permission: Cannot write to the game folder " + $script:gameRootForMessage + ". Run UNINSTALL.bat as administrator, or use a folder you can write to.") -ForegroundColor Red
+    $where = $script:targetForMessage
+    if ([string]::IsNullOrWhiteSpace($where)) { $where = $script:gameRootForMessage }
+    Write-Host ("FAIL  Permission: Cannot write " + $where + " in the game folder " + $script:gameRootForMessage + ". Close LiftoffLyricsControl.exe and the game, then Run UNINSTALL.bat as administrator, or use a folder you can write to. Fix this and run UNINSTALL.bat again.") -ForegroundColor Red
     exit 1
+}
+
+# .NET method calls throw MethodInvocationException around the real error, so check
+# both the error and its inner exceptions before choosing the permission message.
+function Test-PermissionError {
+    param($ErrorObject)
+    $current = $ErrorObject
+    while ($null -ne $current) {
+        if ($current -is [System.UnauthorizedAccessException] -or $current -is [System.Security.SecurityException]) { return $true }
+        if ($current -is [System.Management.Automation.ErrorRecord]) { $current = $current.Exception } else { $current = $current.InnerException }
+    }
+    return $false
 }
 
 function Write-Pass {
@@ -78,6 +92,7 @@ if (-not [string]::IsNullOrEmpty($found.Problem)) {
 }
 $gameRoot = $found.Path
 $script:gameRootForMessage = $gameRoot
+$script:targetForMessage = $gameRoot
 Write-Pass "Game folder" ($gameRoot + " (found by " + $found.FoundBy + ")")
 Write-Pass "Game files" "winhttp.dll and BepInEx\core present"
 
@@ -92,6 +107,19 @@ if ($running) {
     Stop-Fail "Game closed" "Liftoff Micro Drones is running. Close the game, then run UNINSTALL.bat again."
 }
 Write-Pass "Game closed" "Liftoff Micro Drones is not running"
+
+# A running companion app locks the exe, so refuse before restoring or removing files.
+$appRunning = $false
+try {
+    $appRunning = @(Get-Process -Name "LiftoffLyricsControl" -ErrorAction SilentlyContinue).Count -gt 0
+}
+catch {
+    $appRunning = $false
+}
+if ($appRunning) {
+    Stop-Fail "Control app closed" "LiftoffLyricsControl.exe is running. Close it, then run UNINSTALL.bat again."
+}
+Write-Pass "Control app closed" "LiftoffLyricsControl.exe is not running"
 
 # 2. Read every backup folder and check every backup file before changing anything.
 $bepDir = Join-Path $gameRoot "BepInEx"
@@ -172,9 +200,24 @@ foreach ($dir in $allBackups) {
 }
 
 if ($validBackups.Count -eq 0) {
+    $pluginsRoot = Join-Path (Join-Path $gameRoot "BepInEx") "plugins"
+    $pluginFolder = Join-Path $pluginsRoot "LiftoffLyrics"
+    $installedNames = @("LiftoffLyrics.dll", "SourceCheck.exe", "LiftoffLyricsControl.exe", "MediaWatcher.ps1", "ArchivoBlack-Regular.ttf", "NeonGlyphs.txt")
+    $installedLeft = $false
+    foreach ($installedName in $installedNames) {
+        if (Test-Path -LiteralPath (Join-Path $pluginFolder $installedName) -PathType Leaf) { $installedLeft = $true }
+        if (Test-Path -LiteralPath (Join-Path $pluginsRoot $installedName) -PathType Leaf) { $installedLeft = $true }
+    }
+    if (-not $installedLeft) {
+        Write-Host "Liftoff Lyrics is not installed in this game folder."
+        Write-Host "Nothing to remove. Music, lyrics, LyricOffsets.txt, Songs.txt, logs and control were left in place."
+        Write-Pass "Backup" "no Liftoff Lyrics backup found; nothing was changed"
+        Write-Pass "Done" "Liftoff Lyrics is not installed; nothing to remove"
+        exit 0
+    }
     Write-Host "No Liftoff Lyrics backup folder was found in BepInEx."
     Write-Host "Nothing was removed. If you copied the plugin folder by hand, delete this folder:"
-    Write-Host ("  " + (Join-Path $gameRoot (Join-Path (Join-Path "BepInEx" "plugins") "LiftoffLyrics")))
+    Write-Host ("  " + $pluginFolder)
     Write-Host "Keep Music, lyrics, LyricOffsets.txt and Songs.txt if you still want them."
     Write-Pass "Backup" "no Liftoff Lyrics backup found; nothing was changed"
     Write-Pass "Done" "nothing to remove"
@@ -194,20 +237,108 @@ function Add-Touched {
     if ($touchedSet.Add($Relative)) { $touched.Add($Relative) }
 }
 
+# Restore one file through a temp copy, so a closed window or a failed copy never
+# leaves the old file half written. A read-only destination is made writable first.
+function Restore-FileAtomic {
+    param([string]$Source, [string]$Destination)
+    $temp = $Destination + ".restore"
+    try {
+        if ([System.IO.File]::Exists($temp)) { [System.IO.File]::Delete($temp) }
+        [System.IO.File]::Copy($Source, $temp, $true)
+        if ([System.IO.File]::Exists($Destination)) {
+            try { (Get-Item -LiteralPath $Destination -Force).Attributes = [System.IO.FileAttributes]::Normal } catch { }
+            try {
+                [System.IO.File]::Replace($temp, $Destination, $null)
+            }
+            catch {
+                try { (Get-Item -LiteralPath $Destination -Force).Attributes = [System.IO.FileAttributes]::Normal } catch { }
+                [System.IO.File]::Delete($Destination)
+                [System.IO.File]::Move($temp, $Destination)
+            }
+        }
+        else {
+            [System.IO.File]::Move($temp, $Destination)
+        }
+    }
+    catch {
+        try { if ([System.IO.File]::Exists($temp)) { [System.IO.File]::Delete($temp) } } catch { }
+        throw
+    }
+}
+
+# Before restoring or removing anything, check every target folder can be written
+# and every target file can be opened for write. A read-only folder or a locked file
+# then stops the uninstall before any file changes, so the folder stays usable.
+$preflightError = $null
+$preflightTarget = $gameRoot
+$probePaths = New-Object 'System.Collections.Generic.List[string]'
+$probeDirs = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+try {
+    foreach ($backup in $validBackups) {
+        if ($probeDirs.Add($bepDir)) {
+            $probe = Join-Path $bepDir (".liftoff-write-test-" + [guid]::NewGuid().ToString("N"))
+            $probePaths.Add($probe)
+            $script:targetForMessage = $bepDir
+            [System.IO.File]::WriteAllText($probe, "")
+            [System.IO.File]::Delete($probe)
+        }
+        foreach ($entry in $backup.Entries) {
+            $dest = Join-Path $gameRoot $entry.Relative
+            $script:targetForMessage = $dest
+            if ($entry.Kind -eq "file" -or $entry.Kind -eq "new") {
+                $parent = Split-Path -Parent $dest
+                $probeDir = $parent
+                while (-not [string]::IsNullOrEmpty($probeDir) -and -not (Test-Path -LiteralPath $probeDir -PathType Container)) {
+                    $probeDir = Split-Path -Parent $probeDir
+                }
+                if (-not [string]::IsNullOrEmpty($probeDir) -and $probeDirs.Add($probeDir)) {
+                    $probe = Join-Path $probeDir (".liftoff-write-test-" + [guid]::NewGuid().ToString("N"))
+                    $probePaths.Add($probe)
+                    $script:targetForMessage = $probeDir
+                    [System.IO.File]::WriteAllText($probe, "")
+                    [System.IO.File]::Delete($probe)
+                }
+                $script:targetForMessage = $dest
+                if ([System.IO.File]::Exists($dest)) {
+                    try { (Get-Item -LiteralPath $dest -Force).Attributes = [System.IO.FileAttributes]::Normal } catch { }
+                    $probeStream = [System.IO.File]::Open($dest, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+                    $probeStream.Dispose()
+                }
+            }
+        }
+    }
+}
+catch {
+    $preflightError = $_.Exception
+    $preflightTarget = $script:targetForMessage
+}
+finally {
+    foreach ($probe in $probePaths) {
+        try { if ([System.IO.File]::Exists($probe)) { [System.IO.File]::Delete($probe) } } catch { }
+    }
+}
+if ($null -ne $preflightError) {
+    $script:targetForMessage = $preflightTarget
+    if (Test-PermissionError $preflightError) { Stop-FailPermission }
+    Stop-Fail "Write check" ("Cannot restore or remove " + $preflightTarget + " in the game folder: " + $preflightError.Message + " Close LiftoffLyricsControl.exe and the game, then try again. No files were changed.")
+}
+
 try {
     foreach ($backup in $validBackups) {
         foreach ($entry in $backup.Entries) {
             $dest = Join-Path $gameRoot $entry.Relative
+            $script:targetForMessage = $dest
             if ($entry.Kind -eq "file") {
                 $parent = Split-Path -Parent $dest
                 if (-not [string]::IsNullOrEmpty($parent)) {
                     New-DirectorySafe $parent
                 }
-                Copy-Item -LiteralPath $entry.Backup -Destination $dest -Force
+                Restore-FileAtomic $entry.Backup $dest
                 Add-Touched $entry.Relative
             }
             elseif ($entry.Kind -eq "new") {
                 if (Test-Path -LiteralPath $dest -PathType Leaf) {
+                    try { (Get-Item -LiteralPath $dest -Force).Attributes = [System.IO.FileAttributes]::Normal } catch { }
                     Remove-Item -LiteralPath $dest -Force
                 }
                 Add-Touched $entry.Relative
@@ -221,18 +352,20 @@ try {
     }
 }
 catch {
-    if ($_.Exception -is [System.UnauthorizedAccessException]) { Stop-FailPermission }
-    Stop-Fail "Restore" ($_.Exception.Message + " Some files may already be restored. Fix the problem, then run UNINSTALL.bat again.")
+    $failedTarget = $script:targetForMessage
+    if (Test-PermissionError $_.Exception) { Stop-FailPermission }
+    Stop-Fail "Restore" ("Cannot restore or remove " + $failedTarget + ": " + $_.Exception.Message + " Some files may already be restored. Fix the problem, then run UNINSTALL.bat again. The backup folders were kept for another try.")
 }
 
 $removedBackups = 0
 foreach ($backup in $validBackups) {
     $backupRel = Get-RelativePath $gameRoot $backup.Dir.FullName
+    $script:targetForMessage = $backup.Dir.FullName
     try {
         Remove-Item -LiteralPath $backup.Dir.FullName -Recurse -Force
     }
     catch {
-        if ($_.Exception -is [System.UnauthorizedAccessException]) { Stop-FailPermission }
+        if (Test-PermissionError $_.Exception) { Stop-FailPermission }
         Stop-Fail "Clean up" ("could not remove backup folder " + $backupRel + ": " + $_.Exception.Message)
     }
     $removedBackups++
@@ -245,8 +378,17 @@ $removedDirs = 0
 foreach ($relDir in $dirList) {
     $full = Join-Path $gameRoot $relDir
     if (-not (Test-Path -LiteralPath $full -PathType Container)) { continue }
+    # 1.156.25: keep the player's Music and lyrics folders even when this uninstall
+    # emptied them and the installer made them on a clean setup.
+    $dirLeaf = Split-Path -Leaf $full
+    $dirParent = Split-Path -Leaf (Split-Path -Parent $full)
+    if (($dirLeaf -ieq "Music" -or $dirLeaf -ieq "lyrics") -and $dirParent -ieq "LiftoffLyrics") {
+        Write-Host ("Kept      " + $relDir + " (user folder)")
+        continue
+    }
     $children = @(Get-ChildItem -LiteralPath $full -Force -ErrorAction SilentlyContinue)
     if ($children.Count -eq 0) {
+        $script:targetForMessage = $full
         try {
             Remove-Item -LiteralPath $full -Force
             $removedDirs++

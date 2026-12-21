@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -12,6 +12,7 @@ namespace LiftoffLyrics.Core
         public string Action = string.Empty;
         public string Key = string.Empty;
         public string Value = string.Empty;
+        public string AppVersion = string.Empty;
     }
 
     /// <summary>What the mod writes for the desktop app. It carries no secrets.</summary>
@@ -39,15 +40,20 @@ namespace LiftoffLyrics.Core
         public double MaxDistance = ControlSettings.MaxDistanceDefault;
         public double FadeOut = ControlSettings.FadeOutDefault;
         public string LookQuality = ControlSettings.LookQualityDefault;
-        public bool Plate = true;
-        public bool Shadow = true;
+        public bool Plate = ControlSettings.PlateDefault;
+        public bool Shadow = ControlSettings.ShadowDefault;
         public double TubeThickness = ControlSettings.TubeThicknessDefault;
         public double GlowStrength = ControlSettings.GlowStrengthDefault;
-        public bool HudDocking = true;
-        public bool OcclusionDocking = true;
-        public bool DebugPanel;
-        public bool PlacementOverlay;
-        public bool GhostLine;
+        public bool HudDocking = ControlSettings.HudDockingDefault;
+        public bool OcclusionDocking = ControlSettings.OcclusionDockingDefault;
+        public bool DebugPanel = ControlSettings.DebugPanelDefault;
+        public bool PlacementOverlay = ControlSettings.PlacementOverlayDefault;
+        public bool GhostLine = ControlSettings.GhostLineDefault;
+        // 1.156.33 flight toggles: additive optional fields, false when absent.
+        public bool MidairGates;
+        public bool OsdLyrics;
+        // 1.156.33 app parity: live diagnostic log session state, false when absent.
+        public bool DiagnosticLog;
 
         // Optional additive fields. They leave protocol 1 and every existing key unchanged.
         public string LastError = string.Empty;
@@ -64,6 +70,24 @@ namespace LiftoffLyrics.Core
         public bool MostRecentColour = ControlSettings.MostRecentColourDefault;
         // 1.157.0 physical sign style: additive optional field. Empty or bad reads as Neon.
         public string SignStyle = string.Empty;
+        // 1.156.39 AI emphasis setting and the current lyric file path for the app action.
+        public bool AiEmphasis = ControlSettings.AiEmphasisDefault;
+        public string LyricPath = string.Empty;
+        // 1.156.13 timing memory and cue controls: additive optional fields.
+        public bool RememberTiming = ControlSettings.RememberTimingDefault;
+        public int CueWords = ControlSettings.CueWordsDefault;
+        public int CueChars = ControlSettings.CueCharsDefault;
+        public double DwellShortest = ControlSettings.DwellShortestDefault;
+        public double DwellLongest = ControlSettings.DwellLongestDefault;
+        // 1.156.25 first-run state: one short additive line for the app.
+        public string FirstRunState = string.Empty;
+        // 1.156.33 presets and per-song look: additive optional fields.
+        public string Palette = string.Empty;
+        public double FitBox = ControlSettings.FitBoxDefault;
+        public bool HasSavedLook;
+        // 1.156.39: false when a setting changed in memory but the config write failed.
+        public bool SettingsSaved = true;
+        public string SettingsError = string.Empty;
     }
 
     /// <summary>
@@ -74,12 +98,20 @@ namespace LiftoffLyrics.Core
     /// </summary>
     public static class ControlProtocol
     {
-        public const int ProtocolVersion = 1;
+        // 1.156.45: protocol 2. An older or unknown protocol is rejected before any change.
+        public const int ProtocolVersion = 2;
+        public const string AppVersion = "1.156.45";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
         public const string CommandExtension = ".cmd";
+        public const string PresenceFileName = "app.txt";
         public const double StatusStaleSeconds = 2.5;
+        // 1.156.45: the app heartbeat and abandoned command temp cleanup.
+        public const double AppPresenceStaleSeconds = 3.0;
+        public const double AbandonedTempSeconds = 2.0;
+        public const string AlreadyOpenMessage = "Liftoff Lyrics Control is already open. Use the open window.";
+        public const string AppClosedNote = "Control app closed. The game keeps running; keyboard controls still work.";
 
         public const string PreviousSong = "previous_song";
         public const string NextSong = "next_song";
@@ -94,13 +126,46 @@ namespace LiftoffLyrics.Core
         public const string NextColour = "next_colour";
         public const string Preset = "preset";
         public const string SelfTest = "self_test";
+        public const string TapBeat = "tap_beat";
+        public const string OpenSongList = "open_song_list";
         public const string Set = "set";
+        public const string ResetSettings = "reset_settings";
 
         private static readonly string[] Actions =
         {
             PreviousSong, NextSong, PlayPause, NextPlaylist, StartListening, StopListening,
-            Nudge, SaveOffset, ResetOffset, AlignHere, NextColour, Preset, SelfTest, Set
+            Nudge, SaveOffset, ResetOffset, AlignHere, NextColour, Preset, SelfTest, TapBeat,
+            OpenSongList, Set, ResetSettings
         };
+
+        /// <summary>
+        /// A command file name that another app instance or a fast double click cannot share.
+        /// The stamp stays first so the mod reads commands in time order.
+        /// </summary>
+        public static string CommandBaseName(string stamp, int processId, long counter, string unique)
+        {
+            var clean = new StringBuilder();
+            if (!string.IsNullOrEmpty(unique))
+            {
+                for (var i = 0; i < unique.Length && clean.Length < 8; i++)
+                {
+                    var c = unique[i];
+                    if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))
+                    {
+                        clean.Append(c);
+                    }
+                }
+            }
+
+            if (clean.Length == 0)
+            {
+                clean.Append(Guid.NewGuid().ToString("N").Substring(0, 8));
+            }
+
+            return "cmd-" + (stamp ?? string.Empty) + "-" +
+                   processId.ToString("D5", CultureInfo.InvariantCulture) + "-" +
+                   counter.ToString("D6", CultureInfo.InvariantCulture) + "-" + clean;
+        }
 
         private static readonly string[] StatusKeys =
         {
@@ -135,6 +200,11 @@ namespace LiftoffLyrics.Core
             var sb = new StringBuilder();
             sb.Append("protocol=").Append(ProtocolVersion).Append('\n');
             sb.Append("action=").Append(Clean(command.Action)).Append('\n');
+            if (!string.IsNullOrEmpty(command.AppVersion))
+            {
+                sb.Append("app_version=").Append(Clean(command.AppVersion)).Append('\n');
+            }
+
             if (!string.IsNullOrEmpty(command.Key))
             {
                 sb.Append("key=").Append(Clean(command.Key)).Append('\n');
@@ -162,13 +232,24 @@ namespace LiftoffLyrics.Core
             if (!map.TryGetValue("protocol", out var protocolText) ||
                 !int.TryParse(protocolText, NumberStyles.Integer, CultureInfo.InvariantCulture, out protocol))
             {
-                problem = "missing protocol";
+                problem = "protocol is missing; plugin " + AppVersion + " uses protocol " +
+                          ProtocolVersion.ToString(CultureInfo.InvariantCulture) +
+                          "; control app version is not stated";
                 return false;
             }
 
             if (protocol != ProtocolVersion)
             {
-                problem = "unsupported protocol " + protocol.ToString(CultureInfo.InvariantCulture);
+                string appVersion;
+                map.TryGetValue("app_version", out appVersion);
+                var appText = !string.IsNullOrEmpty(appVersion)
+                    ? "control app is " + appVersion
+                    : "control app version is not stated";
+                problem = "protocol " + protocol.ToString(CultureInfo.InvariantCulture) +
+                          (protocol < ProtocolVersion ? " is older than" : " is unknown to") +
+                          " plugin " + AppVersion + " (protocol " +
+                          ProtocolVersion.ToString(CultureInfo.InvariantCulture) + "); " +
+                          appText + "; use one release for both";
                 return false;
             }
 
@@ -180,6 +261,8 @@ namespace LiftoffLyrics.Core
             }
 
             var parsed = new ControlCommand { Protocol = protocol, Action = action };
+            map.TryGetValue("app_version", out parsed.AppVersion);
+            parsed.AppVersion = parsed.AppVersion ?? string.Empty;
             map.TryGetValue("key", out parsed.Key);
             map.TryGetValue("value", out parsed.Value);
             parsed.Key = parsed.Key ?? string.Empty;
@@ -291,19 +374,81 @@ namespace LiftoffLyrics.Core
             Line(sb, "debug_panel", BoolText(status.DebugPanel));
             Line(sb, "placement_overlay", BoolText(status.PlacementOverlay));
             Line(sb, "ghost_line", BoolText(status.GhostLine));
+            // 1.156.33 flight toggles: emitted when on, absent means off.
+            if (status.MidairGates)
+            {
+                Line(sb, "midair_gates", "on");
+            }
+
+            if (status.OsdLyrics)
+            {
+                Line(sb, "osd_lyrics", "on");
+            }
+
+            Line(sb, "diagnostic_log", BoolText(status.DiagnosticLog));
             // Additive optional keys: an older parser ignores them; a new parser accepts
             // an older status file without them.
             LineClean(sb, "last_error", status.LastError);
             LineClean(sb, "status_message", status.StatusMessage);
-            LineClean(sb, "timing_mode", status.TimingMode);
-            LineClean(sb, "offset_hint", status.OffsetHint);
-            LineClean(sb, "offset_notice", status.OffsetNotice);
+            if (!string.IsNullOrEmpty(status.TimingMode))
+            {
+                LineClean(sb, "timing_mode", status.TimingMode);
+            }
+
+            if (!string.IsNullOrEmpty(status.OffsetHint))
+            {
+                LineClean(sb, "offset_hint", status.OffsetHint);
+            }
+
+            if (!string.IsNullOrEmpty(status.OffsetNotice))
+            {
+                LineClean(sb, "offset_notice", status.OffsetNotice);
+            }
             LineClean(sb, "style", status.Style);
             LineClean(sb, "mode", status.Mode);
             Line(sb, "surface_faces_player", BoolText(status.SurfaceFacesPlayer));
             Line(sb, "emphasis_colour", BoolText(status.EmphasisColour));
             Line(sb, "most_recent_colour", BoolText(status.MostRecentColour));
             LineClean(sb, "sign_style", status.SignStyle);
+            // AI emphasis is off by default: emit only when on so the default status text
+            // and its allocation budget stay the same as before.
+            if (status.AiEmphasis)
+            {
+                Line(sb, "ai_emphasis", "on");
+            }
+
+            if (!string.IsNullOrEmpty(status.LyricPath))
+            {
+                LineClean(sb, "lyric_path", status.LyricPath);
+            }
+
+            // 1.156.39: emitted only on failure so a saved status stays the same size.
+            if (!status.SettingsSaved)
+            {
+                Line(sb, "settings_saved", "off");
+                LineClean(sb, "settings_error", status.SettingsError);
+            }
+            if (!string.IsNullOrEmpty(status.Palette))
+            {
+                LineClean(sb, "palette", status.Palette);
+            }
+
+            if (Math.Abs(status.FitBox - ControlSettings.FitBoxDefault) > 0.0001)
+            {
+                Line(sb, "fit_box", status.FitBox.ToString("0.00", CultureInfo.InvariantCulture));
+            }
+
+            Line(sb, "saved_look", BoolText(status.HasSavedLook));
+            Line(sb, "remember_timing", BoolText(status.RememberTiming));
+            Line(sb, "cue_words", status.CueWords.ToString(CultureInfo.InvariantCulture));
+            Line(sb, "cue_chars", status.CueChars.ToString(CultureInfo.InvariantCulture));
+            Line(sb, "dwell_shortest", status.DwellShortest.ToString("0.##", CultureInfo.InvariantCulture));
+            Line(sb, "dwell_longest", status.DwellLongest.ToString("0.##", CultureInfo.InvariantCulture));
+            // Keep the byte cost of an old status file unchanged when the optional line is empty.
+            if (!string.IsNullOrEmpty(status.FirstRunState))
+            {
+                LineClean(sb, "first_run_state", status.FirstRunState);
+            }
         }
 
         public static bool TryParseStatus(string text, out ControlStatus status, out string problem)
@@ -318,10 +463,26 @@ namespace LiftoffLyrics.Core
 
             var protocol = 0;
             if (!map.TryGetValue("protocol", out var protocolText) ||
-                !int.TryParse(protocolText, NumberStyles.Integer, CultureInfo.InvariantCulture, out protocol) ||
-                protocol != ProtocolVersion)
+                !int.TryParse(protocolText, NumberStyles.Integer, CultureInfo.InvariantCulture, out protocol))
             {
-                problem = "missing or wrong protocol";
+                var pluginText = Value(map, "version");
+                problem = "protocol mismatch: Protocol is missing from plugin " +
+                          (pluginText.Length > 0 ? pluginText : "version unknown") +
+                          ". This app is " + AppVersion + " and uses protocol " +
+                          ProtocolVersion.ToString(CultureInfo.InvariantCulture) +
+                          ". Use one release for the mod and the app.";
+                return false;
+            }
+
+            if (protocol != ProtocolVersion)
+            {
+                var pluginVersion = Value(map, "version");
+                problem = "protocol mismatch: Protocol " + protocol.ToString(CultureInfo.InvariantCulture) +
+                          " from plugin " + (pluginVersion.Length > 0 ? pluginVersion : "version unknown") +
+                          (protocol < ProtocolVersion ? " is older than" : " is unknown to") +
+                          " this app " + AppVersion + " (protocol " +
+                          ProtocolVersion.ToString(CultureInfo.InvariantCulture) +
+                          "). Use one release for the mod and the app.";
                 return false;
             }
 
@@ -340,7 +501,7 @@ namespace LiftoffLyrics.Core
             parsed.Song = Value(map, "song");
             parsed.Source = Value(map, "source");
             parsed.SourceDetail = Value(map, "source_detail");
-            parsed.HasPosition = Bool(map, "has_position");
+            parsed.HasPosition = BoolOr(map, "has_position", false);
             parsed.Position = SafePosition(Double(map, "position"));
             parsed.Duration = SafeDuration(Double(map, "duration"));
             if (parsed.HasPosition && parsed.Position < 0.0)
@@ -349,10 +510,10 @@ namespace LiftoffLyrics.Core
                 parsed.Position = -1.0;
             }
 
-            parsed.Playing = Bool(map, "playing");
+            parsed.Playing = BoolOr(map, "playing", false);
             parsed.LyricLine = Value(map, "lyric_line");
-            parsed.WatcherRunning = Bool(map, "watcher_running");
-            parsed.Listening = Bool(map, "listening");
+            parsed.WatcherRunning = BoolOr(map, "watcher_running", false);
+            parsed.Listening = BoolOr(map, "listening", false);
             parsed.OffsetLabel = Value(map, "offset_label");
             parsed.OffsetStatus = Value(map, "offset_status");
             parsed.Colour = Value(map, "colour");
@@ -369,20 +530,29 @@ namespace LiftoffLyrics.Core
             parsed.FadeOut = SafeRange(Double(map, "fade_out"),
                 ControlSettings.FadeOutMin, ControlSettings.FadeOutMax,
                 ControlSettings.FadeOutDefault);
-            parsed.LookQuality = Value(map, "look_quality");
-            parsed.Plate = Bool(map, "plate");
-            parsed.Shadow = Bool(map, "shadow");
+            string lookQuality;
+            parsed.LookQuality = ControlSettings.TryParseLookQuality(Value(map, "look_quality"),
+                    out lookQuality)
+                ? lookQuality
+                : ControlSettings.LookQualityDefault;
+            parsed.Plate = BoolOr(map, "plate", ControlSettings.PlateDefault);
+            parsed.Shadow = BoolOr(map, "shadow", ControlSettings.ShadowDefault);
             parsed.TubeThickness = SafeRange(Double(map, "tube_thickness"),
                 ControlSettings.TubeThicknessMin, ControlSettings.TubeThicknessMax,
                 ControlSettings.TubeThicknessDefault);
             parsed.GlowStrength = SafeRange(Double(map, "glow_strength"),
                 ControlSettings.GlowStrengthMin, ControlSettings.GlowStrengthMax,
                 ControlSettings.GlowStrengthDefault);
-            parsed.HudDocking = Bool(map, "hud_docking");
-            parsed.OcclusionDocking = Bool(map, "occlusion_docking");
-            parsed.DebugPanel = Bool(map, "debug_panel");
-            parsed.PlacementOverlay = Bool(map, "placement_overlay");
-            parsed.GhostLine = Bool(map, "ghost_line");
+            parsed.HudDocking = BoolOr(map, "hud_docking", ControlSettings.HudDockingDefault);
+            parsed.OcclusionDocking = BoolOr(map, "occlusion_docking",
+                ControlSettings.OcclusionDockingDefault);
+            parsed.DebugPanel = BoolOr(map, "debug_panel", ControlSettings.DebugPanelDefault);
+            parsed.PlacementOverlay = BoolOr(map, "placement_overlay",
+                ControlSettings.PlacementOverlayDefault);
+            parsed.GhostLine = BoolOr(map, "ghost_line", ControlSettings.GhostLineDefault);
+            parsed.MidairGates = BoolOr(map, "midair_gates", false);
+            parsed.OsdLyrics = BoolOr(map, "osd_lyrics", false);
+            parsed.DiagnosticLog = BoolOr(map, "diagnostic_log", false);
             parsed.LastError = Value(map, "last_error");
             parsed.StatusMessage = Value(map, "status_message");
             parsed.TimingMode = Value(map, "timing_mode");
@@ -390,7 +560,8 @@ namespace LiftoffLyrics.Core
             parsed.OffsetNotice = Value(map, "offset_notice");
             parsed.Style = Value(map, "style");
             parsed.Mode = Value(map, "mode");
-            parsed.SurfaceFacesPlayer = Bool(map, "surface_faces_player");
+            parsed.SurfaceFacesPlayer = BoolOr(map, "surface_faces_player",
+                ControlSettings.SurfaceFacesDefault);
             // Optional additive keys: an older status file without them uses the defaults.
             parsed.EmphasisColour = BoolOr(map, "emphasis_colour",
                 ControlSettings.EmphasisColourDefault);
@@ -398,6 +569,27 @@ namespace LiftoffLyrics.Core
                 ControlSettings.MostRecentColourDefault);
             // 1.157.0: absent or bad falls back to the current look, Neon.
             parsed.SignStyle = SignStyles.Name(SignStyles.ParseOrDefault(Value(map, "sign_style")));
+            parsed.AiEmphasis = BoolOr(map, "ai_emphasis", ControlSettings.AiEmphasisDefault);
+            parsed.SettingsSaved = BoolOr(map, "settings_saved", true);
+            parsed.SettingsError = Value(map, "settings_error");
+            parsed.LyricPath = Value(map, "lyric_path");
+            parsed.Palette = Value(map, "palette");
+            parsed.FitBox = SafeRange(Double(map, "fit_box"), ControlSettings.FitBoxMin,
+                ControlSettings.FitBoxMax, ControlSettings.FitBoxDefault);
+            parsed.HasSavedLook = BoolOr(map, "saved_look", false);
+            parsed.RememberTiming = BoolOr(map, "remember_timing",
+                ControlSettings.RememberTimingDefault);
+            parsed.CueWords = SafeInt(Int(map, "cue_words"), ControlSettings.CueWordsMin,
+                ControlSettings.CueWordsMax, ControlSettings.CueWordsDefault);
+            parsed.CueChars = SafeInt(Int(map, "cue_chars"), ControlSettings.CueCharsMin,
+                ControlSettings.CueCharsMax, ControlSettings.CueCharsDefault);
+            parsed.DwellShortest = SafeRange(Double(map, "dwell_shortest"),
+                ControlSettings.DwellShortestMin, ControlSettings.DwellShortestMax,
+                ControlSettings.DwellShortestDefault);
+            parsed.DwellLongest = SafeRange(Double(map, "dwell_longest"),
+                ControlSettings.DwellLongestMin, ControlSettings.DwellLongestMax,
+                ControlSettings.DwellLongestDefault);
+            parsed.FirstRunState = Value(map, "first_run_state");
             status = parsed;
             return true;
         }
@@ -634,12 +826,20 @@ namespace LiftoffLyrics.Core
         public const string DebugPanelKey = "debug_panel";
         public const string PlacementOverlayKey = "placement_overlay";
         public const string GhostLineKey = "ghost_line";
+        public const string MidairGatesKey = "midair_gates";
+        public const string OsdLyricsKey = "osd_lyrics";
+        public const string DiagnosticLogKey = "diagnostic_log";
         public const string StyleKey = "style";
         public const string ModeKey = "mode";
         public const string SurfaceFacesKey = "surface_faces_player";
         public const string EmphasisColourKey = "emphasis_colour";
         public const string MostRecentColourKey = "most_recent_colour";
         public const string SignStyleKey = "sign_style";
+        public const string AiEmphasisKey = "ai_emphasis";
+        public const string RememberTimingKey = "remember_timing";
+        public const string CueWordsKey = "cue_words";
+        public const string CueCharsKey = "cue_chars";
+        public const string DwellPairKey = "dwell_pair";
 
         public const double WordHeightDefault = 0.35;
         public const double WordHeightMin = 0.10;
@@ -664,7 +864,7 @@ namespace LiftoffLyrics.Core
 
         public static readonly string[] LookQualities = { "Low", "Normal", "High" };
         public static readonly string[] Presets = { "Small", "Medium", "Large" };
-        public static readonly string[] StyleNames = { "Neon", "Channel", "LED", "Block", "Metal" };
+        public static readonly string[] StyleNames = { "Neon", "Channel", "LED", "Block", "Metal", "Off" };
         public static readonly string[] SignStyleNames = SignStyles.Names;
         public const string SignStyleDefault = SignStyles.DefaultName;
         public static readonly string[] ModeNames = { "Normal", "Tricks" };
@@ -672,6 +872,130 @@ namespace LiftoffLyrics.Core
         public const string ModeDefault = "Normal";
         public const bool EmphasisColourDefault = true;
         public const bool MostRecentColourDefault = false;
+        public const bool AiEmphasisDefault = false;
+        public const double FitBoxDefault = 2.8;
+        public const double FitBoxMin = 0.5;
+        public const double FitBoxMax = 12.0;
+        public const bool PlateDefault = true;
+        public const bool ShadowDefault = true;
+        public const bool HudDockingDefault = true;
+        public const bool OcclusionDockingDefault = true;
+        public const bool DebugPanelDefault = false;
+        public const bool PlacementOverlayDefault = false;
+        public const bool GhostLineDefault = false;
+        public const bool SurfaceFacesDefault = false;
+        public const bool RememberTimingDefault = true;
+        public const int CueWordsDefault = 3;
+        public const int CueWordsMin = 1;
+        public const int CueWordsMax = 6;
+        public const int CueCharsDefault = 15;
+        public const int CueCharsMin = 6;
+        public const int CueCharsMax = 40;
+        public const double DwellShortestDefault = 1.2;
+        public const double DwellShortestMin = 0.3;
+        public const double DwellShortestMax = 3.0;
+        public const double DwellLongestDefault = 8.0;
+        public const double DwellLongestMin = 1.0;
+        public const double DwellLongestMax = 8.0;
+        // Same pairs the keyboard settings menu steps through.
+        public static readonly string[] DwellPairs = { "0.8/2.5", "1.2/4.0", "1.8/6.0" };
+        public static readonly int[] CueWordChoices = { 1, 2, 3, 4, 5, 6 };
+        public static readonly int[] CueCharChoices = { 8, 10, 12, 15, 20, 25, 30 };
+
+        public static int NextCueWords(int current)
+        {
+            return NextInt(CueWordChoices, current);
+        }
+
+        public static int NextCueChars(int current)
+        {
+            return NextInt(CueCharChoices, current);
+        }
+
+        public static string NextDwellPair(float shortest, float longest)
+        {
+            var index = 0;
+            var best = double.MaxValue;
+            for (var i = 0; i < DwellPairs.Length; i++)
+            {
+                double s;
+                double l;
+                if (!TryParseDwellPair(DwellPairs[i], out s, out l))
+                {
+                    continue;
+                }
+
+                // Match the keyboard menu: choose the nearest shortest time, then step.
+                var gap = Math.Abs(s - shortest);
+                if (gap < best)
+                {
+                    best = gap;
+                    index = i;
+                }
+            }
+
+            return DwellPairs[(index + 1) % DwellPairs.Length];
+        }
+
+        public static bool TryParseDwellPair(string raw, out double shortest, out double longest)
+        {
+            shortest = 0.0;
+            longest = 0.0;
+            var text = (raw ?? string.Empty).Trim();
+            var at = text.IndexOf('/');
+            if (at <= 0 || at >= text.Length - 1 || text.IndexOf('/', at + 1) >= 0)
+            {
+                return false;
+            }
+
+            double s;
+            double l;
+            if (!TryNumber(text.Substring(0, at), out s) || !TryNumber(text.Substring(at + 1), out l))
+            {
+                return false;
+            }
+
+            for (var i = 0; i < DwellPairs.Length; i++)
+            {
+                double ps;
+                double pl;
+                if (TryParseDwellPairExact(DwellPairs[i], out ps, out pl) &&
+                    Math.Abs(ps - s) < 1e-6 && Math.Abs(pl - l) < 1e-6)
+                {
+                    shortest = ps;
+                    longest = pl;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool TryParseDwellPairExact(string text, out double shortest, out double longest)
+        {
+            shortest = 0.0;
+            longest = 0.0;
+            var at = text.IndexOf('/');
+            return at > 0 && TryNumber(text.Substring(0, at), out shortest) &&
+                   TryNumber(text.Substring(at + 1), out longest);
+        }
+
+        private static int NextInt(int[] values, int current)
+        {
+            var index = 0;
+            var best = int.MaxValue;
+            for (var i = 0; i < values.Length; i++)
+            {
+                var gap = Math.Abs(values[i] - current);
+                if (gap < best)
+                {
+                    best = gap;
+                    index = i;
+                }
+            }
+
+            return values[(index + 1) % values.Length];
+        }
 
         public static bool TryParseStyle(string raw, out string name)
         {
@@ -755,7 +1079,7 @@ namespace LiftoffLyrics.Core
                         CultureInfo.InvariantCulture, out value) ||
                     value < MaxVisibleWordsMin || value > MaxVisibleWordsMax)
                 {
-                    problem = "max_visible_words out of range";
+                    problem = "max_visible_words out of range; allowed 1 to 24";
                     return false;
                 }
 
@@ -835,7 +1159,7 @@ namespace LiftoffLyrics.Core
                 string styleName;
                 if (!TryParseStyle(raw, out styleName))
                 {
-                    problem = "style is not Neon, Channel, LED, Block or Metal";
+                    problem = "style is not Neon, Channel, LED, Block, Metal or Off";
                     return false;
                 }
 
@@ -871,6 +1195,63 @@ namespace LiftoffLyrics.Core
 
                 var parsed = New(cleanKey);
                 parsed.TextValue = modeName;
+                setting = parsed;
+                return true;
+            }
+
+            if (string.Equals(cleanKey, CueWordsKey, StringComparison.Ordinal))
+            {
+                int value;
+                if (!int.TryParse((raw ?? string.Empty).Trim(), NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out value) ||
+                    value < CueWordsMin || value > CueWordsMax)
+                {
+                    problem = "cue_words out of range; allowed 1 to 6";
+                    return false;
+                }
+
+                var parsed = New(cleanKey);
+                parsed.IsInt = true;
+                parsed.IntValue = value;
+                parsed.NumberValue = value;
+                parsed.TextValue = value.ToString(CultureInfo.InvariantCulture);
+                setting = parsed;
+                return true;
+            }
+
+            if (string.Equals(cleanKey, CueCharsKey, StringComparison.Ordinal))
+            {
+                int value;
+                if (!int.TryParse((raw ?? string.Empty).Trim(), NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out value) ||
+                    value < CueCharsMin || value > CueCharsMax)
+                {
+                    problem = "cue_chars out of range; allowed 6 to 40";
+                    return false;
+                }
+
+                var parsed = New(cleanKey);
+                parsed.IsInt = true;
+                parsed.IntValue = value;
+                parsed.NumberValue = value;
+                parsed.TextValue = value.ToString(CultureInfo.InvariantCulture);
+                setting = parsed;
+                return true;
+            }
+
+            if (string.Equals(cleanKey, DwellPairKey, StringComparison.Ordinal))
+            {
+                double shortest;
+                double longest;
+                if (!TryParseDwellPair(raw, out shortest, out longest))
+                {
+                    problem = "dwell_pair out of range; allowed pairs 0.8/2.5, 1.2/4.0, 1.8/6.0 (shortest 0.3 to 3.0 s, longest 1.0 to 8.0 s)";
+                    return false;
+                }
+
+                var parsed = New(cleanKey);
+                parsed.TextValue = shortest.ToString("0.0", CultureInfo.InvariantCulture) + "/" +
+                                   longest.ToString("0.0", CultureInfo.InvariantCulture);
                 setting = parsed;
                 return true;
             }
@@ -925,9 +1306,14 @@ namespace LiftoffLyrics.Core
                    string.Equals(key, DebugPanelKey, StringComparison.Ordinal) ||
                    string.Equals(key, PlacementOverlayKey, StringComparison.Ordinal) ||
                    string.Equals(key, GhostLineKey, StringComparison.Ordinal) ||
+                   string.Equals(key, MidairGatesKey, StringComparison.Ordinal) ||
+                   string.Equals(key, OsdLyricsKey, StringComparison.Ordinal) ||
+                   string.Equals(key, DiagnosticLogKey, StringComparison.Ordinal) ||
                    string.Equals(key, SurfaceFacesKey, StringComparison.Ordinal) ||
                    string.Equals(key, EmphasisColourKey, StringComparison.Ordinal) ||
-                   string.Equals(key, MostRecentColourKey, StringComparison.Ordinal);
+                   string.Equals(key, MostRecentColourKey, StringComparison.Ordinal) ||
+                   string.Equals(key, AiEmphasisKey, StringComparison.Ordinal) ||
+                   string.Equals(key, RememberTimingKey, StringComparison.Ordinal);
         }
 
         private static ControlSetting New(string key)

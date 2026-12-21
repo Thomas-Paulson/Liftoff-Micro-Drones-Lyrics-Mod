@@ -49,6 +49,14 @@ namespace LiftoffLyrics
         private GUIStyle _thumb;
         private GUIStyle _scrollbar;
         private GUIStyle _scrollThumb;
+        private GUIStyle _windowStyleNarrow;
+        private GUIStyle _titleNarrow;
+        private GUIStyle _buttonNarrow;
+        private GUIStyle _buttonActiveNarrow;
+        private GUIStyle _accentButtonNarrow;
+        private GUIStyle _tabButtonNarrow;
+        private GUIStyle _tabOnNarrow;
+        private GUIStyle _cardNarrow;
 
         private Texture2D _windowTex;
         private Texture2D _cardTex;
@@ -102,6 +110,35 @@ namespace LiftoffLyrics
             }
         }
 
+        /// <summary>
+        /// 1.156.21: destroy every texture this window made. The styles are marked for a
+        /// fresh start, so no texture object lives past plugin shutdown.
+        /// </summary>
+        public void Dispose()
+        {
+            Open = false;
+            _stylesReady = false;
+            DestroyTexture(ref _windowTex);
+            DestroyTexture(ref _cardTex);
+            DestroyTexture(ref _buttonTex);
+            DestroyTexture(ref _buttonHoverTex);
+            DestroyTexture(ref _buttonDownTex);
+            DestroyTexture(ref _accentTex);
+            DestroyTexture(ref _accentHoverTex);
+            DestroyTexture(ref _accentDownTex);
+            DestroyTexture(ref _trackTex);
+            DestroyTexture(ref _thumbTex);
+        }
+
+        private static void DestroyTexture(ref Texture2D texture)
+        {
+            if (texture != null)
+            {
+                UnityEngine.Object.Destroy(texture);
+                texture = null;
+            }
+        }
+
         public void Draw()
         {
             if (!Open || _settings == null || _host == null)
@@ -147,9 +184,29 @@ namespace LiftoffLyrics
             var oldScrollThumb = skin.verticalScrollbarThumb;
             var oldScrollUp = skin.verticalScrollbarUpButton;
             var oldScrollDown = skin.verticalScrollbarDownButton;
+            var normalTitle = _title;
+            var normalButton = _button;
+            var normalButtonActive = _buttonActive;
+            var normalAccent = _accentButton;
+            var normalTab = _tabButton;
+            var normalTabOn = _tabOn;
+            var normalCard = _card;
             try
             {
-                skin.window = _windowStyle;
+                var narrow = Narrow;
+                if (narrow)
+                {
+                    _title = _titleNarrow;
+                    _button = _buttonNarrow;
+                    _buttonActive = _buttonActiveNarrow;
+                    _accentButton = _accentButtonNarrow;
+                    _tabButton = _tabButtonNarrow;
+                    _tabOn = _tabOnNarrow;
+                    _card = _cardNarrow;
+                }
+
+                var frame = narrow ? _windowStyleNarrow : _windowStyle;
+                skin.window = frame;
                 skin.label = _label;
                 skin.button = _button;
                 skin.box = _card;
@@ -159,10 +216,17 @@ namespace LiftoffLyrics
                 skin.verticalScrollbarThumb = _scrollThumb;
                 skin.verticalScrollbarUpButton = GUIStyle.none;
                 skin.verticalScrollbarDownButton = GUIStyle.none;
-                _rect = GUI.Window(WindowId, _rect, WindowContents, GUIContent.none, _windowStyle);
+                _rect = GUI.Window(WindowId, _rect, WindowContents, GUIContent.none, frame);
             }
             finally
             {
+                _title = normalTitle;
+                _button = normalButton;
+                _buttonActive = normalButtonActive;
+                _accentButton = normalAccent;
+                _tabButton = normalTab;
+                _tabOn = normalTabOn;
+                _card = normalCard;
                 skin.window = oldWindow;
                 skin.label = oldLabel;
                 skin.button = oldButton;
@@ -238,6 +302,46 @@ namespace LiftoffLyrics
             _card.border = new RectOffset(10, 10, 10, 10);
             _card.padding = new RectOffset(14, 14, 8, 12);
             _card.margin = new RectOffset(0, 0, 8, 8);
+
+            // Narrow copies keep every label, button and key hint inside a 120 px window.
+            _windowStyleNarrow = new GUIStyle(_windowStyle);
+            _windowStyleNarrow.border = new RectOffset(8, 8, 8, 8);
+            _windowStyleNarrow.padding = new RectOffset(6, 6, 6, 6);
+            _titleNarrow = new GUIStyle(_title);
+            _titleNarrow.fontSize = 13;
+            _buttonNarrow = new GUIStyle(_button);
+            _buttonNarrow.padding = new RectOffset(3, 3, 4, 4);
+            _buttonNarrow.margin = new RectOffset(1, 1, 1, 1);
+            _buttonNarrow.fontSize = 10;
+            _buttonActiveNarrow = new GUIStyle(_buttonNarrow);
+            _buttonActiveNarrow.normal.background = _buttonDownTex;
+            _buttonActiveNarrow.hover.background = _accentHoverTex;
+            _buttonActiveNarrow.active.background = _accentDownTex;
+            _buttonActiveNarrow.focused.background = _buttonDownTex;
+            _buttonActiveNarrow.normal.textColor = BrightColour;
+            _buttonActiveNarrow.focused.textColor = BrightColour;
+            _accentButtonNarrow = new GUIStyle(_buttonNarrow);
+            _accentButtonNarrow.normal.background = _accentTex;
+            _accentButtonNarrow.hover.background = _accentHoverTex;
+            _accentButtonNarrow.active.background = _accentDownTex;
+            _accentButtonNarrow.focused.background = _accentTex;
+            _accentButtonNarrow.normal.textColor = BrightColour;
+            _accentButtonNarrow.focused.textColor = BrightColour;
+            _tabButtonNarrow = new GUIStyle(_tabButton);
+            _tabButtonNarrow.padding = new RectOffset(2, 2, 3, 3);
+            _tabButtonNarrow.margin = new RectOffset(1, 1, 1, 1);
+            _tabButtonNarrow.fontSize = 10;
+            _tabOnNarrow = new GUIStyle(_tabButtonNarrow);
+            _tabOnNarrow.normal.background = _accentTex;
+            _tabOnNarrow.hover.background = _accentHoverTex;
+            _tabOnNarrow.active.background = _accentDownTex;
+            _tabOnNarrow.focused.background = _accentTex;
+            _tabOnNarrow.normal.textColor = BrightColour;
+            _tabOnNarrow.focused.textColor = BrightColour;
+            _cardNarrow = new GUIStyle(_card);
+            _cardNarrow.border = new RectOffset(6, 6, 6, 6);
+            _cardNarrow.padding = new RectOffset(6, 6, 6, 8);
+            _cardNarrow.margin = new RectOffset(0, 0, 4, 4);
 
             _line = LabelStyle(1, FontStyle.Normal, new Color32(0, 0, 0, 0), TextAnchor.MiddleCenter);
             _line.normal.background = _trackTex;
@@ -369,11 +473,19 @@ namespace LiftoffLyrics
         private void DrawHeader(ref bool close)
         {
             GUILayout.BeginHorizontal(GUILayout.Height(30f));
-            GUILayout.Label("LIFTOFF LYRICS", _title);
-            GUILayout.Label("CONTROL", _subtitle);
-            GUILayout.FlexibleSpace();
-            GUILayout.Label("v" + Plugin.PluginVersion, _muted);
-            GUILayout.Space(6f);
+            GUILayout.Label(ControlWindowLayout.HeaderTitle(_rect.width), _title);
+            if (ControlWindowLayout.ShowHeaderExtras(_rect.width))
+            {
+                GUILayout.Label("CONTROL", _subtitle);
+                GUILayout.FlexibleSpace();
+                GUILayout.Label("v" + Plugin.PluginVersion, _muted);
+                GUILayout.Space(6f);
+            }
+            else
+            {
+                GUILayout.FlexibleSpace();
+            }
+
             if (GUILayout.Button("X", _button, GUILayout.Width(28f), GUILayout.Height(22f)))
             {
                 close = true;
@@ -385,6 +497,20 @@ namespace LiftoffLyrics
 
         private void DrawTabs()
         {
+            if (Narrow)
+            {
+                // Two short rows, so every tab name fits at 120 px and on high DPI screens.
+                GUILayout.BeginHorizontal();
+                Tab(0, "Song");
+                Tab(1, "Look");
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                Tab(2, "Words");
+                Tab(3, "Debug");
+                GUILayout.EndHorizontal();
+                return;
+            }
+
             GUILayout.BeginHorizontal(GUILayout.Height(34f));
             Tab(0, "Song");
             Tab(1, "Look");
@@ -434,11 +560,25 @@ namespace LiftoffLyrics
 
         private void DrawFooter(ref bool close)
         {
-            GUILayout.BeginHorizontal(GUILayout.Height(34f));
             var key = _settings.KeyControlWindow.Value.ToString();
-            GUILayout.Label("Drag the header to move  |  " + key + " closes", _muted);
+            if (Narrow)
+            {
+                GUILayout.Label(ControlWindowLayout.FooterHint(key, _rect.width), _wrapMuted);
+                if (GUILayout.Button(ControlWindowLayout.CloseButtonText(_rect.width), _accentButton,
+                        GUILayout.Width(ControlWindowLayout.CloseButtonWidth(_rect.width)),
+                        GUILayout.Height(30f)))
+                {
+                    close = true;
+                }
+
+                return;
+            }
+
+            GUILayout.BeginHorizontal(GUILayout.Height(34f));
+            GUILayout.Label(ControlWindowLayout.FooterHint(key, _rect.width), _muted);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close and save", _accentButton, GUILayout.Width(150f),
+            if (GUILayout.Button(ControlWindowLayout.CloseButtonText(_rect.width), _accentButton,
+                    GUILayout.Width(ControlWindowLayout.CloseButtonWidth(_rect.width)),
                     GUILayout.Height(30f)))
             {
                 close = true;
@@ -449,15 +589,18 @@ namespace LiftoffLyrics
 
         private void DrawSong()
         {
+            Section("FIRST RUN");
+            GUILayout.Label(UserMessages.Clean(_host.FirstRunLine, 180), _wrapMuted);
+            GUILayout.Space(8f);
             Section("NOW PLAYING");
             // 1.119.0: long or emoji titles are shortened cleanly so they never spill over
             // the buttons or the window edge.
             GUILayout.Label(UserMessages.Clean(_host.SongName, 60), _big);
-            GUILayout.Label("Playlist: " + UserMessages.Clean(_host.PlaylistName, 60), _muted);
-            GUILayout.Label("Player: " + _host.MusicState, _label);
+            GUILayout.Label("Playlist: " + UserMessages.Clean(_host.PlaylistName, 60), _wrapMuted);
+            GUILayout.Label("Player: " + _host.MusicState, _wrap);
             GUILayout.Space(8f);
 
-            GUILayout.BeginHorizontal();
+            BeginRow();
             if (GUILayout.Button("Play / Pause", _accentButton, GUILayout.Height(34f)))
             {
                 _host.ToggleMusic();
@@ -482,7 +625,19 @@ namespace LiftoffLyrics
                 _host.Changed("Playlist");
             }
 
-            GUILayout.EndHorizontal();
+            EndRow();
+            BeginRow();
+            if (GUILayout.Button("Tap the beat", _button, GUILayout.Height(32f)) && _runtime != null)
+            {
+                _runtime.WindowTapBeat();
+            }
+
+            if (GUILayout.Button("Song list", _button, GUILayout.Height(32f)) && _runtime != null)
+            {
+                _runtime.WindowOpenSongList();
+            }
+
+            EndRow();
 
             GUILayout.Space(8f);
             Section("OFFSET (THIS SONG)");
@@ -501,7 +656,7 @@ namespace LiftoffLyrics
 
             GUILayout.Label("Press or click once as the first sung line starts when the audio has " +
                             "an extra intro.", _wrapMuted);
-            GUILayout.BeginHorizontal();
+            BeginRow();
             if (GUILayout.Button("1.0 s earlier", _button, GUILayout.Height(32f)) && _runtime != null)
             {
                 _runtime.WindowNudge(-1.0);
@@ -522,8 +677,8 @@ namespace LiftoffLyrics
                 _runtime.WindowNudge(1.0);
             }
 
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
+            EndRow();
+            BeginRow();
             if (GUILayout.Button("Save offset for this recording", _accentButton, GUILayout.Height(32f)) &&
                 _runtime != null)
             {
@@ -535,10 +690,10 @@ namespace LiftoffLyrics
                 _runtime.WindowForgetOffset();
             }
 
-            GUILayout.EndHorizontal();
+            EndRow();
             GUILayout.Label("Status: " + UserMessages.Clean(
                     _runtime != null ? _runtime.WindowOffsetStatus : "no song yet", 100),
-                _muted);
+                _wrapMuted);
 
             GUILayout.Space(8f);
             Section("WORDS");
@@ -549,7 +704,6 @@ namespace LiftoffLyrics
                     GUILayout.Height(32f)))
             {
                 _host.CycleColour();
-                _host.Changed("Colour");
             }
         }
 
@@ -557,13 +711,17 @@ namespace LiftoffLyrics
         {
             Section("WORD STYLE");
             GUILayout.Label(_host.StyleName, _big);
+            if (GUILayout.Button("Next word style (F6)", _button, GUILayout.Height(32f)))
+            {
+                _host.CycleStyle();
+                _host.Changed("Style " + _host.StyleName.Replace(" (no words)", string.Empty));
+            }
 
             GUILayout.Space(6f);
             Section("COLOUR & SIZE");
             if (GUILayout.Button("Line colour: " + _host.ColourName, _button, GUILayout.Height(32f)))
             {
                 _host.CycleColour();
-                _host.Changed("Colour");
             }
 
             if (GUILayout.Button("Word size: " + _host.PresetName, _button, GUILayout.Height(32f)))
@@ -572,7 +730,40 @@ namespace LiftoffLyrics
                 _host.Changed("Preset");
             }
 
-            GUILayout.Label("Palette: " + _settings.Palette.Value, _wrapMuted);
+            GUILayout.Label("Palette: " + (_runtime != null ? _runtime.WindowPalette : _settings.Palette.Value),
+                _wrapMuted);
+            GUILayout.Label("Fit box: " +
+                            Format(_runtime != null ? _runtime.WindowFitBox : _settings.MaxBlockWidth.Value, "0.00") +
+                            " m   Song look: " +
+                            (_runtime != null && _runtime.WindowSongLookSaved
+                                ? "saved for this song"
+                                : "no saved look; start preset"), _wrapMuted);
+            var emphasisOn = _runtime != null ? _runtime.WindowEmphasis : _settings.EmphasisColour.Value;
+            if (GUILayout.Button("Accent colour, gold: " + OnOff(emphasisOn),
+                    emphasisOn ? _buttonActive : _button, GUILayout.Height(32f)))
+            {
+                _settings.EmphasisColour.Value = !_settings.EmphasisColour.Value;
+                _host.Changed("Emphasis colour " + OnOff(_settings.EmphasisColour.Value));
+                if (_runtime != null)
+                {
+                    _runtime.WindowEmphasisChanged();
+                    _runtime.WindowRefreshTextLook();
+                }
+            }
+
+            var recentOn = _runtime != null ? _runtime.WindowRecent : _settings.MostRecentColour.Value;
+            if (GUILayout.Button("Recent word colour: " + OnOff(recentOn),
+                    recentOn ? _buttonActive : _button, GUILayout.Height(32f)))
+            {
+                _settings.MostRecentColour.Value = !_settings.MostRecentColour.Value;
+                _host.Changed("Most recent word colour " + OnOff(_settings.MostRecentColour.Value));
+                if (_runtime != null)
+                {
+                    _runtime.WindowRecentChanged();
+                    _runtime.WindowRefreshTextLook();
+                }
+            }
+
 
             Section("LED LOOK");
             if (GUILayout.Button("Look quality: " + _settings.NeonLookQualityName.Value,
@@ -589,7 +780,7 @@ namespace LiftoffLyrics
                 _host.Changed("Neon look quality " + _settings.NeonLookQualityName.Value);
             }
 
-            GUILayout.BeginHorizontal();
+            BeginRow();
             if (GUILayout.Button("Backing plate: " + OnOff(_settings.NeonPlate.Value),
                     _settings.NeonPlate.Value ? _buttonActive : _button, GUILayout.Height(32f)))
             {
@@ -604,7 +795,7 @@ namespace LiftoffLyrics
                 _host.Changed("Neon shadow " + OnOff(_settings.NeonShadow.Value));
             }
 
-            GUILayout.EndHorizontal();
+            EndRow();
 
             var tube = SliderRow("Tube thickness", _settings.NeonTubeThickness.Value, 0.012f, 0.060f,
                 "0.000", string.Empty);
@@ -636,11 +827,12 @@ namespace LiftoffLyrics
                 _host.Changed("Word height " + Format(_settings.WordHeight.Value, "0.00") + " m");
             }
 
-            var visible = Mathf.RoundToInt(SliderRow("Max visible words",
+            var visible = Mathf.RoundToInt(SliderRow("Max visible words (1 to 24)",
                 _settings.MaxVisibleWords.Value, 1f, 24f, "0", string.Empty));
             if (visible != _settings.MaxVisibleWords.Value)
             {
                 _settings.MaxVisibleWords.Value = visible;
+                _host.Changed("Max visible words " + visible);
             }
 
             var distance = SliderRow("Max search distance", _settings.MaxDistance.Value, 1f, 350f,
@@ -659,20 +851,63 @@ namespace LiftoffLyrics
                 _host.Changed("Fade out " + Format(_settings.FadeSeconds.Value, "0.00") + " s");
             }
 
-            GUILayout.BeginHorizontal();
+            BeginRow();
             if (GUILayout.Button("HUD docking: " + OnOff(_settings.HudDocking.Value),
                     _settings.HudDocking.Value ? _buttonActive : _button, GUILayout.Height(32f)))
             {
                 _settings.HudDocking.Value = !_settings.HudDocking.Value;
+                _host.Changed("HUD docking " + OnOff(_settings.HudDocking.Value));
             }
 
             if (GUILayout.Button("Occlusion docking: " + OnOff(_settings.HudOcclusionDocking.Value),
                     _settings.HudOcclusionDocking.Value ? _buttonActive : _button, GUILayout.Height(32f)))
             {
                 _settings.HudOcclusionDocking.Value = !_settings.HudOcclusionDocking.Value;
+                _host.Changed("Occlusion docking " + OnOff(_settings.HudOcclusionDocking.Value));
             }
 
-            GUILayout.EndHorizontal();
+            EndRow();
+            if (GUILayout.Button("Timing memory (on or off): " + OnOff(_settings.RememberTiming.Value),
+                    _settings.RememberTiming.Value ? _buttonActive : _button, GUILayout.Height(32f)))
+            {
+                _settings.RememberTiming.Value = !_settings.RememberTiming.Value;
+                _host.Changed("Timing memory " + OnOff(_settings.RememberTiming.Value));
+            }
+
+            BeginRow();
+            if (GUILayout.Button("Words per cue (1 to 6): " + _settings.CueWords.Value.ToString(),
+                    _button, GUILayout.Height(32f)))
+            {
+                _settings.CueWords.Value = ControlSettings.NextCueWords(_settings.CueWords.Value);
+                _host.Changed("A cue is " + _settings.CueWords.Value +
+                              (_settings.CueWords.Value == 1 ? " word." : " words."));
+            }
+
+            if (GUILayout.Button("Max characters per cue (6 to 40): " + _settings.CueChars.Value.ToString(),
+                    _button, GUILayout.Height(32f)))
+            {
+                _settings.CueChars.Value = ControlSettings.NextCueChars(_settings.CueChars.Value);
+                _host.Changed("A cue stops at " + _settings.CueChars.Value + " characters.");
+            }
+
+            EndRow();
+            if (GUILayout.Button("Word stay (shortest 0.3-3.0, longest 1.0-8.0 s): " +
+                                 Format(_settings.DwellShortest.Value, "0.0") +
+                                 " - " + Format(_settings.DwellLongest.Value, "0.0") + " s",
+                    _button, GUILayout.Height(32f)))
+            {
+                double shortest;
+                double longest;
+                if (ControlSettings.TryParseDwellPair(ControlSettings.NextDwellPair(
+                        _settings.DwellShortest.Value, _settings.DwellLongest.Value), out shortest,
+                        out longest))
+                {
+                    _settings.DwellShortest.Value = (float)shortest;
+                    _settings.DwellLongest.Value = (float)longest;
+                    _host.Changed("A word piece stays " + Format(_settings.DwellShortest.Value, "0.0") +
+                                  " - " + Format(_settings.DwellLongest.Value, "0.0") + " s.");
+                }
+            }
 
             Section("SPAWNING");
             GUILayout.Label("New words go to the free spot nearest the centre of your view, " +
@@ -682,7 +917,14 @@ namespace LiftoffLyrics
         private void DrawDebug()
         {
             Section("DEBUG SWITCHES");
-            GUILayout.BeginHorizontal();
+            GUILayout.Label("F10 opens the placement self-test and writes logs\\report.txt. Close it with F10 or Esc.", _wrapMuted);
+            Section("TOOL KEYS");
+            GUILayout.Label("Write the first run report: " + ToolKey(_settings, _settings != null ? _settings.KeyReport.Value : KeyCode.F7), _muted);
+            GUILayout.Label("Run the 12 second demo proof: " + ToolKey(_settings, _settings != null ? _settings.KeyProof.Value : KeyCode.KeypadPeriod), _muted);
+            GUILayout.Label("All words off and on (cost meter): " + ToolKey(_settings, _settings != null ? _settings.KeyWordsToggle.Value : KeyCode.KeypadEquals), _muted);
+            GUILayout.Label("The placement debug overlay: " + ToolKey(_settings, _settings != null ? _settings.KeyPlacementDebug.Value : KeyCode.F9), _muted);
+            GUILayout.Label("The placement self-test screen: " + ToolKey(_settings, _settings != null ? _settings.KeySelfTest.Value : KeyCode.F10), _muted);
+            BeginRow();
             if (GUILayout.Button("Diagnostic panel: " +
                                  (_runtime != null && _runtime.WindowPanelOn ? "on" : "off"),
                     _runtime != null && _runtime.WindowPanelOn ? _buttonActive : _button,
@@ -702,9 +944,25 @@ namespace LiftoffLyrics
                 }
             }
 
-            GUILayout.EndHorizontal();
+            EndRow();
 
-            GUILayout.BeginHorizontal();
+            BeginRow();
+            if (GUILayout.Button("Diagnostic log: " +
+                                 (_runtime != null && _runtime.WindowDiagnosticLogOn ? "on" : "off"),
+                    _runtime != null && _runtime.WindowDiagnosticLogOn ? _buttonActive : _button,
+                    GUILayout.Height(32f)))
+            {
+                if (_runtime != null)
+                {
+                    _runtime.WindowToggleDiagnosticLog();
+                }
+            }
+
+            GUILayout.Label("Diagnostic log adds detail for " + LogPolicy.DiagnosticSeconds +
+                            " s, then turns itself off.", _wrapMuted);
+            EndRow();
+
+            BeginRow();
             if (GUILayout.Button("Ghost line: " +
                                  (_runtime != null && _runtime.WindowGhostOn ? "on" : "off"),
                     _runtime != null && _runtime.WindowGhostOn ? _buttonActive : _button,
@@ -724,7 +982,43 @@ namespace LiftoffLyrics
                 }
             }
 
-            GUILayout.EndHorizontal();
+            EndRow();
+
+            BeginRow();
+            if (GUILayout.Button("Gate words: " +
+                                 (_runtime != null && _runtime.WindowMidairOn ? "on" : "off"),
+                    _runtime != null && _runtime.WindowMidairOn ? _buttonActive : _button,
+                    GUILayout.Height(32f)))
+            {
+                if (_runtime != null)
+                {
+                    _runtime.WindowToggleMidair();
+                }
+            }
+
+            if (GUILayout.Button("On-screen lyrics: " +
+                                 (_runtime != null && _runtime.WindowOsdOn ? "on" : "off"),
+                    _runtime != null && _runtime.WindowOsdOn ? _buttonActive : _button,
+                    GUILayout.Height(32f)))
+            {
+                if (_runtime != null)
+                {
+                    _runtime.WindowToggleOsd();
+                }
+            }
+
+            EndRow();
+
+            BeginRow();
+            if (GUILayout.Button("Reset all settings to defaults", _button, GUILayout.Height(32f)))
+            {
+                if (_runtime != null)
+                {
+                    _runtime.WindowResetSettings();
+                }
+            }
+
+            EndRow();
 
             Section("STATUS");
             if (_debug.Count == 0)
@@ -752,11 +1046,38 @@ namespace LiftoffLyrics
                     GUILayout.Label(_grades[i], _wrapMuted);
                 }
             }
+
+            // A little tail room so the last line scrolls clear of the card edge.
+            GUILayout.Space(8f);
+        }
+
+        private static string ToolKey(Settings settings, KeyCode key)
+        {
+            if (key == KeyCode.KeypadPeriod)
+            {
+                return "Numpad .";
+            }
+
+            if (key == KeyCode.KeypadEquals)
+            {
+                return "Numpad =";
+            }
+
+            return key.ToString();
         }
 
         private float SliderRow(string name, float value, float min, float max, string format,
             string unit)
         {
+            if (Narrow)
+            {
+                GUILayout.Label(name + ": " + Format(value, format) + unit, _wrap);
+                var narrowResult = GUILayout.HorizontalSlider(value, min, max, GUILayout.Height(18f),
+                    GUILayout.ExpandWidth(true));
+                GUILayout.Space(4f);
+                return narrowResult;
+            }
+
             GUILayout.BeginHorizontal();
             GUILayout.Label(name, _label, GUILayout.Width(160f));
             var result = GUILayout.HorizontalSlider(value, min, max, GUILayout.Height(18f),
@@ -764,6 +1085,35 @@ namespace LiftoffLyrics
             GUILayout.Label(Format(result, format) + unit, _value, GUILayout.Width(68f));
             GUILayout.EndHorizontal();
             return result;
+        }
+
+        private bool Narrow
+        {
+            get { return ControlWindowLayout.IsNarrow(_rect.width); }
+        }
+
+        private void BeginRow()
+        {
+            if (Narrow)
+            {
+                GUILayout.BeginVertical();
+            }
+            else
+            {
+                GUILayout.BeginHorizontal();
+            }
+        }
+
+        private void EndRow()
+        {
+            if (Narrow)
+            {
+                GUILayout.EndVertical();
+            }
+            else
+            {
+                GUILayout.EndHorizontal();
+            }
         }
 
         private static string Format(float value, string format)

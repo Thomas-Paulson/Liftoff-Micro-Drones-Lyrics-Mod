@@ -247,7 +247,7 @@ namespace LiftoffLyrics.Core
                         continue;
                     }
 
-                    var key = line.Substring(0, tab).Trim();
+                    var key = TitleClean.StoredKey(line.Substring(0, tab));
                     double seconds;
                     if (!double.TryParse(line.Substring(tab + 1).Trim(), NumberStyles.Float,
                             CultureInfo.InvariantCulture, out seconds) ||
@@ -289,6 +289,8 @@ namespace LiftoffLyrics.Core
 
                     if (Math.Abs(seconds) < 0.005)
                     {
+                        // A later zero line clears an earlier copy of the same key.
+                        _values.Remove(key);
                         continue;
                     }
 
@@ -496,6 +498,7 @@ namespace LiftoffLyrics.Core
             }
 
             var evicted = string.Empty;
+            var evictedValue = 0.0;
             if (!_values.ContainsKey(key) && _values.Count >= MaxLines)
             {
                 foreach (var existing in _values.Keys)
@@ -506,6 +509,7 @@ namespace LiftoffLyrics.Core
 
                 if (evicted.Length > 0)
                 {
+                    evictedValue = _values[evicted];
                     _values.Remove(evicted);
                     if (!_capNoted)
                     {
@@ -522,6 +526,7 @@ namespace LiftoffLyrics.Core
                 _unsaved.Add(key);
                 if (evicted.Length > 0)
                 {
+                    _values[evicted] = evictedValue;
                     _unsaved.Add(evicted);
                 }
             }
@@ -536,11 +541,46 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
-            var removed = _values.Remove(key);
+            // Clearing a whole song removes its old song key and every recording key for it,
+            // so no stale offset for that song stays in LyricOffsets.txt.
+            var touched = new HashSet<string>(StringComparer.Ordinal);
             var dirty = _unsaved.Contains(key);
-            if ((removed || dirty) && !Save())
+            if (dirty || _values.Remove(key))
             {
-                _unsaved.Add(key);
+                touched.Add(key);
+            }
+
+            var prefix = key + "|";
+            var remove = new List<string>();
+            foreach (var existing in _values.Keys)
+            {
+                if (existing.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    remove.Add(existing);
+                }
+            }
+
+            for (var i = 0; i < remove.Count; i++)
+            {
+                _values.Remove(remove[i]);
+                touched.Add(remove[i]);
+            }
+
+            foreach (var unsaved in _unsaved)
+            {
+                if (unsaved.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    touched.Add(unsaved);
+                }
+            }
+
+            if (touched.Count > 0 && !Save())
+            {
+                foreach (var touchedKey in touched)
+                {
+                    _unsaved.Add(touchedKey);
+                }
+
                 LastSaveOk = false;
             }
         }

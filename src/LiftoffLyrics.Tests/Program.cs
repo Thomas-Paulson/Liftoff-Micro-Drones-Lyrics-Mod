@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
@@ -86,9 +86,22 @@ namespace LiftoffLyrics.Tests
                 what + "  (got '" + actual + "', want '" + expected + "')");
         }
 
-        private static int Main()
+        private static int Main(string[] args)
         {
+            if (args != null && args.Length > 0 &&
+                string.Equals(args[0], "--control44-game", StringComparison.Ordinal))
+            {
+                return RoundOneOneFiveSix44Check.RunGameHost(args);
+            }
+
             Directory.CreateDirectory(_outDir);
+            if (args != null && Array.IndexOf(args, "--real-emphasis") >= 0)
+            {
+                EmphasisFileCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
 
             BuildCheck.Run();
             TestLrc();
@@ -132,9 +145,12 @@ namespace LiftoffLyrics.Tests
             TestHudOcclusion();
             ControlProtocolCheck.Run();
             ControlAppCheck.Run();
+            ControlUiCheck.Run();
+            HudDockPassCheck.Run();
             ControlsDocCheck.Run();
             TroubleshootingDocCheck.Run();
             MusicSourceCheck.Run();
+            MusicSourcePassCheck.Run();
             TestReferencePlacement();
             TestVrRules();
             TestScanSchedule();
@@ -187,8 +203,12 @@ namespace LiftoffLyrics.Tests
             WordLodCheck.Run();
             ReportFileCheck.Run();
             PlacementSelfTestCheck.Run();
+            TestToolsPassCheck.Run();
             DiagnosticsCheck.Run();
             DiagnosticsReportCheck.Run();
+            LogReportPassCheck.Run();
+            SettingsPersistencePassCheck.Run();
+            SessionRecoveryPassCheck.Run();
             FaultIsolationCheck.Run();
             InstallerCheck.Run();
             CalmPlacementCheck.Run();
@@ -267,6 +287,7 @@ namespace LiftoffLyrics.Tests
             QualityCheck.Run(AppContext.BaseDirectory);
             BadInputCheck.Run();
             EmphasisCheck.Run();
+            EmphasisFileCheck.Run();
             SignStyleCheck.Run();
             SignStyleUseCheck.Run();
             SignStyleDetailCheck.Run();
@@ -276,6 +297,35 @@ namespace LiftoffLyrics.Tests
             RooftopPlacementCheck.Run();
             BugHunt1563Check.Run();
             BugHunt1564Check.Run();
+            BugHunt1565Check.Run();
+            BugHunt1566Check.Run();
+            BugHunt1567Check.Run();
+            PerfRound1568Check.Run();
+            ClockSeriesCheck.Run();
+            SavedDataCheck.Run();
+            PlacementLimitsCheck.Run();
+            InstallUpgradePassCheck.Run();
+            VrPassCheck.Run();
+            LoadingPassCheck.Run();
+            StyleSwitchPassCheck.Run();
+            HardLayoutPassCheck.Run();
+            WordTimingPassCheck.Run();
+            NeonLookPassCheck.Run();
+            OtherStylesLookPassCheck.Run();
+            FirstRunPassCheck.Run();
+            CueControlsPassCheck.Run();
+            PresetLookPassCheck.Run();
+            GateAndOsdPassCheck.Run();
+            FlatGameplayPassCheck.Run();
+            HitchPassCheck.Run();
+            FaultTolerancePassCheck.Run();
+            RepoHygienePassCheck.Run();
+            RoundOneOneFiveSix39Check.Run();
+            RoundOneOneFiveSix40Check.Run();
+            RoundOneOneFiveSix41Check.Run();
+            RoundOneOneFiveSix42Check.Run();
+            RoundOneOneFiveSix43Check.Run();
+            RoundOneOneFiveSix44Check.Run();
 
             WriteProofs();
 
@@ -335,10 +385,13 @@ namespace LiftoffLyrics.Tests
                 "a line without word tags keeps the old timing mode");
             Check(track.TimingModeFor(4) == "word timing" && track.TimingModeFor(0) == "line timing" &&
                   track.HasWordTimings, "the timing label reports word timing for a tagged line and line timing for a plain line");
-            var oldShare = CueTiming.Weight("First") /
-                           (CueTiming.Weight("First") + CueTiming.Weight("line") + CueTiming.Weight("here"));
+            var oldShare = CueTiming.SyllableWeight("First") /
+                           (CueTiming.SyllableWeight("First") + CueTiming.SyllableWeight("line") +
+                            CueTiming.SyllableWeight("here"));
             Near(CueTiming.WordTime(track.Lines[0], 1), 1.2 + track.Lines[0].CueSpan * oldShare, 0.001,
-                "a line without word tags still spreads words by character share");
+                "a line without word tags spreads words by syllable share");
+            Near(CueTiming.WordTime(track.Lines[0], 0), 1.2, 0.001,
+                "the first word of a line-only line lands on the line time");
             Near(track.Lines[5].Start, 18.2, 0.001, "last line start");
             Near(track.Duration, 21.6, 0.001, "duration = last start + fallback");
             Check(track.Lines[0].Words.Length == 3, "words split, got " + track.Lines[0].Words.Length);
@@ -2419,7 +2472,7 @@ namespace LiftoffLyrics.Tests
             Check(workerStack.Contains("WorkerException"), "a worker stack is kept for the report");
 
             var names = Parts.All();
-            Check(names.Length == 30, "thirty entry points and frame parts are wrapped, got " + names.Length);
+            Check(names.Length == 31, "thirty-one entry points and frame parts are wrapped, got " + names.Length);
             Check(Array.IndexOf(names, Parts.SelfTest) >= 0, "the load self-test is a guarded part");
             Check(Array.IndexOf(names, Parts.Proof) >= 0, "the one-key demo proof is a guarded part");
             Check(Array.IndexOf(names, Parts.Place) >= 0, "the words place is a part of its own");
@@ -3827,7 +3880,7 @@ namespace LiftoffLyrics.Tests
             Equal(cacheFile, "Foster The People - Pumped Up Kicks.lrc",
                 "the cache name is Artist - Song.lrc");
             Check(cacheFile != LyricCache.FileName("Foster The People", "Houdini"), "different songs get different names");
-            Equal(LyricCache.FileName("A/B", "C:D"), "A - B - C_D.lrc", "an unsafe cache name is made safe");
+            Equal(LyricCache.FileName("A/B", "C:D"), "A_B - C_D_bec663fe8df4.lrc", "an unsafe cache name is made safe and unique");
 
             var folder = Path.Combine(_outDir, "cache-test");
             if (Directory.Exists(folder))
@@ -3941,8 +3994,8 @@ namespace LiftoffLyrics.Tests
             // The same second read again, a little behind: this is the bug from the log.
             var back = session.Feed("Pumped Up Kicks", "Foster The People", 76.41, true, unix + 0.5, 0.5);
             Check(back != ConductorEvent.Seek, "a step back of half a second is not a seek");
-            Check(session.Conductor.Time >= before - LyricClock.MaxCatchUp - 0.001,
-                "the words glide back by no more than one step, " + before + " then " +
+            Check(session.Conductor.Time >= before - 0.001,
+                "the words never go back on a late report, " + before + " then " +
                 session.Conductor.Time);
 
             // Ahead again: the clock catches up without a jump bigger than the gap.
@@ -4161,7 +4214,8 @@ namespace LiftoffLyrics.Tests
                   painterDock.Contains("FillHudGaps(cam, songTime);") &&
                   painterDock.Contains("FillHudGaps(_frameCamera, songTime);") &&
                   painterDock.Contains("LineWordStart") &&
-                  painterDock.Contains("Word occluded over 35%, docked: ") &&
+                  !painterDock.Contains("Word occluded over 35%, docked: ") &&
+                  !painterDock.Contains("Word docked to HUD: ") &&
                   painterDock.Contains("TrimDocked"),
                 "the painter docks over 35% hidden words and fills every HUD gap in line order");
         }
@@ -6958,7 +7012,7 @@ namespace LiftoffLyrics.Tests
             Near(clock.Position, 10.6, 0.001, "a small report ahead is taken");
             clock.Tick(0.5);
             clock.Follow(10.9, 2.0);
-            Near(clock.Position, 10.95, 0.001, "a small report behind glides back by one step");
+            Near(clock.Position, 11.1, 0.001, "a small report behind never moves the clock back");
             clock.Follow(20.0, 3.0);
             Near(clock.Position, 20.0, 0.001, "a big jump is a seek");
             Check(clock.AheadReports > 0, "the ahead report is counted");
@@ -7148,8 +7202,9 @@ namespace LiftoffLyrics.Tests
                 ReportValue = "liftofflyrics-report.txt and liftofflyrics-state.json"
             };
             var passLines = ProofReport.BuildLines(passFacts);
-            Check(passLines.Length == 9 && ProofReport.LineCount == 9,
-                "the proof has exactly nine PASS or FAIL lines (six existing plus three frame lines)");
+            Check(passLines.Length == 10 && ProofReport.LineCount == 10 &&
+                  ProofReport.CheckCount == 9,
+                "the proof has nine PASS or FAIL check lines plus one plain final result line");
             Check(passLines[0].StartsWith("PASS  plugin loaded: ", StringComparison.Ordinal) &&
                   passLines[0].Contains("1.44.0"),
                 "proof line 1 names the loaded plugin version: " + passLines[0]);
@@ -7184,15 +7239,16 @@ namespace LiftoffLyrics.Tests
                 var fileLines = File.Exists(proofPath)
                     ? File.ReadAllText(proofPath).Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
                     : new string[0];
-                Check(fileLines.Length == 9, "the written proof file has nine lines");
-                var allPass = fileLines.Length == 9;
+                Check(fileLines.Length == 10, "the written proof file has ten lines");
+                var allPass = fileLines.Length == 10;
                 for (var i = 0; i < fileLines.Length; i++)
                 {
                     allPass = allPass && fileLines[i].StartsWith("PASS  ", StringComparison.Ordinal) &&
                               fileLines[i] == passLines[i];
                 }
 
-                Check(allPass, "the written proof file holds the exact nine PASS lines with values, first six unchanged");
+                Check(allPass && fileLines[9] == "PASS  demo proof: all 9 checks passed",
+                    "the written proof file holds the exact PASS lines with values and ends with the plain PASS result line");
 
                 var reportFacts = new RunReportFacts
                 {
@@ -7225,7 +7281,7 @@ namespace LiftoffLyrics.Tests
                 {
                     JsonElement proof;
                     if (doc.RootElement.TryGetProperty("proof", out proof) &&
-                        proof.ValueKind == JsonValueKind.Array && proof.GetArrayLength() == 9)
+                        proof.ValueKind == JsonValueKind.Array && proof.GetArrayLength() == 10)
                     {
                         stateOk = true;
                         for (var i = 0; i < passLines.Length; i++)
@@ -7289,9 +7345,10 @@ namespace LiftoffLyrics.Tests
                 var failFileLines = File.Exists(failPath)
                     ? File.ReadAllText(failPath).Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
                     : new string[0];
-                Check(failFileLines.Length == 9 && failFileLines[3] == failLines[3] &&
-                      File.ReadAllText(failPath).Contains("FAIL  "),
-                    "forced failure: liftofflyrics-proof.txt has nine lines and names the failure reason");
+                Check(failFileLines.Length == 10 && failFileLines[3] == failLines[3] &&
+                      File.ReadAllText(failPath).Contains("FAIL  ") &&
+                      failLines[9] == ProofReport.ResultLine(false, 5),
+                    "forced failure: liftofflyrics-proof.txt has ten lines, names the failure reason and ends with the plain FAIL result line");
 
                 // A partial demo also fails the words line and says which path failed.
                 var partialFacts = new ProofFacts
@@ -7351,7 +7408,8 @@ namespace LiftoffLyrics.Tests
         private static void TestProof144()
         {
             Section("1.44.0 frame timing and cheap word updates");
-            Check(ProofReport.LineCount == 9 && ProofSession.IdleFrameCount == 120 &&
+            Check(ProofReport.LineCount == 10 && ProofReport.CheckCount == 9 &&
+                  ProofSession.IdleFrameCount == 120 &&
                   Math.Abs(ProofSession.MaxDeltaMs - 0.30) < 1e-9,
                 "1.44 adds three frame lines, 120 idle frames and the 0.30 ms limit");
 
@@ -7417,7 +7475,7 @@ namespace LiftoffLyrics.Tests
                 TimingInvalidReason = timed.InvalidReason
             };
             var timingLines = ProofReport.BuildLines(timingFacts);
-            Check(timingLines.Length == 9, "the proof with timing has nine lines");
+            Check(timingLines.Length == 10, "the proof with timing has ten lines");
             Check(timingLines[3].StartsWith("PASS  words drawn from the demo: 12/12", StringComparison.Ordinal),
                 "the six existing lines stay in place before the frame lines");
             Check(timingLines[6] == "PASS  frame: idle 10.00 ms avg over 120 frames",

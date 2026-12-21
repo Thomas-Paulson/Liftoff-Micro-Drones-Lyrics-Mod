@@ -219,7 +219,7 @@ namespace LiftoffLyrics.Core
             Add(result, future.State == ControlStatusReadState.Stale && future.Status == null,
                 "a status time far in the future is reported as stale", future.Message);
 
-            var badProtocol = statusText.Replace("protocol=1", "protocol=9");
+            var badProtocol = statusText.Replace("protocol=2", "protocol=9");
             File.WriteAllText(statusPath, badProtocol, utf8);
             var bad = ControlStatusReader.Read(statusPath, now);
             Add(result, bad.State == ControlStatusReadState.Invalid && bad.Status == null,

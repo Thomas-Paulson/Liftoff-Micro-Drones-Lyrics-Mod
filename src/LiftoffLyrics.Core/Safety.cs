@@ -56,6 +56,7 @@ namespace LiftoffLyrics.Core
         public const string Report = "report";
         public const string Control = "control files";
         public const string Shutdown = "shutdown";
+        public const string Diagnostic = "diagnostic";
 
         public static string[] All()
         {
@@ -63,7 +64,7 @@ namespace LiftoffLyrics.Core
             {
                 Start, Update, Scene, Keys, Hooks, Camera, Media, Watcher, Music, Song, Offsets, Shader, SelfTest,
                 Proof, Library, Lookups, Neon, Osd, Paint, Place, Gates, CanvasWords, Panel, FlatPanel, Preset, Cost,
-                Failsafe, Report, Control, Shutdown
+                Failsafe, Report, Control, Shutdown, Diagnostic
             };
         }
     }
@@ -78,23 +79,74 @@ namespace LiftoffLyrics.Core
     {
         public const double RepeatSeconds = 10.0;
 
+        /// <summary>1.156.31: three faults in a row turn that subsystem off for the rest of the level.</summary>
+        public const int DisableAfter = 3;
+
+        /// <summary>1.156.31: hard cap for remembered error keys, so a fault path cannot grow without limit.</summary>
+        public const int MaxSeenEntries = 128;
+
         private sealed class Seen
         {
-            public double Last;
+            public double Last = double.NegativeInfinity;
             public int Suppressed;
+        }
+
+        private sealed class PartState
+        {
+            public int Consecutive;
+            public bool Disabled;
+            public string Message = string.Empty;
         }
 
         private readonly Dictionary<string, Seen> _seen =
             new Dictionary<string, Seen>(StringComparer.Ordinal);
 
+        private readonly Dictionary<string, PartState> _parts =
+            new Dictionary<string, PartState>(StringComparer.Ordinal);
+
+        private readonly List<FaultEntry> _off = new List<FaultEntry>(4);
+
         /// <summary>Called with one complete warning line when a fault is reported.</summary>
         public Action<string> OnWarning;
+
+        /// <summary>1.156.31: called once when a subsystem turns itself off for the level.</summary>
+        public Action<string, string> OnDisabled;
+
+        /// <summary>1.156.31: called on each caught fault so the runtime can clear touched words.</summary>
+        public Action<string> OnFault;
 
         public int LoggedCount { get; private set; }
 
         public int SuppressedCount { get; private set; }
 
-        /// <summary>Run one independent subsystem. False means it threw; it is never disabled.</summary>
+        public int TrackedCount
+        {
+            get { return _seen.Count; }
+        }
+
+        public bool AnyOff
+        {
+            get { return _off.Count > 0; }
+        }
+
+        public IList<FaultEntry> OffEntries
+        {
+            get { return _off; }
+        }
+
+        private static string PartName(string subsystem)
+        {
+            return string.IsNullOrEmpty(subsystem) ? "unknown" : subsystem.Trim();
+        }
+
+        /// <summary>True when this subsystem is off for the rest of the level.</summary>
+        public bool IsOff(string subsystem)
+        {
+            PartState state;
+            return _parts.TryGetValue(PartName(subsystem), out state) && state.Disabled;
+        }
+
+        /// <summary>Run one independent subsystem. False means it threw or it is off.</summary>
         public bool Run(string subsystem, double now, Action action)
         {
             if (action == null)
@@ -102,76 +154,195 @@ namespace LiftoffLyrics.Core
                 return true;
             }
 
+            var part = PartName(subsystem);
+            if (IsOff(part))
+            {
+                return false;
+            }
+
             try
             {
                 action();
+                PartState done;
+                if (_parts.TryGetValue(part, out done))
+                {
+                    done.Consecutive = 0;
+                }
+
                 return true;
             }
             catch (Exception exception)
             {
-                Report(subsystem, exception, now);
+                Fail(part, Describe(exception), now);
                 return false;
             }
         }
 
         public bool Report(string subsystem, Exception exception, double now)
         {
-            return Report(subsystem, Describe(exception), now);
+            return Fail(PartName(subsystem), Describe(exception), now);
         }
 
         public bool Report(string subsystem, string message, double now)
         {
-            var part = string.IsNullOrEmpty(subsystem) ? "unknown" : subsystem.Trim();
+            return Fail(PartName(subsystem), OneLine(message), now);
+        }
+
+        private bool Fail(string part, string message, double now)
+        {
             var reason = OneLine(message);
             if (reason.Length == 0)
             {
                 reason = "unknown error";
             }
 
+            PartState state;
+            if (!_parts.TryGetValue(part, out state))
+            {
+                state = new PartState();
+                _parts[part] = state;
+            }
+
+            if (state.Disabled)
+            {
+                return false;
+            }
+
+            state.Consecutive++;
+            var callback = OnFault;
+            if (callback != null)
+            {
+                try
+                {
+                    callback(part);
+                }
+                catch (Exception)
+                {
+                    // A cleanup handler must never become a fault of its own.
+                }
+            }
+
+            var logged = LogFault(part, reason, now);
+            if (state.Consecutive >= DisableAfter)
+            {
+                Disable(part, state, reason);
+            }
+
+            return logged;
+        }
+
+        private bool LogFault(string part, string reason, double now)
+        {
             var key = part + "\n" + reason;
             Seen seen;
-            if (_seen.TryGetValue(key, out seen) && now - seen.Last < RepeatSeconds)
+            if (!_seen.TryGetValue(key, out seen))
+            {
+                if (_seen.Count >= MaxSeenEntries - 1)
+                {
+                    key = part + "\n<further errors>";
+                    if (!_seen.TryGetValue(key, out seen))
+                    {
+                        seen = new Seen();
+                        _seen[key] = seen;
+                    }
+                }
+                else
+                {
+                    seen = new Seen();
+                    _seen[key] = seen;
+                }
+            }
+
+            if (now - seen.Last < RepeatSeconds)
             {
                 seen.Suppressed++;
                 SuppressedCount++;
                 return false;
             }
 
-            if (seen == null)
-            {
-                seen = new Seen();
-                _seen[key] = seen;
-            }
-
+            var repeats = seen.Suppressed;
             seen.Last = now;
+            seen.Suppressed = 0;
             LoggedCount++;
             var line = WarningLine(part, reason);
-            if (OnWarning != null)
+            if (repeats > 0)
             {
-                try
-                {
-                    OnWarning(line);
-                }
-                catch (Exception)
-                {
-                    // A broken logger must not stop the game loop or the guard.
-                }
+                line += " Repeated " + repeats + " more time" +
+                        (repeats == 1 ? "" : "s") + " since the last line.";
             }
 
+            Invoke(OnWarning, line);
             return true;
         }
 
+        private void Disable(string part, PartState state, string reason)
+        {
+            state.Disabled = true;
+            state.Message = reason;
+            var entry = new FaultEntry { Part = part, Message = reason };
+            _off.Add(entry);
+            var line = OffLine(part, reason);
+            var callback = OnDisabled;
+            if (callback != null)
+            {
+                try
+                {
+                    callback(part, line);
+                }
+                catch (Exception)
+                {
+                    // The off message must never become a fault of its own.
+                }
+            }
+            else
+            {
+                Invoke(OnWarning, line);
+            }
+        }
+
+        private static void Invoke(Action<string> callback, string line)
+        {
+            if (callback == null)
+            {
+                return;
+            }
+
+            try
+            {
+                callback(line);
+            }
+            catch (Exception)
+            {
+                // A broken logger must not stop the game loop or the guard.
+            }
+        }
+
+        /// <summary>Start again for a new level: clear streaks, logs and off subsystems.</summary>
         public void Reset()
         {
             _seen.Clear();
+            _parts.Clear();
+            _off.Clear();
             LoggedCount = 0;
             SuppressedCount = 0;
+        }
+
+        public void ResetLevel()
+        {
+            Reset();
         }
 
         public static string WarningLine(string subsystem, string message)
         {
             return "Part '" + subsystem + "': " + OneLine(message) +
                    ". The rest keeps running; retrying.";
+        }
+
+        public static string OffLine(string subsystem, string message)
+        {
+            return "Part '" + subsystem + "' failed " + DisableAfter +
+                   " times in a row and is off for this level. The game and the other parts keep running. Last error: " +
+                   OneLine(message) + ".";
         }
 
         private static string Describe(Exception exception)

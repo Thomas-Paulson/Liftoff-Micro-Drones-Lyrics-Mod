@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -43,10 +43,6 @@ namespace LiftoffLyrics.Tests
             else
             {
                 var gameDir = Environment.GetEnvironmentVariable("LIFTOFF_GAME_DIR");
-                if (string.IsNullOrEmpty(gameDir))
-                {
-                    gameDir = @"T:\SteamLibrary\steamapps\common\Liftoff Micro Drones";
-                }
 
                 if (!string.IsNullOrEmpty(gameDir) &&
                     File.Exists(Path.Combine(gameDir, "Liftoff Micro Drones_Data", "Managed", "UnityEngine.dll")) &&

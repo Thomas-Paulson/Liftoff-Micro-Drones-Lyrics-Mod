@@ -36,7 +36,7 @@ namespace LiftoffLyrics.Core
             "prod", "produced", "by", "topic", "vevo", "spotify", "youtube", "soundcloud", "deezer",
             "tidal", "live", "acoustic", "instrumental", "karaoke", "cover", "remix", "mix", "mono",
             "stereo", "deluxe", "bonus", "edition", "from", "movie", "ost", "soundtrack", "original",
-            "tv", "size", "the", "a", "an", "of", "x"
+            "tv", "size", "stream", "streaming", "channel", "the", "a", "an", "of", "x"
         };
 
         /// <summary>
@@ -77,7 +77,7 @@ namespace LiftoffLyrics.Core
                 }
             }
 
-            var decomposed = safe.ToString().Normalize(NormalizationForm.FormD);
+            var decomposed = StripLeadingTrackNumber(safe.ToString()).Normalize(NormalizationForm.FormD);
             var sb = new StringBuilder(decomposed.Length);
             var space = true;
             var depth = 0;
@@ -129,6 +129,65 @@ namespace LiftoffLyrics.Core
             }
 
             return sb.ToString().Trim();
+        }
+
+        /// <summary>
+        /// 1.156.45: "01. Song" and "01 - Song" are track-number prefixes, not the title.
+        /// Only a short leading number with a dot, dash, colon, underscore or bracket is
+        /// removed, so titles like "99 Problems" and years like "1999. Song" stay whole.
+        /// </summary>
+        private static string StripLeadingTrackNumber(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return string.Empty;
+            }
+
+            var i = 0;
+            while (i < text.Length && text[i] >= '0' && text[i] <= '9')
+            {
+                i++;
+            }
+
+            if (i == 0 || i > 3)
+            {
+                return text;
+            }
+
+            var j = i;
+            while (j < text.Length && char.IsWhiteSpace(text[j]))
+            {
+                j++;
+            }
+
+            if (j >= text.Length)
+            {
+                return text;
+            }
+
+            var separator = text[j];
+            if (separator != '.' && separator != '-' && separator != ')' && separator != ':' && separator != '_')
+            {
+                return text;
+            }
+
+            var k = j + 1;
+            if (k < text.Length && separator != '.' && !char.IsWhiteSpace(text[k]))
+            {
+                return text;
+            }
+
+            if (k < text.Length && separator == '.' && text[k] >= '0' && text[k] <= '9')
+            {
+                return text;
+            }
+
+            while (k < text.Length && char.IsWhiteSpace(text[k]))
+            {
+                k++;
+            }
+
+            return k < text.Length ? text.Substring(k) : text;
         }
 
         /// <summary>
@@ -206,7 +265,9 @@ namespace LiftoffLyrics.Core
 
             if (a.Length == 0 && trackTitle.Length >= 3 && file.EndsWith(" " + trackTitle, StringComparison.Ordinal))
             {
-                return Make(RankTitleExact, "title at end of file name", fileName);
+                // 1.156.45: a title at the end of a longer file name is a contained
+                // match, so an exact "Song.lrc" wins over "Other Song.lrc" ties.
+                return Make(RankContained, "title at end of file name", fileName);
             }
 
             // A title inside a longer track title is used only when the extra words are
@@ -363,7 +424,7 @@ namespace LiftoffLyrics.Core
         }
     }
 
-    /// <summary>1.97.0: the chosen lyric file and why it won, including a deterministic tie.</summary>
+        /// <summary>1.97.0: the chosen lyric file and why it won, including a deterministic tie.</summary>
     public sealed class SongMatch
     {
         public bool Found;
@@ -406,6 +467,9 @@ namespace LiftoffLyrics.Core
         private readonly List<string> _files = new List<string>();
         private readonly List<string> _folders = new List<string>(2);
         private readonly HashSet<string> _noted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly List<long> _folderStamps = new List<long>();
+        private readonly Dictionary<string, string> _missStamps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private bool _scanned;
         private Action<string> _log;
 
         public LyricLibrary(string folder)
@@ -453,6 +517,110 @@ namespace LiftoffLyrics.Core
             _folders.Add(folder);
         }
 
+        /// <summary>
+        /// 1.156.25: the lyric file name to look for when no file matched.
+        /// </summary>
+        public static string SuggestedFile(string artist, string title)
+        {
+            var cleanTitle = SafeFileName(title);
+            var cleanArtist = SafeFileName(artist);
+            if (cleanArtist.Length > 0 && cleanTitle.Length > 0)
+            {
+                return cleanArtist + " - " + cleanTitle + ".lrc";
+            }
+
+            var one = cleanTitle.Length > 0 ? cleanTitle : cleanArtist;
+            return one.Length > 0 ? one + ".lrc" : string.Empty;
+        }
+
+        /// <summary>The title-only lyric file name the mod also tries.</summary>
+        public static string TitleFile(string title)
+        {
+            var cleanTitle = SafeFileName(title);
+            return cleanTitle.Length > 0 ? cleanTitle + ".lrc" : string.Empty;
+        }
+
+        /// <summary>"'Artist - Title.lrc' or 'Title.lrc'" for the log and status text.</summary>
+        public static string LookedForText(string artist, string title)
+        {
+            var full = SuggestedFile(artist, title);
+            var shortName = TitleFile(title);
+            if (full.Length == 0)
+            {
+                return shortName.Length == 0 ? "a lyric file" : "'" + shortName + "'";
+            }
+
+            if (shortName.Length == 0 || string.Equals(full, shortName, StringComparison.OrdinalIgnoreCase))
+            {
+                return "'" + full + "'";
+            }
+
+            return "'" + full + "' or '" + shortName + "'";
+        }
+
+        private static string SafeFileName(string text)
+        {
+            var clean = (text ?? string.Empty).Trim();
+            if (clean.Length == 0)
+            {
+                return string.Empty;
+            }
+
+            var invalid = Path.GetInvalidFileNameChars();
+            var sb = new StringBuilder(clean.Length);
+            for (var i = 0; i < clean.Length; i++)
+            {
+                var c = clean[i];
+                var bad = false;
+                for (var x = 0; x < invalid.Length; x++)
+                {
+                    if (c == invalid[x])
+                    {
+                        bad = true;
+                        break;
+                    }
+                }
+
+                sb.Append(bad ? ' ' : c);
+            }
+
+            return sb.ToString().Trim().TrimEnd('.');
+        }
+
+        /// <summary>
+        /// 1.156.25: the closest lyric file names for a song with no match, best first.
+        /// This is only a report; it never chooses a file to load.
+        /// </summary>
+        public string Closest(string artist, string title, int max)
+        {
+            if (_files.Count == 0)
+            {
+                Refresh();
+            }
+
+            var limit = max < 1 ? 3 : max;
+            var ranked = new List<KeyValuePair<double, string>>();
+            for (var i = 0; i < _files.Count; i++)
+            {
+                var name = Path.GetFileNameWithoutExtension(_files[i]) ?? string.Empty;
+                var score = LyricMatch.ClosestScore(name, artist, title);
+                ranked.Add(new KeyValuePair<double, string>(score, Path.GetFileName(_files[i])));
+            }
+
+            ranked.Sort(delegate(KeyValuePair<double, string> a, KeyValuePair<double, string> b)
+            {
+                var byScore = b.Key.CompareTo(a.Key);
+                return byScore != 0 ? byScore : StringComparer.OrdinalIgnoreCase.Compare(a.Value, b.Value);
+            });
+            var names = new List<string>(limit);
+            for (var i = 0; i < ranked.Count && i < limit; i++)
+            {
+                names.Add(ranked[i].Value);
+            }
+
+            return string.Join(", ", names.ToArray());
+        }
+
         public string Folder { get; private set; }
 
         public IList<string> Files
@@ -468,6 +636,46 @@ namespace LiftoffLyrics.Core
         /// </summary>
         public IList<string> Refresh()
         {
+            // 1.156.38: a folder stamp cache skips the full folder scan when nothing changed.
+            // A changed folder is rescanned, and a .lrc file is reread only when its own
+            // stamp changed, so song start no longer reads every lyric file again.
+            var stamps = new List<long>(_folders.Count);
+            for (var s = 0; s < _folders.Count; s++)
+            {
+                var stampFolder = _folders[s];
+                try
+                {
+                    stamps.Add(!string.IsNullOrEmpty(stampFolder) && Directory.Exists(stampFolder)
+                        ? Directory.GetLastWriteTimeUtc(stampFolder).Ticks
+                        : long.MinValue);
+                }
+                catch (Exception)
+                {
+                    stamps.Add(0L);
+                }
+            }
+
+            if (_scanned && stamps.Count == _folderStamps.Count)
+            {
+                var same = true;
+                for (var s = 0; s < stamps.Count; s++)
+                {
+                    if (stamps[s] != _folderStamps[s])
+                    {
+                        same = false;
+                        break;
+                    }
+                }
+
+                if (same)
+                {
+                    return _files;
+                }
+            }
+
+            _scanned = true;
+            _folderStamps.Clear();
+            _folderStamps.AddRange(stamps);
             _files.Clear();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (var f = 0; f < _folders.Count; f++)
@@ -486,13 +694,43 @@ namespace LiftoffLyrics.Core
                     Array.Sort(paths, StringComparer.OrdinalIgnoreCase);
                     for (var i = 0; i < paths.Length; i++)
                     {
+                        var fileName = Path.GetFileName(paths[i]) ?? string.Empty;
+                        if (fileName.EndsWith(EmphasisFile.TxtSuffix, StringComparison.OrdinalIgnoreCase))
+                        {
+                            // 1.156.45: the human-readable emphasis export is not a lyric file.
+                            continue;
+                        }
+
                         var extension = (Path.GetExtension(paths[i]) ?? string.Empty).ToLowerInvariant();
                         if (extension == ".lrc")
                         {
-                            var missRead = FileResilience.ReadText(paths[i]);
-                            if (missRead.State == SafeFileState.Ok && LyricCache.IsMiss(missRead.Text))
+                            var fileStamp = string.Empty;
+                            try
+                            {
+                                fileStamp = File.GetLastWriteTimeUtc(paths[i]).Ticks.ToString() + "|" +
+                                            new FileInfo(paths[i]).Length.ToString();
+                            }
+                            catch (Exception)
+                            {
+                                fileStamp = "0|0";
+                            }
+
+                            string known;
+                            if (_missStamps.TryGetValue(paths[i], out known) && known == "miss|" + fileStamp)
                             {
                                 continue;
+                            }
+
+                            if (!_missStamps.TryGetValue(paths[i], out known) || known != "ok|" + fileStamp)
+                            {
+                                var missRead = FileResilience.ReadText(paths[i]);
+                                if (missRead.State == SafeFileState.Ok && LyricCache.IsMiss(missRead.Text))
+                                {
+                                    _missStamps[paths[i]] = "miss|" + fileStamp;
+                                    continue;
+                                }
+
+                                _missStamps[paths[i]] = "ok|" + fileStamp;
                             }
                         }
 
@@ -684,9 +922,24 @@ namespace LiftoffLyrics.Core
                 if (track != null)
                 {
                     track.SourcePath = path;
+                    var emphasis = EmphasisFile.LoadForTrack(track, path);
+                    if (emphasis.Found)
+                    {
+                        NoteOnce("emph|" + path, "Lyrics: " + emphasis.Message);
+                    }
+
                     if (string.IsNullOrEmpty(track.Title))
                     {
                         track.Title = Path.GetFileNameWithoutExtension(path);
+                    }
+
+                    if (!string.IsNullOrEmpty(track.LoadNote))
+                    {
+                        var note = "Lyric file " + Path.GetFileName(path) + ": " + track.LoadNote + ".";
+                        LastProblem = string.IsNullOrEmpty(LastProblem)
+                            ? note
+                            : LastProblem.TrimEnd('.') + "; " + track.LoadNote + ".";
+                        NoteOnce("parse|" + path, "Lyrics: " + LastProblem);
                     }
                 }
 

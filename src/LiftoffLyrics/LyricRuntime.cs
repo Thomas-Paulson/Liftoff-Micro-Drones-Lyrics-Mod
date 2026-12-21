@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -45,12 +45,14 @@ namespace LiftoffLyrics
         private string _manualKey = string.Empty;
         private bool _manualLyricChoice;
         private NudgeFile _nudges;
+        private bool _timingMemoryAttached;
         private string _alignedKey = string.Empty;
         private SongStore _songs;
         private Color? _songColour;
         private int _colourIndex = -1;
         private WorldStyle _normalStyle = WorldStyle.Led;
         private string _loggedMode = string.Empty;
+        private string _loggedPositionNote = string.Empty;
         private string _lyricPath = string.Empty;
         private string _loggedSong = string.Empty;
         private bool _paintOn;
@@ -65,6 +67,8 @@ namespace LiftoffLyrics
         private static readonly double CostMsPerTick = 1000.0 / Stopwatch.Frequency;
         private readonly FrameCostTracker _cost = new FrameCostTracker();
         private readonly FrameProfiler _profiler = new FrameProfiler();
+        private readonly FrameRateMeter _frameRate = new FrameRateMeter();
+        private readonly DiagnosticTimer _diagnostic = new DiagnosticTimer();
         private readonly StageCostProfiler _stages = new StageCostProfiler();
         private readonly ClosedUiCostMeter _closedUi = new ClosedUiCostMeter();
         private WorldStyle _style = WorldStyle.Led;
@@ -78,6 +82,20 @@ namespace LiftoffLyrics
         private readonly FaultGuard _guard = new FaultGuard();
         private readonly FaultIsolation _isolation = new FaultIsolation();
         private Action _stepScene;
+        private Action _stepDiagnostic;
+        private Action _stepProfile;
+        private Action _stepReportKey;
+        private Action _stepWindowCursor;
+        private Action _stepProofKey;
+        private Action _stepOffsets;
+        private Action _stepDrawCount;
+        private Action _stepNotices;
+        private Action _stepControl;
+        private Action _stepSongClock;
+        private Action _stepMediaPoll;
+        private Action<string> _controlNote;
+        private Func<ControlStatus> _buildControlStatus;
+        private Func<ControlCommand, bool> _applyControlCommand;
         private double _nextOffsetCheck;
         private double _nextLyricRetry;
         private string _lastQuietLyricWhy;
@@ -140,14 +158,19 @@ namespace LiftoffLyrics
         private Action _stepGates;
         private Action _stepReport;
         private Camera _preCullCamera;
+        private bool _preCullHooked;
         private Action _stepCamera;
         private Action _stepShutdown;
         private bool _shutdownDone;
+        private bool _configSaveWarned;
+        private bool _settingsSaved = true;
+        private string _settingsSaveError = string.Empty;
 
         private string _lastHold = string.Empty;
         private double _holdSince = -1.0;
         private double _emptySince = -1.0;
         private string _wordsWhere = string.Empty;
+        private readonly WordsWhereState _wordsWhereState = new WordsWhereState();
 
         private double _nextCameraPoll;
         private double _nextMediaPoll;
@@ -169,6 +192,9 @@ namespace LiftoffLyrics
         private string _lastError = string.Empty;
         private string _noticeKey = string.Empty;
         private int _shownWatcherProblem;
+        private bool _tapHintShown;
+        private string _noMatchLoggedKey = string.Empty;
+        private string _closestLyrics = string.Empty;
 
         // 1.39.0 optional parts and no-patch polling route.
         private GameHooks _hooks;
@@ -187,6 +213,7 @@ namespace LiftoffLyrics
         private Action _stepCameraPoll;
         private Action _stepFailsafe;
         private Action _stepSelfTest;
+        private Action _stepPlacementSelfTest;
         private Action _stepProof;
         private readonly SceneWatch _sceneWatch = new SceneWatch();
         private bool _sceneResetBusy;
@@ -206,6 +233,8 @@ namespace LiftoffLyrics
         private readonly List<DemoWord> _demoDue = new List<DemoWord>(4);
         private DemoView _demoView;
         private bool _proofRunning;
+        private string _proofResultLine = string.Empty;
+        private double _proofResultUntil;
         private List<string> _lastProofLines = new List<string>(0);
         private string _lyricOrigin = StateLyricSources.None;
         private bool _onlineDeliveryActive;
@@ -241,6 +270,8 @@ namespace LiftoffLyrics
             _guard.OnFault = OnFault;
             _guard.OnFaultDetail = OnFaultDetail;
             _isolation.OnWarning = line => SafeLogWarning(line);
+            _isolation.OnFault = OnIsolationFault;
+            _isolation.OnDisabled = OnIsolationDisabled;
 
             // Every setting is put back inside a sane range before anything uses it. A fault
             // in the config check must not stop the runtime from starting.
@@ -253,6 +284,9 @@ namespace LiftoffLyrics
                 _configNotes = new List<string>(0);
                 _guard.Trip(Parts.Keys, "config check failed: " + OneLine(exception.Message));
             }
+
+            // 1.156.19: write cleaned, clamped and migrated values back at once.
+            SaveConfig();
 
             try
             {
@@ -321,6 +355,20 @@ namespace LiftoffLyrics
             }
 
             _stepScene = StepScene;
+            _stepDiagnostic = StepDiagnosticFrame;
+            _stepProfile = RecordFrameProfile;
+            _stepReportKey = StepReportKey;
+            _stepWindowCursor = ApplyWindowCursor;
+            _stepProofKey = StepProofKey;
+            _stepOffsets = StepOffsets;
+            _stepDrawCount = UpdateDrawCount;
+            _stepNotices = StepNotices;
+            _stepControl = StepControl;
+            _stepSongClock = StepSongClock;
+            _stepMediaPoll = StepMediaPoll;
+            _controlNote = SafeLogWarning;
+            _buildControlStatus = BuildControlStatus;
+            _applyControlCommand = ApplyControlCommand;
             _stepKeys = StepKeys;
             _stepMedia = StepMedia;
             _stepMusic = StepMusic;
@@ -340,6 +388,7 @@ namespace LiftoffLyrics
             _stepShutdown = Shutdown;
             _stepFailsafe = StepFailsafe;
             _stepSelfTest = StepSelfTest;
+            _stepPlacementSelfTest = StepPlacementSelfTest;
             _stepProof = StepProof;
 
             // One fault in the start-up turns the start-up off and says so; the game runs.
@@ -366,6 +415,7 @@ namespace LiftoffLyrics
             _guard.Note(Parts.Failsafe, "on (30 s after a song is detected)");
             _guard.Note(Parts.Proof, "ready (" + KeyName(_settings.KeyProof.Value) + " runs 120 idle frames and the 12 s demo)");
 
+            MigrateLegacyLayout();
             InitHolder();
             InitHooks();
             InitShader();
@@ -374,6 +424,7 @@ namespace LiftoffLyrics
             InitNeon();
             ConfigureConductor();
             InitWorld();
+            InitHudPreCull();
             HookSceneLoaded();
             InitSelfTest();
             InitMusic();
@@ -393,6 +444,34 @@ namespace LiftoffLyrics
 
             RecordEvent("Plugin started: style " + WorldStyles.Name(_style) +
                         ", size " + (_presets != null ? _presets.Label : "none"));
+        }
+
+        /// <summary>
+        /// 1.156.39: move old default folders and old cache/emph names once before the
+        /// library, lookup and song memory read them. A fault logs one line and never
+        /// stops startup.
+        /// </summary>
+        private void MigrateLegacyLayout()
+        {
+            try
+            {
+                if (_plugin == null || _settings == null)
+                {
+                    return;
+                }
+
+                var result = LegacyLayout.Migrate(_plugin.PluginFolder, _settings.LyricsFolderPath,
+                    _settings.CacheFolderPath, _settings.SongFolderPath);
+                if (!string.IsNullOrEmpty(result.Message))
+                {
+                    SafeLogWarning(result.Message);
+                }
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Layout: old layout migration could not run (" + OneLine(exception.Message) +
+                               "); no file was removed.");
+            }
         }
 
         private void InitHolder()
@@ -642,12 +721,50 @@ namespace LiftoffLyrics
             }
         }
 
+        /// <summary>
+        /// 1.156.15: sync docked HUD poses on the camera pre-cull callback, after the headset
+        /// has supplied this frame's head pose. The callback is generic camera work, so the
+        /// flat view uses the same fixed-depth pose and no VR-only path runs there.
+        /// </summary>
+        private void InitHudPreCull()
+        {
+            try
+            {
+                Camera.onPreCull -= OnCameraPreCull;
+                Camera.onPreCull += OnCameraPreCull;
+                _preCullHooked = true;
+            }
+            catch (Exception exception)
+            {
+                _preCullHooked = false;
+                SafeLogWarning("HUD pre-cull pose hook: " + exception.Message);
+            }
+        }
+
+        private void OnCameraPreCull(Camera camera)
+        {
+            if (!_ready || camera == null || _painter == null || _cam == null ||
+                !ReferenceEquals(camera, _cam))
+            {
+                return;
+            }
+
+            try
+            {
+                _painter.UpdateHudPose(camera);
+            }
+            catch (Exception exception)
+            {
+                _isolation.Report(Parts.Paint, exception, _now);
+            }
+        }
+
         private void InitWorld()
         {
             var settings = _settings;
             _paintOn = settings.PaintOnStart.Value;
             // HUD lyric text is removed. Words show only in the world.
-            _osdOn = false;
+            _osdOn = settings.OsdOnStart.Value;
             _midairOn = settings.MidairOnStart.Value;
             _placementDebugOn = settings.PlacementDebugOnStart.Value;
             _ghostOn = settings.GhostLineOn.Value;
@@ -740,8 +857,17 @@ namespace LiftoffLyrics
                 _guard.Note(Parts.Gates, "ready (" + WorldStyles.Name(_style) + ")");
             });
 
-            // HUD text is removed: no camera-attached lyric line is created.
-            _guard.Note(Parts.Osd, "off: HUD text removed; words show in the world");
+            _guard.Run(Parts.Osd, () =>
+            {
+                if (_rig == null)
+                {
+                    throw new InvalidOperationException("no text rig for the on-screen line");
+                }
+
+                _osd = new OsdView(settings, _rig);
+                _osd.SongColour = _songColour;
+                _guard.Note(Parts.Osd, "ready (on-screen lyrics " + (_osdOn ? "on" : "off") + ")");
+            });
 
             try
             {
@@ -790,9 +916,18 @@ namespace LiftoffLyrics
             _guard.Run(Parts.Music, () =>
             {
                 var music = new LocalMusic(this, _settings.SongFolderPath, _log);
-                // Music never starts by itself when the game loads: the user starts it.
-                music.Start(false);
+                // 1.156.31: the saved music setting decides whether the local song starts at load.
+                music.Start(_settings.MusicOnStart.Value);
                 _music = music;
+                if (!music.HasFiles && _library != null && _library.Files.Count == 0)
+                {
+                    // 1.156.25 first run: say once where the files go, and never leave an
+                    // empty screen with no reason.
+                    SafeLogInfo(FirstRunState.StartupLog(_settings.SongFolderPath,
+                        _settings.LyricsFolderPath));
+                    _hintText = FirstRunState.StartupHint;
+                    _hintUntil = Time.time + 10.0;
+                }
                 _finder = new SongFinder(this, _settings.SongFolderPath, _log);
                 _songCatalog = new SongCatalogLoader();
                 _songCatalog.Begin(music.Folder);
@@ -867,23 +1002,79 @@ namespace LiftoffLyrics
         {
             if (!_settings.RememberTiming.Value)
             {
+                _timingMemoryAttached = false;
+                return;
+            }
+
+            EnsureTimingMemory();
+            _timingMemoryAttached = true;
+        }
+
+        private void EnsureTimingMemory()
+        {
+            if (_plugin == null || _conductor == null)
+            {
                 return;
             }
 
             _isolation.Run(Parts.Offsets, _now, delegate
             {
-                _nudges = new NudgeFile(Path.Combine(_plugin.PluginFolder, NudgeFile.FileName),
-                    line => SafeLogWarning(line));
+                if (_nudges == null)
+                {
+                    _nudges = new NudgeFile(Path.Combine(_plugin.PluginFolder, NudgeFile.FileName),
+                        line => SafeLogWarning(line));
+                    SafeLogInfo("Timing memory: " + _nudges.Count + " saved song(s) in " + _nudges.PathName);
+                }
+
                 _conductor.Nudges = _nudges;
-                SafeLogInfo("Timing memory: " + _nudges.Count + " saved song(s) in " + _nudges.PathName);
             });
             _isolation.Run(Parts.Offsets, _now, delegate
             {
-                _songs = new SongStore(Path.Combine(_plugin.PluginFolder, SongStore.FileName),
-                    line => SafeLogWarning(line));
+                if (_songs == null)
+                {
+                    _songs = new SongStore(Path.Combine(_plugin.PluginFolder, SongStore.FileName),
+                        line => SafeLogWarning(line));
+                    SafeLogInfo("Song memory: " + _songs.Count + " saved song(s) in " + _songs.PathName);
+                }
+
                 _conductor.Songs = _songs;
-                SafeLogInfo("Song memory: " + _songs.Count + " saved song(s) in " + _songs.PathName);
             });
+        }
+
+        private void ApplyTimingMemory()
+        {
+            if (_settings == null || _conductor == null)
+            {
+                return;
+            }
+
+            var on = _settings.RememberTiming.Value;
+            if (on == _timingMemoryAttached)
+            {
+                return;
+            }
+
+            _timingMemoryAttached = on;
+            if (on)
+            {
+                EnsureTimingMemory();
+                if (_nudges != null)
+                {
+                    _nudges.ReloadIfChanged();
+                }
+
+                _conductor.Nudges = _nudges;
+                _conductor.Songs = _songs;
+                _conductor.ApplySavedTimingNow();
+                SafeLogInfo("Timing memory: on. Saved timing is used for this song; saved offsets are kept.");
+            }
+            else
+            {
+                _conductor.Nudges = null;
+                _conductor.Songs = null;
+                _conductor.ClearLiveTimingNow();
+                SafeLogInfo("Timing memory: off. Using the file timing; saved offsets are kept.");
+            }
         }
 
         private void LogStartup()
@@ -931,6 +1122,7 @@ namespace LiftoffLyrics
             }
 
             _shutdownDone = true;
+            SaveConfig();
             try
             {
                 SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -969,6 +1161,7 @@ namespace LiftoffLyrics
             // Save the prediction cache first, then write the final report that names it.
             try
             {
+                BackgroundFileWriter.Flush(1500);
                 if (_prediction != null)
                 {
                     _prediction.Save();
@@ -987,6 +1180,45 @@ namespace LiftoffLyrics
             }
 
             _ready = false;
+            try
+            {
+                if (_controlBridge != null)
+                {
+                    _controlBridge.Dispose();
+                    _controlBridge = null;
+                }
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Shutdown: control bridge: " + exception.Message);
+            }
+
+            try
+            {
+                if (_mouseWindow != null)
+                {
+                    _mouseWindow.Dispose();
+                    _mouseWindow = null;
+                }
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Shutdown: mouse window: " + exception.Message);
+            }
+
+            if (_preCullHooked)
+            {
+                try
+                {
+                    Camera.onPreCull -= OnCameraPreCull;
+                }
+                catch (Exception exception)
+                {
+                    SafeLogWarning("Shutdown: HUD pre-cull hook: " + exception.Message);
+                }
+
+                _preCullHooked = false;
+            }
 
             // Every cleanup runs in its own catch: one stuck object never stops the rest of
             // the shutdown or the game's exit.
@@ -1185,6 +1417,58 @@ namespace LiftoffLyrics
             {
                 SafeLogWarning("Shutdown: world holder: " + exception.Message);
             }
+
+            try
+            {
+                BackgroundFileWriter.Shutdown(1500);
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Shutdown: background file writer: " + exception.Message);
+            }
+
+            try
+            {
+                ModLog.Close();
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Shutdown: log file: " + exception.Message);
+            }
+
+            SafeLogInfo("Liftoff Lyrics shutdown: complete.");
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            try
+            {
+                if (_conductor != null)
+                {
+                    // 1.156.21: drop the first frame after a focus change so a long
+                    // absence cannot dump a burst of late words when the game returns.
+                    _conductor.NoteFocusGap();
+                }
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Focus handling: " + OneLine(exception.Message));
+            }
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            try
+            {
+                if (paused && _conductor != null)
+                {
+                    _conductor.NoteFocusGap();
+                }
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Pause handling: " + OneLine(exception.Message));
+            }
         }
 
         private void OnDestroy()
@@ -1251,6 +1535,12 @@ namespace LiftoffLyrics
             {
                 SetCamera(picked);
             }
+            else if (_cam != null && !UsableCamera(_cam))
+            {
+                // 1.156.21: when the headset or VR camera goes away, drop the stale
+                // reference so no HUD pose or world word stays stuck to the old camera.
+                SetCamera(null);
+            }
 
             if (_cam == null && !_noCameraLogged && _now > 6f)
             {
@@ -1266,10 +1556,20 @@ namespace LiftoffLyrics
 
         private void SetCamera(Camera camera)
         {
+            if (ReferenceEquals(_cam, camera))
+            {
+                return;
+            }
+
             _cam = camera;
             if (_flat != null)
             {
                 _flat.ViewCamera = camera;
+            }
+
+            if (_painter != null)
+            {
+                _painter.ForgetHudPose();
             }
         }
 
@@ -1281,6 +1581,7 @@ namespace LiftoffLyrics
         {
             try
             {
+                _frameRate.Add(Time.unscaledDeltaTime);
                 BeginFrameCost();
                 var started = Stopwatch.GetTimestamp();
                 try
@@ -1290,7 +1591,7 @@ namespace LiftoffLyrics
                 finally
                 {
                     AddFrameCost((Stopwatch.GetTimestamp() - started) * CostMsPerTick);
-                    RecordFrameProfile();
+                    _isolation.Run(Parts.Cost, _now, _stepProfile);
                 }
             }
             catch (Exception exception)
@@ -1380,21 +1681,13 @@ namespace LiftoffLyrics
             }
 
             _now = Time.time;
+            _isolation.Run(Parts.Diagnostic, _now, _stepDiagnostic);
             _isolation.Run(Parts.Scene, _now, _stepScene);
 
             // The report key works every frame, including when other parts are off: it
             // changes nothing and only writes one text file. While the F10 self-test screen
             // is open, Numpad Enter copies the self-test file instead.
-            _isolation.Run(Parts.Report, _now, delegate
-            {
-                if (!(_placementSelfTest != null && _placementSelfTest.Open) &&
-                    (Input.GetKeyDown(KeyCode.F7) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
-                     Input.GetKeyDown(_settings.KeyReport.Value)))
-                {
-                    WriteRunReport("report key");
-                    WriteBugReport("report key");
-                }
-            });
+            _isolation.Run(Parts.Report, _now, _stepReportKey);
 
             // 1.102.0: each independent step has its own recovery guard. A throw is logged
             // once with the part name (same error at most once per 10 s), the other steps
@@ -1405,20 +1698,14 @@ namespace LiftoffLyrics
             }
 
             _isolation.Run(Parts.Keys, _now, _stepKeys);
-            _isolation.Run(Parts.Panel, _now, ApplyWindowCursor);
-            _isolation.Run(Parts.Proof, _now, delegate
-            {
-                if (_settings != null && Input.GetKeyDown(_settings.KeyProof.Value))
-                {
-                    StartProof(_now);
-                }
-            });
+            _isolation.Run(Parts.Panel, _now, _stepWindowCursor);
+            _isolation.Run(Parts.Proof, _now, _stepProofKey);
 
             _isolation.Run(Parts.Media, _now, _stepMedia);
             _isolation.Run(Parts.Music, _now, _stepMusic);
             _isolation.Run(Parts.Music, _now, _stepSongPicker);
             _isolation.Run(Parts.Song, _now, _stepSong);
-            _isolation.Run(Parts.Offsets, _now, StepOffsets);
+            _isolation.Run(Parts.Offsets, _now, _stepOffsets);
             _isolation.Run(Parts.Lookups, _now, _stepLookups);
             _isolation.Run(Parts.Neon, _now, _stepNeon);
             _isolation.Run(Parts.Osd, _now, _stepOsd);
@@ -1428,12 +1715,48 @@ namespace LiftoffLyrics
             _isolation.Run(Parts.Place, _now, _stepPlace);
             _isolation.Run(Parts.Gates, _now, _stepGates);
             _isolation.Run(Parts.SelfTest, _now, _stepSelfTest);
+            _isolation.Run(Parts.SelfTest, _now, _stepPlacementSelfTest);
             _isolation.Run(Parts.Proof, _now, _stepProof);
             _isolation.Run(Parts.Failsafe, _now, _stepFailsafe);
-            _isolation.Run(Parts.Update, _now, UpdateDrawCount);
+            _isolation.Run(Parts.Update, _now, _stepDrawCount);
             _isolation.Run(Parts.Report, _now, _stepReport);
-            _isolation.Run(Parts.Panel, _now, delegate { StepNotices(); });
-            _isolation.Run(Parts.Control, _now, delegate { StepControl(); });
+            _isolation.Run(Parts.Panel, _now, _stepNotices);
+            _isolation.Run(Parts.Control, _now, _stepControl);
+        }
+
+        private void StepReportKey()
+        {
+            // F7 always writes the first run report, even while the F10 screen is open.
+            // Numpad Enter does too, except on the open F10 screen where it copies the test.
+            if (Input.GetKeyDown(KeyCode.F7) || Input.GetKeyDown(_settings.KeyReport.Value))
+            {
+                WriteRunReport("report key");
+                WriteBugReport("report key");
+            }
+            else if (!(_placementSelfTest != null && _placementSelfTest.Open) &&
+                     Input.GetKeyDown(KeyCode.KeypadEnter))
+            {
+                WriteRunReport("report key");
+                WriteBugReport("report key");
+            }
+        }
+
+        private void StepProofKey()
+        {
+            if (_settings != null && Input.GetKeyDown(_settings.KeyProof.Value))
+            {
+                StartProof(_now);
+            }
+        }
+
+        private void StepSongClock()
+        {
+            _conductor.Tick(SongFrameSeconds());
+        }
+
+        private void StepMediaPoll()
+        {
+            PollMedia(_now, UnixTime.Now());
         }
 
         /// <summary>The full stack of a fault goes to the log and to the report.</summary>
@@ -1469,7 +1792,7 @@ namespace LiftoffLyrics
                 try
                 {
                     _log.Error("Part '" + part + "' is off: " + reason +
-                                  ". The game and the other parts carry on.");
+                                  ". The game and the other parts carry on. Restart the game or reload the level to try that part again.");
                 }
                 catch (Exception)
                 {
@@ -1492,6 +1815,118 @@ namespace LiftoffLyrics
             _panelOn = true;
             _panelStays = true;
             _panelAlpha = 1f;
+            RecoverWordsAfterFault(part);
+        }
+
+        /// <summary>
+        /// 1.156.31: each caught frame fault clears the words that step may have touched, so
+        /// no half-built, stuck or forever word is left behind. It never throws.
+        /// </summary>
+        private void OnIsolationFault(string part)
+        {
+            RecoverWordsAfterFault(part);
+        }
+
+        private void RecoverWordsAfterFault(string part)
+        {
+            if (part == Parts.Paint || part == Parts.Place || part == Parts.Gates)
+            {
+                try
+                {
+                    if (_painter != null)
+                    {
+                        _painter.ResetAfterFault();
+                    }
+                }
+                catch (Exception)
+                {
+                    // Fault cleanup never becomes a fault of its own.
+                }
+
+                if (part == Parts.Gates)
+                {
+                    try
+                    {
+                        if (_midair != null)
+                        {
+                            _midair.Clear();
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+            }
+            else if (part == Parts.CanvasWords)
+            {
+                try
+                {
+                    if (_canvasWords != null)
+                    {
+                        _canvasWords.Hide();
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+            else if (part == Parts.Osd)
+            {
+                try
+                {
+                    if (_osd != null)
+                    {
+                        _osd.Enabled = false;
+                        _osd.SetHint(string.Empty, 0.0);
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+
+        /// <summary>
+        /// 1.156.31: a subsystem hit three faults in a row. It is off for the rest of this
+        /// level; one plain line goes to the log and the Numpad 5 panel opens and stays up.
+        /// Nothing is written to disk here.
+        /// </summary>
+        private void OnIsolationDisabled(string part, string line)
+        {
+            _lastFaultPart = part ?? string.Empty;
+            _lastFaultMessage = line ?? string.Empty;
+            RecordEvent(line ?? string.Empty);
+            if (!string.IsNullOrEmpty(line))
+            {
+                try
+                {
+                    if (_log != null)
+                    {
+                        _log.Error(line);
+                    }
+                }
+                catch (Exception)
+                {
+                    // Logging a fault must not become a fault of its own.
+                }
+
+                try
+                {
+                    if (_report != null)
+                    {
+                        _report.Fail("Part " + part, line);
+                    }
+                }
+                catch (Exception)
+                {
+                    // The report is optional too.
+                }
+            }
+
+            _panelOn = true;
+            _panelStays = true;
+            _panelAlpha = 1f;
+            RecoverWordsAfterFault(part);
         }
 
         private void StepKeys()
@@ -1577,6 +2012,9 @@ namespace LiftoffLyrics
                         _settings != null ? _settings.RememberedSong.Value : string.Empty,
                         _settings != null ? _settings.SongPickerScroll.Value : 0);
                 }
+
+                PruneSongPickerMemory(songs);
+                PruneUnusedSongLooks(songs);
             }
 
             if (_songCatalog != null)
@@ -1646,24 +2084,18 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.92.0: real frame seconds for the song clock. Unscaled time still sees a sleep or
-        /// focus gap when Unity's own frame delta is clamped or slowed.
+        /// 1.156.21: the song clock always uses unscaled frame seconds. Time scale changes
+        /// no longer speed or slow the clock, and a sleep or focus gap is still seen.
         /// </summary>
         private static double SongFrameSeconds()
         {
-            var delta = Time.deltaTime;
             var unscaled = Time.unscaledDeltaTime;
             if (double.IsNaN(unscaled) || double.IsInfinity(unscaled) || unscaled <= 0.0)
             {
-                return delta;
+                return 0.0;
             }
 
-            if (double.IsNaN(delta) || double.IsInfinity(delta) || delta <= 0.0)
-            {
-                return unscaled;
-            }
-
-            return Math.Max(delta, unscaled);
+            return unscaled;
         }
 
         /// <summary>Move the own clock and combine the two song sources at the poll rate.</summary>
@@ -1671,7 +2103,7 @@ namespace LiftoffLyrics
         {
             if (_conductor != null)
             {
-                _isolation.Run(Parts.Song, _now, delegate { _conductor.Tick(SongFrameSeconds()); });
+                _isolation.Run(Parts.Song, _now, _stepSongClock);
             }
 
             if (_now < _nextSongPoll)
@@ -1681,7 +2113,7 @@ namespace LiftoffLyrics
 
             var pollSeconds = _settings != null ? _settings.MediaPollSeconds.Value : 0.5f;
             _nextSongPoll = _now + Math.Max(0.5f, pollSeconds);
-            _isolation.Run(Parts.Song, _now, delegate { PollMedia(_now, UnixTime.Now()); });
+            _isolation.Run(Parts.Song, _now, _stepMediaPoll);
         }
 
         /// <summary>
@@ -1978,11 +2410,38 @@ namespace LiftoffLyrics
 
         private void StepOsd()
         {
-            // HUD lyric text is removed. No on-screen line is shown.
-            if (_osd != null)
+            if (_osd == null || (!_osdOn && !_osd.Enabled && _osd.Root == null))
             {
-                _osd.Enabled = false;
+                return;
             }
+
+            var enabled = _osdOn && !_wordsCut && !_proofRunning;
+            if (!enabled)
+            {
+                if (_osd.Enabled || _osd.Root != null)
+                {
+                    _osd.Enabled = false;
+                    _osd.Destroy();
+                }
+
+                return;
+            }
+
+            if (_cam == null)
+            {
+                if (_osd.Root != null)
+                {
+                    _osd.Enabled = false;
+                    _osd.Destroy();
+                }
+
+                return;
+            }
+
+            _osd.Enabled = true;
+            _osd.Update(_now, _conductor != null ? _conductor.Track : null,
+                _conductor != null ? _conductor.LineIndex : -1,
+                _conductor != null ? _conductor.Time : 0.0, _cam);
         }
 
         /// <summary>
@@ -2157,37 +2616,55 @@ namespace LiftoffLyrics
             if (_midair != null && _midairOn && !_wordsCut && !_proofRunning && _midair.ActiveCount > 0)
             {
                 _emptySince = -1.0;
-                SetWordsWhere("on a gate (" + _midair.ActiveCount + " gate(s))");
+                SetWordsWhereState(WordsWhereState.Gate, _midair.ActiveCount);
                 return;
             }
 
             if (!painting || !hasLine || _cam == null)
             {
                 _emptySince = -1.0;
-                SetWordsWhere(string.Empty);
+                SetWordsWhereState(WordsWhereState.None, 0);
                 return;
             }
 
             if (_painter != null && _painter.ActiveCount > 0)
             {
                 _emptySince = -1.0;
-                SetWordsWhere("on a wall (" + _painter.ActiveCount + " piece(s))");
+                SetWordsWhereState(WordsWhereState.Wall, _painter.ActiveCount);
                 return;
             }
 
             if (_canvasWords != null && _canvasWords.Showing)
             {
                 _emptySince = -1.0;
-                SetWordsWhere("on a world-space Canvas (Canvas text path)");
+                SetWordsWhereState(WordsWhereState.Canvas, 0);
                 return;
             }
 
             // No surface has taken this line yet. The words are never put in the air: they
             // are only ever painted on a wall, a floor or a gate, where they belong.
-            SetWordsWhere("no surface for this line yet");
+            SetWordsWhereState(WordsWhereState.Waiting, 0);
+        }
+
+        // 1.156.10: the four steady states and the piece count are cached, so the text and its
+        // strings are only built when the state really changes.
+        private void SetWordsWhereState(int code, int count)
+        {
+            if (!_wordsWhereState.Update(code, count))
+            {
+                return;
+            }
+
+            SetWordsWhereText(_wordsWhereState.Text);
         }
 
         private void SetWordsWhere(string where)
+        {
+            _wordsWhereState.Reset();
+            SetWordsWhereText(where);
+        }
+
+        private void SetWordsWhereText(string where)
         {
             if (string.Equals(where, _wordsWhere, StringComparison.Ordinal))
             {
@@ -2210,7 +2687,13 @@ namespace LiftoffLyrics
                 return;
             }
 
-            _midair.Enabled = _midairOn && !_wordsCut && !_proofRunning && WorldStyles.ShowsWords(_style);
+            var on = _midairOn && !_wordsCut && !_proofRunning && WorldStyles.ShowsWords(_style);
+            if (!on && !_midair.Enabled && _midair.ActiveCount == 0)
+            {
+                return;
+            }
+
+            _midair.Enabled = on;
             _midair.Update(_now, _conductor.Time, _cam, _conductor.Track, _conductor.LineIndex);
         }
 
@@ -2229,7 +2712,14 @@ namespace LiftoffLyrics
                 return;
             }
 
-            FillReport();
+            // 1.156.10: the report used to be filled and rendered every frame. It is
+            // refreshed at most once a second now; the writer renders only on a change or
+            // a first-phase tick.
+            if (_report.RefreshDue(_now))
+            {
+                FillReport();
+            }
+
             _report.Tick(_now);
 
             // A problem that appears later (no player after 10 s) opens the panel once.
@@ -2307,6 +2797,17 @@ namespace LiftoffLyrics
                     // The proof counter is one small line; it must never stop the panel or the game.
                 }
             }
+            else if (!_proofRunning && _now < _proofResultUntil && _proofResultLine.Length > 0)
+            {
+                try
+                {
+                    OnScreenUi.ProofLine(_proofResultLine);
+                }
+                catch (Exception)
+                {
+                    // The final proof line must never stop the panel or the game.
+                }
+            }
 
             if (_now < _hintUntil && _hintText.Length > 0)
             {
@@ -2379,13 +2880,21 @@ namespace LiftoffLyrics
                 }
 
                 // F9 placement overlay. Off by default: when off this is one bool check and
-                // no loop, no list and no draw work. When on it shows the stage costs too.
+                // no loop, no list and no draw work. When on it shows the planned spots for
+                // the next words, then the landed spot of the nearest word, and stage costs.
                 if (_placementDebugOn && _painter != null && _cam != null)
                 {
                     var pick = _painter.NearestPlacementDebug(_cam.transform.position, _cam.transform.forward);
                     var placementLines = PlacementDebug.Lines(pick);
-                    var allLines = new List<string>(placementLines.Length + 16);
+                    var allLines = new List<string>(placementLines.Length + 28);
                     allLines.AddRange(placementLines);
+                    var planned = _painter.GradeLines();
+                    if (planned != null && planned.Count > 0)
+                    {
+                        allLines.Add("Next words before they land:");
+                        allLines.AddRange(planned);
+                    }
+
                     if (_prediction != null)
                     {
                         allLines.AddRange(_prediction.DecisionLines());
@@ -2562,7 +3071,9 @@ namespace LiftoffLyrics
             facts.Highlight = HighlightReport.Noted ? HighlightReport.PanelLine : null;
             facts.HighlightBase = HighlightReport.Noted ? HighlightReport.BaseDetail : null;
             facts.HighlightBright = HighlightReport.Noted ? HighlightReport.BrightDetail : null;
-            facts.Fault = _guard.Any ? _guard.Entries[0].Part + ": " + _guard.Entries[0].Message : null;
+            facts.Fault = _guard.Any
+                ? _guard.Entries[0].Part + ": " + _guard.Entries[0].Message
+                : (_isolation.AnyOff ? _isolation.OffEntries[0].Part + ": " + _isolation.OffEntries[0].Message : null);
             facts.Problem = ProblemLine();
             return facts;
         }
@@ -3133,11 +3644,25 @@ namespace LiftoffLyrics
                 {
                     try
                     {
-                        _selfTest.Finish();
+                        _selfTest.Dispose();
                     }
                     catch (Exception exception)
                     {
                         SafeLogWarning("Scene reset: self-test: " + OneLine(exception.Message));
+                    }
+                }
+
+                if (_osd != null)
+                {
+                    try
+                    {
+                        _osd.Enabled = false;
+                        _osd.SetHint(string.Empty, 0.0);
+                        _osd.Update(_now, null, -1, 0.0, _cam);
+                    }
+                    catch (Exception exception)
+                    {
+                        SafeLogWarning("Scene reset: on-screen text: " + OneLine(exception.Message));
                     }
                 }
 
@@ -3166,7 +3691,8 @@ namespace LiftoffLyrics
                 _lastHold = string.Empty;
                 _holdSince = -1.0;
                 _emptySince = -1.0;
-                _wordsWhere = string.Empty;
+                SetWordsWhere(string.Empty);
+                _isolation.ResetLevel();
                 ResetSafeMode();
                 SafeLogInfo("Scene: " + reason + " (handle " + sceneHandle +
                             "). Cleared signs, meshes, materials, halos, gates, placed words and the surface cache.");
@@ -3231,6 +3757,8 @@ namespace LiftoffLyrics
         private void StartProof(double now)
         {
             DestroyDemoView();
+            _proofResultLine = string.Empty;
+            _proofResultUntil = 0.0;
             try
             {
                 // Hide the self-test word only when it has resolved. A press during the
@@ -3429,6 +3957,9 @@ namespace LiftoffLyrics
                 _lastProofLines = new List<string>(lines);
                 WriteRunState("proof");
             }
+
+            _proofResultLine = lines[lines.Length - 1];
+            _proofResultUntil = _now + 20.0;
 
             if (_proofWriter == null)
             {
@@ -4166,13 +4697,12 @@ namespace LiftoffLyrics
                     try
                     {
                         Directory.CreateDirectory(folder);
-                        File.WriteAllText(path, text);
-                        wrote = true;
-                        error = null;
+                        wrote = FileResilience.WriteAtomic(path, text, out error);
                     }
                     catch (Exception exception)
                     {
                         error = exception.Message;
+                        wrote = false;
                     }
                 }
 
@@ -4478,14 +5008,26 @@ namespace LiftoffLyrics
                 _painter != null ? _painter.SplitReport() : "no piece up");
 
             report.Pass("Preset", _presets != null ? _presets.Label : "none");
+            report.Pass("Song look", CurrentSongHasSavedLook()
+                ? "saved for this song"
+                : (HasSong() ? "no saved look; using the start preset" : "no song yet"));
+            report.Pass("Look values", "palette " + (_settings != null ? _settings.ActivePaletteText : "-") +
+                                ", accent colour " + OnOff(_settings != null && _settings.ActiveEmphasis) +
+                                ", recent word colour " + OnOff(_settings != null && _settings.ActiveRecent) +
+                                ", fit box " + ConfigRule.Show(_settings != null ? _settings.ActiveMaxBlockWidth : 0f) + " m");
             report.Pass("Style", WorldStyles.Name(_style));
             report.Pass("Highlight", HighlightReport.Noted
                 ? HighlightReport.Detail
                 : "HIGHLIGHT: split layers - not painted yet");
+            report.Pass("Visible words", _settings.MaxVisibleWords.Value +
+                                " word(s) at once (1 to 24)");
             report.Pass("Cues", _settings.CueWords.Value + " words, " + _settings.CueChars.Value +
-                                " characters per cue");
+                                " characters per cue (1 to 6 words, 6 to 40 characters)");
             report.Pass("Dwell", ConfigRule.Show(_settings.DwellShortest.Value) + " to " +
                                 ConfigRule.Show(_settings.DwellLongest.Value) + " s");
+            report.Pass("Timing memory", _settings.RememberTiming.Value
+                                ? "on (saved timing per song)"
+                                : "off (file timing)");
             report.Pass("Placement limits", "distance " + ConfigRule.Show(_settings.MinDistance.Value) +
                                 "-" + ConfigRule.Show(_settings.MaxDistance.Value) + " m from you, line area " +
                                 ConfigRule.Show(_settings.LineAreaRadius.Value) + " m from the first word");
@@ -4520,7 +5062,7 @@ namespace LiftoffLyrics
                 report.Fail("Config", SettingsCheck.Summary(_configNotes));
             }
 
-            var activeFaults = _guard.Any;
+            var activeFaults = _guard.Any || _isolation.AnyOff;
             if (activeFaults)
             {
                 var parts = new System.Text.StringBuilder(64);
@@ -4534,6 +5076,19 @@ namespace LiftoffLyrics
                     parts.Append(_guard.Entries[i].Part).Append(": ")
                         .Append(_guard.Entries[i].Message);
                     report.Fail("Part " + _guard.Entries[i].Part, "off: " + _guard.Entries[i].Message);
+                }
+
+                for (var i = 0; i < _isolation.OffEntries.Count; i++)
+                {
+                    if (parts.Length > 0)
+                    {
+                        parts.Append("; ");
+                    }
+
+                    parts.Append(_isolation.OffEntries[i].Part).Append(": ")
+                        .Append(_isolation.OffEntries[i].Message);
+                    report.Fail("Part " + _isolation.OffEntries[i].Part,
+                        "off for this level: " + _isolation.OffEntries[i].Message);
                 }
 
                 report.Fail("Faults", parts.ToString());
@@ -4834,26 +5389,12 @@ namespace LiftoffLyrics
 
             if (Input.GetKeyDown(_settings.KeyOsd.Value))
             {
-                _osdOn = false;
-                ShowControlError(_settings.KeyOsd.Value, UserMessages.HudTextRemoved);
-                _log.Info("Keys: HUD text removed; words stay in the world.");
+                SetOsdOn(!_osdOn, now);
             }
 
             if (Input.GetKeyDown(_settings.KeyMidair.Value))
             {
-                _midairOn = !_midairOn;
-                if (!_midairOn && _midair != null)
-                {
-                    _midair.Clear();
-                }
-                else if (_midairOn)
-                {
-                    var reason = MidairFailureReason();
-                    if (!string.IsNullOrEmpty(reason))
-                    {
-                        ShowControlError(_settings.KeyMidair.Value, reason);
-                    }
-                }
+                SetMidairOn(!_midairOn, now);
             }
 
             ReadNextFileKey(now);
@@ -4929,13 +5470,7 @@ namespace LiftoffLyrics
                 }
 
                 _presets.Next();
-                if (_flat != null)
-                {
-                    _flat.Caption = _presets.Label + " - " + WorldStyles.Name(_style);
-                }
-
-                _hintText = _presets.Label;
-                _hintUntil = now + 1.4;
+                AfterPresetChange(now);
             }
 
             if (Input.GetKeyDown(_settings.KeyStyle.Value) ||
@@ -4993,41 +5528,21 @@ namespace LiftoffLyrics
 
             try
             {
-                var font = SelfTestFont();
-                var near = SelfTestNearView();
+                Vec3 eye;
+                Vec3 forward;
+                PlacementSelfTestPose(out eye, out forward);
                 if (_placementSelfTestWriter == null)
                 {
                     _placementSelfTestWriter = new SelfTestReportWriter(
                         _plugin != null ? _plugin.PluginFolder : string.Empty);
                 }
 
-                _placementSelfTest.Toggle(now, () =>
+                _placementSelfTest.Toggle(now, () => RunPlacementSelfTest(SelfTestNearView()));
+                if (_placementSelfTest.Open && _placementSelfTest.Result != null)
                 {
-                    var selfResult = PlacementSelfTest.Run(font, near,
-                        _settings.MinDistance.Value, _settings.MaxDistance.Value,
-                        _settings.LineAreaRadius.Value, _settings.FadeInSeconds.Value);
-                    if (selfResult != null && _painter != null)
-                    {
-                        selfResult.Smoothness = _painter.Smoothness();
-                        selfResult.LineCatchUpSeconds = _settings.LineCatchUpSeconds.Value;
-                    }
+                    _placementSelfTest.NoteView(now, eye, forward);
+                }
 
-                    if (selfResult != null)
-                    {
-                        var hasSong = _conductor != null && !string.IsNullOrEmpty(_conductor.SongKey);
-                        var timingSource = _conductor != null && _conductor.UsingMediaPosition
-                            ? "media session"
-                            : "own clock";
-                        var timingOffset = _conductor != null ? _conductor.Clock.OffsetLabel() : string.Empty;
-                        DiagnosticsSelfTest.AddTiming(selfResult.Rules, hasSong, timingSource, timingOffset,
-                            _conductor == null ? "no conductor" : "no song playing");
-                        DiagnosticsSelfTest.AddControlStatus(selfResult.Rules, _controlBridge != null,
-                            _plugin != null ? ControlAppPaths.StatusPath(_plugin.PluginFolder) : string.Empty,
-                            UnixTime.Now());
-                    }
-
-                    return selfResult;
-                });
                 _hintText = "placement self-test";
                 _hintUntil = now + 1.4;
                 var result = _placementSelfTest.Result;
@@ -5052,6 +5567,66 @@ namespace LiftoffLyrics
                 SafeLogWarning("Self-test: could not run: " + OneLine(exception.Message) +
                                ". The game carries on.");
             }
+        }
+
+        /// <summary>Measure the open F10 screen again when the player turns or moves.</summary>
+        private void StepPlacementSelfTest()
+        {
+            if (_placementSelfTest == null || !_placementSelfTest.Open)
+            {
+                return;
+            }
+
+            Vec3 eye;
+            Vec3 forward;
+            PlacementSelfTestPose(out eye, out forward);
+            if (!_placementSelfTest.NeedsRefresh(_now, eye, forward))
+            {
+                return;
+            }
+
+            var before = _placementSelfTest.Result != null ? _placementSelfTest.Result.Summary : string.Empty;
+            var near = SelfTestNearView();
+            if (!_placementSelfTest.Refresh(_now, eye, forward, () => RunPlacementSelfTest(near)))
+            {
+                return;
+            }
+
+            var after = _placementSelfTest.Result != null ? _placementSelfTest.Result.Summary : string.Empty;
+            if (!string.Equals(before, after, StringComparison.Ordinal))
+            {
+                SafeLogInfo("Self-test: updated for the current view: " + after + ". " +
+                            (_placementSelfTest.Result != null ? _placementSelfTest.Result.PathNote : string.Empty));
+            }
+        }
+
+        private PlacementSelfTestResult RunPlacementSelfTest(ScanView near)
+        {
+            var font = SelfTestFont();
+            var selfResult = PlacementSelfTest.Run(font, near,
+                _settings.MinDistance.Value, _settings.MaxDistance.Value,
+                _settings.LineAreaRadius.Value, _settings.FadeInSeconds.Value);
+            if (selfResult != null && _painter != null)
+            {
+                selfResult.Smoothness = _painter.Smoothness();
+                selfResult.LineCatchUpSeconds = _settings.LineCatchUpSeconds.Value;
+            }
+
+            if (selfResult != null)
+            {
+                var hasSong = _conductor != null && !string.IsNullOrEmpty(_conductor.SongKey);
+                var timingSource = _conductor != null && _conductor.UsingMediaPosition
+                    ? "media session"
+                    : "own clock";
+                var timingOffset = _conductor != null ? _conductor.Clock.OffsetLabel() : string.Empty;
+                DiagnosticsSelfTest.AddTiming(selfResult.Rules, hasSong, timingSource, timingOffset,
+                    _conductor == null ? "no conductor" : "no song playing");
+                DiagnosticsSelfTest.AddControlStatus(selfResult.Rules, _controlBridge != null,
+                    _plugin != null ? ControlAppPaths.StatusPath(_plugin.PluginFolder) : string.Empty,
+                    UnixTime.Now());
+            }
+
+            return selfResult;
         }
 
         private void ClosePlacementSelfTest(string reason)
@@ -5082,6 +5657,14 @@ namespace LiftoffLyrics
 
         private ScanView SelfTestNearView()
         {
+            Vec3 eye;
+            Vec3 forward;
+            PlacementSelfTestPose(out eye, out forward);
+            return ScanView.Make(eye, forward, Vec3.Up, 60.0, 16.0 / 9.0);
+        }
+
+        private void PlacementSelfTestPose(out Vec3 eye, out Vec3 forward)
+        {
             double px = 0.0, py = 1.7, pz = 0.0, fx = 0.0, fz = 1.0;
             if (_cam != null)
             {
@@ -5100,8 +5683,51 @@ namespace LiftoffLyrics
                 fz = 1.0;
             }
 
-            return ScanView.Make(new Vec3(px, py, pz), new Vec3(fx, 0.0, fz), Vec3.Up, 60.0,
-                16.0 / 9.0);
+            var length = Math.Sqrt(fx * fx + fz * fz);
+            eye = new Vec3(px, py, pz);
+            forward = new Vec3(fx / length, 0.0, fz / length);
+        }
+
+        /// <summary>
+        /// 1.156.18: diagnostic detail is on for a short time, from the config or the F2
+        /// switch, and turns itself off and clears the config flag when the time ends.
+        /// </summary>
+        private void StepDiagnosticFrame()
+        {
+            StepDiagnostic(_now);
+        }
+
+        private void StepDiagnostic(double now)
+        {
+            if (_settings == null)
+            {
+                return;
+            }
+
+            var wanted = _settings.DiagnosticLog.Value;
+            if (wanted && !_diagnostic.Active)
+            {
+                _diagnostic.Set(true, now);
+                ModLog.Diagnostic = true;
+            }
+            else if (!wanted && _diagnostic.Active)
+            {
+                _diagnostic.Off();
+                ModLog.Diagnostic = false;
+            }
+            else if (_diagnostic.Tick(now))
+            {
+                ModLog.Diagnostic = false;
+                try
+                {
+                    _settings.DiagnosticLog.Value = false;
+                    _settings.Source.Save();
+                }
+                catch (Exception)
+                {
+                    // A read-only config file must not stop the game; the session is off.
+                }
+            }
         }
 
         /// <summary>
@@ -5119,6 +5745,10 @@ namespace LiftoffLyrics
                     : new List<string>()
             };
 
+            facts.BepInExVersion = BepInExVersionText();
+            facts.GameVersion = string.IsNullOrEmpty(Application.version) ? "unknown" : Application.version;
+            facts.Style = WorldStyles.Name(_style);
+            facts.FrameRate = _frameRate.Label();
             var platform = Application.platform.ToString();
             var os = SystemInfo.operatingSystem ?? string.Empty;
             facts.Platform = platform + (os.Length > 0 ? " - " + os : string.Empty) +
@@ -5135,6 +5765,8 @@ namespace LiftoffLyrics
             }
 
             facts.MusicSource = source;
+            var rate = _conductor != null ? _conductor.PlaybackRate : 1.0;
+            facts.PlaybackRate = rate.ToString("0.00", CultureInfo.InvariantCulture) + "x";
             var external = _externalSnapshot;
             var useLocal = UseLocalSource();
             if (useLocal)
@@ -5261,7 +5893,21 @@ namespace LiftoffLyrics
             facts.WallWords = wall;
             facts.AirWords = air;
             facts.HudWords = hud;
+            facts.PlacedWords = wall + air + hud;
             return facts;
+        }
+
+        private static string BepInExVersionText()
+        {
+            try
+            {
+                var version = typeof(BepInEx.BaseUnityPlugin).Assembly.GetName().Version;
+                return version != null ? version.ToString() : string.Empty;
+            }
+            catch (Exception)
+            {
+                return string.Empty;
+            }
         }
 
         private static string FormatSecondsOffset(double seconds)
@@ -5297,13 +5943,15 @@ namespace LiftoffLyrics
                 }
                 else
                 {
-                    SafeLogWarning("Report: could not write logs\\report.txt: " + OneLine(error) + ".");
+                    SafeLogWarning("Report: could not write logs\\report.txt: " + OneLine(error) +
+                                   ". Check the disk has free space and logs\\report.txt is not locked, then press F10 again.");
                 }
             }
             catch (Exception exception)
             {
                 SafeLogWarning("Report: could not write logs\\report.txt: " +
-                               OneLine(exception.Message) + ".");
+                               OneLine(exception.Message) +
+                               ". Check the disk has free space and logs\\report.txt is not locked, then press F10 again.");
             }
         }
 
@@ -5353,6 +6001,12 @@ namespace LiftoffLyrics
         private void TogglePlacementDebug(double now)
         {
             _placementDebugOn = !_placementDebugOn;
+            if (_settings != null)
+            {
+                _settings.PlacementDebugOnStart.Value = _placementDebugOn;
+                SaveConfig();
+            }
+
             _hintText = _placementDebugOn ? "placement debug on" : "placement debug off";
             _hintUntil = now + 1.4;
             SafeLogInfo("Keys: " + _settings.KeyPlacementDebug.Value + " placement debug overlay " +
@@ -5384,6 +6038,11 @@ namespace LiftoffLyrics
                 if (_osd != null)
                 {
                     _osd.Enabled = false;
+                }
+
+                if (_canvasWords != null)
+                {
+                    _canvasWords.Hide();
                 }
 
                 SetWordsWhere(string.Empty);
@@ -5441,6 +6100,88 @@ namespace LiftoffLyrics
             _log.Info("Keys: the settings menu closed and saved the config file.");
         }
 
+        /// <summary>
+        /// 1.156.19: a song removed from the folder leaves the recent list and the remembered
+        /// pick quietly, so the next save holds no missing path.
+        /// </summary>
+        private void PruneSongPickerMemory(List<SongInfo> songs)
+        {
+            if (_settings == null || songs == null)
+            {
+                return;
+            }
+
+            var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < songs.Count; i++)
+            {
+                var song = songs[i];
+                if (song != null && !string.IsNullOrEmpty(song.Path))
+                {
+                    known.Add(song.Path);
+                }
+            }
+
+            var changed = false;
+            var recent = SongPickerPrefs.ParseRecent(_settings.RecentSongs.Value);
+            var kept = new List<string>(recent.Count);
+            for (var i = 0; i < recent.Count; i++)
+            {
+                if (known.Contains(recent[i]))
+                {
+                    kept.Add(recent[i]);
+                }
+            }
+
+            var cleanRecent = SongPickerPrefs.FormatRecent(kept);
+            if (!string.Equals(cleanRecent, _settings.RecentSongs.Value ?? string.Empty,
+                    StringComparison.Ordinal))
+            {
+                _settings.RecentSongs.Value = cleanRecent;
+                changed = true;
+                _songPicker.SetRecents(kept);
+            }
+
+            var remembered = SongPickerPrefs.CleanSong(_settings.RememberedSong.Value);
+            if (remembered.Length > 0 && !known.Contains(remembered))
+            {
+                _settings.RememberedSong.Value = string.Empty;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                SaveConfig();
+            }
+        }
+
+        /// <summary>
+        /// 1.156.31: a local song file renamed or removed keeps its entry in Songs.txt, but the
+        /// entry is marked unused and is no longer applied to that song key.
+        /// </summary>
+        private void PruneUnusedSongLooks(List<SongInfo> songs)
+        {
+            if (_songs == null || songs == null)
+            {
+                return;
+            }
+
+            var live = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < songs.Count; i++)
+            {
+                var song = songs[i];
+                if (song != null)
+                {
+                    var key = TitleClean.Key(song.Artist, song.Title);
+                    if (key.Length > 0)
+                    {
+                        live.Add(key);
+                    }
+                }
+            }
+
+            _songs.MarkUnusedForMissing(live);
+        }
+
         private void OpenSongPicker()
         {
             if (_songPicker == null)
@@ -5455,9 +6196,14 @@ namespace LiftoffLyrics
             }
 
             _songPicker.OpenPicker();
-            if (_songCatalog != null && !_songCatalog.IsLoading && !_songCatalog.IsReady && _music != null)
+            if (_music != null)
             {
-                _songCatalog.Begin(_music.Folder);
+                // 1.156.25: pick up songs added while the game runs on the next pick.
+                _music.RequestRescan();
+                if (_songCatalog != null && !_songCatalog.IsLoading)
+                {
+                    _songCatalog.Begin(_music.Folder);
+                }
             }
 
             SafeLogInfo("Keys: " + _settings.KeySongPicker.Value + " opened the song picker. " +
@@ -5602,6 +6348,10 @@ namespace LiftoffLyrics
 
             _manualTrack = null;
             _manualKey = string.Empty;
+            _manualLyricChoice = false;
+            _alignedKey = string.Empty;
+            _nextLyricRetry = 0.0;
+            _lastQuietLyricWhy = null;
             _lyricChoices.Clear();
             _lyricChoiceIndex = -1;
             _lyricPath = string.Empty;
@@ -5613,6 +6363,15 @@ namespace LiftoffLyrics
             _lookupProblem = null;
             _loggedSong = string.Empty;
             _cueLine = -1;
+            _cueSongTime = 0.0;
+            _lastHold = string.Empty;
+            _holdSince = -1.0;
+            _emptySince = -1.0;
+            if (_prediction != null)
+            {
+                _prediction.ClearGhost();
+            }
+
             if (_painter != null)
             {
                 _painter.Clear();
@@ -5661,13 +6420,14 @@ namespace LiftoffLyrics
                 _normalStyle = style;
             }
 
+            if (_settings != null)
+            {
+                _settings.StartStyle.Value = WorldStyles.Name(style);
+            }
+
             if (HasSong())
             {
                 SaveSongLook();
-            }
-            else
-            {
-                _settings.StartStyle.Value = WorldStyles.Name(style);
             }
 
             if (_painter != null)
@@ -5686,6 +6446,7 @@ namespace LiftoffLyrics
                                 WorldStyles.Name(style);
             }
 
+            SaveConfig();
             _hintText = "Style: " + WorldStyles.Name(style);
             _hintUntil = now + 1.4;
             SafeLogInfo("Style: " + WorldStyles.Name(style) + ".");
@@ -5780,7 +6541,7 @@ namespace LiftoffLyrics
         /// <summary>Shift with F6: the next line colour, kept for this song.</summary>
         private void NextColour(double now)
         {
-            var palette = _settings.PaletteColors;
+            var palette = _settings.ActivePaletteColors;
             if (palette == null || palette.Length == 0)
             {
                 ShowErrorNow(UserMessages.Control(HintKeyName(_settings.KeyStyle.Value),
@@ -5811,13 +6572,23 @@ namespace LiftoffLyrics
         {
             if (_songs == null || !HasSong())
             {
+                if (_settings != null)
+                {
+                    _settings.ClearSongLookOverrides();
+                }
+
                 ApplyLook(_normalStyle, null);
                 return;
             }
 
             var entry = _songs.Get(_conductor.Artist, _conductor.Title);
-            if (!entry.HasLook)
+            if (!entry.HasLook || entry.Unused)
             {
+                if (_settings != null)
+                {
+                    _settings.ClearSongLookOverrides();
+                }
+
                 ApplyLook(_normalStyle, null);
                 return;
             }
@@ -5833,7 +6604,23 @@ namespace LiftoffLyrics
                 style = savedStyle;
             }
 
+            if (_settings != null)
+            {
+                _settings.ApplySongLookOverrides(entry.Palette, entry.HasEmphasis, entry.Emphasis,
+                    entry.HasRecent, entry.Recent, entry.HasFitBox, entry.FitBox);
+            }
+
             ApplyLook(style, colour);
+            if (_painter != null)
+            {
+                _painter.RefreshTextLook();
+            }
+
+            if (_midair != null)
+            {
+                _midair.RefreshTextLook();
+            }
+
             _log.Info("Song look: " + WorldStyles.Name(_style) +
                          (colour.HasValue ? " in " + entry.Colour : string.Empty) +
                          ", as you left it.");
@@ -5885,9 +6672,77 @@ namespace LiftoffLyrics
             {
                 _midair.SongColour = _songColour;
             }
+
+            if (_osd != null)
+            {
+                _osd.SongColour = _songColour;
+            }
         }
 
-        /// <summary>Keep this song's style and colour, the first time he changes them with it playing.</summary>
+        /// <summary>Turn the on-screen lyric line on or off at once and save the choice.</summary>
+        private void SetOsdOn(bool on, double now)
+        {
+            _osdOn = on;
+            if (_settings != null)
+            {
+                _settings.OsdOnStart.Value = on;
+            }
+
+            if (!on && _osd != null)
+            {
+                _osd.Enabled = false;
+                _osd.Destroy();
+            }
+
+            SaveConfig();
+            _hintText = on ? "on-screen lyrics on" : "on-screen lyrics off";
+            _hintUntil = now + 1.4;
+            if (_log != null)
+            {
+                _log.Info(on ? "Keys: on-screen lyrics on." : "Keys: on-screen lyrics off.");
+            }
+        }
+
+        /// <summary>
+        /// Turn midair gates on or off at once and save the choice. Turning them off only
+        /// hides the gates; the word queue and line cursor stay where they were.
+        /// </summary>
+        private void SetMidairOn(bool on, double now)
+        {
+            _midairOn = on;
+            if (_settings != null)
+            {
+                _settings.MidairOnStart.Value = on;
+            }
+
+            if (_midair != null)
+            {
+                _midair.Enabled = on;
+                if (!on)
+                {
+                    _midair.HideGates();
+                }
+            }
+
+            SaveConfig();
+            _hintText = on ? "gate words on" : "gate words off";
+            _hintUntil = now + 1.4;
+            if (_log != null)
+            {
+                _log.Info(on ? "Keys: gate words on." : "Keys: gate words off.");
+            }
+
+            if (on)
+            {
+                var reason = MidairFailureReason();
+                if (!string.IsNullOrEmpty(reason))
+                {
+                    ShowControlError(_settings.KeyMidair.Value, reason);
+                }
+            }
+        }
+
+        /// <summary>Keep this song's whole look, the first time he changes it with it playing.</summary>
         private bool SaveSongLook()
         {
             if (_songs == null || !HasSong())
@@ -5895,14 +6750,29 @@ namespace LiftoffLyrics
                 return false;
             }
 
+            var palette = _settings != null ? _settings.ActivePaletteText : string.Empty;
+            var emphasis = _settings != null && _settings.ActiveEmphasis;
+            var recent = _settings != null && _settings.ActiveRecent;
+            var fitBox = _settings != null ? _settings.ActiveMaxBlockWidth : 2.8f;
             _songs.SetLook(_conductor.Artist, _conductor.Title, WorldStyles.Name(_style),
-                _songColour.HasValue ? Settings.HexColour(_songColour.Value) : string.Empty);
+                _songColour.HasValue ? Settings.HexColour(_songColour.Value) : string.Empty,
+                palette, emphasis, recent, fitBox, UseLocalSource());
             return _songs.LastSaveOk;
         }
 
         private bool HasSong()
         {
             return _conductor != null && _conductor.SongKey.Length > 0;
+        }
+
+        private bool CurrentSongHasSavedLook()
+        {
+            if (_songs == null || !HasSong())
+            {
+                return false;
+            }
+
+            return _songs.HasSavedLook(_conductor.Artist, _conductor.Title);
         }
 
         /// <summary>1.139.0: true while Songs.txt still holds a tap shift that a clear must remove.</summary>
@@ -5929,7 +6799,7 @@ namespace LiftoffLyrics
         {
             get
             {
-                var palette = _settings.PaletteColors;
+                var palette = _settings.ActivePaletteColors;
                 if (palette == null || palette.Length == 0)
                 {
                     return "none";
@@ -5955,6 +6825,11 @@ namespace LiftoffLyrics
             get { return _panelOn ? "on" : "off"; }
         }
 
+        public string FirstRunLine
+        {
+            get { return BuildFirstRunState(); }
+        }
+
         public void CycleStyle()
         {
             NextStyle(_now);
@@ -5973,10 +6848,33 @@ namespace LiftoffLyrics
             }
 
             _presets.Next();
-            if (_flat != null)
+            AfterPresetChange(_now);
+        }
+
+        /// <summary>
+        /// 1.156.31: a preset change shows its name on screen for a moment, saves the song's
+        /// look entry and keeps the preset saved in the config. It never touches timing,
+        /// offset or cue controls.
+        /// </summary>
+        private void AfterPresetChange(double now)
+        {
+            if (_flat != null && _presets != null)
             {
                 _flat.Caption = _presets.Label + " - " + WorldStyles.Name(_style);
             }
+
+            if (_presets != null)
+            {
+                _hintText = _presets.Label;
+                _hintUntil = now + 1.4;
+            }
+
+            if (HasSong())
+            {
+                SaveSongLook();
+            }
+
+            SaveConfig();
         }
 
         public void TogglePanel()
@@ -6044,7 +6942,14 @@ namespace LiftoffLyrics
 
         public void NextSong()
         {
-            if (_music == null || !_music.HasFiles)
+            if (_music == null)
+            {
+                ShowErrorNow(UserMessages.NoSongsInFolder);
+                return;
+            }
+
+            _music.Rescan();
+            if (!_music.HasFiles)
             {
                 ShowErrorNow(UserMessages.NoSongsInFolder);
                 return;
@@ -6061,7 +6966,14 @@ namespace LiftoffLyrics
 
         public void PreviousSong()
         {
-            if (_music == null || !_music.HasFiles)
+            if (_music == null)
+            {
+                ShowErrorNow(UserMessages.NoSongsInFolder);
+                return;
+            }
+
+            _music.Rescan();
+            if (!_music.HasFiles)
             {
                 ShowErrorNow(UserMessages.NoSongsInFolder);
                 return;
@@ -6126,6 +7038,7 @@ namespace LiftoffLyrics
         public void Changed(string what)
         {
             ApplyRules();
+            ApplyTimingMemory();
             if (_rig != null)
             {
                 _rig.RefreshLook();
@@ -6146,6 +7059,7 @@ namespace LiftoffLyrics
                 _midair.RefreshTextLook();
             }
 
+            SaveConfig();
             if (_log != null)
             {
                 _log.Info("Setting: " + what + ". The config file is saved when the menu closes.");
@@ -6159,6 +7073,28 @@ namespace LiftoffLyrics
             get { return _panelOn; }
         }
 
+        /// <summary>1.156.33: the live gate switch, for F2 and the app.</summary>
+        public bool WindowMidairOn
+        {
+            get { return _midairOn; }
+        }
+
+        /// <summary>1.156.33: the live on-screen lyric switch, for F2 and the app.</summary>
+        public bool WindowOsdOn
+        {
+            get { return _osdOn; }
+        }
+
+        public void WindowToggleMidair()
+        {
+            SetMidairOn(!_midairOn, _now);
+        }
+
+        public void WindowToggleOsd()
+        {
+            SetOsdOn(!_osdOn, _now);
+        }
+
         public bool WindowPlacementDebugOn
         {
             get { return _placementDebugOn; }
@@ -6167,6 +7103,42 @@ namespace LiftoffLyrics
         public bool WindowGhostOn
         {
             get { return _ghostOn; }
+        }
+
+        /// <summary>1.156.18: true while the short diagnostic log session is on.</summary>
+        public bool WindowDiagnosticLogOn
+        {
+            get { return _diagnostic.Active; }
+        }
+
+        public void WindowToggleDiagnosticLog()
+        {
+            SetDiagnosticLog(!_diagnostic.Active);
+        }
+
+        /// <summary>1.156.33: F2 and the companion app drive the same short log session.</summary>
+        private void SetDiagnosticLog(bool on)
+        {
+            _diagnostic.Set(on, _now);
+            ModLog.Diagnostic = _diagnostic.Active;
+            if (_settings != null)
+            {
+                try
+                {
+                    _settings.DiagnosticLog.Value = on;
+                }
+                catch (Exception)
+                {
+                    // The switch still works for this session when the config is read-only.
+                }
+
+                SaveConfig();
+            }
+
+            _hintText = _diagnostic.Active
+                ? "diagnostic log on for " + LogPolicy.DiagnosticSeconds + " s"
+                : "diagnostic log off";
+            _hintUntil = _now + 1.4;
         }
 
         public void WindowTogglePlacementDebug()
@@ -6182,6 +7154,20 @@ namespace LiftoffLyrics
                 _settings.GhostLineOn.Value = _ghostOn;
             }
 
+            if (!_ghostOn)
+            {
+                if (_prediction != null)
+                {
+                    _prediction.ClearGhost();
+                }
+
+                if (_painter != null)
+                {
+                    _painter.ClearGhostOutline();
+                }
+            }
+
+            SaveConfig();
             _hintText = _ghostOn ? "ghost line on" : "ghost line off";
             _hintUntil = _now + 1.4;
         }
@@ -6189,6 +7175,168 @@ namespace LiftoffLyrics
         public void WindowToggleSelfTest()
         {
             TogglePlacementSelfTest(_now);
+        }
+
+        /// <summary>Companion app and F2 window: one tap on the beat, same as the tap key.</summary>
+        public void WindowTapBeat()
+        {
+            Tap(_now);
+        }
+
+        /// <summary>Companion app and F2 window: open the in-game song list, same as the song list key.</summary>
+        public bool WindowOpenSongList()
+        {
+            if (_songPicker == null)
+            {
+                ShowErrorNow(UserMessages.SongPickerUnavailable);
+                return false;
+            }
+
+            if (_menu != null && _menu.Open)
+            {
+                CloseMenu();
+            }
+
+            if (_mouseWindow != null && _mouseWindow.Open)
+            {
+                _mouseWindow.Close();
+            }
+
+            OpenSongPicker();
+            return true;
+        }
+
+        /// <summary>Refresh placed words after a look switch toggled in the F2 window.</summary>
+        public void WindowRefreshTextLook()
+        {
+            if (_painter != null)
+            {
+                _painter.RefreshTextLook();
+            }
+        }
+
+        /// <summary>1.156.31: accent colour toggled in F2 or the app, kept for this song.</summary>
+        public void WindowEmphasisChanged()
+        {
+            if (_settings != null)
+            {
+                _settings.SetEmphasisOverride(_settings.EmphasisColour.Value);
+            }
+
+            if (HasSong())
+            {
+                SaveSongLook();
+            }
+        }
+
+        /// <summary>1.156.31: recent-word colour toggled in F2 or the app, kept for this song.</summary>
+        public void WindowRecentChanged()
+        {
+            if (_settings != null)
+            {
+                _settings.SetRecentOverride(_settings.MostRecentColour.Value);
+            }
+
+            if (HasSong())
+            {
+                SaveSongLook();
+            }
+        }
+
+        /// <summary>1.156.31: true when the current song has a saved look that still applies.</summary>
+        public bool WindowSongLookSaved
+        {
+            get { return CurrentSongHasSavedLook(); }
+        }
+
+        public string WindowPalette
+        {
+            get { return _settings != null ? _settings.ActivePaletteText : string.Empty; }
+        }
+
+        public bool WindowEmphasis
+        {
+            get { return _settings != null && _settings.ActiveEmphasis; }
+        }
+
+        public bool WindowRecent
+        {
+            get { return _settings != null && _settings.ActiveRecent; }
+        }
+
+        public float WindowFitBox
+        {
+            get { return _settings != null ? _settings.ActiveMaxBlockWidth : 0f; }
+        }
+
+        /// <summary>F2 and the companion app: every saved key goes back to its default.</summary>
+        public void WindowResetSettings()
+        {
+            ResetAllSettings();
+        }
+
+        /// <summary>
+        /// 1.156.19: reset every saved key, apply the defaults live and write the file so no
+        /// old key or value remains. Per-song offsets and the song list are not settings.
+        /// </summary>
+        public void ResetAllSettings()
+        {
+            if (_settings == null)
+            {
+                return;
+            }
+
+            _settings.ResetToDefaults();
+            try
+            {
+                SettingsCheck.Apply(_settings, _log);
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Reset: settings check: " + exception.Message);
+            }
+
+            WorldStyle resetStyle;
+            if (!WorldStyles.TryParse(_settings.StartStyle.Value, out resetStyle) ||
+                resetStyle == WorldStyle.Off)
+            {
+                resetStyle = WorldStyle.Led;
+            }
+
+            _normalStyle = resetStyle;
+            ApplyLook(resetStyle, null);
+            _osdOn = _settings.OsdOnStart.Value;
+            _midairOn = _settings.MidairOnStart.Value;
+            if (_midair != null)
+            {
+                _midair.Enabled = _midairOn;
+                if (!_midairOn)
+                {
+                    _midair.HideGates();
+                }
+            }
+
+            if (!_osdOn && _osd != null)
+            {
+                _osd.Enabled = false;
+                _osd.Destroy();
+            }
+
+            if (_presets != null)
+            {
+                PresetKind resetPreset;
+                if (Presets.TryParse(_settings.StartPreset.Value, out resetPreset))
+                {
+                    _presets.Apply(resetPreset, false);
+                }
+            }
+
+            if (_rig != null)
+            {
+                _rig.RebuildScale();
+            }
+
+            Changed("Reset all settings to defaults");
         }
 
         // Per-song timing controls in the mouse control window. The default is zero:
@@ -6621,6 +7769,9 @@ namespace LiftoffLyrics
             if (debug != null)
             {
                 debug.Add("Style: " + StyleName + "   Colour: " + ColourName);
+                debug.Add("Preset: " + PresetName + "   Fit box: " +
+                          (_settings != null ? _settings.ActiveMaxBlockWidth.ToString("0.00", CultureInfo.InvariantCulture) + " m" : "-"));
+                debug.Add("Song look: " + (CurrentSongHasSavedLook() ? "saved for this song" : "no saved look; start preset"));
                 debug.Add("Song: " + SongName + "   " + MusicState);
                 if (_painter != null)
                 {
@@ -6646,24 +7797,26 @@ namespace LiftoffLyrics
 
         public void SaveConfig()
         {
-            try
+            string error;
+            if (!SettingsStore.Save(_settings, out error))
             {
-                if (_settings != null && _settings.Source != null)
+                _settingsSaved = false;
+                _settingsSaveError = string.IsNullOrEmpty(error)
+                    ? "the file could not be written"
+                    : error;
+                if (!_configSaveWarned && _log != null)
                 {
-                    _settings.Source.Save();
+                    _configSaveWarned = true;
+                    _log.Warn(SettingsStore.SaveFailedPrefix + error +
+                              ". Changes are kept for this session.");
                 }
-                else if (_plugin != null)
-                {
-                    _plugin.Config.Save();
-                }
+
+                return;
             }
-            catch (Exception exception)
-            {
-                if (_log != null)
-                {
-                    _log.Warn("Could not save the config file: " + exception.Message);
-                }
-            }
+
+            _configSaveWarned = false;
+            _settingsSaved = true;
+            _settingsSaveError = string.Empty;
         }
 
         // ------------------------------------------------- desktop control app file bridge
@@ -6681,7 +7834,7 @@ namespace LiftoffLyrics
 
         private void ShowErrorNow(string message)
         {
-            var line = UserMessages.Clean(message, UserMessages.MaxLength);
+            var line = UserMessages.Clean(UserMessages.WithAction(message), UserMessages.MaxLength);
             if (line.Length == 0)
             {
                 return;
@@ -6800,8 +7953,51 @@ namespace LiftoffLyrics
             var track = _conductor != null ? _conductor.Track : null;
             var libraryOff = _library == null;
             var libraryEmpty = _library != null && _library.Files.Count == 0;
+            if (hasSong && (track == null || track.Count == 0) && !IsLookingUpLyrics() && _library != null)
+            {
+                if (libraryEmpty)
+                {
+                    return UserMessages.NoLyricsFor(_conductor.Artist, _conductor.Title);
+                }
+
+                if (!string.IsNullOrEmpty(_closestLyrics))
+                {
+                    return UserMessages.NoLyricsMatch(_conductor.Artist, _conductor.Title, _closestLyrics);
+                }
+            }
+
             return UserMessages.Status(hasSong, track != null && track.Count > 0,
                 IsLookingUpLyrics(), libraryOff, libraryEmpty);
+        }
+
+        /// <summary>1.156.25: what is loaded, the two counts and the one next step.</summary>
+        private string BuildFirstRunState()
+        {
+            var style = WorldStyles.Name(_style);
+            var songs = _music != null ? _music.TrackCount : 0;
+            if (songs == 0 && _songCatalog != null && _songCatalog.IsReady && _songCatalog.Songs != null)
+            {
+                songs = _songCatalog.Songs.Count;
+            }
+
+            var files = _library != null ? _library.Files.Count : 0;
+            var hasSong = _conductor != null && !string.IsNullOrEmpty(_conductor.SongKey);
+            var track = _conductor != null ? _conductor.Track : null;
+            return FirstRunState.Build(style, songs, files, hasSong,
+                track != null && track.Count > 0);
+        }
+
+        /// <summary>1.156.25: show the F1 tap-the-beat hint once only.</summary>
+        private void ShowTapHintOnce()
+        {
+            if (_tapHintShown)
+            {
+                return;
+            }
+
+            _tapHintShown = true;
+            _hintText = FirstRunState.TapHint(_settings != null ? KeyName(_settings.KeyTap.Value) : "F1");
+            _hintUntil = Time.time + 4.0;
         }
 
         private void StepNotices()
@@ -6849,12 +8045,14 @@ namespace LiftoffLyrics
                 else if (_library.Files.Count == 0)
                 {
                     kind = "missing";
-                    message = UserMessages.LyricsFileMissing;
+                    message = UserMessages.NoLyricsFor(_conductor.Artist, _conductor.Title);
                 }
                 else if (track != null || _lookupProblem != null || !string.IsNullOrEmpty(_lyricsWhy))
                 {
                     kind = "nolyrics";
-                    message = UserMessages.NoLyrics;
+                    message = string.IsNullOrEmpty(_closestLyrics)
+                        ? UserMessages.NoLyrics
+                        : UserMessages.NoLyricsMatch(_conductor.Artist, _conductor.Title, _closestLyrics);
                 }
 
                 if (kind.Length == 0)
@@ -6886,10 +8084,7 @@ namespace LiftoffLyrics
 
             try
             {
-                _controlBridge.Tick(UnixTime.Now(), BuildControlStatus, ApplyControlCommand, message =>
-                {
-                    SafeLogWarning(message);
-                });
+                _controlBridge.Tick(UnixTime.Now(), _buildControlStatus, _applyControlCommand, _controlNote);
             }
             catch (Exception exception)
             {
@@ -6998,6 +8193,21 @@ namespace LiftoffLyrics
             status.SurfaceFacesPlayer = _settings.SurfaceFacesPlayer.Value;
             status.EmphasisColour = _settings.EmphasisColour.Value;
             status.MostRecentColour = _settings.MostRecentColour.Value;
+            status.AiEmphasis = _settings.AiEmphasis.Value;
+            status.LyricPath = !string.IsNullOrEmpty(_lyricPath)
+                ? _lyricPath
+                : (_conductor.Track != null ? _conductor.Track.SourcePath ?? string.Empty : string.Empty);
+            // 1.156.31: the live per-song look values and whether this song has its own entry.
+            status.EmphasisColour = _settings.ActiveEmphasis;
+            status.MostRecentColour = _settings.ActiveRecent;
+            status.Palette = _settings.ActivePaletteText;
+            status.FitBox = _settings.ActiveMaxBlockWidth;
+            status.HasSavedLook = CurrentSongHasSavedLook();
+            status.RememberTiming = _settings.RememberTiming.Value;
+            status.CueWords = _settings.CueWords.Value;
+            status.CueChars = _settings.CueChars.Value;
+            status.DwellShortest = _settings.DwellShortest.Value;
+            status.DwellLongest = _settings.DwellLongest.Value;
             status.SignStyle = SignStyles.Name(_settings.SignStyleNow);
             status.Plate = _settings.NeonPlate.Value;
             status.Shadow = _settings.NeonShadow.Value;
@@ -7005,6 +8215,9 @@ namespace LiftoffLyrics
             status.GlowStrength = _settings.NeonGlowStrength.Value;
             status.HudDocking = _settings.HudDocking.Value;
             status.OcclusionDocking = _settings.HudOcclusionDocking.Value;
+            status.MidairGates = _midairOn;
+            status.OsdLyrics = _osdOn;
+            status.DiagnosticLog = _diagnostic.Active;
             status.DebugPanel = _panelOn;
             status.PlacementOverlay = _placementDebugOn;
             status.GhostLine = _ghostOn;
@@ -7015,7 +8228,17 @@ namespace LiftoffLyrics
                 status.LastError = _controlBridge.LastProblem;
             }
 
+            // 1.156.39: the app must not treat a value as saved when the config write failed.
+            status.SettingsSaved = _settingsSaved;
+            status.SettingsError = _settingsSaveError;
+            if (!_settingsSaved)
+            {
+                status.LastError = "Setting not saved: " + _settingsSaveError +
+                                   ". Changes work now but will be lost when the game closes.";
+            }
+
             status.StatusMessage = BuildStatusMessage();
+            status.FirstRunState = BuildFirstRunState();
             return status;
         }
 
@@ -7106,6 +8329,11 @@ namespace LiftoffLyrics
                 case ControlProtocol.NextColour:
                     CycleColour();
                     return true;
+                case ControlProtocol.TapBeat:
+                    WindowTapBeat();
+                    return true;
+                case ControlProtocol.OpenSongList:
+                    return WindowOpenSongList();
                 case ControlProtocol.SelfTest:
                     WindowToggleSelfTest();
                     return true;
@@ -7126,8 +8354,8 @@ namespace LiftoffLyrics
                     }
 
                     _presets.Apply(kind, true);
+                    AfterPresetChange(_now);
                     Changed("Preset " + Presets.Get(kind).Name);
-                    SaveConfig();
                     return true;
                 }
                 case ControlProtocol.Set:
@@ -7147,6 +8375,9 @@ namespace LiftoffLyrics
                     SaveConfig();
                     return true;
                 }
+                case ControlProtocol.ResetSettings:
+                    ResetAllSettings();
+                    return true;
                 default:
                     return false;
             }
@@ -7202,17 +8433,40 @@ namespace LiftoffLyrics
                     SafeLogInfo("Control: occlusion docking " +
                                 (setting.BoolValue ? "on" : "off") + ".");
                     return true;
+                case ControlSettings.MidairGatesKey:
+                    SetMidairOn(setting.BoolValue, _now);
+                    return true;
+                case ControlSettings.OsdLyricsKey:
+                    SetOsdOn(setting.BoolValue, _now);
+                    return true;
+                case ControlSettings.DiagnosticLogKey:
+                    SetDiagnosticLog(setting.BoolValue);
+                    return true;
                 case ControlSettings.DebugPanelKey:
                     SetControlPanel(setting.BoolValue);
                     return true;
                 case ControlSettings.PlacementOverlayKey:
                     _placementDebugOn = setting.BoolValue;
+                    _settings.PlacementDebugOnStart.Value = setting.BoolValue;
                     SafeLogInfo("Control: placement overlay " +
                                 (setting.BoolValue ? "on" : "off") + ".");
                     return true;
                 case ControlSettings.GhostLineKey:
                     _ghostOn = setting.BoolValue;
                     _settings.GhostLineOn.Value = setting.BoolValue;
+                    if (!setting.BoolValue)
+                    {
+                        if (_prediction != null)
+                        {
+                            _prediction.ClearGhost();
+                        }
+
+                        if (_painter != null)
+                        {
+                            _painter.ClearGhostOutline();
+                        }
+                    }
+
                     SafeLogInfo("Control: ghost line " + (setting.BoolValue ? "on" : "off") + ".");
                     return true;
                 case ControlSettings.SignStyleKey:
@@ -7247,19 +8501,22 @@ namespace LiftoffLyrics
                         return false;
                     }
 
-                    ApplyLook(style, null);
+                    // 1.156.6: keep the song's saved colour, so a style change from the
+                    // control window does not erase it from Songs.txt.
+                    ApplyLook(style, _songColour);
                     if (style != WorldStyle.Off)
                     {
                         _normalStyle = style;
                     }
 
+                    if (_settings != null)
+                    {
+                        _settings.StartStyle.Value = WorldStyles.Name(style);
+                    }
+
                     if (HasSong())
                     {
                         SaveSongLook();
-                    }
-                    else
-                    {
-                        _settings.StartStyle.Value = WorldStyles.Name(style);
                     }
 
                     Changed("Style " + WorldStyles.Name(style));
@@ -7294,6 +8551,12 @@ namespace LiftoffLyrics
                     return true;
                 case ControlSettings.EmphasisColourKey:
                     _settings.EmphasisColour.Value = setting.BoolValue;
+                    _settings.SetEmphasisOverride(setting.BoolValue);
+                    if (HasSong())
+                    {
+                        SaveSongLook();
+                    }
+
                     Changed("Emphasis colour " + (setting.BoolValue ? "on" : "off"));
                     SafeLogInfo("Control: emphasis colour " +
                                 (setting.BoolValue ? "on" : "off") + ".");
@@ -7303,8 +8566,20 @@ namespace LiftoffLyrics
                     }
 
                     return true;
+                case ControlSettings.AiEmphasisKey:
+                    _settings.AiEmphasis.Value = setting.BoolValue;
+                    Changed("AI emphasis " + (setting.BoolValue ? "on" : "off"));
+                    SafeLogInfo("Control: AI emphasis " +
+                                (setting.BoolValue ? "on" : "off") + ".");
+                    return true;
                 case ControlSettings.MostRecentColourKey:
                     _settings.MostRecentColour.Value = setting.BoolValue;
+                    _settings.SetRecentOverride(setting.BoolValue);
+                    if (HasSong())
+                    {
+                        SaveSongLook();
+                    }
+
                     Changed("Most recent word colour " + (setting.BoolValue ? "on" : "off"));
                     SafeLogInfo("Control: most recent word colour " +
                                 (setting.BoolValue ? "on" : "off") + ".");
@@ -7314,6 +8589,35 @@ namespace LiftoffLyrics
                     }
 
                     return true;
+                case ControlSettings.RememberTimingKey:
+                    _settings.RememberTiming.Value = setting.BoolValue;
+                    Changed("Timing memory " + (setting.BoolValue ? "on" : "off"));
+                    return true;
+                case ControlSettings.CueWordsKey:
+                    _settings.CueWords.Value = setting.IntValue;
+                    Changed("A cue is " + setting.IntValue +
+                            (setting.IntValue == 1 ? " word." : " words."));
+                    return true;
+                case ControlSettings.CueCharsKey:
+                    _settings.CueChars.Value = setting.IntValue;
+                    Changed("A cue stops at " + setting.IntValue + " characters.");
+                    return true;
+                case ControlSettings.DwellPairKey:
+                {
+                    double shortest;
+                    double longest;
+                    if (!ControlSettings.TryParseDwellPair(setting.TextValue, out shortest,
+                            out longest))
+                    {
+                        return false;
+                    }
+
+                    _settings.DwellShortest.Value = (float)shortest;
+                    _settings.DwellLongest.Value = (float)longest;
+                    Changed("A word piece stays " + shortest.ToString("0.0", inv) + " - " +
+                            longest.ToString("0.0", inv) + " s.");
+                    return true;
+                }
                 default:
                     return false;
             }
@@ -7355,7 +8659,6 @@ namespace LiftoffLyrics
             {
                 _painter.Cues = cues;
                 _painter.DwellRules = dwell;
-                _painter.Clear();
             }
 
             if (_midair != null)
@@ -7805,6 +9108,18 @@ namespace LiftoffLyrics
             _lastDuration = snapshot.Duration;
             var before = _conductor.SongKey;
             var evt = _conductor.Poll(snapshot, unixNow, now, SongFrameSeconds());
+            if (_conductor.PositionNotice != _loggedPositionNote)
+            {
+                _loggedPositionNote = _conductor.PositionNotice;
+                if (_loggedPositionNote.Length > 0)
+                {
+                    SafeLogInfo("Source: " + _loggedPositionNote + ".");
+                }
+                else if (_conductor.UsingMediaPosition)
+                {
+                    SafeLogInfo("Source: player position live again; the words follow the player.");
+                }
+            }
 
             if (evt == ConductorEvent.Ended)
             {
@@ -7969,16 +9284,11 @@ namespace LiftoffLyrics
 
             _cueLine = line;
             _cueSongTime = songTime;
-            var text = timed.Text ?? string.Empty;
-            if (text.Length > 42)
-            {
-                text = text.Substring(0, 42);
-            }
-
             _log.Info("Cue: line " + (line + 1) + " of " + track.Count + ", song " +
                          songTime.ToString("0.00", CultureInfo.InvariantCulture) + " s, this line " +
                          timed.Start.ToString("0.00", CultureInfo.InvariantCulture) + "-" +
-                         timed.End.ToString("0.00", CultureInfo.InvariantCulture) + " s: \"" + text + "\"");
+                         timed.End.ToString("0.00", CultureInfo.InvariantCulture) + " s, " +
+                         (timed.Words == null ? 0 : timed.Words.Length) + " word(s).");
         }
 
         /// <summary>1.158.0: the sign style changed in the config; apply it live.</summary>
@@ -8312,6 +9622,8 @@ namespace LiftoffLyrics
                     var label = string.IsNullOrEmpty(artist) ? title : artist + " - " + title;
                     if (match.Found)
                     {
+                        _closestLyrics = string.Empty;
+                        _noMatchLoggedKey = string.Empty;
                         _lyricMatchReason = match.Detail;
                         if (!quiet)
                         {
@@ -8322,10 +9634,27 @@ namespace LiftoffLyrics
                     else if (_library.Files.Count > 0)
                     {
                         _lyricMatchReason = "no lyric file matched the song name";
-                        if (!quiet)
+                        _closestLyrics = _library.Closest(artist, title, 3);
+                        if (!quiet && !string.Equals(_noMatchLoggedKey, artist + "|" + title,
+                                StringComparison.Ordinal))
                         {
-                            SafeLogInfo("Lyrics: no lyric file match for '" + label + "' in " +
-                                        _library.Files.Count + " file(s).");
+                            _noMatchLoggedKey = artist + "|" + title;
+                            SafeLogInfo("Lyrics: no lyric file match for '" + label +
+                                        "'; looked for " + LyricLibrary.LookedForText(artist, title) +
+                                        " in " + _library.Folder + "; closest: " + _closestLyrics + ".");
+                        }
+                    }
+                    else
+                    {
+                        _lyricMatchReason = "no lyric file in the lyrics folder";
+                        _closestLyrics = string.Empty;
+                        if (!quiet && !string.Equals(_noMatchLoggedKey, artist + "|" + title,
+                                StringComparison.Ordinal))
+                        {
+                            _noMatchLoggedKey = artist + "|" + title;
+                            SafeLogInfo("Lyrics: no lyric file in " + _library.Folder +
+                                        " for '" + label + "'; looked for " +
+                                        LyricLibrary.LookedForText(artist, title) + ".");
                         }
                     }
 
@@ -8371,7 +9700,7 @@ namespace LiftoffLyrics
                             // already the lyrics folder. That copy is skipped when read again.
                             if (!SameFolder(_settings.CacheFolderPath, _settings.LyricsFolderPath))
                             {
-                                LyricCache.WriteLocal(_settings.CacheFolderPath,
+                                LyricCache.WriteLocalBackground(_settings.CacheFolderPath,
                                     artist, title, path, candidate.Duration, _lastDuration);
                             }
                         }
@@ -8425,6 +9754,7 @@ namespace LiftoffLyrics
                 }
 
                 cached.SourcePath = set.Path;
+                EmphasisFile.LoadForTrack(cached, set.Path);
                 var source = string.IsNullOrEmpty(cached.SourceName) ? set.Source : cached.SourceName;
                 var id = string.IsNullOrEmpty(cached.SourceId) ? set.Id : cached.SourceId;
                 var duration = LyricPick.KnownLength(cached);
@@ -8484,6 +9814,7 @@ namespace LiftoffLyrics
 
             _lyricsWhy = null;
             _conductor.UseTrack(choice.Track);
+            ShowTapHintOnce();
             if (announce)
             {
                 _log.Info("Lyrics: now using " + _lyricSource + ", " + _lyricFit + ".");

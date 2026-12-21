@@ -3,7 +3,7 @@
 #
 # Use:
 #   powershell -ExecutionPolicy Bypass -File scripts\first-run.ps1
-#   powershell -ExecutionPolicy Bypass -File scripts\first-run.ps1 -GameDir "X:\SteamLibrary\steamapps\common\Liftoff Micro Drones"
+#   powershell -ExecutionPolicy Bypass -File scripts\first-run.ps1 -GameDir "X:\path\to\Liftoff Micro Drones"
 #
 # The game is found from the Steam library list when -GameDir is not given. Nothing is
 # written outside the game folder.
@@ -59,7 +59,7 @@ if ($GameDir -eq "") {
 }
 if ($GameDir -eq "" -or -not (Test-Path -LiteralPath $GameDir)) {
     Write-Host "Game folder not found." -ForegroundColor Red
-    Write-Host "Pass it: scripts\first-run.ps1 -GameDir `"X:\SteamLibrary\steamapps\common\$gameName`""
+    Write-Host "Pass it: scripts\first-run.ps1 -GameDir `"X:\path\to\$gameName`""
     exit 1
 }
 

@@ -65,6 +65,13 @@ function Get-WithoutBackups {
     return ((@($Snapshot -split "`n") | Where-Object { $_ -notmatch 'LiftoffLyrics-backup-' }) -join "`n")
 }
 
+function Get-WithoutKeptUserFolders {
+    param([string]$Snapshot)
+    return ((@($Snapshot -split "`n") | Where-Object {
+        $_ -ne 'D|BepInEx/plugins/LiftoffLyrics/Music' -and $_ -ne 'D|BepInEx/plugins/LiftoffLyrics/lyrics'
+    }) -join "`n")
+}
+
 function Get-BackupDirs {
     param([string]$GameRoot)
     $bepDir = Join-Path $GameRoot "BepInEx"
@@ -136,7 +143,7 @@ try {
     $release = Join-Path $work "Liftoff Lyrics 1.44.0"
     New-Item -ItemType Directory -Force -Path $release | Out-Null
     $rootFiles = @("INSTALL.bat", "UNINSTALL.bat", "Install.ps1", "Uninstall.ps1", "FindGame.ps1",
-        "START-HERE.txt", "README.md", "USAGE.md", "SETTINGS.md", "QUICKSTART.md", "TEST-SHEET.md", "REPORT.md",
+        "START-HERE.txt", "README.md", "SETTINGS.md", "QUICKSTART.md", "INSTALL.txt", "CHANGELOG.md",
         "Collect.bat", "Collect.ps1", "Verify.bat", "Verify.ps1")
     foreach ($name in $rootFiles) {
         Copy-Required (Join-Path $repo $name) (Join-Path $release $name)
@@ -337,11 +344,17 @@ try {
     Check ((Test-Path -LiteralPath $installedDoc -PathType Leaf) -and ((Get-Sha256 $installedDoc) -eq $oldDocHash)) "the old docs file is back" ""
     Check (-not (Test-Path -LiteralPath $sampleInstalled)) "the installer's sample lyric is removed" ""
     $afterUninstall1 = Get-TreeSnapshot $game
-    Check ($afterUninstall1 -eq $initialSnapshot) "uninstall leaves the game folder exactly as it started (all hashes and folders)" ""
+    $keptMusic = Join-Path $game (Join-Path "BepInEx" (Join-Path "plugins" (Join-Path "LiftoffLyrics" "Music")))
+    $keptLyrics = Join-Path $game (Join-Path "BepInEx" (Join-Path "plugins" (Join-Path "LiftoffLyrics" "lyrics")))
+    Check ((Has-Text $u1.Output "Kept") -and (Has-Text $u1.Output "user folder")) "uninstall says it kept the user folders" $u1.Output
+    Check (((Test-Path -LiteralPath $keptMusic -PathType Container) -and ((@(Get-ChildItem -LiteralPath $keptMusic -Force)).Count -eq 0)) -and
+           ((Test-Path -LiteralPath $keptLyrics -PathType Container) -and ((@(Get-ChildItem -LiteralPath $keptLyrics -Force)).Count -eq 0))) "uninstall keeps the empty Music and lyrics folders for the user" ""
+    Check ((Get-WithoutKeptUserFolders $afterUninstall1) -eq $initialSnapshot) "uninstall leaves the game folder exactly as it started (all hashes and other folders)" ""
 
+    $beforeU1b = Get-TreeSnapshot $game
     $u1b = Invoke-SetupScript $uninstallScript @("-GameDir", $game)
     Check ($u1b.ExitCode -eq 0) "uninstall with no backup exits 0" ("exit " + $u1b.ExitCode + " output: " + $u1b.Output)
-    Check ((Has-Text $u1b.Output "no Liftoff Lyrics backup found") -and ((Get-TreeSnapshot $game) -eq $initialSnapshot)) "uninstall with no backup changes nothing" $u1b.Output
+    Check ((Has-Text $u1b.Output "no Liftoff Lyrics backup found") -and ((Get-TreeSnapshot $game) -eq $beforeU1b)) "uninstall with no backup changes nothing" $u1b.Output
 
     # ---------- Round 2: install twice, then uninstall again ----------
     $r3 = Invoke-SetupScript $installScript @("-GameDir", $game)
@@ -354,7 +367,7 @@ try {
     $u2 = Invoke-SetupScript $uninstallScript @("-GameDir", $game)
     Check ($u2.ExitCode -eq 0) "second round uninstall exits 0" ("exit " + $u2.ExitCode + " output: " + $u2.Output)
     Check (@(Get-BackupDirs $game).Count -eq 0) "second round uninstall removes all backup folders" ""
-    Check ((Get-TreeSnapshot $game) -eq $initialSnapshot) "second round uninstall restores the exact original folder" ""
+    Check ((Get-WithoutKeptUserFolders (Get-TreeSnapshot $game)) -eq $initialSnapshot) "second round uninstall restores the exact original folder and keeps Music and lyrics" ""
 
     # ---------- Refuse broken game folders ----------
     $badWin = Join-Path $work (Join-Path "Bad Game No Winhttp" "Liftoff Micro Drones")

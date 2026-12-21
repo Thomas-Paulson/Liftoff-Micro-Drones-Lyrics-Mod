@@ -56,25 +56,26 @@ namespace LiftoffLyrics.Tests
                 "the other subsystems continue in the same frame after a fault");
             check(!guard.Run(Parts.Media, 101.0,
                       delegate { throw new InvalidOperationException(faultMessage); }) &&
-                  !guard.Run(Parts.Media, 109.99,
-                      delegate { throw new InvalidOperationException(faultMessage); }) &&
-                  warnings.Count == 1 && guard.SuppressedCount == 2,
+                  warnings.Count == 1 && guard.SuppressedCount == 1,
                 "the same error from the same subsystem repeats at most once per 10 s");
-            check(!guard.Run(Parts.Media, 102.0,
+            check(guard.Run(Parts.Media, 101.5, delegate { }) &&
+                  !guard.Run(Parts.Media, 102.0,
                       delegate { throw new InvalidOperationException("different media fault"); }) &&
                   warnings.Count == 2 && warnings[1].Contains(Parts.Media) &&
                   warnings[1].Contains("different media fault"),
-                "a different error in the same subsystem logs at once");
-            check(!guard.Run(Parts.Watcher, 102.0,
+                "a good call resets the streak and a different error in the same subsystem logs at once");
+            check(guard.Run(Parts.Media, 102.5, delegate { }) &&
+                  !guard.Run(Parts.Watcher, 102.0,
                       delegate { throw new InvalidOperationException(faultMessage); }) &&
                   warnings.Count == 3 && warnings[2].Contains(Parts.Watcher),
                 "the same error in another subsystem logs at once with its own name");
-            check(!guard.Run(Parts.Media, 110.0,
+            check(guard.Run(Parts.Media, 102.6, delegate { }) &&
+                  !guard.Run(Parts.Media, 110.0,
                       delegate { throw new InvalidOperationException(faultMessage); }) &&
-                  warnings.Count == 4,
-                "the same error logs again after 10 s");
+                  warnings.Count == 4 && warnings[3].Contains("Repeated 1 more time"),
+                "the same error logs again after 10 s with the repeat count");
             check(guard.Run(Parts.Media, 110.5, delegate { recover++; }) && recover == 1 &&
-                  warnings.Count == 4,
+                  warnings.Count == 4 && !guard.IsOff(Parts.Media),
                 "the failed subsystem recovers on its next call without disabling it");
             report.AppendLine();
 
@@ -125,14 +126,23 @@ namespace LiftoffLyrics.Tests
                         runtime.Contains("_isolation.Run(Parts.Media, _now, _stepMedia)") &&
                         runtime.Contains("_isolation.Run(Parts.Music, _now, _stepMusic)") &&
                         runtime.Contains("_isolation.Run(Parts.Song, _now, _stepSong)") &&
-                        runtime.Contains("_isolation.Run(Parts.Offsets, _now, StepOffsets)") &&
+                        runtime.Contains("_isolation.Run(Parts.Offsets, _now, _stepOffsets)") &&
                         runtime.Contains("_isolation.Run(Parts.Lookups, _now, _stepLookups)") &&
                         runtime.Contains("_isolation.Run(Parts.Paint, _now, _stepPaint)") &&
                         runtime.Contains("_isolation.Run(Parts.Place, _now, _stepPlace)") &&
                         runtime.Contains("_isolation.Run(Parts.Gates, _now, _stepGates)") &&
-                        runtime.Contains("_isolation.Run(Parts.Panel, _now, delegate { StepNotices(); })") &&
-                        runtime.Contains("_isolation.Run(Parts.Control, _now, delegate { StepControl(); })") &&
-                        runtime.Contains("_isolation.Run(Parts.Update, _now, UpdateDrawCount)") &&
+                        runtime.Contains("_isolation.Run(Parts.Panel, _now, _stepNotices)") &&
+                        runtime.Contains("_isolation.Run(Parts.Control, _now, _stepControl)") &&
+                        runtime.Contains("_isolation.Run(Parts.Update, _now, _stepDrawCount)") &&
+                        runtime.Contains("_stepNotices = StepNotices;") &&
+                        runtime.Contains("_stepControl = StepControl;") &&
+                        runtime.Contains("_stepOffsets = StepOffsets;") &&
+                        runtime.Contains("_stepDrawCount = UpdateDrawCount;") &&
+                        runtime.Contains("_stepReportKey = StepReportKey;") &&
+                        runtime.Contains("_stepWindowCursor = ApplyWindowCursor;") &&
+                        runtime.Contains("_stepProofKey = StepProofKey;") &&
+                        runtime.Contains("_stepSongClock = StepSongClock;") &&
+                        runtime.Contains("_stepMediaPoll = StepMediaPoll;") &&
                         runtime.Contains("_isolation.Report(Parts.Update, exception, _now)") &&
                         runtime.Contains("private void OnGUI()") &&
                         runtime.Contains("private void DrawGui()") &&

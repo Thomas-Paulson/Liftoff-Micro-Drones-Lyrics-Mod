@@ -458,6 +458,7 @@ namespace LiftoffLyrics.Core
                     }
                     else
                     {
+                        result.CachePath = string.Empty;
                         result.Reason = "hit (cache write failed)";
                     }
                 }
@@ -874,6 +875,11 @@ namespace LiftoffLyrics.Core
                     {
                         result.CachePath = LyricCache.PathFor(folder, artist, title);
                     }
+                    else
+                    {
+                        result.CachePath = string.Empty;
+                        result.Reason = "hit (cache write failed)";
+                    }
 
                     return result;
                 }
@@ -899,6 +905,11 @@ namespace LiftoffLyrics.Core
                 if (LyricCache.WriteSet(folder, artist, title, wordChosen, track))
                 {
                     result.CachePath = LyricCache.PathFor(folder, artist, title);
+                }
+                else
+                {
+                    result.CachePath = string.Empty;
+                    result.Reason = "hit (cache write failed)";
                 }
 
                 return result;

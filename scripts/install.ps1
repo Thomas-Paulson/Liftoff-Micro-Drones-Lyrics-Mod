@@ -10,7 +10,7 @@
 
 param(
     [switch]$Uninstall,
-    [string]$GameDir = "T:\SteamLibrary\steamapps\common\Liftoff Micro Drones"
+    [string]$GameDir = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -51,7 +51,7 @@ function MoveOldBackups([string]$pluginDir, [string]$newBackup) {
 }
 
 if (-not (Test-Path -LiteralPath $GameDir)) {
-    Fail "Game folder not found: $GameDir`nPass your path:  scripts\install.bat -GameDir ""T:\SteamLibrary\steamapps\common\Liftoff Micro Drones"""
+    Fail "Game folder not found: $GameDir`nPass your path:  scripts\install.bat -GameDir ""X:\path\to\game"""
 }
 
 $bepinex = Join-Path $GameDir "BepInEx\plugins"

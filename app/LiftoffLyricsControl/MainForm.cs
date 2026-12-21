@@ -24,6 +24,8 @@ namespace LiftoffLyrics.Desktop
         private readonly string _commandsFolder;
         private readonly string _statusPath;
         private readonly string _reportPath;
+        private readonly ControlAppConnectionGate _connectionGate = new ControlAppConnectionGate();
+        private readonly ControlAppPresence _presence;
         private readonly Timer _timer = new Timer();
         private readonly List<Control> _inputs = new List<Control>(32);
         private readonly CultureInfo _inv = CultureInfo.InvariantCulture;
@@ -41,12 +43,14 @@ namespace LiftoffLyrics.Desktop
         private Label _lblWatcher;
         private Label _lblLyric;
         private Label _lblTiming;
+        private Label _lblFirstRun;
         private Label _lblMessage;
         private Label _lblOffset;
         private Label _lblOffsetStatus;
         private Label _lblOffsetHint;
         private Label _lblColour;
         private Label _lblPreset;
+        private Label _lblLookInfo;
         private Label _lblFooter;
         private string _statusErrorText = string.Empty;
         private string _noticeShownSignature = string.Empty;
@@ -64,13 +68,21 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkShadow;
         private CheckBox _chkHud;
         private CheckBox _chkOcclusion;
-        private CheckBox _chkFaces;
         private CheckBox _chkEmphasis;
         private CheckBox _chkRecent;
+        private CheckBox _chkAiEmphasis;
+        private Label _lblAiStatus;
         private CheckBox _chkTricks;
         private CheckBox _chkDebugPanel;
+        private CheckBox _chkDiagnosticLog;
         private CheckBox _chkPlacement;
         private CheckBox _chkGhost;
+        private CheckBox _chkGates;
+        private CheckBox _chkOsd;
+        private CheckBox _chkRememberTiming;
+        private NumericUpDown _numCueWords;
+        private NumericUpDown _numCueChars;
+        private Label _lblDwell;
         private Label _lblReport;
         private TextBox _txtReport;
 
@@ -109,7 +121,8 @@ namespace LiftoffLyrics.Desktop
                 _pathMessage = ControlAppText.OneLine("Plugin folder not found: " + exception.Message);
             }
 
-            Text = "Liftoff Lyrics Control";
+            _presence = new ControlAppPresence(_controlFolder);
+            Text = "Liftoff Lyrics Control " + ControlProtocol.AppVersion;
             try
             {
                 Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
@@ -142,6 +155,7 @@ namespace LiftoffLyrics.Desktop
                     }
                     else
                     {
+                        _presence.Start(UnixNow());
                         PollStatus();
                     }
 
@@ -152,7 +166,11 @@ namespace LiftoffLyrics.Desktop
                     ShowErrorLine("Startup error: " + ControlAppText.OneLine(exception.Message));
                 }
             };
-            FormClosed += (sender, args) => _timer.Stop();
+            FormClosed += (sender, args) =>
+            {
+                _timer.Stop();
+                _presence.Close();
+            };
         }
 
         protected override void OnLoad(EventArgs e)
@@ -215,7 +233,7 @@ namespace LiftoffLyrics.Desktop
             {
                 Text = "Status",
                 Location = new Point(12, 10),
-                Size = new Size(756, 194)
+                Size = new Size(756, 214)
             };
             Controls.Add(status);
 
@@ -228,22 +246,24 @@ namespace LiftoffLyrics.Desktop
             _lblWatcher = MakeLabel(status, "Watcher: stopped   Listening: off", 360, 104, 380, 20, false);
             _lblLyric = MakeLabel(status, "Lyric line: -", 16, 132, 430, 20, false);
             _lblTiming = MakeLabel(status, "Timing: -", 454, 132, 282, 20, true);
-            _lblMessage = MakeLabel(status, "Status: -", 16, 158, 720, 20, false);
-            foreach (var label in new[] { _lblSong, _lblSource, _lblLyric, _lblTiming, _lblMessage })
+            _lblFirstRun = MakeLabel(status, "First run: -", 16, 158, 720, 20, false);
+            _lblMessage = MakeLabel(status, "Status: -", 16, 184, 720, 20, false);
+            foreach (var label in new[] { _lblSong, _lblSource, _lblLyric, _lblTiming, _lblFirstRun, _lblMessage })
             {
                 label.AutoEllipsis = true;
             }
 
             var tabs = new TabControl
             {
-                Location = new Point(12, 212),
-                Size = new Size(756, 468)
+                Location = new Point(12, 232),
+                Size = new Size(756, 448)
             };
             Controls.Add(tabs);
 
             BuildSongTab(tabs);
             BuildLookTab(tabs);
             BuildWordsTab(tabs);
+            BuildCuesTab(tabs);
             BuildDebugTab(tabs);
 
             _lblFooter = MakeLabel(this, string.Empty, 12, 688, 756, 20, false);
@@ -270,6 +290,10 @@ namespace LiftoffLyrics.Desktop
             AddButton(song, "Next playlist", 374, 30, 130, 32, () => SendAction(ControlProtocol.NextPlaylist));
             AddButton(song, "Start listening", 16, 78, 142, 32, () => SendAction(ControlProtocol.StartListening));
             AddButton(song, "Stop listening", 164, 78, 142, 32, () => SendAction(ControlProtocol.StopListening));
+            AddButton(song, "Tap the beat (F1)", 322, 78, 160, 32,
+                () => SendAction(ControlProtocol.TapBeat));
+            AddButton(song, "Song list (F8)", 490, 78, 210, 32,
+                () => SendAction(ControlProtocol.OpenSongList));
 
             var timing = new GroupBox
             {
@@ -317,7 +341,7 @@ namespace LiftoffLyrics.Desktop
             {
                 Text = "Word look",
                 Location = new Point(10, 10),
-                Size = new Size(728, 240)
+                Size = new Size(728, 330)
             };
             page.Controls.Add(look);
 
@@ -402,11 +426,21 @@ namespace LiftoffLyrics.Desktop
             _chkRecent = MakeCheck(look, "Most recent word colour (default off)", 270, 200, 330, 24,
                 ControlSettings.MostRecentColourKey);
             _chkRecent.Checked = ControlSettings.MostRecentColourDefault;
+            _chkAiEmphasis = MakeCheck(look, "AI emphasis (uses Groq) (default off)", 16, 232, 340, 24,
+                ControlSettings.AiEmphasisKey);
+            _chkAiEmphasis.Checked = ControlSettings.AiEmphasisDefault;
+            AddLocalButton(look, "Make AI marks", 470, 230, 150, 28, RunMakeAiMarks);
+            _lblAiStatus = MakeLabel(look, "AI marks: off", 16, 268, 696, 20, false);
+            _lblAiStatus.AutoEllipsis = true;
+            _lblLookInfo = MakeLabel(look,
+                "Palette: -   Fit box: -   Song look: no saved look; start preset",
+                16, 298, 696, 20, false);
+            _lblLookInfo.AutoEllipsis = true;
 
             var size = new GroupBox
             {
                 Text = "Word size",
-                Location = new Point(10, 262),
+                Location = new Point(10, 348),
                 Size = new Size(728, 112)
             };
             page.Controls.Add(size);
@@ -436,7 +470,7 @@ namespace LiftoffLyrics.Desktop
                 (decimal)ControlSettings.WordHeightMin, (decimal)ControlSettings.WordHeightMax,
                 0.01M, (decimal)ControlSettings.WordHeightDefault, ControlSettings.WordHeightKey);
 
-            MakeLabel(words, "Max visible words (default 12):", 16, 64, 360, 20, false);
+            MakeLabel(words, "Max visible words (default 12, 1 to 24):", 16, 64, 360, 20, false);
             _numVisible = MakeNumber(words, 390, 60, 110, 0,
                 ControlSettings.MaxVisibleWordsMin, ControlSettings.MaxVisibleWordsMax,
                 1M, ControlSettings.MaxVisibleWordsDefault, ControlSettings.MaxVisibleWordsKey);
@@ -455,7 +489,7 @@ namespace LiftoffLyrics.Desktop
             {
                 Text = "HUD and word behaviour",
                 Location = new Point(10, 214),
-                Size = new Size(728, 196)
+                Size = new Size(728, 270)
             };
             page.Controls.Add(hud);
 
@@ -465,12 +499,10 @@ namespace LiftoffLyrics.Desktop
             _chkOcclusion = MakeCheck(hud, "Occlusion docking over 35% hidden (default on)", 16, 62,
                 500, 24, ControlSettings.OcclusionDockingKey);
             _chkOcclusion.Checked = true;
-            _chkFaces = MakeCheck(hud, "Surface words face the player (default off)", 16, 96,
-                500, 24, ControlSettings.SurfaceFacesKey);
             _chkTricks = new CheckBox
             {
                 Text = "Tricks mode: fixed words, collision, no HUD, 10 s (default off)",
-                Location = new Point(16, 130),
+                Location = new Point(16, 96),
                 Size = new Size(680, 24),
                 UseVisualStyleBackColor = true
             };
@@ -484,6 +516,80 @@ namespace LiftoffLyrics.Desktop
                 SendSet(ControlSettings.ModeKey, _chkTricks.Checked ? "Tricks" : "Normal");
             };
             Register(hud, _chkTricks);
+            _chkGates = MakeCheck(hud, "Midair gate words (default off, Numpad 3)", 16, 130, 460, 24,
+                ControlSettings.MidairGatesKey);
+            _chkOsd = MakeCheck(hud, "On-screen lyrics (default off, Numpad 2)", 16, 164, 460, 24,
+                ControlSettings.OsdLyricsKey);
+        }
+
+        private void BuildCuesTab(TabControl tabs)
+        {
+            var page = new TabPage("Cues");
+            tabs.TabPages.Add(page);
+
+            var cues = new GroupBox
+            {
+                Text = "Timing memory and cues",
+                Location = new Point(10, 10),
+                Size = new Size(728, 240)
+            };
+            page.Controls.Add(cues);
+
+            _chkRememberTiming = MakeCheck(cues, "Remember timing per song (on or off, default on)",
+                16, 28, 420, 24, ControlSettings.RememberTimingKey);
+            _chkRememberTiming.Checked = ControlSettings.RememberTimingDefault;
+
+            MakeLabel(cues, "Words per cue (default 3, 1 to 6):", 16, 68, 360, 20, false);
+            _numCueWords = MakeNumber(cues, 390, 64, 110, 0,
+                ControlSettings.CueWordsMin, ControlSettings.CueWordsMax, 1M,
+                ControlSettings.CueWordsDefault, ControlSettings.CueWordsKey);
+
+            MakeLabel(cues, "Max characters per cue (default 15, 6 to 40):", 16, 104, 360, 20, false);
+            _numCueChars = MakeNumber(cues, 390, 100, 110, 0,
+                ControlSettings.CueCharsMin, ControlSettings.CueCharsMax, 1M,
+                ControlSettings.CueCharsDefault, ControlSettings.CueCharsKey);
+
+            MakeLabel(cues, "Word stay time: shortest 0.3 to 3.0 s, longest 1.0 to 8.0 s (longest at least shortest):",
+                16, 142, 690, 20, false);
+            AddButton(cues, "Change word stay time", 16, 176, 220, 32, CycleDwell);
+            _lblDwell = MakeLabel(cues, "Word stay: 1.2 - 8.0 s (shortest 0.3 to 3.0, longest 1.0 to 8.0)",
+                250, 182, 460, 20, false);
+            _lblDwell.AutoEllipsis = true;
+        }
+
+        private void RunMakeAiMarks()
+        {
+            if (_lastStatus == null)
+            {
+                _lblAiStatus.Text = "AI marks: no status from the plugin yet.";
+                return;
+            }
+
+            if (!_lastStatus.AiEmphasis)
+            {
+                _lblAiStatus.Text = "AI marks: turn on AI emphasis (uses Groq) first.";
+                return;
+            }
+
+            string message;
+            try
+            {
+                EmphasisAi.MakeMarksFromFile(_lastStatus.LyricPath, out message);
+            }
+            catch (Exception)
+            {
+                message = "Make AI marks failed; rule-based emphasis is used.";
+            }
+
+            _lblAiStatus.Text = (message ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ');
+        }
+
+        private void CycleDwell()
+        {
+            var shortest = _lastStatus != null ? _lastStatus.DwellShortest : 1.2;
+            var longest = _lastStatus != null ? _lastStatus.DwellLongest : 8.0;
+            var next = ControlSettings.NextDwellPair((float)shortest, (float)longest);
+            SendSet(ControlSettings.DwellPairKey, next);
         }
 
         private void BuildDebugTab(TabControl tabs)
@@ -495,23 +601,27 @@ namespace LiftoffLyrics.Desktop
             {
                 Text = "Debug switches",
                 Location = new Point(10, 10),
-                Size = new Size(728, 190)
+                Size = new Size(728, 226)
             };
             page.Controls.Add(debug);
 
             _chkDebugPanel = MakeCheck(debug, "Diagnostic panel (default off)", 16, 28, 360, 24,
                 ControlSettings.DebugPanelKey);
-            _chkPlacement = MakeCheck(debug, "Placement overlay (default off)", 16, 64, 360, 24,
+            _chkPlacement = MakeCheck(debug, "Placement overlay (default off)", 16, 62, 360, 24,
                 ControlSettings.PlacementOverlayKey);
-            _chkGhost = MakeCheck(debug, "Ghost line (default off)", 16, 100, 360, 24,
+            _chkGhost = MakeCheck(debug, "Ghost line (default off)", 16, 96, 360, 24,
                 ControlSettings.GhostLineKey);
-            AddButton(debug, "Placement self-test", 16, 138, 190, 32,
+            _chkDiagnosticLog = MakeCheck(debug, "Diagnostic log (default off; adds detail for 120 s)",
+                16, 130, 460, 24, ControlSettings.DiagnosticLogKey);
+            AddButton(debug, "Placement self-test", 16, 174, 190, 32,
                 () => SendAction(ControlProtocol.SelfTest));
+            AddButton(debug, "Reset all settings to defaults", 220, 174, 260, 32,
+                () => SendAction(ControlProtocol.ResetSettings));
 
             var report = new GroupBox
             {
                 Text = "Report",
-                Location = new Point(10, 210),
+                Location = new Point(10, 246),
                 Size = new Size(728, 250)
             };
             page.Controls.Add(report);
@@ -537,8 +647,17 @@ namespace LiftoffLyrics.Desktop
             var text = DiagnosticsReportFile.Read(_reportPath, out error);
             if (text == null)
             {
-                _lblReport.Text = "logs\\report.txt: " +
-                                 (string.IsNullOrEmpty(error) ? "not found" : ControlAppText.OneLine(error));
+                if (string.IsNullOrEmpty(error) ||
+                    error.IndexOf("not found", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    _lblReport.Text = "logs\\report.txt: not found. Run F10 in the game to write it.";
+                }
+                else
+                {
+                    _lblReport.Text = "logs\\report.txt: " + ControlAppText.OneLine(error) +
+                                      ". Check the file is not locked, then try again.";
+                }
+
                 _txtReport.Text = string.Empty;
                 return;
             }
@@ -553,7 +672,7 @@ namespace LiftoffLyrics.Desktop
         {
             if (!File.Exists(_reportPath))
             {
-                _lblReport.Text = "logs\\report.txt: not found. Run F10 in the game, then press Numpad Enter to write it.";
+                _lblReport.Text = "logs\\report.txt: not found. Run F10 in the game to write it.";
                 return;
             }
 
@@ -568,7 +687,8 @@ namespace LiftoffLyrics.Desktop
             }
             catch (Exception exception)
             {
-                _lblReport.Text = "logs\\report.txt: " + ControlAppText.OneLine(exception.Message);
+                _lblReport.Text = "logs\\report.txt: " + ControlAppText.OneLine(exception.Message) +
+                                  ". Check the file is not locked, then try again.";
             }
         }
 
@@ -644,6 +764,74 @@ namespace LiftoffLyrics.Desktop
                 Increment = increment,
                 Value = value
             };
+            KeyPressEventHandler keyFilter = (sender, e) =>
+            {
+                if (char.IsControl(e.KeyChar))
+                {
+                    return;
+                }
+
+                var separator = CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator;
+                var text = number.Text ?? string.Empty;
+                var ch = e.KeyChar.ToString();
+                var allowed = char.IsDigit(e.KeyChar) ||
+                              (decimals > 0 && ch == separator &&
+                               text.IndexOf(separator, StringComparison.Ordinal) < 0);
+                if (!allowed)
+                {
+                    e.Handled = true;
+                    ShowErrorLine(decimals > 0
+                        ? "Numbers only: digits and one decimal point."
+                        : "Numbers only: digits.");
+                    return;
+                }
+
+                try
+                {
+                    var edit = number.Controls.Count > 0 ? number.Controls[0] as TextBox : null;
+                    var start = edit != null ? edit.SelectionStart : 0;
+                    var length = edit != null ? edit.SelectionLength : 0;
+                    if (start >= 0 && start + length <= text.Length)
+                    {
+                        var candidate = text.Remove(start, length).Insert(start, ch);
+                        string problem;
+                        if (!ControlNumberInput.AllowsTyping(candidate, min, max, decimals,
+                                CultureInfo.CurrentCulture, out problem))
+                        {
+                            e.Handled = true;
+                            ShowErrorLine(problem);
+                        }
+                    }
+                }
+                catch (Exception exception)
+                {
+                    e.Handled = true;
+                    ShowErrorLine("Number refused: " + ControlAppText.OneLine(exception.Message));
+                }
+            };
+            number.KeyPress += keyFilter;
+            if (number.Controls.Count > 0)
+            {
+                number.Controls[0].KeyPress += keyFilter;
+            }
+
+            number.Validating += (sender, e) =>
+            {
+                decimal parsed;
+                string problem;
+                if (!ControlNumberInput.Validate(number.Text, min, max, decimals,
+                        CultureInfo.CurrentCulture, out parsed, out problem))
+                {
+                    e.Cancel = true;
+                    var edit = number.Controls.Count > 0 ? number.Controls[0] as TextBox : null;
+                    if (edit != null)
+                    {
+                        edit.Select(0, edit.Text != null ? edit.Text.Length : 0);
+                    }
+
+                    ShowErrorLine(problem);
+                }
+            };
             number.ValueChanged += (sender, args) =>
             {
                 if (_updating || !_connected)
@@ -697,6 +885,19 @@ namespace LiftoffLyrics.Desktop
                 }
 
                 var now = UnixNow();
+                // 1.156.39: a fresh status file from a crashed game must not keep a
+                // stale "Game running" state. Check the game process on every poll.
+                var gameRunning = IsGameProcessRunning();
+                if (_pluginFound)
+                {
+                    _presence.Touch(now);
+                }
+
+                if (!gameRunning)
+                {
+                    _connectionGate.SawGameAbsent(now);
+                }
+
                 var result = ControlStatusReader.Read(_statusPath, now);
                 if (result == null)
                 {
@@ -708,10 +909,23 @@ namespace LiftoffLyrics.Desktop
                 {
                     case ControlStatusReadState.Ok:
                         ClearStatusError();
+                        if (!gameRunning)
+                        {
+                            ShowNotConnected(false);
+                            ShowStatusError("Game is not running; the status file is left from the last session.");
+                            return;
+                        }
+
+                        if (_connectionGate.IsOldSession(result.Status))
+                        {
+                            ShowNotConnected(true);
+                            return;
+                        }
+
                         ApplyStatusSafely(result.Status);
                         return;
                     case ControlStatusReadState.Missing:
-                        if (_connected && _lastStatus != null &&
+                        if (gameRunning && _connected && _lastStatus != null &&
                             now - _lastStatus.UpdatedUnix <= ControlProtocol.StatusStaleSeconds)
                         {
                             return;
@@ -730,7 +944,15 @@ namespace LiftoffLyrics.Desktop
                         return;
                     case ControlStatusReadState.Invalid:
                         KeepCurrentOrStale(now);
-                        ShowStatusError("Status file is corrupt: " + ControlAppText.OneLine(result.Message));
+                        if (result.Message.StartsWith("Protocol ", StringComparison.Ordinal))
+                        {
+                            ShowStatusError("Plugin and app do not match. " + ControlAppText.OneLine(result.Message));
+                        }
+                        else
+                        {
+                            ShowStatusError("Status file is corrupt: " + ControlAppText.OneLine(result.Message));
+                        }
+
                         return;
                     case ControlStatusReadState.Unreadable:
                         KeepCurrentOrStale(now);
@@ -766,6 +988,12 @@ namespace LiftoffLyrics.Desktop
 
         private void KeepCurrentOrStale(double now)
         {
+            if (!IsGameProcessRunning())
+            {
+                ShowNotConnected(false);
+                return;
+            }
+
             if (_connected && _lastStatus != null &&
                 now - _lastStatus.UpdatedUnix <= ControlProtocol.StatusStaleSeconds)
             {
@@ -813,6 +1041,7 @@ namespace LiftoffLyrics.Desktop
 
         private void ShowNotConnected(bool gameRunning)
         {
+            ClearStatusError();
             _connected = false;
             _lastStatus = null;
             if (gameRunning)
@@ -839,7 +1068,17 @@ namespace LiftoffLyrics.Desktop
             _lblOffset.Text = "Offset: 0.0 s";
             _lblOffsetStatus.Text = "Positive = words later. No song yet.";
             _lblOffsetHint.Text = string.Empty;
-            _lblPreset.Text = "Current word size: Medium 0.35 m";
+            _lblPreset.Text = "Current preset: Medium 0.35 m, fit 2.80 m";
+            if (_lblLookInfo != null)
+            {
+                _lblLookInfo.Text = "Palette: -   Fit box: -   Song look: no saved look; start preset";
+            }
+
+            if (_lblDwell != null)
+            {
+                _lblDwell.Text = "Word stay: 1.2 - 8.0 s (shortest 0.3 to 3.0, longest 1.0 to 8.0)";
+            }
+
             SetInputsEnabled(false);
         }
 
@@ -856,12 +1095,23 @@ namespace LiftoffLyrics.Desktop
             _lblWatcher.Text = "Watcher: stopped   Listening: off";
             _lblLyric.Text = "Lyric line: -";
             _lblTiming.Text = "Timing: -";
+            if (_lblFirstRun != null) { _lblFirstRun.Text = "First run: -"; }
             _lblMessage.Text = "Status: -";
             _lblColour.Text = "Current colour: -";
             _lblOffset.Text = "Offset: 0.0 s";
             _lblOffsetStatus.Text = "Positive = words later. No song yet.";
             _lblOffsetHint.Text = string.Empty;
-            _lblPreset.Text = "Current word size: Medium 0.35 m";
+            _lblPreset.Text = "Current preset: Medium 0.35 m, fit 2.80 m";
+            if (_lblLookInfo != null)
+            {
+                _lblLookInfo.Text = "Palette: -   Fit box: -   Song look: no saved look; start preset";
+            }
+
+            if (_lblDwell != null)
+            {
+                _lblDwell.Text = "Word stay: 1.2 - 8.0 s (shortest 0.3 to 3.0, longest 1.0 to 8.0)";
+            }
+
             SetInputsEnabled(false);
             ShowErrorLine(_pathMessage);
         }
@@ -917,7 +1167,11 @@ namespace LiftoffLyrics.Desktop
             _lastStatus = status;
             _lblGame.Text = "Game running";
             _lblGame.ForeColor = Color.ForestGreen;
-            _lblVersion.Text = "Version: " + ValueOrDash(status.Version);
+            var pluginVersion = ValueOrDash(status.Version);
+            var versionMismatch = !string.Equals(status.Version, ControlProtocol.AppVersion,
+                StringComparison.Ordinal);
+            _lblVersion.Text = "Version: " + pluginVersion + "   App: " + ControlProtocol.AppVersion +
+                               (versionMismatch ? "   VERSION MISMATCH" : string.Empty);
             _lblSong.Text = "Song: " + ValueOrDash(status.Song);
             _lblSource.Text = "Source: " + ValueOrDash(status.Source) +
                               (string.IsNullOrEmpty(status.SourceDetail)
@@ -928,6 +1182,7 @@ namespace LiftoffLyrics.Desktop
                                "   Listening: " + (status.Listening ? "on" : "off");
             _lblLyric.Text = "Lyric line: " + ValueOrDash(status.LyricLine);
             _lblTiming.Text = "Timing: " + ValueOrDash(status.TimingMode);
+            _lblFirstRun.Text = "First run: " + ValueOrDash(status.FirstRunState);
             var messageLine = "Status: " + ValueOrDash(status.StatusMessage);
             if (!string.IsNullOrEmpty(status.LastError))
             {
@@ -959,7 +1214,33 @@ namespace LiftoffLyrics.Desktop
                 }
             }
             _lblColour.Text = "Current colour: " + ValueOrDash(status.Colour);
-            _lblPreset.Text = "Current word size: " + ValueOrDash(status.Preset);
+            _lblPreset.Text = "Current preset: " + ValueOrDash(status.Preset) +
+                              ", fit " + status.FitBox.ToString("0.00", _inv) + " m";
+            if (_lblLookInfo != null)
+            {
+                _lblLookInfo.Text = "Palette: " + ValueOrDash(status.Palette) +
+                                    "   Fit box: " + status.FitBox.ToString("0.00", _inv) + " m" +
+                                    "   Song look: " +
+                                    (status.HasSavedLook ? "saved for this song" : "no saved look; start preset");
+            }
+
+            // 1.156.39: say plainly when a setting changed in memory but the config
+            // write failed; never let the app look like the value was saved.
+            if (!status.SettingsSaved)
+            {
+                var saveError = string.IsNullOrEmpty(status.SettingsError)
+                    ? "the settings file could not be written"
+                    : status.SettingsError;
+                ShowStatusError("Setting not saved: " + ControlAppText.OneLine(saveError) +
+                                ". It works now but will be lost when the game closes.");
+            }
+
+            // 1.156.45: always show the plugin and app versions; never hide a mismatch.
+            if (versionMismatch)
+            {
+                ShowStatusError("Version mismatch: plugin is " + pluginVersion + ", app is " +
+                                ControlProtocol.AppVersion + ". Use one release for both.");
+            }
 
             if (!wasConnected)
             {
@@ -982,15 +1263,24 @@ namespace LiftoffLyrics.Desktop
                 _chkShadow.Checked = status.Shadow;
                 _chkEmphasis.Checked = status.EmphasisColour;
                 _chkRecent.Checked = status.MostRecentColour;
+                _chkAiEmphasis.Checked = status.AiEmphasis;
                 _chkHud.Checked = status.HudDocking;
                 _chkOcclusion.Checked = status.OcclusionDocking;
-                _chkFaces.Checked = status.SurfaceFacesPlayer;
                 string modeName;
                 _chkTricks.Checked = ControlSettings.TryParseMode(status.Mode, out modeName) &&
                                      modeName == "Tricks";
                 _chkDebugPanel.Checked = status.DebugPanel;
+                _chkDiagnosticLog.Checked = status.DiagnosticLog;
                 _chkPlacement.Checked = status.PlacementOverlay;
                 _chkGhost.Checked = status.GhostLine;
+                _chkGates.Checked = status.MidairGates;
+                _chkOsd.Checked = status.OsdLyrics;
+                _chkRememberTiming.Checked = status.RememberTiming;
+                SetNumber(_numCueWords, status.CueWords);
+                SetNumber(_numCueChars, status.CueChars);
+                _lblDwell.Text = "Word stay: " + status.DwellShortest.ToString("0.0", _inv) +
+                                 " - " + status.DwellLongest.ToString("0.0", _inv) +
+                                 " s (shortest 0.3 to 3.0, longest 1.0 to 8.0)";
             }
             finally
             {
@@ -1172,18 +1462,17 @@ namespace LiftoffLyrics.Desktop
                 Directory.CreateDirectory(_commandsFolder);
                 _commandCounter++;
                 var stamp = DateTime.UtcNow.Ticks.ToString("D19", _inv);
-                var counter = _commandCounter.ToString("D6", _inv);
-                var baseName = "cmd-" + stamp + "-" + counter;
+                var baseName = ControlProtocol.CommandBaseName(stamp,
+                    Process.GetCurrentProcess().Id, _commandCounter, Guid.NewGuid().ToString("N"));
                 var temp = Path.Combine(_commandsFolder, baseName + ".tmp");
                 var final = Path.Combine(_commandsFolder, baseName + ControlProtocol.CommandExtension);
+                command.AppVersion = ControlProtocol.AppVersion;
                 File.WriteAllText(temp, ControlProtocol.FormatCommand(command), new UTF8Encoding(false));
-                if (File.Exists(final))
-                {
-                    File.Delete(final);
-                }
-
                 File.Move(temp, final);
-                _lblFooter.Text = string.Empty;
+                if (_statusErrorText.Length == 0)
+                {
+                    _lblFooter.Text = string.Empty;
+                }
             }
             catch (Exception exception)
             {

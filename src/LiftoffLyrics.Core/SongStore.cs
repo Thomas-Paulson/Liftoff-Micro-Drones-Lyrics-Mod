@@ -18,6 +18,17 @@ namespace LiftoffLyrics.Core
         /// <summary>The line colour as hex, or empty for the normal palette.</summary>
         public string Colour;
 
+        // 1.156.31: the rest of the look is saved for each song too.
+        public string Palette;
+        public bool Emphasis;
+        public bool HasEmphasis;
+        public bool Recent;
+        public bool HasRecent;
+        public float FitBox;
+        public bool HasFitBox;
+        public bool Unused;
+        public bool LocalFile;
+
         public bool HasTap
         {
             get { return Taps > 0; }
@@ -25,12 +36,22 @@ namespace LiftoffLyrics.Core
 
         public bool HasLook
         {
-            get { return !string.IsNullOrEmpty(Style) || !string.IsNullOrEmpty(Colour); }
+            get
+            {
+                return !string.IsNullOrEmpty(Style) || !string.IsNullOrEmpty(Colour) ||
+                       !string.IsNullOrEmpty(Palette) || HasEmphasis || HasRecent || HasFitBox;
+            }
         }
 
         public bool IsEmpty
         {
             get { return !HasTap && !HasLook; }
+        }
+
+        /// <summary>The saved look is applied only while the entry is still in use.</summary>
+        public bool HasSavedLook
+        {
+            get { return HasLook && !Unused; }
         }
     }
 
@@ -104,6 +125,7 @@ namespace LiftoffLyrics.Core
         // cannot be told apart from 1.123.0/1.124.0 files, so values are kept unchanged.
         public const string FormatMarker = "# format 2: Positive tap = words later.";
         private const int MaxLines = 400;
+        private const int MaxPaletteChars = 128;
 
         public const double MaxTapSeconds = 10.0;
         private readonly Dictionary<string, SongEntry> _values =
@@ -198,6 +220,7 @@ namespace LiftoffLyrics.Core
                 var lines = read.Text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
                 var badLines = 0;
                 var validLines = 0;
+                var duplicates = 0;
                 var hasMarker = false;
                 var hasTap = false;
                 for (var i = 0; i < lines.Length; i++)
@@ -220,7 +243,7 @@ namespace LiftoffLyrics.Core
                         continue;
                     }
 
-                    var key = parts[0].Trim();
+                    var key = TitleClean.StoredKey(parts[0]);
                     if (key.Length == 0)
                     {
                         badLines++;
@@ -228,28 +251,45 @@ namespace LiftoffLyrics.Core
                     }
 
                     var entry = new SongEntry();
+                    var lineBad = false;
                     for (var p = 1; p < parts.Length; p++)
                     {
                         var field = parts[p].Trim();
                         var equals = field.IndexOf('=');
                         if (equals <= 0)
                         {
+                            lineBad = true;
                             continue;
                         }
 
                         var name = field.Substring(0, equals).Trim().ToLowerInvariant();
                         var value = field.Substring(equals + 1).Trim();
-                        Apply(ref entry, name, value);
+                        if (!Apply(ref entry, name, value))
+                        {
+                            lineBad = true;
+                        }
                     }
 
-                    if (!entry.IsEmpty)
+                    if (!lineBad && !entry.IsEmpty)
                     {
+                        SongEntry old;
+                        if (_values.TryGetValue(key, out old))
+                        {
+                            Merge(ref old, entry);
+                            entry = old;
+                            duplicates++;
+                        }
+
                         _values[key] = entry;
                         validLines++;
                         if (entry.HasTap)
                         {
                             hasTap = true;
                         }
+                    }
+                    else
+                    {
+                        badLines++;
                     }
                 }
 
@@ -272,6 +312,12 @@ namespace LiftoffLyrics.Core
                         UsedDefault = true;
                     }
                 }
+                else if (duplicates > 0)
+                {
+                    // One line per song, in a stable order. Duplicate lines are merged.
+                    Save();
+                    Note("Songs: Songs.txt had duplicate song lines; one line per song is kept.");
+                }
                 else if (validLines == 0)
                 {
                     Note("Songs: Songs.txt has no saved songs; the normal look is used.");
@@ -290,34 +336,214 @@ namespace LiftoffLyrics.Core
             return _values.Count;
         }
 
-        private static void Apply(ref SongEntry entry, string name, string value)
+        private static void Merge(ref SongEntry old, SongEntry newer)
+        {
+            if (newer.HasTap)
+            {
+                old.TapShift = newer.TapShift;
+                old.Taps = newer.Taps;
+            }
+
+            if (!string.IsNullOrEmpty(newer.Style))
+            {
+                old.Style = newer.Style;
+            }
+
+            if (!string.IsNullOrEmpty(newer.Colour))
+            {
+                old.Colour = newer.Colour;
+            }
+
+            if (!string.IsNullOrEmpty(newer.Palette))
+            {
+                old.Palette = newer.Palette;
+            }
+
+            if (newer.HasEmphasis)
+            {
+                old.Emphasis = newer.Emphasis;
+                old.HasEmphasis = true;
+            }
+
+            if (newer.HasRecent)
+            {
+                old.Recent = newer.Recent;
+                old.HasRecent = true;
+            }
+
+            if (newer.HasFitBox)
+            {
+                old.FitBox = newer.FitBox;
+                old.HasFitBox = true;
+            }
+
+            if (newer.Unused)
+            {
+                old.Unused = true;
+            }
+
+            if (newer.LocalFile)
+            {
+                old.LocalFile = true;
+            }
+        }
+
+        private static bool Apply(ref SongEntry entry, string name, string value)
         {
             if (name == "tap")
             {
                 double seconds;
-                if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) &&
-                    !double.IsNaN(seconds) && !double.IsInfinity(seconds) &&
-                    Math.Abs(seconds) <= MaxTapSeconds)
+                if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) ||
+                    double.IsNaN(seconds) || double.IsInfinity(seconds) ||
+                    Math.Abs(seconds) > MaxTapSeconds)
                 {
-                    entry.TapShift = seconds;
+                    return false;
                 }
+
+                entry.TapShift = seconds;
+                return true;
             }
-            else if (name == "taps")
+
+            if (name == "taps")
             {
                 int taps;
-                if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out taps))
+                if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out taps))
                 {
-                    entry.Taps = Math.Max(0, Math.Min(10000, taps));
+                    return false;
                 }
+
+                entry.Taps = Math.Max(0, Math.Min(10000, taps));
+                return true;
             }
-            else if (name == "style")
+
+            if (name == "style")
             {
-                entry.Style = CleanField(value, 16);
+                var clean = CleanField(value, 16);
+                if (clean.Length == 0)
+                {
+                    return false;
+                }
+
+                entry.Style = clean;
+                return true;
             }
-            else if (name == "colour" || name == "color")
+
+            if (name == "colour" || name == "color")
             {
-                entry.Colour = CleanField(value, 16);
+                var clean = CleanField(value, 16);
+                if (clean.Length == 0)
+                {
+                    return false;
+                }
+
+                entry.Colour = clean;
+                return true;
             }
+
+            if (name == "palette")
+            {
+                var clean = CleanField(value, MaxPaletteChars);
+                if (clean.Length == 0)
+                {
+                    return false;
+                }
+
+                var parts = clean.Split(',', ';');
+                var good = new List<string>();
+                for (var i = 0; i < parts.Length; i++)
+                {
+                    var token = parts[i].Trim();
+                    if (token.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    if (!PaletteCheck.IsColour(token) || good.Count >= PaletteCheck.MaxColours)
+                    {
+                        return false;
+                    }
+
+                    good.Add(token);
+                }
+
+                if (good.Count == 0)
+                {
+                    return false;
+                }
+
+                entry.Palette = string.Join(",", good.ToArray());
+                return true;
+            }
+
+            if (name == "emphasis" || name == "recent" || name == "unused" || name == "local")
+            {
+                bool flag;
+                if (!TryBool(value, out flag))
+                {
+                    return false;
+                }
+
+                if (name == "emphasis")
+                {
+                    entry.Emphasis = flag;
+                    entry.HasEmphasis = true;
+                }
+                else if (name == "recent")
+                {
+                    entry.Recent = flag;
+                    entry.HasRecent = true;
+                }
+                else if (name == "unused")
+                {
+                    entry.Unused = flag;
+                }
+                else
+                {
+                    entry.LocalFile = flag;
+                }
+
+                return true;
+            }
+
+            if (name == "fitbox" || name == "fit_box")
+            {
+                float width;
+                if (!float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out width) ||
+                    float.IsNaN(width) || float.IsInfinity(width) ||
+                    width < (float)ConfigRules.MaxBlockWidth.Min ||
+                    width > (float)ConfigRules.MaxBlockWidth.Max)
+                {
+                    return false;
+                }
+
+                entry.FitBox = width;
+                entry.HasFitBox = true;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool TryBool(string value, out bool flag)
+        {
+            flag = false;
+            var text = (value ?? string.Empty).Trim();
+            if (string.Equals(text, "true", StringComparison.OrdinalIgnoreCase) || text == "1" ||
+                string.Equals(text, "on", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(text, "yes", StringComparison.OrdinalIgnoreCase))
+            {
+                flag = true;
+                return true;
+            }
+
+            if (string.Equals(text, "false", StringComparison.OrdinalIgnoreCase) || text == "0" ||
+                string.Equals(text, "off", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(text, "no", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return false;
         }
 
         public SongEntry Get(string artist, string title)
@@ -461,13 +687,170 @@ namespace LiftoffLyrics.Core
 
             SongEntry entry;
             _values.TryGetValue(key, out entry);
-            entry.Style = style ?? string.Empty;
-            entry.Colour = colour ?? string.Empty;
+            entry.Style = CleanField(style, 16);
+            entry.Colour = CleanField(colour, 16);
+            entry.Unused = false;
             Store(key, entry);
             if (!LastSaveOk)
             {
                 _unsavedLookKeys.Add(key);
             }
+        }
+
+        /// <summary>
+        /// 1.156.31: save the whole per-song look: style, accent colour, palette, emphasis,
+        /// recent-word colour and fit box. The local flag lets a later folder scan mark the
+        /// entry unused when that song file is renamed or removed.
+        /// </summary>
+        public void SetLook(string artist, string title, string style, string colour, string palette,
+            bool emphasis, bool recent, double fitBox, bool local)
+        {
+            LastSaveOk = false;
+            var key = TitleClean.Key(artist, title);
+            if (key.Length == 0)
+            {
+                return;
+            }
+
+            SongEntry entry;
+            _values.TryGetValue(key, out entry);
+            entry.Style = CleanField(style, 16);
+            entry.Colour = CleanField(colour, 16);
+            entry.Palette = CleanPalette(palette);
+            entry.HasEmphasis = true;
+            entry.Emphasis = emphasis;
+            entry.HasRecent = true;
+            entry.Recent = recent;
+            if (fitBox < ConfigRules.MaxBlockWidth.Min)
+            {
+                fitBox = ConfigRules.MaxBlockWidth.Min;
+            }
+            else if (fitBox > ConfigRules.MaxBlockWidth.Max)
+            {
+                fitBox = ConfigRules.MaxBlockWidth.Max;
+            }
+
+            entry.HasFitBox = true;
+            entry.FitBox = (float)fitBox;
+            entry.LocalFile = local;
+            entry.Unused = false;
+            Store(key, entry);
+            if (!LastSaveOk)
+            {
+                _unsavedLookKeys.Add(key);
+            }
+        }
+
+        private static string CleanPalette(string palette)
+        {
+            var clean = CleanField(palette, MaxPaletteChars);
+            if (clean.Length == 0)
+            {
+                return string.Empty;
+            }
+
+            var parts = clean.Split(',', ';');
+            var good = new List<string>();
+            for (var i = 0; i < parts.Length; i++)
+            {
+                var token = parts[i].Trim();
+                if (token.Length > 0 && PaletteCheck.IsColour(token) && good.Count < PaletteCheck.MaxColours)
+                {
+                    good.Add(token);
+                }
+            }
+
+            return good.Count > 0 ? string.Join(",", good.ToArray()) : string.Empty;
+        }
+
+        /// <summary>1.156.31: keep the entry but mark it unused. It is never applied to another song.</summary>
+        public bool MarkUnused(string artist, string title)
+        {
+            var key = TitleClean.Key(artist, title);
+            if (key.Length == 0)
+            {
+                LastSaveOk = true;
+                return true;
+            }
+
+            SongEntry entry;
+            if (!_values.TryGetValue(key, out entry) || !entry.HasLook)
+            {
+                LastSaveOk = true;
+                return true;
+            }
+
+            if (entry.Unused)
+            {
+                LastSaveOk = true;
+                return true;
+            }
+
+            entry.Unused = true;
+            _values[key] = entry;
+            LastSaveOk = Save();
+            if (!LastSaveOk)
+            {
+                _unsavedLookKeys.Add(key);
+            }
+
+            return LastSaveOk;
+        }
+
+        /// <summary>
+        /// 1.156.31: mark local song entries whose song key is no longer in the folder as
+        /// unused. Entries from other sources are left alone. The entry stays in Songs.txt.
+        /// </summary>
+        public int MarkUnusedForMissing(ICollection<string> liveKeys)
+        {
+            if (_values.Count == 0 || liveKeys == null)
+            {
+                return 0;
+            }
+
+            var keys = new List<string>(_values.Keys);
+            var changed = 0;
+            for (var i = 0; i < keys.Count; i++)
+            {
+                SongEntry entry;
+                if (!_values.TryGetValue(keys[i], out entry) || entry.Unused || !entry.LocalFile ||
+                    !entry.HasLook || liveKeys.Contains(keys[i]))
+                {
+                    continue;
+                }
+
+                entry.Unused = true;
+                _values[keys[i]] = entry;
+                _unsavedLookKeys.Add(keys[i]);
+                changed++;
+            }
+
+            if (changed > 0)
+            {
+                LastSaveOk = Save();
+                if (LastSaveOk)
+                {
+                    Note("Songs: " + changed + " song file(s) left the folder; their entries are marked unused.");
+                }
+                else
+                {
+                    for (var i = 0; i < keys.Count; i++)
+                    {
+                        SongEntry entry;
+                        if (_values.TryGetValue(keys[i], out entry) && entry.Unused)
+                        {
+                            _unsavedLookKeys.Add(keys[i]);
+                        }
+                    }
+                }
+            }
+
+            return changed;
+        }
+
+        public bool HasSavedLook(string artist, string title)
+        {
+            return Get(artist, title).HasSavedLook;
         }
 
         private void Store(string key, SongEntry entry)
@@ -486,18 +869,20 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
+            var evicted = string.Empty;
+            var evictedEntry = new SongEntry();
             if (!_values.ContainsKey(key) && _values.Count >= MaxLines)
             {
-                var oldest = string.Empty;
                 foreach (var existing in _values.Keys)
                 {
-                    oldest = existing;
+                    evicted = existing;
                     break;
                 }
 
-                if (oldest.Length > 0)
+                if (evicted.Length > 0)
                 {
-                    _values.Remove(oldest);
+                    evictedEntry = _values[evicted];
+                    _values.Remove(evicted);
                     if (!_capNoted)
                     {
                         _capNoted = true;
@@ -508,7 +893,19 @@ namespace LiftoffLyrics.Core
             }
 
             _values[key] = entry;
-            Save();
+            if (!Save() && evicted.Length > 0)
+            {
+                _values[evicted] = evictedEntry;
+                if (evictedEntry.HasTap)
+                {
+                    _unsavedTapKeys.Add(evicted);
+                }
+
+                if (evictedEntry.HasLook)
+                {
+                    _unsavedLookKeys.Add(evicted);
+                }
+            }
         }
 
         /// <summary>Write the file. A failure is not fatal: the words still work this session.</summary>
@@ -531,25 +928,62 @@ namespace LiftoffLyrics.Core
                 sb.AppendLine("# Liftoff Lyrics - what you chose for each song.");
                 sb.AppendLine(FormatMarker);
                 sb.AppendLine("# One line per song, tab separated: song key, then tap=<seconds>, taps=<count>,");
-                sb.AppendLine("# style=<Block, Neon or LED>, colour=<hex>. Safe to delete: a song then uses the normal look.");
-                foreach (var pair in _values)
+                sb.AppendLine("# style=<Block, Neon or LED>, colour=<hex>, palette=<hex list>, emphasis=<on/off>,");
+                sb.AppendLine("# recent=<on/off>, fitbox=<metres>, local=<on/off>, unused=<on/off>.");
+                sb.AppendLine("# Safe to delete: a song then uses the normal look.");
+                var keys = new List<string>(_values.Keys);
+                keys.Sort(StringComparer.Ordinal);
+                for (var i = 0; i < keys.Count; i++)
                 {
-                    sb.Append(pair.Key);
-                    if (pair.Value.HasTap)
+                    var key = keys[i];
+                    var entry = _values[key];
+                    sb.Append(key);
+                    if (entry.HasTap)
                     {
                         sb.Append('\t').Append("tap=")
-                            .Append(pair.Value.TapShift.ToString("0.00", CultureInfo.InvariantCulture));
-                        sb.Append('\t').Append("taps=").Append(pair.Value.Taps);
+                            .Append(entry.TapShift.ToString("0.00", CultureInfo.InvariantCulture));
+                        sb.Append('\t').Append("taps=").Append(entry.Taps);
                     }
 
-                    if (!string.IsNullOrEmpty(pair.Value.Style))
+                    if (!string.IsNullOrEmpty(entry.Style))
                     {
-                        sb.Append('\t').Append("style=").Append(pair.Value.Style);
+                        sb.Append('\t').Append("style=").Append(entry.Style);
                     }
 
-                    if (!string.IsNullOrEmpty(pair.Value.Colour))
+                    if (!string.IsNullOrEmpty(entry.Colour))
                     {
-                        sb.Append('\t').Append("colour=").Append(pair.Value.Colour);
+                        sb.Append('\t').Append("colour=").Append(entry.Colour);
+                    }
+
+                    if (!string.IsNullOrEmpty(entry.Palette))
+                    {
+                        sb.Append('\t').Append("palette=").Append(entry.Palette);
+                    }
+
+                    if (entry.HasEmphasis)
+                    {
+                        sb.Append('\t').Append("emphasis=").Append(entry.Emphasis ? "on" : "off");
+                    }
+
+                    if (entry.HasRecent)
+                    {
+                        sb.Append('\t').Append("recent=").Append(entry.Recent ? "on" : "off");
+                    }
+
+                    if (entry.HasFitBox)
+                    {
+                        sb.Append('\t').Append("fitbox=")
+                            .Append(entry.FitBox.ToString("0.###", CultureInfo.InvariantCulture));
+                    }
+
+                    if (entry.LocalFile)
+                    {
+                        sb.Append('\t').Append("local=on");
+                    }
+
+                    if (entry.Unused)
+                    {
+                        sb.Append('\t').Append("unused=on");
                     }
 
                     sb.AppendLine();
@@ -583,8 +1017,8 @@ namespace LiftoffLyrics.Core
                 if (!_saveWarned)
                 {
                     _saveWarned = true;
-                                    Note("Songs: Songs.txt could not be saved (" + exception.Message +
-                     "); the look is kept for this session only.");
+                    Note("Songs: Songs.txt could not be saved (" + exception.Message +
+                         "); the look is kept for this session only.");
                 }
 
                 LastSaveOk = false;

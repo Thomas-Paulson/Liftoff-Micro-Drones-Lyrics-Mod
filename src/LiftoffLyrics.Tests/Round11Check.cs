@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -187,10 +187,12 @@ namespace LiftoffLyrics.Tests
             var readme = Read("README.md");
             var settings = Read("SETTINGS.md");
             Program.Check(!menu.Contains("On-screen line") && !menu.Contains("ToggleOsd") &&
-                          !runtime.Contains("ToggleOsd") && !runtime.Contains("public string OsdName") &&
-                          !readme.Contains("the on-screen line comes on") &&
-                          !settings.Contains("on-screen line"),
-                "the dead On-screen line menu item is gone and shipped docs no longer promise an on-screen line");
+                          runtime.Contains("WindowToggleOsd()") &&
+                          runtime.Contains("WindowToggleMidair()") &&
+                          !runtime.Contains("public string OsdName") &&
+                          readme.Contains("docs/CONTROLS.md") &&
+                          settings.Contains("Toggle on-screen lyrics"),
+                "the dead On-screen line menu item stays gone and the live Numpad 2 and Numpad 3 toggles are shown in F2 and the app");
         }
 
         private static void CheckReleaseManifest()

@@ -43,14 +43,16 @@ namespace LiftoffLyrics.Core
     }
 
     /// <summary>
-    /// The nine exact proof lines: the six 1.43.0 lines plus the three 1.44.0 frame timing
-    /// lines. Each line has PASS or FAIL and names the value it saw. The same nine lines go
-    /// into liftofflyrics-proof.txt, the report and the state JSON.
+    /// The nine proof checks: the six 1.43.0 lines plus the three 1.44.0 frame timing
+    /// lines. Each check line has PASS or FAIL and names the value it saw. The final line
+    /// is one plain PASS or FAIL result for the whole proof. The same ten lines go into
+    /// liftofflyrics-proof.txt, the report and the state JSON.
     /// </summary>
     public static class ProofReport
     {
         public const string FileName = "liftofflyrics-proof.txt";
-        public const int LineCount = 9;
+        public const int CheckCount = 9;
+        public const int LineCount = 10;
 
         public static string[] BuildLines(ProofFacts facts)
         {
@@ -155,7 +157,31 @@ namespace LiftoffLyrics.Core
                 lines[8] = (pass ? "PASS  " : "FAIL  ") + "frame: delta " + Ms(delta) + " ms";
             }
 
+            var failed = 0;
+            for (var i = 0; i < CheckCount; i++)
+            {
+                if (!lines[i].StartsWith("PASS  ", StringComparison.Ordinal))
+                {
+                    failed++;
+                }
+            }
+
+            lines[CheckCount] = ResultLine(failed == 0, failed);
             return lines;
+        }
+
+        /// <summary>The plain final line, made for a screenshot: PASS or FAIL in words.</summary>
+        public static string ResultLine(bool passed, int failedChecks)
+        {
+            if (passed)
+            {
+                return "PASS  demo proof: all " + CheckCount.ToString(CultureInfo.InvariantCulture) +
+                       " checks passed";
+            }
+
+            var failed = failedChecks < 1 ? 1 : (failedChecks > CheckCount ? CheckCount : failedChecks);
+            return "FAIL  demo proof: " + failed.ToString(CultureInfo.InvariantCulture) +
+                   " of " + CheckCount.ToString(CultureInfo.InvariantCulture) + " checks failed";
         }
 
         public static string Build(ProofFacts facts)
