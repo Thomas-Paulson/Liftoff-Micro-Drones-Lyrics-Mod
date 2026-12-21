@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <!--
   Liftoff Lyrics Control: a small Windows Forms desktop app that talks to the mod
   through files in <plugin folder>\control\. It targets .NET Framework 4.7.2, which is
@@ -11,7 +11,7 @@
     <LangVersion>7.3</LangVersion>
     <AssemblyName>LiftoffLyricsControl</AssemblyName>
     <RootNamespace>LiftoffLyrics.Desktop</RootNamespace>
-    <Version>1.161.0</Version>
+    <Version>1.161.1</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
 
@@ -55,6 +55,7 @@
     <Compile Include="HeadlessProgram.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\FileResilience.cs" Link="FileResilience.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlProtocol.cs" Link="ControlProtocol.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\SignStyle.cs" Link="SignStyle.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppPaths.cs" Link="ControlAppPaths.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppSession.cs" Link="ControlAppSession.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\Diagnostics.cs" Link="Diagnostics.cs" />

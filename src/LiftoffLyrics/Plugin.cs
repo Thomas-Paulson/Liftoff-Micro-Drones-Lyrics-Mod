@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.IO;
 using BepInEx;
@@ -17,7 +17,7 @@ namespace LiftoffLyrics
     {
         public const string PluginGuid = "com.freebuff.liftofflyrics";
         public const string PluginName = "Liftoff Lyrics";
-        public const string PluginVersion = "1.161.0";
+        public const string PluginVersion = "1.161.1";
 
         private LyricRuntime _runtime;
         private GameObject _host;

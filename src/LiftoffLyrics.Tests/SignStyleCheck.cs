@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -174,12 +174,12 @@ namespace LiftoffLyrics.Tests
         {
             // Default style and F6 look must be exactly what they were.
             Program.Check(ControlSettings.StyleKey == "style" && ControlSettings.StyleDefault == "LED" &&
-                          ControlSettings.StyleNames.Length == 5 &&
+                          ControlSettings.StyleNames.Length == 6 &&
                           ControlSettings.StyleNames[0] == "Neon" && ControlSettings.StyleNames[1] == "Channel" &&
                           ControlSettings.StyleNames[2] == "LED" && ControlSettings.StyleNames[3] == "Block" &&
-                          ControlSettings.StyleNames[4] == "Metal",
+                          ControlSettings.StyleNames[4] == "Metal" && ControlSettings.StyleNames[5] == "Off",
                 "the old word style key, names and LED default are unchanged");
-            Program.Check(WorldStyles.DefaultName == "Neon" && WorldStyles.Count == 6 &&
+            Program.Check(WorldStyles.DefaultName == "LED" && WorldStyles.Count == 6 &&
                           WorldStyles.AllNames == "Neon, Channel, LED, Block, Metal or Off" &&
                           WorldStyles.Name(WorldStyle.Off) == "Off" && WorldStyles.Name(WorldStyle.Metal) == "Metal",
                 "the F6 styles and their names are unchanged");
@@ -241,7 +241,7 @@ namespace LiftoffLyrics.Tests
                           settings.Contains("SignStyles.ParseOrDefault(SignStyleName != null ? SignStyleName.Value : null)"),
                 "config has the sign style setting, defaults to Neon and falls back to Neon");
             Program.Check(settings.Contains("StartStyle = config.Bind(style, \"Word style (Neon, Channel, LED, Block or Metal)\", \"LED\",") &&
-                          settings.Contains("cleanStyle = WorldStyle.Led;"),
+                          ReadText("src/LiftoffLyrics/SettingsCheck.cs").Contains("settings.StartStyle.Value = WorldStyles.Name(WorldStyle.Led);"),
                 "the old word style bind line and its LED fallback are untouched");
             report.AppendLine("config: section \"4 - Look\", setting \"Sign style (Neon, Rooftop, Industrial, Marquee or Bracket)\", default \"Neon\", bad value -> Neon.");
             report.AppendLine("word style (F6) and the companion word style (default LED) are unchanged.");

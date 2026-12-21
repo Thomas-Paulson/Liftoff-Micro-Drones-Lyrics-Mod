@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <!--
     Liftoff Lyrics - BepInEx 5 plugin for Liftoff: Micro Drones (Unity 2022.3, Mono).
 
@@ -18,7 +18,7 @@
     <LangVersion>7.3</LangVersion>
     <AssemblyName>LiftoffLyrics</AssemblyName>
     <RootNamespace>LiftoffLyrics</RootNamespace>
-    <Version>1.161.0</Version>
+    <Version>1.161.1</Version>
     <Product>Liftoff Lyrics</Product>
     <Description>Lyrics painted on the level in 3D, in time with the song.</Description>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>

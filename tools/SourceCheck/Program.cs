@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -18,7 +18,7 @@ namespace LiftoffLyrics.SourceCheck
     /// </summary>
     internal static class Program
     {
-        private const string Version = "1.161.0";
+        private const string Version = "1.161.1";
 
         private static int Main(string[] args)
         {

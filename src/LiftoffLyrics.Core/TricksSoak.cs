@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
@@ -76,7 +76,7 @@ namespace LiftoffLyrics.Core
         {
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             var text = new StringBuilder();
-            text.AppendLine("Liftoff Lyrics 1.161.0 Tricks max-live-words soak");
+            text.AppendLine("Liftoff Lyrics 1.161.1 Tricks max-live-words soak");
             text.AppendLine("Frames: " + Frames + " at " + TricksSoak.FramesPerSecond + " fps, measured " +
                             MeasuredFrames);
             text.AppendLine("Max live words: " + MaxLiveWords + " (pieces " + MaxLive + ", limit " +

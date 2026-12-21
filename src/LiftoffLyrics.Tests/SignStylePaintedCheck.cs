@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -9,7 +9,7 @@ namespace LiftoffLyrics.Tests
     /// <summary>
     /// 1.159.0 offline checks for the Painted sign style: one thick extruded painted metal
     /// letter with a raised painted rim and an off-white plastic face, taken from the
-    /// proportions of the user's Blender reference letter. 1.161.0: the painted shell is the
+    /// proportions of the user's Blender reference letter. 1.161.1: the painted shell is the
     /// glyph offset OUTWARD and the plastic face is the original glyph, like the reference.
     /// </summary>
     internal static class SignStylePaintedCheck
@@ -19,7 +19,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("sign style Painted 1.161.0: outward painted shell around the original letter face");
+            Program.Section("sign style Painted 1.161.1: outward painted shell around the original letter face");
             CheckProfile();
             CheckEveryGlyphOutwardRim();
             CheckLevels();
@@ -139,7 +139,7 @@ namespace LiftoffLyrics.Tests
             }
         }
 
-        // ------------------------------------------------------------------ 1.161.0 outward rim
+        // ------------------------------------------------------------------ 1.161.1 outward rim
 
         private static void CheckEveryGlyphOutwardRim()
         {

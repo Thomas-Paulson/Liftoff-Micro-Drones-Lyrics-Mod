@@ -1,4 +1,4 @@
-# Checks an installed copy of Liftoff Lyrics. Reads only: it changes nothing.
+﻿# Checks an installed copy of Liftoff Lyrics. Reads only: it changes nothing.
 # Use:  scripts\check.bat        (or: scripts\check.bat -GameDir "X:\path\to\game")
 
 param(
@@ -6,7 +6,7 @@ param(
 )
 
 $ErrorActionPreference = "Continue"
-$expectedVersion = "1.161.0"
+$expectedVersion = "1.161.1"
 $versionFile = Join-Path (Split-Path -Parent $PSScriptRoot) "src\LiftoffLyrics\LiftoffLyrics.csproj"
 if (Test-Path -LiteralPath $versionFile) {
     $versionMatch = [regex]::Match((Get-Content -LiteralPath $versionFile -Raw), '<Version>([0-9]+\.[0-9]+\.[0-9]+)</Version>')

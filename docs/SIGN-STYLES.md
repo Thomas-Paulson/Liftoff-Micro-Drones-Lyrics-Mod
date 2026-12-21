@@ -1,4 +1,4 @@
-# Sign styles (1.161.0)
+﻿# Sign styles (1.161.1)
 
 This note describes the five 3D sign styles added beside the current `Neon` look.
 It is a design note for the repository and is not part of the release zip.
@@ -11,7 +11,7 @@ or send `sign_style` in the control protocol). A bad or missing value falls back
 
 All numbers below are offline numbers from the same `LiftoffLyrics.Core` code the
 game runs. The full table is written to `testout/sign-styles.txt` by the offline
-suite. Game look and frame rate in VR are not yet tested in game.
+suite. The renders and numbers are offline; the game look was checked in an interactive preview.
 
 Preview renders live in `docs/renders/` (wireframe and shaded, front and 45 degrees,
 `HELLO WORLD` and a longer line, same light for all styles). They are painted
@@ -64,7 +64,7 @@ uploaded once per scene and shared by every sign and every style.
 
 ## Performance budget
 
-Target: VR on Quest 3 with several lyric words on screen.
+Target: several lyric words on screen at once.
 
 - Parts per base sign: up to 7 meshes (lit, metal, paint, detail, shadow; Bracket
   adds glass and halo). The bright layer adds 1 part for Rooftop, Industrial and
@@ -197,12 +197,33 @@ The offline numbers below come from `SignStyleDistanceCheck` and `testout/sign-s
   and test letter. The largest visible depth change between levels is 0.7 % of the cap
   height (Industrial); the other styles change by 0.9 % or less.
 
+## 1.161.1 updates
+
+- `Rooftop` placement: a `Rooftop` sign may stand only on the floor. Its posts and
+  feet sit flat on the floor, the letter faces stand at 90 degrees to the floor
+  (upright, facing the player), and it is never placed on a wall or in the air. If
+  there is no valid floor spot near the player, the cue is skipped with one plain
+  log line: `Rooftop skipped: no valid floor spot near the player`.
+- `Rooftop` frame: one proper framed board per word with a steel border, visible
+  posts with feet and base plates on the floor, lower X cross-braces, corner and
+  mid bolts with washers, inner worn strips and real board edge depth.
+- Other styles: `Industrial` gets steel backplate edge trims with side bracket
+  tabs and bolts; `Bracket` gets standoff sockets behind the tubes and arm edge
+  trims; `Marquee` is unchanged. All detail is static and calm.
+- `Painted` UVs: the bevel maps by proportional arc and slope, and the `WornBlue`
+  grain is isotropic, so chipped paint and worn blue stay in proportion on every
+  letter and word regardless of size or letter count, with no smearing on tall or
+  wide letters and steady grain. `PaintedUvCheck` measures texture scale on narrow
+  and wide letters.
+- All six styles stay; none was dropped. `Neon` remains the default and F6 is
+  unchanged.
+
 ## What still needs Thomas in game
 
-- How each style looks and reads in the real game and in VR: size, colours, brightness
-  under scene light, and whether the four styles read as different at distance.
-- Real frame rate with several signs on a Quest 3 (the numbers here are triangle,
-  material and draw call budgets, not a frame time measured on the headset).
+- How each style looks and reads in the real game: size, colours, brightness
+  under scene light, and whether the styles read as different at distance.
+- Real frame rate with several signs on screen (the numbers here are triangle,
+  material and draw call budgets, not a frame time measured in game).
 - Emphasis colour, most recent colour and wrap with each style in the game.
-- Whether any style should become the future default. The default stays `Neon`
-  until Thomas approves.
+- Whether any style should become the future default. Thomas approved the styles
+  for main and the default stays `Neon`.

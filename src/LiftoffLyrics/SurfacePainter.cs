@@ -2471,7 +2471,7 @@ namespace LiftoffLyrics
                 return false;
             }
 
-            if (!force && !rooftopOnly && !hit.Rescue && _currentLine == token.Line && _hasLineOrigin &&
+            if (!force && !rooftopOnly && _currentLine == token.Line && _hasLineOrigin &&
                 !CalmPlacement.WithinLineArea(ToCore(_lineOrigin), ToCore(hit.SurfacePoint),
                     LineRadiusFor(hit.CapHeight)))
             {
