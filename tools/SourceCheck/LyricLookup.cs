@@ -302,7 +302,7 @@ namespace LiftoffLyrics.SourceCheck
             {
                 request = (HttpWebRequest)WebRequest.Create(url);
                 request.Method = "GET";
-                request.UserAgent = "LiftoffLyrics/1.161.1";
+                request.UserAgent = "LiftoffLyrics/1.161.2";
                 request.Accept = "application/json";
                 request.Timeout = 5000;
                 request.ReadWriteTimeout = 5000;
