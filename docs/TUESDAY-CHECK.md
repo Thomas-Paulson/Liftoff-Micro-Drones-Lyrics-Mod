@@ -1,4 +1,4 @@
-﻿# Liftoff Lyrics 1.161.1 - Tuesday check
+# Liftoff Lyrics 1.161.1 - Tuesday check
 
 Short check for Tuesday, after Windows is back.
 

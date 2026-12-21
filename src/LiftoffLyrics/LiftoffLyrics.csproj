@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <!--
     Liftoff Lyrics - BepInEx 5 plugin for Liftoff: Micro Drones (Unity 2022.3, Mono).
 

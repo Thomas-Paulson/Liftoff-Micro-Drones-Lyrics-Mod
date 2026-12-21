@@ -1,4 +1,4 @@
-﻿# Liftoff Lyrics MediaWatcher 1.161.1
+# Liftoff Lyrics MediaWatcher 1.161.1
 # Liftoff Lyrics - Windows media session watcher.
 #
 # Reads the song that Windows says is playing (Spotify, a browser tab, VLC, any player

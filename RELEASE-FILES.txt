@@ -1,4 +1,4 @@
-﻿BepInEx/plugins/LiftoffLyrics/ArchivoBlack-Regular.ttf
+BepInEx/plugins/LiftoffLyrics/ArchivoBlack-Regular.ttf
 BepInEx/plugins/LiftoffLyrics/LiftoffLyrics.dll
 BepInEx/plugins/LiftoffLyrics/LiftoffLyricsControl.exe
 BepInEx/plugins/LiftoffLyrics/MediaWatcher.ps1

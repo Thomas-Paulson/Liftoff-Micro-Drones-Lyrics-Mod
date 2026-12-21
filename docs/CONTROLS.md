@@ -1,4 +1,4 @@
-﻿# Liftoff Lyrics - controls and install
+# Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
 The current release is 1.161.1.

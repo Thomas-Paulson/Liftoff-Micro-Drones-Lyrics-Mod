@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <!--
   Liftoff Lyrics Control: a small Windows Forms desktop app that talks to the mod
   through files in <plugin folder>\control\. It targets .NET Framework 4.7.2, which is

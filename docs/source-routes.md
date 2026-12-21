@@ -1,4 +1,4 @@
-﻿# Where the song comes from: routes, position and proof
+# Where the song comes from: routes, position and proof
 
 Liftoff Lyrics never plays or downloads music. It asks Windows what is playing, finds the
 lyrics for that song, and follows the player's clock. This page lists the routes in order,

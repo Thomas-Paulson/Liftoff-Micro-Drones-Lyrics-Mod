@@ -1,4 +1,4 @@
-﻿﻿## 1.161.1 - 2026-12-20
+## 1.161.1 - 2026-12-20
 - `Rooftop` placement rule: a Rooftop sign may stand only on the floor. Its posts and feet sit flat on the floor, the letter faces stand at 90 degrees to the floor (upright, facing the player), and it is never placed on a wall or in the air. When there is no valid floor spot near the player, that cue is skipped with one plain log line: `Rooftop skipped: no valid floor spot near the player`. New checks cover the rule, including a wall-only case and an air-only case.
 - `Rooftop` detail: one real roof-frame board per word with a steel border, visible posts with feet and base plates on the floor, lower X cross-braces, corner and mid bolts with washers, inner worn strips and real board edge depth. Letter faces stay upright and readable.
 - Other styles detail: `Industrial` gets steel backplate edge trims with side bracket tabs and bolts; `Bracket` gets standoff sockets behind the tubes and arm edge trims; `Marquee` is unchanged. All detail is calm and static, with no motion or clutter.

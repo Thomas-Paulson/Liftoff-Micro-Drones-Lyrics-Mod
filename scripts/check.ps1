@@ -1,4 +1,4 @@
-﻿# Checks an installed copy of Liftoff Lyrics. Reads only: it changes nothing.
+# Checks an installed copy of Liftoff Lyrics. Reads only: it changes nothing.
 # Use:  scripts\check.bat        (or: scripts\check.bat -GameDir "X:\path\to\game")
 
 param(

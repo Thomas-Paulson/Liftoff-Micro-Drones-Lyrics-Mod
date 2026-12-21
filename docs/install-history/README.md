@@ -1,4 +1,4 @@
-﻿# Install notes history
+# Install notes history
 
 These are past install notes, newest first. The current install note is [INSTALL_1.161.1.md](../../INSTALL_1.161.1.md) at the repo top.
 

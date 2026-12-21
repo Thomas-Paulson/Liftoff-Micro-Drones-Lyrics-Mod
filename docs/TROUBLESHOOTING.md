@@ -1,4 +1,4 @@
-﻿# Liftoff Lyrics - troubleshooting
+# Liftoff Lyrics - troubleshooting
 
 This page helps you find and fix the common problems with Liftoff Lyrics.
 Keep the game closed while you change files.

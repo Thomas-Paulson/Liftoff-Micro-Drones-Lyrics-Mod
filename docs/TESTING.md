@@ -1,4 +1,4 @@
-﻿# Liftoff Lyrics 1.161.1 - Windows test sheet
+# Liftoff Lyrics 1.161.1 - Windows test sheet
 
 Run this checklist once on Windows against `LiftoffLyrics-1.161.1.zip`. Start with the **Release check** list below. It takes about 20 minutes on the real game. The numbered sections after it keep the older detailed checks and history.
 
