@@ -106,6 +106,7 @@ namespace LiftoffLyrics
         public QualityValues QualityNow;
 
         public readonly ConfigEntry<string> StartStyle;
+        public readonly ConfigEntry<string> SignStyleName;
         public readonly ConfigEntry<float> NeonTubeRatio;
 
         /// <summary>The new 1.56 neon sign look: tube thickness, glow, plate, shadow and quality.</summary>
@@ -114,6 +115,15 @@ namespace LiftoffLyrics
         public readonly ConfigEntry<bool> NeonPlate;
         public readonly ConfigEntry<bool> NeonShadow;
         public readonly ConfigEntry<string> NeonLookQualityName;
+
+        /// <summary>1.157.0: the physical sign style now in use. A bad value reads as Neon.</summary>
+        public SignStyle SignStyleNow
+        {
+            get
+            {
+                return SignStyles.ParseOrDefault(SignStyleName != null ? SignStyleName.Value : null);
+            }
+        }
 
         public NeonLookSettings LookNow
         {
@@ -580,6 +590,16 @@ namespace LiftoffLyrics
                 "style uses the outline font; put your own .ttf in the Fonts folder beside the " +
                 "plugin or set Outline font file.");
             // A bad Word style value is put back and reported by SettingsCheck at start.
+            SignStyleName = config.Bind(style, "Sign style (Neon, Rooftop, Industrial, Marquee or Bracket)",
+                "Neon",
+                "Physical sign style for the words. Neon is the current look and the default. Rooftop is " +
+                "a steel scaffold sign with lattice braces, feet and bolted letter boards. Industrial is " +
+                "deep channel letters with a steel trim lip, dark acrylic back and a neon tube inside. " +
+                "Marquee is a painted metal can with chipped paint, border bulbs and bulb letters. " +
+                "Bracket is thick round neon tubes on a steel wall bracket with clips and a transformer. " +
+                "Painted is one thick extruded metal letter with weathered blue paint, a raised painted rim and an inset white plastic face. " +
+                "A bad value falls back to Neon. F6 word styles still work on top; Off shows no words.");
+            SignStyleName.Value = SignStyles.Name(SignStyles.ParseOrDefault(SignStyleName.Value));
             NeonTubeRatio = config.Bind(style, "Neon tube radius (fraction of word height)", 0.030f,
                 "Radius of one glass tube, as a fraction of the capital letter height. 0.030 gives " +
                 "a 10 mm radius on 0.35 m letters. It follows the size preset, so words stay " +

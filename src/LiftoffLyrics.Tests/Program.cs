@@ -288,6 +288,13 @@ namespace LiftoffLyrics.Tests
             BadInputCheck.Run();
             EmphasisCheck.Run();
             EmphasisFileCheck.Run();
+            SignStyleCheck.Run();
+            SignStyleUseCheck.Run();
+            SignStyleDetailCheck.Run();
+            SignStyleDistanceCheck.Run();
+            SignStylePaintedCheck.Run();
+            PaintedUvCheck.Run();
+            RooftopPlacementCheck.Run();
             BugHunt1563Check.Run();
             BugHunt1564Check.Run();
             BugHunt1565Check.Run();

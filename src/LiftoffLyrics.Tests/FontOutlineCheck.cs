@@ -165,7 +165,10 @@ namespace LiftoffLyrics.Tests
                           shellVerts == 16 && coreVerts == 16,
                 "neon tube has shell and core vertices per stroke: shell=" + shellVerts +
                 ", core=" + coreVerts + ", verts=" + tube.VertexCount + ", tris=" + tube.TriangleCount);
-            Program.Check(shellVerts > 0 && coreVerts > 0 && coreMaxZ < shellMaxZ - 0.10,
+            // 1.160.0: the gas core is wider (0.70 of the radius, was 0.60) and sits nearer the front
+            // (0.24, was 0.22), so the gap to the 4-side shell front is 0.06 of the radius. The two
+            // parts still never share a face.
+            Program.Check(shellVerts > 0 && coreVerts > 0 && coreMaxZ < shellMaxZ - 0.04,
                 "neon core sits inside the shell with no shared face, core z=" +
                 coreMaxZ.ToString("0.00") + ", shell z=" + shellMaxZ.ToString("0.00"));
             double seamRadius = Distance(tube.Positions[0], square[0]);

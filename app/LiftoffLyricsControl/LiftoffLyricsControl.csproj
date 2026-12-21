@@ -11,7 +11,7 @@
     <LangVersion>7.3</LangVersion>
     <AssemblyName>LiftoffLyricsControl</AssemblyName>
     <RootNamespace>LiftoffLyrics.Desktop</RootNamespace>
-    <Version>1.156.45</Version>
+    <Version>1.161.1</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
 
@@ -40,6 +40,7 @@
     <Compile Include="..\..\src\LiftoffLyrics.Core\EmphasisExport.cs" Link="EmphasisExport.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\EmphasisAi.cs" Link="EmphasisAi.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlProtocol.cs" Link="ControlProtocol.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\SignStyle.cs" Link="SignStyle.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppPaths.cs" Link="ControlAppPaths.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppSession.cs" Link="ControlAppSession.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlWindowLayout.cs" Link="ControlWindowLayout.cs" />
@@ -54,6 +55,7 @@
     <Compile Include="HeadlessProgram.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\FileResilience.cs" Link="FileResilience.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlProtocol.cs" Link="ControlProtocol.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\SignStyle.cs" Link="SignStyle.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppPaths.cs" Link="ControlAppPaths.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppSession.cs" Link="ControlAppSession.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\Diagnostics.cs" Link="Diagnostics.cs" />

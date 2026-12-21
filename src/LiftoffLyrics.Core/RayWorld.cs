@@ -209,6 +209,12 @@ namespace LiftoffLyrics.Core
         public SurfaceType SurfaceType;
         /// <summary>True for a floor surface, so walls are chosen first as in the reference.</summary>
         public bool Floor;
+
+        /// <summary>1.161.1: true when a Rooftop sign stands upright on this floor.</summary>
+        public bool StandingOnFloor;
+
+        /// <summary>1.161.1: floor contact height for an upright Rooftop floor sign.</summary>
+        public double FloorY;
         public double Distance;
         public double Along;
         public double Facing;

@@ -192,6 +192,35 @@ namespace LiftoffLyrics
             return material;
         }
 
+        /// <summary>1.157.0: a lit surface material with a generated albedo texture (steel, paint, rust, acrylic).</summary>
+        public static Material Surface(Shader shader, string name, Texture texture, float metallic, float gloss)
+        {
+            var material = new Material(shader != null ? shader : Shader.Find("Standard")) { name = name };
+            material.hideFlags = HideFlags.HideAndDontSave;
+            material.renderQueue = 2000;
+            if (material.HasProperty("_Color"))
+            {
+                material.SetColor("_Color", Color.white);
+            }
+
+            if (material.HasProperty("_Metallic"))
+            {
+                material.SetFloat("_Metallic", metallic);
+            }
+
+            if (material.HasProperty("_Glossiness"))
+            {
+                material.SetFloat("_Glossiness", gloss);
+            }
+
+            if (texture != null && material.HasProperty("_MainTex"))
+            {
+                material.SetTexture("_MainTex", texture);
+            }
+
+            return material;
+        }
+
         public static Material Plate(Shader shader, string name)
         {
             var material = new Material(shader) { name = name };
@@ -506,6 +535,76 @@ namespace LiftoffLyrics
         }
     }
 
+    /// <summary>
+    /// 1.157.0: uploads the generated sign textures once per scene and shares them across every
+    /// sign and every style. Six 128 x 128 RGBA32 textures, about 490 KB together with mipmaps.
+    /// </summary>
+    internal static class SignTextureBank
+    {
+        private static readonly Dictionary<string, Texture2D> Textures =
+            new Dictionary<string, Texture2D>(8, StringComparer.OrdinalIgnoreCase);
+
+        public static int Count
+        {
+            get { return Textures.Count; }
+        }
+
+        public static Texture2D Get(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return null;
+            }
+
+            var key = name.Trim();
+            Texture2D hit;
+            if (Textures.TryGetValue(key, out hit) && hit != null)
+            {
+                return hit;
+            }
+
+            var source = SignTextures.ForName(key);
+            if (source == null || source.Pixels == null || source.Size <= 0)
+            {
+                return null;
+            }
+
+            var texture = new Texture2D(source.Size, source.Size, TextureFormat.RGBA32, true)
+            {
+                name = "LiftoffLyrics.Sign." + source.Name,
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Bilinear,
+                anisoLevel = 4,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            var count = source.Pixels.Length / 4;
+            var colours = new Color32[count];
+            for (var i = 0; i < count; i++)
+            {
+                colours[i] = new Color32(source.Pixels[i * 4], source.Pixels[i * 4 + 1],
+                    source.Pixels[i * 4 + 2], source.Pixels[i * 4 + 3]);
+            }
+
+            texture.SetPixels32(colours);
+            texture.Apply(true, true);
+            Textures[key] = texture;
+            return texture;
+        }
+
+        public static void Release()
+        {
+            foreach (var texture in Textures.Values)
+            {
+                if (texture != null)
+                {
+                    UnityEngine.Object.Destroy(texture);
+                }
+            }
+
+            Textures.Clear();
+        }
+    }
+
     /// <summary>The three meshes of one sign, as Unity meshes, plus its size in metres.</summary>
     internal sealed class NeonSignMesh
     {
@@ -516,6 +615,11 @@ namespace LiftoffLyrics
         public Mesh TextureHalo;
         public Mesh Shadow;
         public Mesh Depth;
+        // 1.157.0: the extra lit parts of a physical sign object. Null for the old styles.
+        public Mesh Metal;
+        public Mesh Paint;
+        public Mesh Detail;
+        public SignStyle SignStyle;
         public Mesh[] Glow = new Mesh[0];
         public double[] GlowAlpha = new double[0];
         public double Width;
@@ -878,6 +982,21 @@ namespace LiftoffLyrics
             {
                 UnityEngine.Object.Destroy(mesh.Depth);
             }
+
+            if (mesh.Metal != null)
+            {
+                UnityEngine.Object.Destroy(mesh.Metal);
+            }
+
+            if (mesh.Paint != null)
+            {
+                UnityEngine.Object.Destroy(mesh.Paint);
+            }
+
+            if (mesh.Detail != null)
+            {
+                UnityEngine.Object.Destroy(mesh.Detail);
+            }
         }
     }
 
@@ -913,6 +1032,18 @@ namespace LiftoffLyrics
         private int _fontReused;
         private bool _fontBuildWarned;
         private const int MaxFontEntries = 48;
+
+        /// <summary>1.157.0: true while a physical sign object style is in use.</summary>
+        public bool PhysicalSignStyle
+        {
+            get { return _settings != null && SignStyles.IsSignObject(_settings.SignStyleNow); }
+        }
+
+        /// <summary>Distance the bright layer sits in front of the base, in metres.</summary>
+        public float BrightLift
+        {
+            get { return PhysicalSignStyle ? 0.004f : 0.012f; }
+        }
 
         public NeonWorkshop(Settings settings, string pluginFolder, ManualLogSource log)
         {
@@ -1657,6 +1788,18 @@ namespace LiftoffLyrics
             // 1.156.10: a bright layer is never cached, so it must not build a cache key.
             // The old path concatenated and formatted the full key for every sung word.
             var key = string.Empty;
+            var signStyle = _settings.SignStyleNow;
+            if (SignStyles.IsSignObject(signStyle))
+            {
+                if (cache)
+                {
+                    key = FontKey(text, capHeight, hang, style, visibleStart, visibleChars, level);
+                }
+
+                return SignObjectMesh(text, capHeight, style, visibleStart, visibleChars, cache, level,
+                    signStyle, key);
+            }
+
             if (cache)
             {
                 key = FontKey(text, capHeight, hang, style, visibleStart, visibleChars, level);
@@ -1770,6 +1913,103 @@ namespace LiftoffLyrics
             return sign;
         }
 
+        /// <summary>
+        /// 1.157.0: build one word as a physical sign object (rooftop scaffold, channel letters,
+        /// marquee can or bracket neon). The base word is cached; the bright layer asks for
+        /// the lit part only and is freed by the caller like every other bright mesh.
+        /// </summary>
+        private NeonSignMesh SignObjectMesh(string text, double capHeight, WorldStyle style,
+            int visibleStart, int visibleChars, bool cache, WordLodLevel level, SignStyle signStyle, string key)
+        {
+            var litOnly = !cache && visibleChars != int.MaxValue;
+            if (litOnly)
+            {
+                cache = false;
+            }
+            else if (cache)
+            {
+                NeonSignMesh hit;
+                if (_fontMeshes.TryGetValue(key, out hit))
+                {
+                    _fontReused++;
+                    return hit;
+                }
+
+                if (_fontMeshes.Count >= MaxFontEntries)
+                {
+                    cache = false;
+                }
+            }
+
+            // 1.158.0: the bright layer calls pass an end index (like BuildRange does), so
+            // the count must be measured from visibleStart. Before this, the highlight lit
+            // the wrong letters in every word after the first of a sign-object style.
+            var count = visibleChars == int.MaxValue ? text.Length : visibleChars;
+            if (litOnly)
+            {
+                count = Math.Max(0, Math.Min(text.Length - visibleStart, visibleChars - visibleStart));
+            }
+
+            SignBuildResult built;
+            try
+            {
+                built = SignGeometry.Build(_font, text, visibleStart, count, signStyle, capHeight,
+                    _settings.LineSpacing.Value, level, litOnly);
+            }
+            catch (Exception exception)
+            {
+                if (!_fontBuildWarned)
+                {
+                    _fontBuildWarned = true;
+                    _log.Warn("Signs: the sign style could not build a word: " + exception.Message +
+                              "; no broken word is shown and other signs keep running.");
+                }
+
+                return null;
+            }
+
+            if (built == null || built.Lit.Positions.Count == 0)
+            {
+                return null;
+            }
+
+            var name = "LiftoffLyrics." + signStyle + (litOnly ? ".Lit" : ".Word");
+            // The builder puts z = 0 at the wall plane, so the sign root is lifted off the
+            // wall by the same standoff the old styles use and the back stays on the wall.
+            var zOffset = (float)WallFit.Standoff(style, capHeight);
+            var core = ToOrientedMesh(built.Lit, name + ".Lit", zOffset);
+            if (core == null)
+            {
+                return null;
+            }
+
+            var sign = new NeonSignMesh
+            {
+                Core = core,
+                Glass = ToOrientedMesh(built.Glass, name + ".Glass", zOffset),
+                Halo = ToOrientedMesh(built.Halo, name + ".Halo", zOffset),
+                Hardware = null,
+                Metal = ToOrientedMesh(built.Metal, name + ".Metal", zOffset),
+                Paint = ToOrientedMesh(built.Paint, name + ".Paint", zOffset),
+                Detail = ToOrientedMesh(built.Detail, name + ".Detail", zOffset),
+                Shadow = ToOrientedMesh(built.Shadow, name + ".Shadow", zOffset),
+                Width = built.Width,
+                Height = built.Height,
+                MinY = built.MinY,
+                MaxY = built.MaxY,
+                Triangles = built.Triangles,
+                SignStyle = signStyle,
+                Owned = !cache
+            };
+            _fontBuilt++;
+            if (cache)
+            {
+                _fontMeshes[key] = sign;
+            }
+
+            return sign;
+        }
+
         private string FontKey(string text, double capHeight, bool hang, WorldStyle style, int visibleStart,
             int visibleChars, WordLodLevel level)
         {
@@ -1777,7 +2017,8 @@ namespace LiftoffLyrics
             var spacing = Math.Round(_settings.LineSpacing.Value * 100.0) / 100.0;
             return (hang ? "H|" : "W|") + size.ToString("0.00") + "|" + spacing.ToString("0.00") +
                    "|" + (int)style + "|" + visibleStart + "-" + visibleChars + "|" + (int)level + "|" +
-                   (style == WorldStyle.Neon ? _settings.LookNow.Key : "old") + "|" + text;
+                   (style == WorldStyle.Neon ? _settings.LookNow.Key : "old") + "|" +
+                   (int)_settings.SignStyleNow + "|" + text;
         }
 
         private void ReleaseFontMeshes()
@@ -1788,6 +2029,51 @@ namespace LiftoffLyrics
             }
 
             _fontMeshes.Clear();
+        }
+
+        /// <summary>
+        /// 1.158.0: called when the sign style changes mid song. Every live sign stops
+        /// drawing, cached word meshes of the other styles are destroyed, and the glyph
+        /// caches are cleared, so no old-style mesh or glyph stays in memory. The shared
+        /// sign textures stay in the bank: every style reuses them, and Show resets the
+        /// texture slot of each material on the next word.
+        /// </summary>
+        public void OnSignStyleChanged()
+        {
+            var current = _settings != null ? _settings.SignStyleNow : SignStyle.Neon;
+            HideAllSigns();
+            List<string> drop = null;
+            foreach (var entry in _fontMeshes)
+            {
+                if (entry.Value != null && entry.Value.SignStyle == current)
+                {
+                    continue;
+                }
+
+                if (drop == null)
+                {
+                    drop = new List<string>();
+                }
+
+                drop.Add(entry.Key);
+                NeonMeshCache.DisposeMesh(entry.Value);
+            }
+
+            if (drop != null)
+            {
+                for (var i = 0; i < drop.Count; i++)
+                {
+                    _fontMeshes.Remove(drop[i]);
+                }
+            }
+
+            _meshes.ReleaseAll();
+            _meshes.Glyphs.Clear();
+            SignGeometry.ClearCache();
+            FontWordBuilder.ClearCache();
+            _fontNeeded.Clear();
+            _reported.Clear();
+            _prefetch.Clear();
         }
 
         private NeonSignMesh BrightAt(string text, int words, int chars, double capHeight, bool hang,
@@ -1921,6 +2207,8 @@ namespace LiftoffLyrics
             HaloTextures.Release();
             BrushedTextures.Release();
             _haloTexture = null;
+            SignTextureBank.Release();
+            SignGeometry.ClearCache();
             FontWordBuilder.ClearCache();
             _font = null;
         }

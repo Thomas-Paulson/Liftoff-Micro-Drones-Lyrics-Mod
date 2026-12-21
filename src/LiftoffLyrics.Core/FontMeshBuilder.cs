@@ -83,11 +83,20 @@ namespace LiftoffLyrics.Core
         public const int MaxSegments = 8;
         public const int MinSegments = 3;
 
-        /// <summary>Core radius as a share of the shell radius. The core sits inside the shell.</summary>
-        public const double NeonCoreRadius = 0.60;
+        /// <summary>
+        /// Core radius as a share of the shell radius. 1.160.0: the bright gas core is wider
+        /// (was 0.60) so the lit part of the tube reads as a round tube from an angle.
+        /// </summary>
+        public const double NeonCoreRadius = 0.70;
 
-        /// <summary>Core centre step toward the viewer, as a share of the shell radius.</summary>
-        public const double NeonCoreForward = 0.22;
+        /// <summary>
+        /// Core centre step toward the viewer, as a share of the shell radius. 1.160.0: the
+        /// core sits nearer the front of the glass (was 0.22), so a 45 degree view shows the
+        /// tube depth. The core stays inside the faceted shell at every side count: at 3
+        /// sides the front is 0.24 + 0.70 * 0.866 = 0.846 of the radius, under the 0.866
+        /// front facet; at 4 sides it is 0.24 + 0.70 = 0.94, under the 1.00 facet.
+        /// </summary>
+        public const double NeonCoreForward = 0.24;
 
         /// <summary>Radius at the seam where the tube contour closes. Makes a shallow break.</summary>
         public const double NeonSeamFactor = 0.78;

@@ -63,6 +63,7 @@ namespace LiftoffLyrics.Desktop
         private NumericUpDown _numFade;
         private ComboBox _cmbLookQuality;
         private ComboBox _cmbStyle;
+        private ComboBox _cmbSignStyle;
         private CheckBox _chkPlate;
         private CheckBox _chkShadow;
         private CheckBox _chkHud;
@@ -363,6 +364,25 @@ namespace LiftoffLyrics.Desktop
                 SendSet(ControlSettings.StyleKey, _cmbStyle.SelectedItem.ToString());
             };
             Register(look, _cmbStyle);
+            MakeLabel(look, "Sign style (default Neon):", 424, 24, 164, 20, false);
+            _cmbSignStyle = new ComboBox
+            {
+                Location = new Point(590, 20),
+                Size = new Size(124, 24),
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+            _cmbSignStyle.Items.AddRange(ControlSettings.SignStyleNames);
+            _cmbSignStyle.SelectedItem = ControlSettings.SignStyleDefault;
+            _cmbSignStyle.SelectedIndexChanged += (sender, args) =>
+            {
+                if (_updating || !_connected || _cmbSignStyle.SelectedItem == null)
+                {
+                    return;
+                }
+
+                SendSet(ControlSettings.SignStyleKey, _cmbSignStyle.SelectedItem.ToString());
+            };
+            Register(look, _cmbSignStyle);
             MakeLabel(look, "Look quality (default Normal):", 16, 58, 240, 20, false);
             _cmbLookQuality = new ComboBox
             {
@@ -1232,6 +1252,7 @@ namespace LiftoffLyrics.Desktop
             {
                 SetChoice(_cmbLookQuality, status.LookQuality);
                 SetStyleChoice(_cmbStyle, status.Style);
+                SetSignStyleChoice(_cmbSignStyle, status.SignStyle);
                 SetNumber(_numTube, status.TubeThickness);
                 SetNumber(_numGlow, status.GlowStrength);
                 SetNumber(_numWordHeight, status.WordHeight);
@@ -1336,6 +1357,26 @@ namespace LiftoffLyrics.Desktop
             if (!ControlSettings.TryParseStyle(value, out canonical))
             {
                 canonical = ControlSettings.StyleDefault;
+            }
+
+            var index = box.Items.IndexOf(canonical);
+            if (index >= 0 && box.SelectedIndex != index)
+            {
+                box.SelectedIndex = index;
+            }
+        }
+
+        private void SetSignStyleChoice(ComboBox box, string value)
+        {
+            if (box.Focused)
+            {
+                return;
+            }
+
+            string canonical;
+            if (!ControlSettings.TryParseSignStyle(value, out canonical))
+            {
+                canonical = ControlSettings.SignStyleDefault;
             }
 
             var index = box.Items.IndexOf(canonical);

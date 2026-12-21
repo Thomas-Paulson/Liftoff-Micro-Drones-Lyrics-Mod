@@ -57,6 +57,7 @@ namespace LiftoffLyrics.Core
         private int _airSide = 1;
         private bool _wordMode;
         private bool _rescueMode;
+        private bool _floorOnly;
 
         /// <summary>Optional stage meter: time spent finding surfaces and scoring letters.</summary>
         public StageCostProfiler StageCosts;
@@ -151,6 +152,7 @@ namespace LiftoffLyrics.Core
             _airSide = 1;
             _wordMode = false;
             _rescueMode = false;
+            _floorOnly = false;
             LastReason = "none";
             CountLine = "no scan yet";
             LastRays = 0;
@@ -179,6 +181,7 @@ namespace LiftoffLyrics.Core
             public int Rails;
             public int Posts;
             public int FloorsBlocked;
+            public int RooftopNonFloor;
         }
 
         /// <summary>
@@ -208,9 +211,11 @@ namespace LiftoffLyrics.Core
             AcceptedKind = string.Empty;
             _wordMode = word != null;
             _rescueMode = false;
+            _floorOnly = word != null && RooftopPlacement.IsFloorOnly(word.SignStyle);
             if (world == null || maxNew <= 0)
             {
                 _wordMode = false;
+                _floorOnly = false;
                 return;
             }
 
@@ -316,10 +321,11 @@ namespace LiftoffLyrics.Core
                     (Stopwatch.GetTimestamp() - stageStart) * 1000.0 / Stopwatch.Frequency);
             }
 
-            // Nothing in reach: wait for a wall that carries a whole word.
+            // Nothing in reach: wait for a wall that carries a whole word. A Rooftop sign
+            // has no wall or air fallback: with no floor in reach it simply does not fit.
             if (_pending.Count == 0)
             {
-                LastReason = "no wall in reach";
+                LastReason = _floorOnly ? "no floor in reach" : "no wall in reach";
                 return;
             }
 
@@ -460,8 +466,18 @@ namespace LiftoffLyrics.Core
             AcceptedKind = string.Empty;
             _wordMode = false;
             _rescueMode = true;
+            _floorOnly = false;
             if (world == null || maxNew <= 0 || word == null)
             {
+                _rescueMode = false;
+                return;
+            }
+
+            if (RooftopPlacement.IsFloorOnly(word.SignStyle))
+            {
+                // A Rooftop sign never uses the far wall rescue fan; it needs a floor near
+                // the player or the cue is skipped.
+                LastReason = "rooftop needs floor";
                 _rescueMode = false;
                 return;
             }
@@ -590,6 +606,7 @@ namespace LiftoffLyrics.Core
                 Measure = source.Measure,
                 BaseWordHeight = source.BaseWordHeight,
                 Style = source.Style,
+                SignStyle = source.SignStyle,
                 MarginShare = source.MarginShare,
                 MinMargin = source.MinMargin,
                 PlacedBoxes = source.PlacedBoxes,
@@ -673,6 +690,11 @@ namespace LiftoffLyrics.Core
             if (c.FloorsBlocked > 0)
             {
                 text += ", " + c.FloorsBlocked + " on a floor skipped (look down 30 degrees)";
+            }
+
+            if (c.RooftopNonFloor > 0)
+            {
+                text += ", " + c.RooftopNonFloor + " non-floor skipped for Rooftop";
             }
 
             return text;
@@ -768,7 +790,7 @@ namespace LiftoffLyrics.Core
             }
 
             var facing = Vec3.Dot(normal, direction * -1.0);
-            if (facing < PlacementChoice.MinFacing)
+            if (!_floorOnly && facing < PlacementChoice.MinFacing)
             {
                 c.Grazing++;
                 return;
@@ -798,21 +820,6 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
-            // A floor spot is allowed only when the player looks down enough. The chosen
-            // threshold is 30 degrees below level; a level or upward view never gets one.
-            if (surfaceType == SurfaceType.Floor && !SurfaceRules.FloorAllowed(cam.Forward))
-            {
-                c.FloorsBlocked++;
-                return;
-            }
-
-            var frame = SurfaceRules.Frame(surfaceType, normal, cam.Forward, cam.Right, cam.Up);
-            var xform = baseXform;
-            xform.Up = frame.Up;
-            xform.Right = frame.Right;
-            xform.Away = frame.Away;
-            var floor = surfaceType == SurfaceType.Floor;
-
             // The further away the words stand, the bigger the letters, so a letter keeps
             // about the same size on screen. The block width grows with the letters too.
             var capHeight = LetterHeight.At(hitDistance, wordHeight);
@@ -820,21 +827,95 @@ namespace LiftoffLyrics.Core
             var rowHeight = capHeight * lineSpacing;
             var maxWidth = baseWidth * sizeFactor;
 
-            var surfaceWidth = PlacementMath.ExtentAlong(rayHit.HalfExtents, xform.Right) * 2.0;
-            var surfaceHeight = PlacementMath.ExtentAlong(rayHit.HalfExtents, xform.Up) * 2.0;
-            var capacity = PlacementMath.Capacity(surfaceWidth, surfaceHeight, margin, minWidth, maxWidth,
-                rowHeight, maxRows);
-            if (capacity.Rows <= 0 || capacity.Width <= 0.05)
+            SurfaceFrame frame;
+            var standingSurfacePoint = rayHit.Point;
+            if (_floorOnly)
             {
-                // A short or narrow surface may still hold one word at the 60% floor. Keep
-                // it for the free-space probe; the painter then scales the word or skips it.
-                var minRow = rowHeight * WallFit.MinScale;
-                if (surfaceWidth > 0.20 && surfaceHeight >= minRow)
+                // 1.161.1: Rooftop stands only on a floor. Walls, ceilings, ramps, curved
+                // surfaces and air are skipped; the sign feet sit flat on the floor and its
+                // letter faces stand at 90 degrees to the floor facing the player.
+                if (surfaceType != SurfaceType.Floor)
                 {
-                    capacity.Width = Math.Max(0.05,
-                        Math.Min(surfaceWidth - margin * 0.5, maxWidth));
-                    capacity.Rows = 1;
-                    capacity.Height = Math.Max(minRow, Math.Min(rowHeight, surfaceHeight));
+                    c.RooftopNonFloor++;
+                    return;
+                }
+
+                Vec3 standUp, standNormal, standRight, standAway, standPoint;
+                if (!RooftopPlacement.TryStandingFrame(rayHit.Point, normal, cam, capHeight,
+                        out standUp, out standNormal, out standRight, out standAway, out standPoint))
+                {
+                    c.RooftopNonFloor++;
+                    return;
+                }
+
+                normal = standNormal;
+                facing = Vec3.Dot(normal, Vec3.Normalize(cam.Position - standPoint));
+                frame = new SurfaceFrame
+                {
+                    Up = standUp,
+                    Right = standRight,
+                    Away = standAway
+                };
+                standingSurfacePoint = standPoint;
+            }
+            else
+            {
+                // A flat floor word is allowed only when the player looks down enough. The
+                // chosen threshold is 30 degrees below level; a level or upward view never
+                // gets one. A Rooftop floor sign is upright and uses its own floor rule.
+                if (surfaceType == SurfaceType.Floor && !SurfaceRules.FloorAllowed(cam.Forward))
+                {
+                    c.FloorsBlocked++;
+                    return;
+                }
+
+                frame = SurfaceRules.Frame(surfaceType, normal, cam.Forward, cam.Right, cam.Up);
+            }
+
+            var xform = baseXform;
+            xform.Up = frame.Up;
+            xform.Right = frame.Right;
+            xform.Away = frame.Away;
+            var floor = surfaceType == SurfaceType.Floor;
+
+            double surfaceWidth;
+            double surfaceHeight;
+            CapacityResult capacity;
+            if (_floorOnly)
+            {
+                surfaceWidth = PlacementMath.ExtentAlong(rayHit.HalfExtents, xform.Right) * 2.0;
+                surfaceHeight = rowHeight;
+                if (surfaceWidth <= 0.35)
+                {
+                    c.TooSmall++;
+                    return;
+                }
+
+                capacity = new CapacityResult
+                {
+                    Width = Math.Max(0.05, Math.Min(surfaceWidth - margin, maxWidth)),
+                    Rows = 1,
+                    Height = rowHeight
+                };
+            }
+            else
+            {
+                surfaceWidth = PlacementMath.ExtentAlong(rayHit.HalfExtents, xform.Right) * 2.0;
+                surfaceHeight = PlacementMath.ExtentAlong(rayHit.HalfExtents, xform.Up) * 2.0;
+                capacity = PlacementMath.Capacity(surfaceWidth, surfaceHeight, margin, minWidth, maxWidth,
+                    rowHeight, maxRows);
+                if (capacity.Rows <= 0 || capacity.Width <= 0.05)
+                {
+                    // A short or narrow surface may still hold one word at the 60% floor. Keep
+                    // it for the free-space probe; the painter then scales the word or skips it.
+                    var minRow = rowHeight * WallFit.MinScale;
+                    if (surfaceWidth > 0.20 && surfaceHeight >= minRow)
+                    {
+                        capacity.Width = Math.Max(0.05,
+                            Math.Min(surfaceWidth - margin * 0.5, maxWidth));
+                        capacity.Rows = 1;
+                        capacity.Height = Math.Max(minRow, Math.Min(rowHeight, surfaceHeight));
+                    }
                 }
             }
 
@@ -845,23 +926,27 @@ namespace LiftoffLyrics.Core
             }
 
             // Curves: a wall that falls away from the plane of the hit gets a narrower piece.
-            var halfWanted = Math.Min(capacity.Width, maxWidth) * 0.5;
-            bool hitEdge;
-            var halfFlat = FlatHalfWidth(world, rayHit.Point, normal, xform.Right, xform.Up, halfWanted,
-                maxDistance, out hitEdge);
-            if (!CurveFit.Room(halfFlat))
+            // A standing Rooftop floor sign is flat by rule and uses the floor footprint probe.
+            if (!_floorOnly)
             {
-                c.TooSmall++;
-                return;
-            }
-
-            if (halfFlat < halfWanted - 0.01)
-            {
-                capacity.Width = halfFlat * 2.0;
-                c.Curved++;
-                if (!hitEdge && surfaceType != SurfaceType.Ceiling && surfaceType != SurfaceType.Floor)
+                var halfWanted = Math.Min(capacity.Width, maxWidth) * 0.5;
+                bool hitEdge;
+                var halfFlat = FlatHalfWidth(world, rayHit.Point, normal, xform.Right, xform.Up, halfWanted,
+                    maxDistance, out hitEdge);
+                if (!CurveFit.Room(halfFlat))
                 {
-                    surfaceType = SurfaceType.Curved;
+                    c.TooSmall++;
+                    return;
+                }
+
+                if (halfFlat < halfWanted - 0.01)
+                {
+                    capacity.Width = halfFlat * 2.0;
+                    c.Curved++;
+                    if (!hitEdge && surfaceType != SurfaceType.Ceiling && surfaceType != SurfaceType.Floor)
+                    {
+                        surfaceType = SurfaceType.Curved;
+                    }
                 }
             }
 
@@ -874,10 +959,11 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
+            var viewPoint = _floorOnly ? standingSurfacePoint : rayHit.Point;
             if (direct)
             {
                 double px, py, pz;
-                if (cam.Project(rayHit.Point, out px, out py, out pz))
+                if (cam.Project(viewPoint, out px, out py, out pz))
                 {
                     x = px;
                     y = py;
@@ -891,7 +977,7 @@ namespace LiftoffLyrics.Core
                     ? Math.Max(0.75, Math.Min(1.8, capacity.Width * 0.35))
                     : Math.Max(1.1, capacity.Width * 0.8);
                 if (_pending[k].ColliderId == rayHit.Id &&
-                    (_pending[k].SurfacePoint - rayHit.Point).Length < spacing)
+                    (_pending[k].SurfacePoint - viewPoint).Length < spacing)
                 {
                     return;
                 }
@@ -899,28 +985,37 @@ namespace LiftoffLyrics.Core
 
             var squareness = Math.Abs(Vec3.Dot(normal, cam.Forward));
             var vertical = 1.0 - Math.Abs(normal.Y);
-            var score = PlacementMath.Score(facing, vertical, hitDistance, x, y);
+            var distance = _floorOnly ? (standingSurfacePoint - cam.Position).Length : hitDistance;
+            var along = _floorOnly
+                ? Vec3.Dot(standingSurfacePoint - cam.Position, cam.Forward)
+                : Vec3.Dot(rayHit.Point - cam.Position, cam.Forward);
+            var score = PlacementMath.Score(facing, vertical, distance, x, y);
             if (vertical > 0.6)
             {
                 score += 0.3;
             }
 
+            var signPoint = _floorOnly
+                ? standingSurfacePoint + normal * WallFit.Standoff(WorldStyle.Neon, capHeight)
+                : xform.Position;
             var hit = new SurfaceHitData
             {
                 Name = rayHit.Name,
                 Kind = SurfaceRules.Label(surfaceType),
                 SurfaceType = surfaceType,
                 Floor = floor,
+                StandingOnFloor = _floorOnly,
+                FloorY = _floorOnly ? rayHit.Point.Y : 0.0,
                 Facing = facing,
-                Point = xform.Position,
-                SurfacePoint = rayHit.Point,
+                Point = signPoint,
+                SurfacePoint = viewPoint,
                 Normal = normal,
                 Right = xform.Right,
                 Up = xform.Up,
                 Away = xform.Away,
                 ColliderId = rayHit.Id,
-                Distance = hitDistance,
-                Along = Vec3.Dot(rayHit.Point - cam.Position, cam.Forward),
+                Distance = distance,
+                Along = along,
                 Clear = 0.0,
                 Width = capacity.Width,
                 Height = capacity.Height,
@@ -966,6 +1061,43 @@ namespace LiftoffLyrics.Core
                 var hit = _pending[i];
                 var maxHalfWidth = Math.Max(0.05, (hit.Width + margin) * 0.5);
                 var maxHalfHeight = Math.Max(0.05, (hit.Height + margin) * 0.5);
+                if (hit.StandingOnFloor)
+                {
+                    // A Rooftop floor sign probes the floor under its own footprint, not back
+                    // to a wall plane behind an upright sign.
+                    double floorWidth;
+                    if (!RooftopPlacement.MeasureFloorFootprint(world, hit, Math.Max(0.20, hit.Width),
+                            out floorWidth))
+                    {
+                        _pending.RemoveAt(i);
+                        _candidates.RemoveAt(i);
+                        continue;
+                    }
+
+                    var standingWidth = Math.Min(hit.Width, Math.Max(0.05, floorWidth - margin));
+                    if (standingWidth <= 0.20)
+                    {
+                        _pending.RemoveAt(i);
+                        _candidates.RemoveAt(i);
+                        continue;
+                    }
+
+                    hit.Width = standingWidth;
+                    hit.FreeWidth = floorWidth;
+                    hit.FreeHeight = hit.RowHeight;
+                    hit.FreeMeasured = true;
+                    hit.FreeOffsetX = 0.0;
+                    hit.FreeOffsetY = 0.0;
+                    hit.Rows = 1;
+                    hit.Height = hit.RowHeight;
+                    _pending[i] = hit;
+                    var standingCandidate = _candidates[i];
+                    standingCandidate.Width = hit.Width;
+                    standingCandidate.Height = hit.Height;
+                    _candidates[i] = standingCandidate;
+                    continue;
+                }
+
                 var space = WallFit.Measure(world, hit.SurfacePoint, hit.Normal, hit.Right, hit.Up,
                     hit.ColliderId, maxHalfWidth, maxHalfHeight);
                 var keep = space.Valid;
@@ -1048,16 +1180,19 @@ namespace LiftoffLyrics.Core
             var spacing = 0.50;
             var spacingSq = spacing * spacing;
 
+            var floorOnly = _floorOnly || RooftopPlacement.IsFloorOnly(word.SignStyle);
+
             // 1.84.0: a phrase that follows a previous phrase in view gets its lyric-page
-            // row below and nearby close spots first.
-            if (word.PageAnchor != null && word.PageAnchor.Valid)
+            // row below and nearby close spots first. A Rooftop floor sign stands on its own
+            // floor spot, never at a wall page anchor.
+            if (!floorOnly && word.PageAnchor != null && word.PageAnchor.Valid)
             {
                 PhrasePagePlacement.AddSpots(spots, cam, word, rules);
             }
 
             // A word that continues a line gets its planned continuation spots first:
             // same row to the right if it fits, or the left of the next row below.
-            if (word.Anchor.Valid)
+            if (!floorOnly && word.Anchor.Valid)
             {
                 var anchor = word.Anchor;
                 var template = anchor.Template;
@@ -1121,8 +1256,8 @@ namespace LiftoffLyrics.Core
                 // 200 m wall would waste rays and produce spots nowhere near the surface; use
                 // the hit itself there. The near grid stays for close walls.
                 var farSpot = _rescueMode || baseHit.Distance > 28.0;
-                var leastOffset = _rescueMode ? 0 : (farSpot ? 0 : -2);
-                var mostOffset = _rescueMode ? 0 : (farSpot ? 0 : 2);
+                var leastOffset = _rescueMode || floorOnly ? 0 : (farSpot ? 0 : -2);
+                var mostOffset = _rescueMode || floorOnly ? 0 : (farSpot ? 0 : 2);
                 var offsetsX = farSpot ? null : (_wordMode ? WordOffsetsX : GridOffsetsX);
                 var offsetCount = offsetsX == null ? 1 : offsetsX.Length;
                 for (var oy = leastOffset; oy <= mostOffset; oy++)
@@ -1173,6 +1308,21 @@ namespace LiftoffLyrics.Core
                                     spot.RowHeight = baseHit.RowHeight * factor /
                                                       Math.Max(0.001, baseHit.CapHeight / baseHeight);
                                 }
+
+                                if (spot.StandingOnFloor)
+                                {
+                                    // Keep the feet at FloorY while the centre moves up or down
+                                    // with the cap height. Horizontal shift stays on the floor.
+                                    spot.SurfacePoint = new Vec3(
+                                        baseHit.SurfacePoint.X + baseHit.Right.X * shiftX,
+                                        spot.FloorY + spot.CapHeight * 0.5,
+                                        baseHit.SurfacePoint.Z + baseHit.Right.Z * shiftX);
+                                    spot.Point = spot.SurfacePoint +
+                                                 spot.Normal * WallFit.Standoff(word.Style, spot.CapHeight);
+                                    var shiftedRel = spot.SurfacePoint - cam.Position;
+                                    spot.Distance = shiftedRel.Length;
+                                    spot.Along = Vec3.Dot(shiftedRel, cam.Forward);
+                                }
                             }
 
                             spots.Add(spot);
@@ -1185,7 +1335,7 @@ namespace LiftoffLyrics.Core
 
             if (spots.Count == 0)
             {
-                LastReason = "no wall in reach";
+                LastReason = floorOnly ? "no floor spot near the player" : "no wall in reach";
                 return;
             }
 
@@ -1228,7 +1378,7 @@ namespace LiftoffLyrics.Core
                 // continuation spot on that same surface. It never jumps to another wall or
                 // back to the top of the same wall, so one line stays in one area and reads
                 // left to right, then below from the left.
-                if (word.Anchor.Valid &&
+                if (!floorOnly && word.Anchor.Valid &&
                     (candidate.Hit.ColliderId != word.Anchor.SurfaceId || !candidate.Hit.AnchorPreferred))
                 {
                     if (reject == "no good spot")
@@ -1291,7 +1441,7 @@ namespace LiftoffLyrics.Core
             LocalPlacement.SortWordCandidates(valid, cam, focusCollider, word.PlacedWords);
             // 1.84.0: keep consecutive phrases in one tidy lyric page while the previous
             // phrase is in view; close spots only, or leave empty for the centre-first air panel.
-            if (word.PageAnchor != null && word.PageAnchor.Valid)
+            if (!floorOnly && word.PageAnchor != null && word.PageAnchor.Valid)
             {
                 PhrasePagePlacement.SortFollowOn(valid, cam, word.PageAnchor);
                 if (valid.Count == 0 && reject == "no good spot")

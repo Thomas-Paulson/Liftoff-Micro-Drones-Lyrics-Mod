@@ -1,10 +1,11 @@
 # Install notes history
 
-These are past install notes, newest first. The current install note is [INSTALL_1.156.45.md](../../INSTALL_1.156.45.md) at the repo top.
+These are past install notes, newest first. The current install note is [INSTALL_1.161.1.md](../../INSTALL_1.161.1.md) at the repo top.
 
 Newest first:
 
-`INSTALL_1.156.44.md`, `INSTALL_1.156.43.md`, `INSTALL_1.156.42.md`, `INSTALL_1.156.41.md`, `INSTALL_1.156.40.md`, `INSTALL_1.156.39.md`
+`INSTALL_1.161.0.md`, `INSTALL_1.160.0.md`, `INSTALL_1.159.0.md`, `INSTALL_1.158.0.md`, `INSTALL_1.157.1.md`, `INSTALL_1.157.0.md`
+`INSTALL_1.156.45.md`, `INSTALL_1.156.44.md`, `INSTALL_1.156.43.md`, `INSTALL_1.156.42.md`, `INSTALL_1.156.41.md`, `INSTALL_1.156.40.md`, `INSTALL_1.156.39.md`
 `INSTALL_1.156.38.md`, `INSTALL_1.156.37.md`, `INSTALL_1.156.36.md`, `INSTALL_1.156.35.md`, `INSTALL_1.156.34.md`, `INSTALL_1.156.33.md`
 `INSTALL_1.156.32.md`, `INSTALL_1.156.31.md`, `INSTALL_1.156.30.md`, `INSTALL_1.156.29.md`, `INSTALL_1.156.28.md`, `INSTALL_1.156.27.md`
 `INSTALL_1.156.26.md`, `INSTALL_1.156.25.md`, `INSTALL_1.156.24.md`, `INSTALL_1.156.23.md`, `INSTALL_1.156.22.md`, `INSTALL_1.156.21.md`

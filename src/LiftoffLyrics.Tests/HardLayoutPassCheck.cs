@@ -468,7 +468,7 @@ namespace LiftoffLyrics.Tests
                           fallback.Distance <= FallbackPlacement.NearDistance + 1e-6 &&
                           fallback.SurfaceType != SurfaceType.Floor,
                 "a due cue on an empty screen still gets a valid near, upright, in-view fallback sign");
-            Program.Check(painter.Contains("if (painted == 0 && queue.Remaining > 0 &&") &&
+            Program.Check(painter.Contains("if (painted == 0 && !RooftopOnly && queue.Remaining > 0 &&") &&
                           painter.Contains("// No normal spot scored well enough, or the wall was out of") &&
                           painter.Contains("TryPlaceFallbackWord(cam, queue.Window[queue.Cursor], fallbackWord,"),
                 "the painter reaches the guaranteed near-player fallback whenever no normal spot placed the due word");

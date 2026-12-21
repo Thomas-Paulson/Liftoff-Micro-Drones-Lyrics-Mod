@@ -72,6 +72,9 @@ namespace LiftoffLyrics
         private readonly StageCostProfiler _stages = new StageCostProfiler();
         private readonly ClosedUiCostMeter _closedUi = new ClosedUiCostMeter();
         private WorldStyle _style = WorldStyle.Led;
+
+        /// <summary>1.158.0: the sign style the live words were built with, to catch a config edit.</summary>
+        private string _appliedSignStyle = string.Empty;
         private bool _noCameraLogged;
         private bool _ready;
         private bool _failed;
@@ -255,6 +258,14 @@ namespace LiftoffLyrics
             _settings = settings;
             _log = log;
             _plugin = plugin;
+            _appliedSignStyle = SignStyles.Name(_settings.SignStyleNow);
+            if (_settings.SignStyleName != null)
+            {
+                // 1.158.0: an edit of the sign style in the config file or the BepInEx
+                // config manager applies live, the same way sign_style from the companion
+                // app and the F6 word style key do.
+                _settings.SignStyleName.SettingChanged += OnSignStyleSettingChanged;
+            }
 
             _guard.OnFault = OnFault;
             _guard.OnFaultDetail = OnFaultDetail;
@@ -1365,6 +1376,11 @@ namespace LiftoffLyrics
 
             try
             {
+                if (_settings != null && _settings.SignStyleName != null)
+                {
+                    _settings.SignStyleName.SettingChanged -= OnSignStyleSettingChanged;
+                }
+
                 if (_workshop != null)
                 {
                     _workshop.Dispose();
@@ -8192,6 +8208,7 @@ namespace LiftoffLyrics
             status.CueChars = _settings.CueChars.Value;
             status.DwellShortest = _settings.DwellShortest.Value;
             status.DwellLongest = _settings.DwellLongest.Value;
+            status.SignStyle = SignStyles.Name(_settings.SignStyleNow);
             status.Plate = _settings.NeonPlate.Value;
             status.Shadow = _settings.NeonShadow.Value;
             status.TubeThickness = _settings.NeonTubeThickness.Value;
@@ -8452,6 +8469,29 @@ namespace LiftoffLyrics
 
                     SafeLogInfo("Control: ghost line " + (setting.BoolValue ? "on" : "off") + ".");
                     return true;
+                case ControlSettings.SignStyleKey:
+                {
+                    string signStyleName;
+                    if (!ControlSettings.TryParseSignStyle(setting.TextValue, out signStyleName))
+                    {
+                        return false;
+                    }
+
+                    var beforeSignStyle = SignStyles.Name(_settings.SignStyleNow);
+                    _settings.SignStyleName.Value = signStyleName;
+                    if (!string.Equals(beforeSignStyle, signStyleName, StringComparison.OrdinalIgnoreCase) ||
+                        !string.Equals(_appliedSignStyle, signStyleName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        // 1.158.0: setting the config entry raises SettingChanged, which
+                        // applies the change; this call also covers a case where no event
+                        // is raised. ApplySignStyleNow runs once per real change.
+                        ApplySignStyleNow();
+                    }
+
+                    Changed("Sign style " + signStyleName);
+                    SafeLogInfo("Control: sign style " + signStyleName + ".");
+                    return true;
+                }
                 case ControlSettings.StyleKey:
                 {
                     WorldStyle style;
@@ -9249,6 +9289,48 @@ namespace LiftoffLyrics
                          timed.Start.ToString("0.00", CultureInfo.InvariantCulture) + "-" +
                          timed.End.ToString("0.00", CultureInfo.InvariantCulture) + " s, " +
                          (timed.Words == null ? 0 : timed.Words.Length) + " word(s).");
+        }
+
+        /// <summary>1.158.0: the sign style changed in the config; apply it live.</summary>
+        private void OnSignStyleSettingChanged(object sender, EventArgs e)
+        {
+            try
+            {
+                ApplySignStyleNow();
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Sign style change: " + OneLine(exception.Message));
+            }
+        }
+
+        /// <summary>
+        /// 1.158.0: apply a new sign style now. Clears every word made with the old style,
+        /// stops the live signs and frees the old-style meshes and glyphs. Safe to call
+        /// twice: the second call sees the style already applied.
+        /// </summary>
+        private bool ApplySignStyleNow()
+        {
+            if (_settings == null)
+            {
+                return false;
+            }
+
+            var name = SignStyles.Name(_settings.SignStyleNow);
+            if (string.Equals(_appliedSignStyle, name, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            _appliedSignStyle = name;
+            ClearWordsForChange();
+            if (_workshop != null)
+            {
+                _workshop.OnSignStyleChanged();
+            }
+
+            SafeLogInfo("Sign style: " + name + ". Old words, meshes and glyphs are freed.");
+            return true;
         }
 
         /// <summary>Let the old words fade out instead of snapping away on a song change.</summary>
