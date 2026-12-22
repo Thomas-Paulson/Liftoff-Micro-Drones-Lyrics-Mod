@@ -158,6 +158,8 @@ namespace LiftoffLyrics.Tests
                     return ";";
                 case "Quote":
                     return "'";
+                case "BackQuote":
+                    return "~";
             }
 
             if (!keyCode.StartsWith("Keypad", StringComparison.Ordinal))

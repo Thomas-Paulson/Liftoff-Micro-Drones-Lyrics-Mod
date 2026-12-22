@@ -157,6 +157,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round16114") >= 0)
+            {
+                RoundOneOneSixOneFourteenCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--frame-pacing") >= 0)
             {
                 FramePacingCheck.Run();
@@ -407,6 +415,7 @@ namespace LiftoffLyrics.Tests
             RoundOneOneSixOneElevenCheck.Run();
             RoundOneOneSixOneTwelveCheck.Run();
             RoundOneOneSixOneThirteenCheck.Run();
+            RoundOneOneSixOneFourteenCheck.Run();
             FramePacingCheck.Run();
 
             WriteProofs();

@@ -32,7 +32,7 @@ namespace LiftoffLyrics.Core
     }
 
     /// <summary>
-    /// 1.161.13: companion app view and clear of the per-song data files next to Songs.txt.
+    /// 1.161.14: companion app view and clear of the per-song data files next to Songs.txt.
     /// The app works in its own process and only touches LineSpots.txt and SongLooks.txt
     /// (plus backup copies). Music, lyrics, Songs.txt and the running game are not touched.
     /// The file formats are the same small tab-separated formats the mod writes.

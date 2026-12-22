@@ -165,10 +165,10 @@ namespace LiftoffLyrics
         /// <summary>Off by default. Remembers the preset, distance and word height (sign scale) he set by hand for each song.</summary>
         public readonly ConfigEntry<bool> RememberSongLook;
 
-        /// <summary>1.161.13 off by default. Lets the small nudge keys move or turn the showing line.</summary>
+        /// <summary>1.161.14 off by default. Lets the small nudge keys move or turn the showing line.</summary>
         public readonly ConfigEntry<bool> NudgeLine;
 
-        /// <summary>1.161.13 off by default. Keeps a fresh line spot out of the middle of the view.</summary>
+        /// <summary>1.161.14 off by default. Keeps a fresh line spot out of the middle of the view.</summary>
         public readonly ConfigEntry<bool> KeepCentreClear;
 
         public readonly ConfigEntry<float> OutlineWidth;
@@ -239,6 +239,7 @@ namespace LiftoffLyrics
         public readonly ConfigEntry<KeyCode> KeyTap;
         public readonly ConfigEntry<KeyCode> KeyAlign;
         public readonly ConfigEntry<KeyCode> KeyPanel;
+        public readonly ConfigEntry<KeyCode> KeyStatusCard;
         public readonly ConfigEntry<KeyCode> KeyReport;
         public readonly ConfigEntry<KeyCode> KeyProof;
         public readonly ConfigEntry<KeyCode> KeyMenu;
@@ -359,6 +360,7 @@ namespace LiftoffLyrics
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("tap the beat", KeyTap),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("align the first line to now", KeyAlign),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("the diagnostic panel", KeyPanel),
+                new KeyValuePair<string, ConfigEntry<KeyCode>>("the status card", KeyStatusCard),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("write the report", KeyReport),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("run the demo proof", KeyProof),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("the settings menu", KeyMenu),
@@ -876,6 +878,8 @@ namespace LiftoffLyrics
                 "(player, route, position live or own clock), song, " +
                 "lyric lines, the cue and every FAIL line in red. It fades after ten seconds when " +
                 "nothing is wrong, and stays while something is.");
+            KeyStatusCard = config.Bind(keys, "The status card", KeyCode.BackQuote,
+                "Default ~ (the backquote key, left of 1). Shows a small card in the bottom-right corner for a few seconds with the mod version and the new switches that are on. Press it again to hide it. Nothing is drawn unless pressed.");
             KeyReport = config.Bind(keys, "Write the first run report", KeyCode.F7,
                 "Default F7. Numpad Enter always works too. Writes " +
                 "liftofflyrics-report.txt and liftofflyrics-state.json in the game root, and " +

@@ -213,7 +213,7 @@ namespace LiftoffLyrics
         private int _lineSpotPicks;
         private int _lineSpotChanges;
         private bool _lineSpotWaitingForOld;
-        // 1.161.13: the current line spot and the total nudge from this session.
+        // 1.161.14: the current line spot and the total nudge from this session.
         private LineSpot _lineSpot;
         private double _nudgeSlide;
         private double _nudgeTurn;
@@ -3422,7 +3422,7 @@ namespace LiftoffLyrics
         /// A floor spot still needs the player looking down. Rooftop never uses this path.
         /// </summary>
         /// <summary>
-        /// 1.161.13: check the next line's planned spot for the faint preview with the same
+        /// 1.161.14: check the next line's planned spot for the faint preview with the same
         /// per-letter safety rules as a real placement, and copy its world box. The preview
         /// never adds a box to placement, never blocks a live word and never enters emphasis.
         /// Called only at a line or camera cell change while the preview feature is on.
@@ -3488,7 +3488,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.13: true when the preview box touches any live word box on screen. The
+        /// 1.161.14: true when the preview box touches any live word box on screen. The
         /// runtime skips the preview draw then, so it never covers or overlaps live words.
         /// Only called while the preview is active; no list or box is allocated here.
         /// </summary>
@@ -3975,7 +3975,7 @@ namespace LiftoffLyrics
         /// spot is locked; later frames never re-pick it.
         /// </summary>
         /// <summary>
-        /// 1.161.13: move the showing line one small step left or right along its surface, or
+        /// 1.161.14: move the showing line one small step left or right along its surface, or
         /// turn it a few degrees around the surface normal. The moved spot must pass the same
         /// per-letter placement rules as a saved spot before it moves, is saved to the same spot
         /// memory through the background writer, and never touches the camera or the player.
@@ -4173,7 +4173,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.13: put the current line, or the whole song's saved spots, back to fresh
+        /// 1.161.14: put the current line, or the whole song's saved spots, back to fresh
         /// placement. The current line is retired and restarts through the normal scan; the
         /// saved spot is removed first, so no nudged memory is reused.
         /// </summary>

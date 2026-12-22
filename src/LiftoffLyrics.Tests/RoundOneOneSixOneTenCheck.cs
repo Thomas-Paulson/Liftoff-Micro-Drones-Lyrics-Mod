@@ -9,7 +9,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.13 checks for manual line nudges: off is one bool check and free, each allowed
+    /// 1.161.14 checks for manual line nudges: off is one bool check and free, each allowed
     /// nudge moves the line spot and validates with the normal placement rules, limits and
     /// blockers/ledges stop it, the moved spot saves and reuses, reset returns to fresh
     /// placement, bad memory falls back cleanly, and the default path keeps 1.161.9 parity.
@@ -32,7 +32,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.161.13 manual line nudge: control, rules, limits, save, reset and parity");
+            Program.Section("1.161.14 manual line nudge: control, rules, limits, save, reset and parity");
             ControlAndWiringChecks();
             Fixture fixture;
             if (!BuildFixture(out fixture))
@@ -50,8 +50,8 @@ namespace LiftoffLyrics.Tests
             Preview(fixture);
 
             Directory.CreateDirectory("testout");
-            File.WriteAllText(Path.Combine("testout", "round-1.161.13.txt"),
-                "1.161.13 line nudge checks passed.\n");
+            File.WriteAllText(Path.Combine("testout", "round-1.161.14.txt"),
+                "1.161.14 line nudge checks passed.\n");
         }
 
         // ------------------------------------------------------------------ control and wiring
@@ -642,7 +642,7 @@ namespace LiftoffLyrics.Tests
             var runtime = Norm(Read("src", "LiftoffLyrics", "LyricRuntime.cs"));
             var painter = Norm(Read("src", "LiftoffLyrics", "SurfacePainter.cs"));
             var program = Norm(Read("src", "LiftoffLyrics.Tests", "Program.cs"));
-            var readKeys = Between(runtime, "// 1.161.13: manual nudges", "if (Input.GetKeyDown(_settings.KeyMenu.Value))");
+            var readKeys = Between(runtime, "// 1.161.14: manual nudges", "if (Input.GetKeyDown(_settings.KeyMenu.Value))");
             var keyBlock = Between(runtime, "if (_settings.NudgeLine.Value)", "if (Input.GetKeyDown(_settings.KeyPanel.Value))");
             var nudgeHelper = Between(runtime, "private void NudgeLineKey(", "private void ResetNudgeLine(");
             var resetHelper = Between(runtime, "private void ResetNudgeLine(", "private void Nudge(double seconds");

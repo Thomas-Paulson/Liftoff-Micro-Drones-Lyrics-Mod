@@ -129,6 +129,8 @@ namespace LiftoffLyrics
         private int _panelFrame = -1;
         private bool _keySeen;
         private bool _panelOn;
+        private readonly StatusCardState _statusCard = new StatusCardState();
+        private string[] _statusCardLines = new string[0];
         private bool _panelChecked;
         private bool _panelStays;
         private double _panelFrom;
@@ -2554,11 +2556,11 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.13: the faint next-line preview. Off is one bool check and returns at once;
+        /// 1.161.14: the faint next-line preview. Off is one bool check and returns at once;
         /// on delegates to the small state machine, which does no per-frame allocation.
         /// </summary>
         /// <summary>
-        /// 1.161.13: per-song hand-set look memory. The whole step is skipped while the
+        /// 1.161.14: per-song hand-set look memory. The whole step is skipped while the
         /// feature is off, so there is no file read, write or per-frame work.
         /// </summary>
         private void StepSongLookMemory()
@@ -2599,7 +2601,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.13: restore only the look values he set by hand, when the mod would otherwise
+        /// 1.161.14: restore only the look values he set by hand, when the mod would otherwise
         /// use the default. AI emphasis and an active preset win, and a mid-song change is
         /// never overwritten because this runs once per song before any hand change.
         /// </summary>
@@ -3097,6 +3099,14 @@ namespace LiftoffLyrics
             }
 
             UpdatePanelClock(_now);
+            if (_statusCard.Visible)
+            {
+                _statusCard.Tick(_now);
+                if (!_statusCard.Visible)
+                {
+                    _statusCardLines = new string[0];
+                }
+            }
         }
 
         /// <summary>
@@ -3172,7 +3182,7 @@ namespace LiftoffLyrics
 
             var drawing = (_mouseWindow != null && _mouseWindow.Open) ||
                           (_menu != null && _menu.Open) || (_songPicker != null && _songPicker.Open) ||
-                          (_panelOn && _report != null) || _placementDebugOn ||
+                          (_panelOn && _report != null) || _statusCard.Visible || _placementDebugOn ||
                           (_placementSelfTest != null && _placementSelfTest.Open) ||
                           (_ghostOn && _prediction != null && _prediction.GhostActive) ||
                           (_nextLinePreviewOn && _nextLinePreview != null && _nextLinePreview.State.Active);
@@ -3265,7 +3275,7 @@ namespace LiftoffLyrics
                     }
                 }
 
-                // 1.161.13 next-line preview. Off by default: one bool check, no projection
+                // 1.161.14 next-line preview. Off by default: one bool check, no projection
                 // and no draw work. On: faint plain text, hidden if it overlaps a live word.
                 if (_nextLinePreviewOn && _nextLinePreview != null && _nextLinePreview.State.Active &&
                     _cam != null)
@@ -3273,6 +3283,12 @@ namespace LiftoffLyrics
                     DrawNextLinePreview(_cam, _nextLinePreview.State);
                 }
 
+                // ~ on-demand status card. Hidden by default: one bool check and no draw
+                // call, no list build and no overlay cost while it stays hidden.
+                if (_statusCard.Visible)
+                {
+                    OnScreenUi.StatusCard(_statusCardLines, _statusCard.Alpha);
+                }
             }
             catch (Exception exception)
             {
@@ -3298,7 +3314,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.13: draw the very faint next-line preview at its projected spot box. The
+        /// 1.161.14: draw the very faint next-line preview at its projected spot box. The
         /// plain OnScreenUi label has no glow, effects or shadow and never enters emphasis.
         /// A preview whose screen box touches any live word is skipped, so it never covers
         /// the current line.
@@ -5227,6 +5243,21 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
+        /// 1.161.14 build the on-demand status card lines from the live switches. Called
+        /// only when the key shows the card; hidden means no list and no strings.
+        /// </summary>
+        private string[] BuildStatusCardLines()
+        {
+            return StatusCard.BuildLines(
+                Plugin.PluginVersion,
+                _settings != null && _settings.RememberSpots.Value,
+                _settings != null && _settings.NextLinePreview.Value,
+                _settings != null && _settings.RememberSongLook.Value,
+                _settings != null && _settings.NudgeLine.Value,
+                _settings != null && _settings.KeepCentreClear.Value);
+        }
+
+        /// <summary>
         /// One line per item for report.txt: what the mod sees now, and what it does not see
         /// yet. Rebuilt in place; the writer decides when the file is due.
         /// </summary>
@@ -5735,7 +5766,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            // 1.161.13: manual nudges for the showing line. One bool check while the
+            // 1.161.14: manual nudges for the showing line. One bool check while the
             // feature is off, so the keys do nothing and cost nothing then.
             if (_settings.NudgeLine.Value)
             {
@@ -5779,6 +5810,22 @@ namespace LiftoffLyrics
                              " back, " + _settings.KeyStartNow.Value + " changes, " +
                              _settings.KeyMenu.Value + " or " + _settings.KeyForgetOffset.Value +
                              " closes and saves.");
+                return;
+            }
+
+            if (Input.GetKeyDown(_settings.KeyStatusCard.Value))
+            {
+                if (_statusCard.Toggle(now))
+                {
+                    _statusCardLines = BuildStatusCardLines();
+                    _log.Info("Keys: " + _settings.KeyStatusCard.Value + " shows the status card.");
+                }
+                else
+                {
+                    _statusCardLines = new string[0];
+                    _log.Info("Keys: " + _settings.KeyStatusCard.Value + " hid the status card.");
+                }
+
                 return;
             }
 
@@ -7695,13 +7742,13 @@ namespace LiftoffLyrics
             }
         }
 
-        /// <summary>1.161.13: word height (sign scale) set by hand in the mouse window, kept for this song.</summary>
+        /// <summary>1.161.14: word height (sign scale) set by hand in the mouse window, kept for this song.</summary>
         public void WindowWordHeightChanged()
         {
             NoteLookScaleChanged();
         }
 
-        /// <summary>1.161.13: max search distance set by hand in the mouse window, kept for this song.</summary>
+        /// <summary>1.161.14: max search distance set by hand in the mouse window, kept for this song.</summary>
         public void WindowMaxDistanceChanged()
         {
             NoteLookDistanceChanged();
@@ -9249,7 +9296,7 @@ namespace LiftoffLyrics
 
         /// <summary>Move the words and remember the shift for this song.</summary>
         /// <summary>
-        /// 1.161.13: one small nudge of the line that is showing. Off returns at once; on
+        /// 1.161.14: one small nudge of the line that is showing. Off returns at once; on
         /// asks the painter to validate and move the live line and save the moved spot.
         /// </summary>
         private void NudgeLineKey(LineNudgeAction action, double now)
@@ -9290,7 +9337,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.13: reset the current line, or every saved spot for the song, to fresh
+        /// 1.161.14: reset the current line, or every saved spot for the song, to fresh
         /// placement. Off returns at once. The current line restarts through the normal scan.
         /// </summary>
         private void ResetNudgeLine(bool wholeSong, double now)
