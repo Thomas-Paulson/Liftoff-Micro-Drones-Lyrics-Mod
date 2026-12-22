@@ -159,6 +159,9 @@ namespace LiftoffLyrics
         /// <summary>Off by default. Remembers good line spots per song and map and reuses them when still safe.</summary>
         public readonly ConfigEntry<bool> RememberSpots;
 
+        /// <summary>Off by default. Shows a very faint preview of the next few words at the next line's safe planned spot.</summary>
+        public readonly ConfigEntry<bool> NextLinePreview;
+
         public readonly ConfigEntry<float> OutlineWidth;
         public readonly ConfigEntry<float> SceneLightTint;
 
@@ -645,6 +648,11 @@ namespace LiftoffLyrics
                 "Off by default. On: remembers the spot each lyric line used in LineSpots.txt next to " +
                 "Songs.txt and reuses it the next time the same song plays on the same map, after a " +
                 "fresh safety check. Off: the cache file is never read or written. A bad value uses the default, off.");
+            NextLinePreview = config.Bind(style, "Next line preview", false,
+                "Off by default. On: in the last 1.5 s before the next lyric line starts, shows the first " +
+                "few words very faintly at the safe planned spot, with no glow, effects or shadow. It " +
+                "disappears the moment the real line starts and never overlaps live words. Off: no " +
+                "preview draw and no extra work. A bad value uses the default, off.");
             OutlineWidth = config.Bind(style, "Outline width", 0.18f,
                 "Dark outline around the letters, as a fraction of the glyph. 0 turns it off. " +
                 "0.18 gives the painted look; 0.10 is thin, 0.30 is heavy.");

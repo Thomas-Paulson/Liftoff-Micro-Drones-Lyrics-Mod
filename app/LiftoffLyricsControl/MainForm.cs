@@ -72,6 +72,7 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkRecent;
         private CheckBox _chkAiEmphasis;
         private CheckBox _chkRememberSpots;
+        private CheckBox _chkNextLinePreview;
         private Label _lblAiStatus;
         private CheckBox _chkTricks;
         private CheckBox _chkDebugPanel;
@@ -434,11 +435,14 @@ namespace LiftoffLyrics.Desktop
             _chkRememberSpots = MakeCheck(look, "Remember lyric spots (default off)", 466, 232, 240, 24,
                 ControlSettings.RememberSpotsKey);
             _chkRememberSpots.Checked = ControlSettings.RememberSpotsDefault;
-            _lblAiStatus = MakeLabel(look, "AI marks: off", 16, 268, 696, 20, false);
+            _chkNextLinePreview = MakeCheck(look, "Faint next line preview (default off)", 16, 260, 360, 24,
+                ControlSettings.NextLinePreviewKey);
+            _chkNextLinePreview.Checked = ControlSettings.NextLinePreviewDefault;
+            _lblAiStatus = MakeLabel(look, "AI marks: off", 16, 294, 696, 20, false);
             _lblAiStatus.AutoEllipsis = true;
             _lblLookInfo = MakeLabel(look,
                 "Palette: -   Fit box: -   Song look: no saved look; start preset",
-                16, 298, 696, 20, false);
+                16, 318, 696, 20, false);
             _lblLookInfo.AutoEllipsis = true;
 
             var size = new GroupBox
@@ -1269,6 +1273,7 @@ namespace LiftoffLyrics.Desktop
                 _chkRecent.Checked = status.MostRecentColour;
                 _chkAiEmphasis.Checked = status.AiEmphasis;
                 _chkRememberSpots.Checked = status.RememberSpots;
+                _chkNextLinePreview.Checked = status.NextLinePreview;
                 _chkHud.Checked = status.HudDocking;
                 _chkOcclusion.Checked = status.OcclusionDocking;
                 string modeName;

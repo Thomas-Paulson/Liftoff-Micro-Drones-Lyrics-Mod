@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.161.7.
+The current release is 1.161.8.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.161.7.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.161.8.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -579,6 +579,7 @@ the one next step) and last message.
 - `Most recent word colour (default off)`: colour only the newest word warm white until the next one lands.
 - `AI emphasis (uses Groq) (default off)`: turn on the app action that asks Groq for named emphasis marks. The plugin never calls the network.
 - `Remember lyric spots (default off)`: remember the spot each lyric line used in `LineSpots.txt` next to `Songs.txt`, keyed by song and map, and reuse it next time on the same map after the normal safety checks. Off reads and writes nothing in the cache.
+- `Faint next line preview (default off)`: in the last 1.5 s before the next line starts, show the first 3 words very faintly (alpha 0.16, no glow, effects or shadow) at its safe planned spot. It hides at line start, when no safe spot exists, and when it would touch a live word. Off draws nothing.
 - `Make AI marks`: read the numbered words of the current song, ask Groq for marks, validate them and write the `.emph.json` and `.emph.txt` next to the lyrics.
 - `Tube thickness`, `Glow strength`: change the LED look numbers.
 - `Small`, `Medium`, `Large`: set the word size preset.

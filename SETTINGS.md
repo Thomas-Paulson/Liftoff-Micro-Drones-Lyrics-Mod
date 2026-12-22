@@ -121,6 +121,7 @@ Every setting and its default is in this one table.
 | Most recent word colour | 4 - Look | on or off | false (off; fff1d0 on the newest word only) |
 | AI emphasis (uses Groq) | 4 - Look | on or off | false (off; the app action Make AI marks uses Groq and writes .emph.json/.emph.txt; the plugin only reads the files) |
 | Remember lyric spots | 4 - Look | on or off | false (off; on remembers the best line spot per song and map in LineSpots.txt next to Songs.txt and reuses it after a safety check; off makes no cache file access) |
+| Next line preview | 4 - Look | on or off | false (off; on shows the first 3 words of the next line very faintly (alpha 0.16) in the last 1.5 s before it starts, at a safe planned spot, with no glow, effects or shadow; hidden at line start, when no safe spot exists, and over live words; off costs one bool check) |
 | Outline width | 4 - Look | 0 to 0.6 | 0.18 |
 | Scene light tint | 4 - Look | 0 to 1 | 0.45 |
 | Letter glow (TextMeshPro) | 4 - Look | on or off | true (on) |

@@ -116,6 +116,25 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
+        /// 1.161.8: the next-line preview: very faint plain text only, with no outline, box,
+        /// glow or shadow, so it is never mistaken for a real lyric. The alpha stays well
+        /// below the live word alpha and this path never touches emphasis.
+        /// </summary>
+        public static void NextLineGhost(string text, Rect rect)
+        {
+            if (rect.width < 4f || rect.height < 4f || string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            var previous = GUI.color;
+            var style = Style();
+            style.normal.textColor = new Color(0.80f, 0.88f, 1f, (float)NextLinePreview.MaxAlpha);
+            GUI.Label(rect, text, style);
+            GUI.color = previous;
+        }
+
+        /// <summary>
         /// One large centred line: the 30 s failsafe reason. It uses the same built-in GUI
         /// font as the panel, so it still shows when the text library or shader is off.
         /// </summary>

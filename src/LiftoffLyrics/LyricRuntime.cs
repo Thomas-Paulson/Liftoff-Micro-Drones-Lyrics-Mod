@@ -156,6 +156,9 @@ namespace LiftoffLyrics
         private PredictionRuntime _prediction;
         private Action _stepSpotMemory;
         private SpotMemory _spots;
+        private Action _stepNextLinePreview;
+        private NextLinePreviewRuntime _nextLinePreview;
+        private bool _nextLinePreviewOn;
         private bool _ghostOn;
         private Action _stepGates;
         private Action _stepReport;
@@ -383,6 +386,7 @@ namespace LiftoffLyrics
             _stepPaint = StepPaint;
             _stepPrediction = StepPrediction;
             _stepSpotMemory = StepSpotMemory;
+            _stepNextLinePreview = StepNextLinePreview;
             _stepPlace = StepPlace;
             _stepGates = StepGates;
             _stepReport = StepReport;
@@ -771,6 +775,8 @@ namespace LiftoffLyrics
             _midairOn = settings.MidairOnStart.Value;
             _placementDebugOn = settings.PlacementDebugOnStart.Value;
             _ghostOn = settings.GhostLineOn.Value;
+            _nextLinePreviewOn = settings.NextLinePreview.Value;
+            _nextLinePreview = new NextLinePreviewRuntime();
 
             WorldStyle startStyle;
             if (!WorldStyles.TryParse(settings.StartStyle.Value, out startStyle))
@@ -1746,6 +1752,7 @@ namespace LiftoffLyrics
             _isolation.Run(Parts.CanvasWords, _now, _stepCanvasWords);
             _isolation.Run(Parts.Paint, _now, _stepSpotMemory);
             _isolation.Run(Parts.Paint, _now, _stepPrediction);
+            _isolation.Run(Parts.Paint, _now, _stepNextLinePreview);
             _isolation.Run(Parts.Paint, _now, _stepPaint);
             _isolation.Run(Parts.Place, _now, _stepPlace);
             _isolation.Run(Parts.Gates, _now, _stepGates);
@@ -2514,6 +2521,39 @@ namespace LiftoffLyrics
             _spots.Update(_conductor.Title, _conductor.Artist, CurrentSceneName(), enabled);
         }
 
+        /// <summary>
+        /// 1.161.8: the faint next-line preview. Off is one bool check and returns at once;
+        /// on delegates to the small state machine, which does no per-frame allocation.
+        /// </summary>
+        private void StepNextLinePreview()
+        {
+            if (_nextLinePreview == null)
+            {
+                return;
+            }
+
+            if (!_nextLinePreviewOn)
+            {
+                if (_nextLinePreview.State.Active || _nextLinePreview.State.LineIndex >= 0)
+                {
+                    _nextLinePreview.Clear("off");
+                }
+
+                return;
+            }
+
+            if (_conductor == null || _painter == null || _cam == null)
+            {
+                _nextLinePreview.Clear("not ready");
+                return;
+            }
+
+            var allowed = _paintOn && !_wordsCut && !_proofRunning && WorldStyles.ShowsWords(_style);
+            _nextLinePreview.Update(true, _conductor.Time, _conductor.Clock.Running, allowed,
+                _conductor.Track, _conductor.LineIndex, false, _cam, _spots,
+                _prediction != null ? _prediction.Engine : null, _painter);
+        }
+
         private void StepPrediction()
         {
             if (_prediction == null || _conductor == null)
@@ -2885,7 +2925,8 @@ namespace LiftoffLyrics
                           (_menu != null && _menu.Open) || (_songPicker != null && _songPicker.Open) ||
                           (_panelOn && _report != null) || _placementDebugOn ||
                           (_placementSelfTest != null && _placementSelfTest.Open) ||
-                          (_ghostOn && _prediction != null && _prediction.GhostActive);
+                          (_ghostOn && _prediction != null && _prediction.GhostActive) ||
+                          (_nextLinePreviewOn && _nextLinePreview != null && _nextLinePreview.State.Active);
             var started = drawing ? Stopwatch.GetTimestamp() : 0;
             try
             {
@@ -2975,6 +3016,14 @@ namespace LiftoffLyrics
                     }
                 }
 
+                // 1.161.8 next-line preview. Off by default: one bool check, no projection
+                // and no draw work. On: faint plain text, hidden if it overlaps a live word.
+                if (_nextLinePreviewOn && _nextLinePreview != null && _nextLinePreview.State.Active &&
+                    _cam != null)
+                {
+                    DrawNextLinePreview(_cam, _nextLinePreview.State);
+                }
+
             }
             catch (Exception exception)
             {
@@ -2997,6 +3046,66 @@ namespace LiftoffLyrics
                     _stages.Add(StageCostProfiler.Overlay, overlayMs);
                 }
             }
+        }
+
+        /// <summary>
+        /// 1.161.8: draw the very faint next-line preview at its projected spot box. The
+        /// plain OnScreenUi label has no glow, effects or shadow and never enters emphasis.
+        /// A preview whose screen box touches any live word is skipped, so it never covers
+        /// the current line.
+        /// </summary>
+        private void DrawNextLinePreview(Camera cam, NextLinePreview preview)
+        {
+            if (cam == null || preview == null || !preview.Active || preview.Spot == null)
+            {
+                return;
+            }
+
+            var pose = preview.Pose;
+            var centre = new Vector3((float)pose.Centre.X, (float)pose.Centre.Y, (float)pose.Centre.Z);
+            var right = new Vector3((float)pose.Right.X, (float)pose.Right.Y, (float)pose.Right.Z);
+            var up = new Vector3((float)pose.Up.X, (float)pose.Up.Y, (float)pose.Up.Z);
+            var halfRight = right * ((float)Math.Max(0.20, pose.Width) * 0.5f);
+            var halfUp = up * ((float)Math.Max(0.10, pose.Height) * 0.5f);
+            var minX = float.MaxValue;
+            var minY = float.MaxValue;
+            var maxX = float.MinValue;
+            var maxY = float.MinValue;
+            for (var corner = 0; corner < 4; corner++)
+            {
+                var point = centre +
+                            ((corner & 1) == 0 ? -halfRight : halfRight) +
+                            ((corner & 2) == 0 ? -halfUp : halfUp);
+                var screen = cam.WorldToScreenPoint(point);
+                if (screen.z <= 0.05f)
+                {
+                    return;
+                }
+
+                minX = Mathf.Min(minX, screen.x);
+                maxX = Mathf.Max(maxX, screen.x);
+                minY = Mathf.Min(minY, screen.y);
+                maxY = Mathf.Max(maxY, screen.y);
+            }
+
+            var w = maxX - minX;
+            var h = maxY - minY;
+            if (w < 4f || h < 4f || maxX < 0f || maxY < 0f ||
+                minX > Screen.width || minY > Screen.height)
+            {
+                return;
+            }
+
+            if (_painter != null)
+            {
+                var box = ScreenBox.FromCorners(minX, minY, maxX, maxY);
+                if (_painter.OverlapsLiveWord(box, cam))
+                {
+                    return;
+                }
+            }
+
+            OnScreenUi.NextLineGhost(preview.Text, new Rect(minX, Screen.height - maxY, w, h));
         }
 
         /// <summary>Draw the faint outline of the predicted line at its predicted spot.</summary>
@@ -3645,6 +3754,11 @@ namespace LiftoffLyrics
                 catch (Exception exception)
                 {
                     SafeLogWarning("Scene reset: prediction cache: " + OneLine(exception.Message));
+                }
+
+                if (_nextLinePreview != null)
+                {
+                    _nextLinePreview.Clear("map changed");
                 }
 
                 if (_painter != null)
@@ -6401,6 +6515,11 @@ namespace LiftoffLyrics
                 _prediction.ResetForSongChange();
             }
 
+            if (_nextLinePreview != null)
+            {
+                _nextLinePreview.Clear("song changed");
+            }
+
             if (_spots != null)
             {
                 _spots.ResetForSongChange();
@@ -8255,6 +8374,7 @@ namespace LiftoffLyrics
             status.MostRecentColour = _settings.MostRecentColour.Value;
             status.AiEmphasis = _settings.AiEmphasis.Value;
             status.RememberSpots = _settings.RememberSpots.Value;
+            status.NextLinePreview = _settings.NextLinePreview.Value;
             status.LyricPath = !string.IsNullOrEmpty(_lyricPath)
                 ? _lyricPath
                 : (_conductor.Track != null ? _conductor.Track.SourcePath ?? string.Empty : string.Empty);
@@ -8637,6 +8757,18 @@ namespace LiftoffLyrics
                     _settings.RememberSpots.Value = setting.BoolValue;
                     Changed("Remember lyric spots " + (setting.BoolValue ? "on" : "off"));
                     SafeLogInfo("Control: remember lyric spots " +
+                                (setting.BoolValue ? "on" : "off") + ".");
+                    return true;
+                case ControlSettings.NextLinePreviewKey:
+                    _settings.NextLinePreview.Value = setting.BoolValue;
+                    _nextLinePreviewOn = setting.BoolValue;
+                    if (!_nextLinePreviewOn && _nextLinePreview != null)
+                    {
+                        _nextLinePreview.Clear("off");
+                    }
+
+                    Changed("Next line preview " + (setting.BoolValue ? "on" : "off"));
+                    SafeLogInfo("Control: next line preview " +
                                 (setting.BoolValue ? "on" : "off") + ".");
                     return true;
                 case ControlSettings.MostRecentColourKey:
@@ -9199,6 +9331,11 @@ namespace LiftoffLyrics
                     _prediction.ClearGhost();
                 }
 
+                if (_nextLinePreview != null)
+                {
+                    _nextLinePreview.Clear("song ended");
+                }
+
                 if (_canvasWords != null)
                 {
                     _canvasWords.Hide();
@@ -9420,6 +9557,11 @@ namespace LiftoffLyrics
             if (_prediction != null)
             {
                 _prediction.ClearGhost();
+            }
+
+            if (_nextLinePreview != null)
+            {
+                _nextLinePreview.Clear("words cleared");
             }
 
             if (_canvasWords != null)

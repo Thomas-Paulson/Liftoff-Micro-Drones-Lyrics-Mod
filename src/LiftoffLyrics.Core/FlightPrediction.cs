@@ -876,6 +876,77 @@ namespace LiftoffLyrics.Core
             return true;
         }
 
+        /// <summary>
+        /// 1.161.8: the current camera cell and facing, for the next-line preview cache.
+        /// </summary>
+        public bool TryGetCurrentCell(out CellKey key)
+        {
+            key = default(CellKey);
+            if (!_hasPose)
+            {
+                return false;
+            }
+
+            key = CellKey.At(LastMotion.Position, LastMotion.Forward, Rules.CellSize);
+            return true;
+        }
+
+        /// <summary>
+        /// 1.161.8: read the confident planned spot for a line without changing the
+        /// last decision, counts, cache or log. The next-line preview calls this at a
+        /// line or cell change only; a missing or low-confidence spot returns false so
+        /// the preview shows nothing instead of a made-up spot.
+        /// </summary>
+        public bool TryPeekSpot(string lineText, out LineSpot spot)
+        {
+            spot = null;
+            if (!Enabled || !_hasPose || string.IsNullOrEmpty(lineText) || Cache == null)
+            {
+                return false;
+            }
+
+            var lineKey = LineKeyOf(lineText);
+            if (lineKey.Length == 0)
+            {
+                return false;
+            }
+
+            var position = LastMotion.Position;
+            var forward = LastMotion.Forward;
+            var flat = new Vec3(forward.X, 0.0, forward.Z);
+            if (flat.SqrLength < 0.0001)
+            {
+                flat = new Vec3(0, 0, 1);
+            }
+
+            flat = Vec3.Normalize(flat);
+            for (var step = 0; step <= Rules.LookaheadCells; step++)
+            {
+                var probe = position + flat * (Rules.CellSize * step);
+                var key = CellKey.At(probe, forward, Rules.CellSize);
+                var stats = Cache.Get(key);
+                if (stats == null || stats.Visits < Rules.MinVisits || stats.Visits <= 0)
+                {
+                    continue;
+                }
+
+                var confidence = (double)stats.Moves[(int)LastMotion.Move] / stats.Visits;
+                if (confidence + 1e-9 < Rules.Confidence)
+                {
+                    continue;
+                }
+
+                var found = Cache.FindSpot(key, lineKey, Rules.MinLineQuality);
+                if (found != null)
+                {
+                    spot = found;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>Look ahead along the current path and pick the stored spot when confidence is high enough.</summary>
         public PredictionDecision Predict(string lineText)
         {

@@ -144,6 +144,7 @@ namespace LiftoffLyrics
         private LyricTrack _prefetchedTrack;
         private int _prefetchedThroughLine = -1;
         private WordQuery _wordQuery;
+        private WordQuery _previewQuery;
         private System.Func<SurfaceHit, bool> _usableHit;
         private int _chorusCursor = -2;
         private int _chorusLine = -2;
@@ -3407,6 +3408,102 @@ namespace LiftoffLyrics
         /// a gap or something in front of the spot refuses it and normal placement runs.
         /// A floor spot still needs the player looking down. Rooftop never uses this path.
         /// </summary>
+        /// <summary>
+        /// 1.161.8: check the next line's planned spot for the faint preview with the same
+        /// per-letter safety rules as a real placement, and copy its world box. The preview
+        /// never adds a box to placement, never blocks a live word and never enters emphasis.
+        /// Called only at a line or camera cell change while the preview feature is on.
+        /// </summary>
+        public bool ValidatePreviewSpot(Camera cam, string previewText, LineSpot spot,
+            PreviewGeometry geometry, out string reason)
+        {
+            reason = string.Empty;
+            if (cam == null || spot == null || string.IsNullOrEmpty(previewText) || geometry == null)
+            {
+                reason = "no preview spot";
+                return false;
+            }
+
+            if (_previewQuery == null)
+            {
+                _previewQuery = new WordQuery();
+            }
+
+            var wordQuery = _previewQuery;
+            wordQuery.Word = previewText;
+            wordQuery.Measure = Measure;
+            wordQuery.BaseWordHeight = _settings.WordHeight.Value > 0.0001f
+                ? _settings.WordHeight.Value
+                : LetterHeight.Reference;
+            wordQuery.Style = _style;
+            wordQuery.SignStyle = _settings != null ? _settings.SignStyleNow : SignStyle.Neon;
+            wordQuery.MarginShare = 0.10;
+            wordQuery.MinMargin = SurfaceGuard.AroundWordGapMetres;
+            wordQuery.PlacedBoxes = _boxes;
+            wordQuery.PlacedWords = _wordShapes;
+            wordQuery.HasGhost = false;
+            wordQuery.GhostBox = default(ScreenBox);
+            wordQuery.GhostWord = null;
+            wordQuery.AllowSplit = false;
+            wordQuery.MinReadableCapShare = 0.018;
+            wordQuery.EyeLevelRange = 2.0;
+            wordQuery.HasLineOrigin = false;
+            wordQuery.LineOrigin = Vec3.Zero;
+            wordQuery.LineAreaRadius = _settings.LineAreaRadius.Value;
+            wordQuery.NoShrink = true;
+            wordQuery.PageAnchor = null;
+
+            SurfaceHit hit;
+            if (!EvaluateSaved(cam, spot, wordQuery, out hit, out reason))
+            {
+                return false;
+            }
+
+            if (Gates != null && Gates.Enabled && Gates.HasGateBetween(cam.transform.position, hit.Point))
+            {
+                reason = "gate blocks the preview spot";
+                return false;
+            }
+
+            geometry.Centre = ToCore(hit.Point);
+            geometry.Right = Vec3.Normalize(ToCore(hit.Right));
+            geometry.Up = Vec3.Normalize(ToCore(hit.Up));
+            geometry.Width = Math.Max(0.20, hit.Width);
+            geometry.Height = Math.Max(0.10, hit.RowHeight);
+            reason = "ok";
+            return true;
+        }
+
+        /// <summary>
+        /// 1.161.8: true when the preview box touches any live word box on screen. The
+        /// runtime skips the preview draw then, so it never covers or overlaps live words.
+        /// Only called while the preview is active; no list or box is allocated here.
+        /// </summary>
+        public bool OverlapsLiveWord(ScreenBox box, Camera cam)
+        {
+            if (cam == null || box.IsEmpty)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < _patches.Count; i++)
+            {
+                var patch = _patches[i];
+                if (patch == null || !patch.Active || patch.FadingGhost)
+                {
+                    continue;
+                }
+
+                var live = BoxFor(patch, cam);
+                if (!live.IsEmpty && ScreenBox.Overlaps(box, live, 0.02))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private bool EvaluateSaved(Camera cam, LineSpot spot, WordQuery query, out SurfaceHit hit,
             out string reason)
         {
