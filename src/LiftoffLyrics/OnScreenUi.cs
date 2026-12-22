@@ -55,6 +55,44 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
+        /// 1.161.16 on-demand status card: a small box in the bottom-right corner with
+        /// the mod version and only the switches that are on. It is drawn only while the
+        /// card is visible; hidden means this method is never called.
+        /// </summary>
+        public static void StatusCard(string[] lines, float alpha)
+        {
+            if (lines == null || lines.Length == 0 || alpha <= 0.01f)
+            {
+                return;
+            }
+
+            var style = Style();
+            var pad = _labelSize * 0.7f;
+            var lineHeight = _labelSize * 1.4f;
+            var width = Mathf.Min(Screen.width * 0.42f, 420f);
+            var height = pad * 2f + lineHeight * lines.Length;
+            var rect = new Rect(Screen.width - width - 12f, Screen.height - height - 12f, width, height);
+
+            var previous = GUI.backgroundColor;
+            GUI.backgroundColor = new Color(0f, 0f, 0f, 0.68f * alpha);
+            GUI.Box(rect, GUIContent.none);
+            GUI.backgroundColor = previous;
+
+            var y = rect.y + pad;
+            for (var i = 0; i < lines.Length; i++)
+            {
+                style.fontStyle = i == 0 ? FontStyle.Bold : FontStyle.Normal;
+                var colour = i == 0 ? TextColour : (i == 1 ? HintColour : PassColour);
+                style.normal.textColor = Fade(colour, alpha);
+                GUI.Label(new Rect(rect.x + pad, y, rect.width - pad * 2f, lineHeight),
+                    lines[i] ?? string.Empty, style);
+                y += lineHeight;
+            }
+
+            style.fontStyle = FontStyle.Normal;
+        }
+
+        /// <summary>
         /// The F9 placement debug overlay: one small box in the top-right corner with the
         /// nearest word's spot score, runner-up score, clear share and height.
         /// </summary>
@@ -112,6 +150,25 @@ namespace LiftoffLyrics
                 GUI.Label(rect, text, style);
             }
 
+            GUI.color = previous;
+        }
+
+        /// <summary>
+        /// 1.161.16: the next-line preview: very faint plain text only, with no outline, box,
+        /// glow or shadow, so it is never mistaken for a real lyric. The alpha stays well
+        /// below the live word alpha and this path never touches emphasis.
+        /// </summary>
+        public static void NextLineGhost(string text, Rect rect)
+        {
+            if (rect.width < 4f || rect.height < 4f || string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            var previous = GUI.color;
+            var style = Style();
+            style.normal.textColor = new Color(0.80f, 0.88f, 1f, (float)NextLinePreview.MaxAlpha);
+            GUI.Label(rect, text, style);
             GUI.color = previous;
         }
 

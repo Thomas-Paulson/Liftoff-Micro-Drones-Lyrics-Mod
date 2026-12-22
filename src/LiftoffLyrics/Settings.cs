@@ -156,6 +156,27 @@ namespace LiftoffLyrics
         /// <summary>Off by default. Allows the companion app to make AI emphasis marks with Groq. The plugin itself never calls the network.</summary>
         public readonly ConfigEntry<bool> AiEmphasis;
 
+        /// <summary>Off by default. Remembers good line spots per song and map and reuses them when still safe.</summary>
+        public readonly ConfigEntry<bool> RememberSpots;
+
+        /// <summary>Off by default. Shows a very faint preview of the next few words at the next line's safe planned spot.</summary>
+        public readonly ConfigEntry<bool> NextLinePreview;
+
+        /// <summary>Off by default. Remembers the preset, distance and word height (sign scale) he set by hand for each song.</summary>
+        public readonly ConfigEntry<bool> RememberSongLook;
+
+        /// <summary>1.161.16 off by default. Lets the small nudge keys move or turn the showing line.</summary>
+        public readonly ConfigEntry<bool> NudgeLine;
+
+        /// <summary>1.161.16 off by default. Keeps a fresh line spot out of the middle of the view.</summary>
+        public readonly ConfigEntry<bool> KeepCentreClear;
+
+        /// <summary>Off by default. Stops lyric drawing and all lyric work while the game is paused or a menu is open.</summary>
+        public readonly ConfigEntry<bool> QuietWhilePaused;
+
+        /// <summary>Off by default. Holds a finished line for a fixed 1.5 seconds after its last word is due, never past the next line.</summary>
+        public readonly ConfigEntry<bool> HoldFinishedLines;
+
         public readonly ConfigEntry<float> OutlineWidth;
         public readonly ConfigEntry<float> SceneLightTint;
 
@@ -224,6 +245,7 @@ namespace LiftoffLyrics
         public readonly ConfigEntry<KeyCode> KeyTap;
         public readonly ConfigEntry<KeyCode> KeyAlign;
         public readonly ConfigEntry<KeyCode> KeyPanel;
+        public readonly ConfigEntry<KeyCode> KeyStatusCard;
         public readonly ConfigEntry<KeyCode> KeyReport;
         public readonly ConfigEntry<KeyCode> KeyProof;
         public readonly ConfigEntry<KeyCode> KeyMenu;
@@ -232,6 +254,11 @@ namespace LiftoffLyrics
         public readonly ConfigEntry<KeyCode> KeySelfTest;
         public readonly ConfigEntry<KeyCode> KeyControlWindow;
         public readonly ConfigEntry<KeyCode> KeyWordsToggle;
+        public readonly ConfigEntry<KeyCode> KeyNudgeLeft;
+        public readonly ConfigEntry<KeyCode> KeyNudgeRight;
+        public readonly ConfigEntry<KeyCode> KeyNudgeTurnLeft;
+        public readonly ConfigEntry<KeyCode> KeyNudgeTurnRight;
+        public readonly ConfigEntry<KeyCode> KeyNudgeReset;
         public readonly ConfigEntry<string> RememberedSong;
         public readonly ConfigEntry<int> SongPickerScroll;
         public readonly ConfigEntry<string> RecentSongs;
@@ -339,6 +366,7 @@ namespace LiftoffLyrics
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("tap the beat", KeyTap),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("align the first line to now", KeyAlign),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("the diagnostic panel", KeyPanel),
+                new KeyValuePair<string, ConfigEntry<KeyCode>>("the status card", KeyStatusCard),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("write the report", KeyReport),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("run the demo proof", KeyProof),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("the settings menu", KeyMenu),
@@ -346,7 +374,12 @@ namespace LiftoffLyrics
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("the placement debug overlay", KeyPlacementDebug),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("the placement self-test screen", KeySelfTest),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("the control window", KeyControlWindow),
-                new KeyValuePair<string, ConfigEntry<KeyCode>>("all words off and on for the cost meter", KeyWordsToggle)
+                new KeyValuePair<string, ConfigEntry<KeyCode>>("all words off and on for the cost meter", KeyWordsToggle),
+                new KeyValuePair<string, ConfigEntry<KeyCode>>("nudge the line left", KeyNudgeLeft),
+                new KeyValuePair<string, ConfigEntry<KeyCode>>("nudge the line right", KeyNudgeRight),
+                new KeyValuePair<string, ConfigEntry<KeyCode>>("turn the line left", KeyNudgeTurnLeft),
+                new KeyValuePair<string, ConfigEntry<KeyCode>>("turn the line right", KeyNudgeTurnRight),
+                new KeyValuePair<string, ConfigEntry<KeyCode>>("reset the nudged line (with Ctrl: reset the song spots)", KeyNudgeReset)
             };
         }
 
@@ -638,6 +671,42 @@ namespace LiftoffLyrics
                 "Off by default. On: the companion app can make AI emphasis marks for the current song " +
                 "with Groq and save the .emph.json and .emph.txt next to the lyrics. The plugin never " +
                 "calls the network; it only reads those files. A bad value uses the default, off.");
+            RememberSpots = config.Bind(style, "Remember lyric spots", false,
+                "Off by default. On: remembers the spot each lyric line used in LineSpots.txt next to " +
+                "Songs.txt and reuses it the next time the same song plays on the same map, after a " +
+                "fresh safety check. Off: the cache file is never read or written. A bad value uses the default, off.");
+            NextLinePreview = config.Bind(style, "Next line preview", false,
+                "Off by default. On: in the last 1.5 s before the next lyric line starts, shows the first " +
+                "few words very faintly at the safe planned spot, with no glow, effects or shadow. It " +
+                "disappears the moment the real line starts and never overlaps live words. Off: no " +
+                "preview draw and no extra work. A bad value uses the default, off.");
+            RememberSongLook = config.Bind(style, "Remember song look", false,
+                "Off by default. On: remembers the preset, max search distance and word height (sign " +
+                "scale) you set by hand for each song in SongLooks.txt next to Songs.txt and restores " +
+                "them when that song plays, unless AI emphasis or an active preset takes over. Only " +
+                "hand-set values are saved. Off: the file is never read or written. A bad value uses the default, off.");
+            NudgeLine = config.Bind(style, "Nudge the current line", false,
+                "Off by default. On: the nudge keys (default [ and ] slide, ; and ' turn, Backspace resets " +
+                "this line; Ctrl with Backspace resets the song spots) and the companion app buttons move " +
+                "the showing line by one small step along its surface or turn it a few degrees. The moved " +
+                "spot is checked by the normal rules, then saved to LineSpots.txt for the next play, " +
+                "with the same background write as spot memory. A blocked spot falls back to fresh " +
+                "placement. Off: the keys do nothing and cost nothing. A bad value uses the default, off.");
+            KeepCentreClear = config.Bind(style, "Keep the middle of the view clear", false,
+                "Off by default. On: a fresh line spot that would cover the middle of the view is moved " +
+                "to the nearest safe spot clearly to one side or above, within the normal distance and " +
+                "size limits. If no clear spot exists, the normal spot is kept. Saved spots and spots " +
+                "nudged by hand are never moved. A bad value uses the default, off.");
+            QuietWhilePaused = config.Bind(style, "Quiet while paused or in a menu", false,
+                "Off by default. On: while the game is paused or a menu is open, the lyrics stop " +
+                "drawing and all lyric work stops; no lines, no preview, no card. On resume the " +
+                "current line returns at its spot with no skipped-time replay and no jump ahead. " +
+                "Off: the same behaviour as before, including lines staying up while paused.");
+            HoldFinishedLines = config.Bind(style, "Hold finished lines a little longer", false,
+                "Off by default. On: after a line's last word is due, the finished line stays on " +
+                "screen for 1.5 more seconds, then fades normally. The next line still wins: if it " +
+                "starts during the hold, the old line goes. Word timing and the song clock do not " +
+                "change. Off: the exact timing of 1.161.15.");
             OutlineWidth = config.Bind(style, "Outline width", 0.18f,
                 "Dark outline around the letters, as a fraction of the glyph. 0 turns it off. " +
                 "0.18 gives the painted look; 0.10 is thin, 0.30 is heavy.");
@@ -825,6 +894,8 @@ namespace LiftoffLyrics
                 "(player, route, position live or own clock), song, " +
                 "lyric lines, the cue and every FAIL line in red. It fades after ten seconds when " +
                 "nothing is wrong, and stays while something is.");
+            KeyStatusCard = config.Bind(keys, "The status card", KeyCode.BackQuote,
+                "Default ~ (the backquote key, left of 1). Shows a small card in the bottom-right corner for a few seconds with the mod version and the new switches that are on. Press it again to hide it. Nothing is drawn unless pressed.");
             KeyReport = config.Bind(keys, "Write the first run report", KeyCode.F7,
                 "Default F7. Numpad Enter always works too. Writes " +
                 "liftofflyrics-report.txt and liftofflyrics-state.json in the game root, and " +
@@ -837,6 +908,16 @@ namespace LiftoffLyrics
             KeyWordsToggle = config.Bind(keys, "All words off and on (cost meter)", KeyCode.KeypadEquals,
                 "Default Numpad =. Turns every word off, then back on, while the cost meter keeps " +
                 "counting, so one flight gives both numbers in liftofflyrics-report.txt.");
+            KeyNudgeLeft = config.Bind(keys, "Nudge the line left", KeyCode.LeftBracket,
+                "Default [. Only works when Nudge the current line is on. Slides the showing line 0.10 m left along its surface.");
+            KeyNudgeRight = config.Bind(keys, "Nudge the line right", KeyCode.RightBracket,
+                "Default ]. Only works when Nudge the current line is on. Slides the showing line 0.10 m right along its surface.");
+            KeyNudgeTurnLeft = config.Bind(keys, "Turn the line left", KeyCode.Semicolon,
+                "Default ;. Only works when Nudge the current line is on. Turns the showing line 5 degrees left on its surface.");
+            KeyNudgeTurnRight = config.Bind(keys, "Turn the line right", KeyCode.Quote,
+                "Default '. Only works when Nudge the current line is on. Turns the showing line 5 degrees right on its surface.");
+            KeyNudgeReset = config.Bind(keys, "Reset the nudged line", KeyCode.Backspace,
+                "Default Backspace. Only works when Nudge the current line is on. Puts the current line back to fresh placement; Ctrl with it clears every saved spot for this song.");
             KeyMenu = config.Bind(keys, "The settings menu", KeyCode.Keypad0,
                 "Default Numpad 0. Each setting with a key, saved when the menu closes.");
             KeySongPicker = config.Bind(keys, "The song picker", KeyCode.F8,

@@ -532,6 +532,29 @@ namespace LiftoffLyrics
             return LineSpotRules.Choose(view, candidates, margin, style, world, blocked);
         }
 
+        /// <summary>
+        /// 1.161.16: the same choice, with the optional keep-middle-clear pass. The off path
+        /// calls the unchanged six-argument rule and does no extra work.
+        /// </summary>
+        public LineSpotDecision ChooseLineSpot(Camera cam, IList<LineSpotCandidate> candidates,
+            double margin, WorldStyle style, IList<ScreenBox> blocked, bool keepCentreClear)
+        {
+            if (!keepCentreClear)
+            {
+                return ChooseLineSpot(cam, candidates, margin, style, blocked);
+            }
+
+            if (cam == null || candidates == null || candidates.Count == 0)
+            {
+                return new LineSpotDecision();
+            }
+
+            var view = ScanView.Make(ToVec3(cam.transform.position), ToVec3(cam.transform.forward),
+                ToVec3(cam.transform.up), cam.fieldOfView, cam.aspect);
+            var world = new CachedRayWorld(new UnityRayWorld(ScanMask, cam.transform, this));
+            return LineSpotRules.Choose(view, candidates, margin, style, world, blocked, true);
+        }
+
         /// <summary>The game's rays, for the air fallback's visibility check.</summary>
         internal IRayWorld WorldFor(Camera cam)
         {

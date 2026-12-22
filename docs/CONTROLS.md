@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.161.5.
+The current release is 1.161.16. With `Nudge the current line (default off)` on in the Look tab, the Cues tab shows `Left`, `Right`, `Turn left`, `Turn right`, `Reset line` and `Reset song` buttons in the `Nudge the current line (turn the Look tab switch on too)` group.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.161.5.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.161.16.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -506,6 +506,7 @@ These are the default keys. You can change them in
 | `F8` | Open the song picker. |
 | `F9` | The placement debug overlay. Shows where the next words are planned before they land, then the landed spot of the nearest word. It starts off. |
 | `F10` | The placement self-test screen. Opens and writes `logs\report.txt`, shows the current view, and measures again as you turn or move. Press F10 or Esc to close it and clear it. Press Numpad Enter or Enter to save `logs\selftest-<time>.txt` and update `logs\report.txt`. |
+| `~` | Show or hide the status card in the bottom-right corner for a few seconds. It shows the mod version and only the new switches that are on: `Spot memory`, `Next line preview`, `Song look memory`, `Nudge` and `Keep middle clear`. The title is `Liftoff Lyrics 1.161.16`, the header is `Switches that are on:`, and when none are on it says `No new switches are on.` Press the `~` (backquote) key again to hide it. Nothing is drawn unless pressed; the existing F6 word-style toggle is unchanged. |
 | `Numpad 0` | Open or close the settings menu. |
 | `Numpad 1` | Turn words on the level on or off. |
 | `Numpad 2` | Toggle on-screen lyrics. Shows or hides the current lyric line on screen, inside the safe area and clear of the HUD. |
@@ -523,9 +524,12 @@ These are the default keys. You can change them in
 | `Numpad .` | Run the 12 second demo proof and write `liftofflyrics-proof.txt`. It ends with one plain PASS or FAIL line on screen and in the file, and changes no saved setting. |
 | `Numpad =` | All words off and on (cost meter). Turn all words off, then on again, while the cost meter keeps counting. |
 | `Numpad Enter` | Write the report files now. On the self-test screen, save the self-test file and update `logs\report.txt`. |
+| `[` / `]` | Nudge line left / right | With `Nudge the current line` on: slide the showing line 0.10 m along its surface, max 0.50 m each way. |
+| `;` / `'` | Nudge line turn left / right | With `Nudge the current line` on: turn the showing line 5 degrees, max 15 degrees each way. |
+| Ctrl+Backspace | Reset nudge on this song | With `Nudge the current line` on: clear every saved spot for this song. |
 | `Enter` | In a list or screen, choose the selected item. On the self-test screen, save the self-test file. |
 | `Esc` | Close the open screen, menu or window. |
-| `Backspace` | Delete one letter in the song picker or Song Finder. |
+| `Backspace` | Delete one letter in the song picker or Song Finder. With `Nudge the current line` on and no text field open: reset the current line to fresh placement. |
 | `Tab` | In the song picker, sort by title, artist or length. |
 | `Up` | Move up the list in the song picker, or the result list in Song Finder. |
 | `Down` | Move down the list in the song picker, or the result list in Song Finder. |
@@ -578,7 +582,16 @@ the one next step) and last message.
 - `Emphasis colour, gold (default on)`: turn the gold and warm-white emphasis look and swell on or off. Off gives the old look. The F2 window calls this `Accent colour, gold` and has the same on/off switch.
 - `Most recent word colour (default off)`: colour only the newest word warm white until the next one lands.
 - `AI emphasis (uses Groq) (default off)`: turn on the app action that asks Groq for named emphasis marks. The plugin never calls the network.
+- `Remember lyric spots (default off)`: remember the spot each lyric line used in `LineSpots.txt` next to `Songs.txt`, keyed by song and map, and reuse it next time on the same map after the normal safety checks. Off reads and writes nothing in the cache.
+- `Faint next line preview (default off)`: in the last 1.5 s before the next line starts, show the first 3 words very faintly (alpha 0.16, no glow, effects or shadow) at its safe planned spot. It hides at line start, when no safe spot exists, and when it would touch a live word. Off draws nothing.
+- `Remember song look (default off)`: remember the preset (distance and size), the sign scale (word height) and the max search distance he set by hand for each song in `SongLooks.txt` next to `Songs.txt` and `LineSpots.txt`, and restore them when the mod would otherwise use defaults. Active AI emphasis or an active preset wins. Off reads and writes nothing.
+- `Nudge the current line (default off)`: let `[` / `]` slide the showing line 0.10 m left/right along its surface (max 0.50 m each way) and `;` / `'` turn it 5 degrees (max 15 degrees each way), with words upright and on the wall. Each move passes the normal placement check and saves the spot in `LineSpots.txt`; off makes the keys do nothing.
 - `Make AI marks`: read the numbered words of the current song, ask Groq for marks, validate them and write the `.emph.json` and `.emph.txt` next to the lyrics.
+- `Keep the middle of the view clear (default off)`: with a fresh line spot that would cover the middle of the view, move it to the nearest safe spot clearly to one side or above, within the normal distance and size limits. If no clear spot exists, the normal spot is kept. Saved spots, hand-nudged spots and AI emphasis are never changed. Off keeps 1.161.11 placement and look byte for byte the same.
+- `Quiet while paused or in a menu (default off)`: while the game is paused or a game menu is open, stop drawing the lyrics and stop all lyric work: no lines, no ghost preview, no status card, and no per-frame work or frame cost. On resume the current line returns at its spot with no skipped-time replay and no jump to a later line. Off keeps exact 1.161.14 behaviour, including lines staying up while paused.
+- `Hold finished lines a little longer (default off)`: hold each finished line fully on screen for a fixed 1.5 seconds more after its last word is due, then fade normally over 1.2 seconds. The next line still wins: if the next line starts during the hold, the new line takes over and the old line goes, with no overlap past the next line start. Word show times and the song clock do not drift; only the finished line leaves later. It must reset cleanly on pause, song change and map change: pause freezes the line with the song clock, and song, seek and map changes clear all placed words. Off keeps exact 1.161.15 timing.
+- Data backup group: `Export data` opens a file picker and writes one small file holding both `LineSpots.txt` and `SongLooks.txt` plus a short header with the format, version and date. `Import data` opens a file picker, checks the whole file, copies the old files first (`LineSpots.txt.before-import-<date>` and `SongLooks.txt.before-import-<date>`), then writes the data back. A bad, partial or newer-format file is refused with one plain message and never changes existing data. While a song is playing, it asks plainly to stop the song or import now for the next song. Both buttons work with the game closed and never send a mod command.
+- Remembered song data group: a simple list of every song the mod remembers in `LineSpots.txt` and `SongLooks.txt`, with `Song`, `Line spots` and `Saved look` (`Yes` or `No`). Each row has its own `Clear` button, and there is one `Clear all stored song data` button. Both ask first with a plain Yes/No question (No is the safe default). Clear keeps copies of the old files first in the same way Import does (`LineSpots.txt.before-import-<date>` and `SongLooks.txt.before-import-<date>`), and never touches music, lyrics or `Songs.txt`. If the files are missing or damaged, the list says so in one plain line and clears nothing. The game keeps running while the app is open, and the clear takes effect on the next song.
 - `Tube thickness`, `Glow strength`: change the LED look numbers.
 - `Small`, `Medium`, `Large`: set the word size preset.
 
@@ -598,6 +611,7 @@ the one next step) and last message.
 - `Remember timing per song (default on)`: save per-song offsets and taps to `LyricOffsets.txt` and `Songs.txt`. Off applies them live only.
 - `Words per cue` (1 to 6) and `Max characters per cue` (6 to 40): the cue size used by the words.
 - `Change word stay time`: steps through the Word stay time pair (shortest and longest seconds), the same as the keyboard settings menu.
+- `Nudge the current line (turn the Look tab switch on too)` group: `Left`, `Right`, `Turn left`, `Turn right`, `Reset line` and `Reset song`. They work only while `Nudge the current line (default off)` is on in the Look tab; `Reset line` returns the current line to fresh placement and `Reset song` clears all saved spots for the song.
 
 Small or high-DPI F2 window: the control window uses short labels, stacked buttons, wrapped text and a short `Close` button. Tab names stay readable, the footer says how to close, and the card scrolls to the end.
 

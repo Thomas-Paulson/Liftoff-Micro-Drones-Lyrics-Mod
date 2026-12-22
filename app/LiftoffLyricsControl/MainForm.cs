@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -71,7 +71,19 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkEmphasis;
         private CheckBox _chkRecent;
         private CheckBox _chkAiEmphasis;
+        private CheckBox _chkRememberSpots;
+        private CheckBox _chkNextLinePreview;
+        private CheckBox _chkRememberSongLook;
+        private CheckBox _chkNudgeLine;
+        private CheckBox _chkKeepCentreClear;
+        private CheckBox _chkQuietWhilePaused;
+        private CheckBox _chkHoldFinishedLines;
         private Label _lblAiStatus;
+        private Label _lblDataStatus;
+        private DataGridView _gridStoredSongs;
+        private Button _btnClearAllStored;
+        private Label _lblStoredStatus;
+        private List<StoredSongEntry> _storedSongs = new List<StoredSongEntry>();
         private CheckBox _chkTricks;
         private CheckBox _chkDebugPanel;
         private CheckBox _chkDiagnosticLog;
@@ -335,13 +347,14 @@ namespace LiftoffLyrics.Desktop
         private void BuildLookTab(TabControl tabs)
         {
             var page = new TabPage("Look");
+            page.AutoScroll = true;
             tabs.TabPages.Add(page);
 
             var look = new GroupBox
             {
                 Text = "Word look",
                 Location = new Point(10, 10),
-                Size = new Size(728, 330)
+                Size = new Size(728, 410)
             };
             page.Controls.Add(look);
 
@@ -426,21 +439,44 @@ namespace LiftoffLyrics.Desktop
             _chkRecent = MakeCheck(look, "Most recent word colour (default off)", 270, 200, 330, 24,
                 ControlSettings.MostRecentColourKey);
             _chkRecent.Checked = ControlSettings.MostRecentColourDefault;
-            _chkAiEmphasis = MakeCheck(look, "AI emphasis (uses Groq) (default off)", 16, 232, 340, 24,
+            _chkAiEmphasis = MakeCheck(look, "AI emphasis (uses Groq) (default off)", 16, 232, 300, 24,
                 ControlSettings.AiEmphasisKey);
             _chkAiEmphasis.Checked = ControlSettings.AiEmphasisDefault;
-            AddLocalButton(look, "Make AI marks", 470, 230, 150, 28, RunMakeAiMarks);
-            _lblAiStatus = MakeLabel(look, "AI marks: off", 16, 268, 696, 20, false);
+            AddLocalButton(look, "Make AI marks", 324, 230, 130, 28, RunMakeAiMarks);
+            _chkRememberSpots = MakeCheck(look, "Remember lyric spots (default off)", 466, 232, 240, 24,
+                ControlSettings.RememberSpotsKey);
+            _chkRememberSpots.Checked = ControlSettings.RememberSpotsDefault;
+            _chkNextLinePreview = MakeCheck(look, "Faint next line preview (default off)", 16, 260, 360, 24,
+                ControlSettings.NextLinePreviewKey);
+            _chkNextLinePreview.Checked = ControlSettings.NextLinePreviewDefault;
+            _chkRememberSongLook = MakeCheck(look, "Remember song look (default off)", 392, 260, 330, 24,
+                ControlSettings.RememberSongLookKey);
+            _chkRememberSongLook.Checked = ControlSettings.RememberSongLookDefault;
+            _chkNudgeLine = MakeCheck(look, "Nudge the current line (default off)", 16, 288, 360, 24,
+                ControlSettings.NudgeLineKey);
+            _chkNudgeLine.Checked = ControlSettings.NudgeLineDefault;
+            _chkKeepCentreClear = MakeCheck(look, "Keep the middle of the view clear (default off)",
+                16, 316, 360, 24, ControlSettings.KeepCentreClearKey);
+            _chkKeepCentreClear.Checked = ControlSettings.KeepCentreClearDefault;
+            _chkQuietWhilePaused = MakeCheck(look,
+                "Quiet while paused or in a menu (default off)",
+                392, 316, 330, 24, ControlSettings.QuietWhilePausedKey);
+            _chkQuietWhilePaused.Checked = ControlSettings.QuietWhilePausedDefault;
+            _chkHoldFinishedLines = MakeCheck(look,
+                "Hold finished lines a little longer (default off)",
+                16, 344, 480, 24, ControlSettings.HoldFinishedLinesKey);
+            _chkHoldFinishedLines.Checked = ControlSettings.HoldFinishedLinesDefault;
+            _lblAiStatus = MakeLabel(look, "AI marks: off", 392, 290, 330, 20, false);
             _lblAiStatus.AutoEllipsis = true;
             _lblLookInfo = MakeLabel(look,
                 "Palette: -   Fit box: -   Song look: no saved look; start preset",
-                16, 298, 696, 20, false);
+                16, 378, 696, 20, false);
             _lblLookInfo.AutoEllipsis = true;
 
             var size = new GroupBox
             {
                 Text = "Word size",
-                Location = new Point(10, 348),
+                Location = new Point(10, 428),
                 Size = new Size(728, 112)
             };
             page.Controls.Add(size);
@@ -450,6 +486,199 @@ namespace LiftoffLyrics.Desktop
             AddButton(size, "Large", 264, 60, 116, 32, () => SendPreset("Large"));
             _lblPreset = MakeLabel(size, "Current word size: Medium 0.35 m", 400, 66, 312, 20, false);
             _lblPreset.AutoEllipsis = true;
+
+            var data = new GroupBox
+            {
+                Text = "Data backup",
+                Location = new Point(10, 548),
+                Size = new Size(728, 112)
+            };
+            page.Controls.Add(data);
+            MakeLabel(data, "Save and restore LineSpots.txt and SongLooks.txt together. Works with the game closed.",
+                16, 22, 696, 20, false);
+            AddLocalButton(data, "Export data", 16, 48, 140, 32, RunExportData);
+            AddLocalButton(data, "Import data", 166, 48, 140, 32, RunImportData);
+            _lblDataStatus = MakeLabel(data, "Data: choose Export data or Import data.", 16, 84, 696, 20, false);
+            _lblDataStatus.AutoEllipsis = true;
+
+            var remembered = new GroupBox
+            {
+                Text = "Remembered song data",
+                Location = new Point(10, 668),
+                Size = new Size(728, 268)
+            };
+            page.Controls.Add(remembered);
+            MakeLabel(remembered,
+                "Songs the mod remembers in LineSpots.txt and SongLooks.txt. Clears take effect on the next song.",
+                16, 22, 696, 20, false);
+            _gridStoredSongs = new DataGridView
+            {
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                AllowUserToResizeRows = false,
+                AutoGenerateColumns = false,
+                BackgroundColor = SystemColors.Window,
+                BorderStyle = BorderStyle.FixedSingle,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
+                EditMode = DataGridViewEditMode.EditProgrammatically,
+                Location = new Point(16, 46),
+                MultiSelect = false,
+                ReadOnly = true,
+                RowHeadersVisible = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                Size = new Size(696, 142)
+            };
+            _gridStoredSongs.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "Song",
+                Name = "Song",
+                ReadOnly = true,
+                Width = 400
+            });
+            _gridStoredSongs.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "Line spots",
+                Name = "LineSpots",
+                ReadOnly = true,
+                Width = 90
+            });
+            _gridStoredSongs.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "Saved look",
+                Name = "SavedLook",
+                ReadOnly = true,
+                Width = 90
+            });
+            _gridStoredSongs.Columns.Add(new DataGridViewButtonColumn
+            {
+                HeaderText = "Clear",
+                Name = "Clear",
+                Text = "Clear",
+                UseColumnTextForButtonValue = true,
+                Width = 80
+            });
+            _gridStoredSongs.CellContentClick += OnStoredSongCellClick;
+            remembered.Controls.Add(_gridStoredSongs);
+            AddLocalButton(remembered, "Clear all stored song data", 16, 196, 220, 32, RunClearAllStoredSongs);
+            _btnClearAllStored = FindClearAllButton(remembered);
+            _lblStoredStatus = MakeLabel(remembered, "", 16, 236, 696, 20, false);
+            _lblStoredStatus.AutoEllipsis = true;
+            RefreshStoredSongs();
+        }
+
+        private static Button FindClearAllButton(Control parent)
+        {
+            for (var i = 0; i < parent.Controls.Count; i++)
+            {
+                var button = parent.Controls[i] as Button;
+                if (button != null && button.Text == "Clear all stored song data")
+                {
+                    return button;
+                }
+            }
+
+            return null;
+        }
+
+        private void RefreshStoredSongs()
+        {
+            var result = SongDataManager.List(_pluginFolder);
+            _storedSongs = result.Songs;
+            _gridStoredSongs.Rows.Clear();
+            if (!result.Ok)
+            {
+                _gridStoredSongs.Enabled = false;
+                if (_btnClearAllStored != null)
+                {
+                    _btnClearAllStored.Enabled = false;
+                }
+
+                _lblStoredStatus.Text = ControlAppText.OneLine(result.Message);
+                return;
+            }
+
+            _gridStoredSongs.Enabled = true;
+            for (var i = 0; i < result.Songs.Count; i++)
+            {
+                var song = result.Songs[i];
+                var row = _gridStoredSongs.Rows.Add(
+                    song.DisplayName,
+                    song.LineSpotCount.ToString(CultureInfo.InvariantCulture),
+                    song.HasSavedLook ? "Yes" : "No",
+                    "Clear");
+                _gridStoredSongs.Rows[row].Tag = song.Key;
+            }
+
+            if (_btnClearAllStored != null)
+            {
+                _btnClearAllStored.Enabled = result.Songs.Count > 0;
+            }
+
+            _lblStoredStatus.Text = ControlAppText.OneLine(result.Songs.Count == 0
+                ? result.Message
+                : "Stored song data: " + result.Songs.Count.ToString(CultureInfo.InvariantCulture) + " song(s).");
+        }
+
+        private void OnStoredSongCellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0)
+            {
+                return;
+            }
+
+            if (!string.Equals(_gridStoredSongs.Columns[e.ColumnIndex].Name, "Clear", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            var row = _gridStoredSongs.Rows[e.RowIndex];
+            var key = row.Tag as string;
+            if (string.IsNullOrEmpty(key))
+            {
+                return;
+            }
+
+            var display = Convert.ToString(row.Cells["Song"].Value, CultureInfo.InvariantCulture);
+            var question = SongDataManager.ClearOneQuestionPrefix + display + "?" +
+                Environment.NewLine + Environment.NewLine +
+                "This removes its line spots and saved look from LineSpots.txt and SongLooks.txt." +
+                SongDataManager.ClearOneNote;
+            var answer = MessageBox.Show(this, question, SongDataManager.ClearTitle,
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes)
+            {
+                _lblStoredStatus.Text = "Clear cancelled. Nothing was changed.";
+                return;
+            }
+
+            var result = SongDataManager.ClearSong(_pluginFolder, key, DateTime.UtcNow);
+            RefreshStoredSongs();
+            if (!string.IsNullOrEmpty(result.Message))
+            {
+                _lblStoredStatus.Text = ControlAppText.OneLine(result.Message);
+            }
+        }
+
+        private void RunClearAllStoredSongs()
+        {
+            var question = SongDataManager.ClearAllQuestion +
+                Environment.NewLine + Environment.NewLine +
+                "This removes every song from LineSpots.txt and SongLooks.txt." +
+                SongDataManager.ClearAllNote;
+            var answer = MessageBox.Show(this, question, SongDataManager.ClearTitle,
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes)
+            {
+                _lblStoredStatus.Text = "Clear cancelled. Nothing was changed.";
+                return;
+            }
+
+            var result = SongDataManager.ClearAll(_pluginFolder, DateTime.UtcNow);
+            RefreshStoredSongs();
+            if (!string.IsNullOrEmpty(result.Message))
+            {
+                _lblStoredStatus.Text = ControlAppText.OneLine(result.Message);
+            }
         }
 
         private void BuildWordsTab(TabControl tabs)
@@ -555,6 +784,28 @@ namespace LiftoffLyrics.Desktop
             _lblDwell = MakeLabel(cues, "Word stay: 1.2 - 8.0 s (shortest 0.3 to 3.0, longest 1.0 to 8.0)",
                 250, 182, 460, 20, false);
             _lblDwell.AutoEllipsis = true;
+
+            var nudge = new GroupBox
+            {
+                Text = "Nudge the current line (turn the Look tab switch on too)",
+                Location = new Point(10, 260),
+                Size = new Size(728, 146)
+            };
+            page.Controls.Add(nudge);
+            AddButton(nudge, "Left", 16, 28, 100, 32,
+                () => SendAction(ControlProtocol.NudgeLineLeft));
+            AddButton(nudge, "Right", 126, 28, 100, 32,
+                () => SendAction(ControlProtocol.NudgeLineRight));
+            AddButton(nudge, "Turn left", 236, 28, 106, 32,
+                () => SendAction(ControlProtocol.NudgeLineTurnLeft));
+            AddButton(nudge, "Turn right", 352, 28, 106, 32,
+                () => SendAction(ControlProtocol.NudgeLineTurnRight));
+            AddButton(nudge, "Reset line", 16, 72, 140, 32,
+                () => SendAction(ControlProtocol.ResetLineSpot));
+            AddButton(nudge, "Reset song", 166, 72, 140, 32,
+                () => SendAction(ControlProtocol.ResetSongSpots));
+            MakeLabel(nudge, "Keys: [ and ] slide, ; and ' turn, Backspace resets this line, Ctrl+Backspace resets the song.",
+                322, 78, 392, 20, false).AutoEllipsis = true;
         }
 
         private void RunMakeAiMarks()
@@ -582,6 +833,90 @@ namespace LiftoffLyrics.Desktop
             }
 
             _lblAiStatus.Text = (message ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ');
+        }
+
+        private void RunExportData()
+        {
+            if (!_pluginFound)
+            {
+                _lblDataStatus.Text = "Export data: plugin folder not found.";
+                return;
+            }
+
+            string path;
+            using (var dialog = new SaveFileDialog())
+            {
+                dialog.Title = SongDataTransfer.ExportTitle;
+                dialog.Filter = "Liftoff Lyrics data (*.txt)|*.txt|All files (*.*)|*.*";
+                dialog.FileName = SongDataTransfer.DefaultFileName;
+                dialog.OverwritePrompt = true;
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                {
+                    return;
+                }
+
+                path = dialog.FileName;
+            }
+
+            string message;
+            if (!SongDataTransfer.Export(_pluginFolder, path, ControlProtocol.AppVersion, DateTime.UtcNow, out message))
+            {
+                _lblDataStatus.Text = ControlAppText.OneLine(message);
+                return;
+            }
+
+            _lblDataStatus.Text = ControlAppText.OneLine(message);
+        }
+
+        private void RunImportData()
+        {
+            if (!_pluginFound)
+            {
+                _lblDataStatus.Text = "Import data: plugin folder not found.";
+                return;
+            }
+
+            string path;
+            using (var dialog = new OpenFileDialog())
+            {
+                dialog.Title = SongDataTransfer.ImportTitle;
+                dialog.Filter = "Liftoff Lyrics data (*.txt)|*.txt|All files (*.*)|*.*";
+                dialog.CheckFileExists = true;
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                {
+                    return;
+                }
+
+                path = dialog.FileName;
+            }
+
+            if (!ConfirmImportWhilePlaying())
+            {
+                return;
+            }
+
+            var result = SongDataTransfer.Import(_pluginFolder, path, DateTime.UtcNow);
+            _lblDataStatus.Text = ControlAppText.OneLine(result.Message);
+            RefreshStoredSongs();
+        }
+
+        private bool ConfirmImportWhilePlaying()
+        {
+            if (!_connected || _lastStatus == null || !_lastStatus.Playing)
+            {
+                return true;
+            }
+
+            var answer = MessageBox.Show(this, SongDataTransfer.PlayingQuestion,
+                SongDataTransfer.ImportTitle, MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            if (answer == DialogResult.Yes)
+            {
+                return true;
+            }
+
+            _lblDataStatus.Text = "Import cancelled. Stop the song, then click Import data again.";
+            return false;
         }
 
         private void CycleDwell()
@@ -1264,6 +1599,13 @@ namespace LiftoffLyrics.Desktop
                 _chkEmphasis.Checked = status.EmphasisColour;
                 _chkRecent.Checked = status.MostRecentColour;
                 _chkAiEmphasis.Checked = status.AiEmphasis;
+                _chkRememberSpots.Checked = status.RememberSpots;
+                _chkNextLinePreview.Checked = status.NextLinePreview;
+                _chkRememberSongLook.Checked = status.RememberSongLook;
+                _chkNudgeLine.Checked = status.NudgeLine;
+                _chkKeepCentreClear.Checked = status.KeepCentreClear;
+                _chkQuietWhilePaused.Checked = status.QuietWhilePaused;
+                _chkHoldFinishedLines.Checked = status.HoldFinishedLines;
                 _chkHud.Checked = status.HudDocking;
                 _chkOcclusion.Checked = status.OcclusionDocking;
                 string modeName;

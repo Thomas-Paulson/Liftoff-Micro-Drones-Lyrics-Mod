@@ -824,6 +824,11 @@ namespace LiftoffLyrics
             if (Mathf.Abs(height - _settings.WordHeight.Value) > 0.005f)
             {
                 _settings.WordHeight.Value = Mathf.Round(height * 100f) / 100f;
+                if (_runtime != null)
+                {
+                    _runtime.WindowWordHeightChanged();
+                }
+
                 _host.Changed("Word height " + Format(_settings.WordHeight.Value, "0.00") + " m");
             }
 
@@ -840,6 +845,11 @@ namespace LiftoffLyrics
             if (Mathf.Abs(distance - _settings.MaxDistance.Value) > 1f)
             {
                 _settings.MaxDistance.Value = Mathf.Round(distance);
+                if (_runtime != null)
+                {
+                    _runtime.WindowMaxDistanceChanged();
+                }
+
                 _host.Changed("Max distance " + Format(_settings.MaxDistance.Value, "0") + " m");
             }
 

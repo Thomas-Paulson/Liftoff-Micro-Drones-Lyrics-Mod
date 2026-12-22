@@ -39,6 +39,10 @@ One table lists every F key and every numpad key. The default keys are shown.
 | `Numpad .` | Run the 12 second demo proof | Writes `liftofflyrics-proof.txt` with nine PASS/FAIL check lines, three frame lines and one plain final PASS or FAIL line. Never changes saved settings. |
 | `Numpad Enter` | Write the report | Same as `F7`. When the F10 self-test screen is open, writes `logs\selftest-<time>.txt` instead. |
 | `Numpad =` | All words off and on (cost meter) | Cost meter keeps counting both states. |
+| `[` / `]` | Nudge line left / right | With `Nudge the current line` on: slide the showing line 0.10 m along its surface, max 0.50 m each way. |
+| `;` / `'` | Nudge line turn left / right | With `Nudge the current line` on: turn the showing line 5 degrees, max 15 degrees each way. |
+| `Backspace` | Reset nudge on this line | With `Nudge the current line` on: remove this line's saved spot and restart fresh placement. |
+| `Ctrl+Backspace` | Reset nudge on this song | With `Nudge the current line` on: clear every saved spot for this song. |
 
 Song picker keys: `Up`/`Down` or stick scroll, `Enter` plays, `Tab` sorts, `Backspace` deletes a letter, `Esc` closes. The last ten played songs show at the top of the list.
 
@@ -120,6 +124,10 @@ Every setting and its default is in this one table.
 | Emphasis colour | 4 - Look | on or off | true (on; gold ffd23a and warm white fff1d0, off gives the old look) |
 | Most recent word colour | 4 - Look | on or off | false (off; fff1d0 on the newest word only) |
 | AI emphasis (uses Groq) | 4 - Look | on or off | false (off; the app action Make AI marks uses Groq and writes .emph.json/.emph.txt; the plugin only reads the files) |
+| Remember lyric spots | 4 - Look | on or off | false (off; on remembers the best line spot per song and map in LineSpots.txt next to Songs.txt and reuses it after a safety check; off makes no cache file access) |
+| Next line preview | 4 - Look | on or off | false (off; on shows the first 3 words of the next line very faintly (alpha 0.16) in the last 1.5 s before it starts, at a safe planned spot, with no glow, effects or shadow; hidden at line start, when no safe spot exists, and over live words; off costs one bool check) |
+| Remember song look | 4 - Look | on or off | false (off; on remembers the hand-set preset, sign scale (word height) and max search distance per song in SongLooks.txt next to Songs.txt and restores them when the mod would otherwise use defaults unless AI emphasis or an active preset wins; off reads and writes nothing) |
+| Nudge the current line | 4 - Look | on or off | false (off; on lets `[` / `]` slide the showing line 0.10 m left/right up to 0.50 m and `;` / `'` turn it 5 degrees up to 15 degrees, saves the moved spot in LineSpots.txt after the normal safety checks, and keeps words upright and on the wall; off makes the keys do nothing and costs nothing) |
 | Outline width | 4 - Look | 0 to 0.6 | 0.18 |
 | Scene light tint | 4 - Look | 0 to 1 | 0.45 |
 | Letter glow (TextMeshPro) | 4 - Look | on or off | true (on) |

@@ -1314,6 +1314,50 @@ namespace LiftoffLyrics
             SetWriteProgress(1f);
         }
 
+        /// <summary>
+        /// 1.161.16: move a placed word by a small rigid nudge. Its letters keep their shape
+        /// and stay on the same surface; the root and both sign layers follow at once.
+        /// </summary>
+        public void MoveRigid(Vector3 newPosition, Vector3 newTextCentre, Vector3 newCurveCentre,
+            Quaternion newRotation, Vector3 newCurveRight, Vector3 newCurveUp, Vector3 newCurveNormal)
+        {
+            if (!Active)
+            {
+                return;
+            }
+
+            Position = newPosition;
+            _textCentre = newTextCentre;
+            _rotation = newRotation;
+            if (Curve != null)
+            {
+                CurveSurfaceCentre = newCurveCentre;
+                CurveRight = newCurveRight;
+                CurveUp = newCurveUp;
+                CurveNormal = newCurveNormal;
+            }
+
+            if (_root != null)
+            {
+                _root.transform.position = newPosition;
+                _root.transform.rotation = _root.transform.parent != null
+                    ? Quaternion.Inverse(_root.transform.parent.rotation) * newRotation
+                    : newRotation;
+            }
+
+            var basePosition = SignOrigin(0f);
+            if (_sign != null)
+            {
+                _sign.SetPose(basePosition, newRotation);
+            }
+
+            if (_brightSign != null)
+            {
+                _brightSign.SetPose(basePosition + (newRotation * Vector3.back) * _workshop.BrightLift,
+                    newRotation);
+            }
+        }
+
         /// <summary>Turn a placed word so its front faces the player, without moving its spot.</summary>
         public void FacePlayer(Quaternion rotation)
         {

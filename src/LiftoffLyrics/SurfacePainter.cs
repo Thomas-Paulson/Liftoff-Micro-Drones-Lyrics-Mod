@@ -144,6 +144,7 @@ namespace LiftoffLyrics
         private LyricTrack _prefetchedTrack;
         private int _prefetchedThroughLine = -1;
         private WordQuery _wordQuery;
+        private WordQuery _previewQuery;
         private System.Func<SurfaceHit, bool> _usableHit;
         private int _chorusCursor = -2;
         private int _chorusLine = -2;
@@ -212,6 +213,11 @@ namespace LiftoffLyrics
         private int _lineSpotPicks;
         private int _lineSpotChanges;
         private bool _lineSpotWaitingForOld;
+        // 1.161.16: the current line spot and the total nudge from this session.
+        private LineSpot _lineSpot;
+        private double _nudgeSlide;
+        private double _nudgeTurn;
+        private Vec3 _nudgeUpright;
         private readonly LineGate _lineGate = new LineGate();
         private int _seenLine = -1;
         private int _smoothOverlapFrames;
@@ -294,6 +300,9 @@ namespace LiftoffLyrics
 
         /// <summary>The small counter model, when predictive placement is on.</summary>
         public PredictionEngine Prediction { get; set; }
+
+        /// <summary>1.161.7: remembered line spots for this song and map, when the feature is on.</summary>
+        public ISavedSpotSource Spots { get; set; }
 
         /// <summary>Told once when the first good word of a line lands on a wall.</summary>
         public System.Action<int, string, SurfaceHit> LinePlaced { get; set; }
@@ -1715,6 +1724,56 @@ namespace LiftoffLyrics
                                 // The next phrase is up at that spot; no normal placement this frame.
                             }
 
+                            // 1.161.7: when the remember-spots feature is on and this line has
+                            // a recorded spot on this map, try it first. Any refusal falls
+                            // through to prediction and the normal scan below. With the feature
+                            // off Spots is inactive and this block does no work.
+                            if (painted == 0 && !TricksMode && !RooftopOnly && Spots != null &&
+                                Spots.HasSavedSpots && _lineFirstWordPending && !_lineSpotInvalid &&
+                                !_lineSpotWaitingForOld && followAnchor == null && wordQuery != null &&
+                                _lodBudget.CanReserve(1))
+                            {
+                                LineSpot savedSpot;
+                                if (Spots.TryGetSavedSpot(_currentLine, _currentLineText, out savedSpot))
+                                {
+                                    string savedReason;
+                                    SurfaceHit savedHit;
+                                    if (EvaluateSaved(cam, savedSpot, wordQuery, out savedHit, out savedReason) &&
+                                        TryPlaceWholeWord(cam, savedHit, token,
+                                            phraseText.Length > 0 ? phraseText : word, queue, track, now,
+                                            songTime, ref painted, false, phrasePage))
+                                    {
+                                        // Keep the line lock on the saved place so later words and
+                                        // the fade check use the same spot as the recorded line.
+                                        double lineWidth, lineHeight;
+                                        var savedCore = SurfaceScanner.ToCoreHit(savedHit);
+                                        if (!LineExtentFor(savedCore, track, _currentLine, out lineWidth,
+                                                out lineHeight))
+                                        {
+                                            lineWidth = savedHit.Width;
+                                            lineHeight = savedHit.Height;
+                                        }
+
+                                        _lineSpotLocked = true;
+                                        _lineSpotInvalid = false;
+                                        _lineSpotWaitingForOld = false;
+                                        _lineSpotPicks++;
+                                        _lineSpotHit = savedHit;
+                                        _lineSpotWidth = lineWidth;
+                                        _lineSpotHeight = lineHeight;
+                                        _lineSpotCentre = ToUnity(LineSpotRules.LineCentre(savedCore, lineWidth));
+                                        _lineSpotRight = savedHit.Right;
+                                        _lineSpotUp = savedHit.Up;
+                                        _lineSpot = savedSpot.Clone();
+                                        _nudgeSlide = 0.0;
+                                        _nudgeTurn = 0.0;
+                                        _nudgeUpright = _lineSpot.Up;
+                                        NoteEvent("Saved spot used: line " + (_currentLine + 1) + ", " +
+                                                  (savedSpot.SurfaceType == SurfaceType.Floor ? "floor" : "surface"));
+                                    }
+                                }
+                            }
+
                             // Predictive placement: when the counter model is sure, the stored
                             // spot is validated with the same per-letter rules and tried first.
                             // Any refusal falls through to the normal scan and fallback below.
@@ -2673,6 +2732,10 @@ namespace LiftoffLyrics
             if (_currentLine == token.Line)
             {
                 _lineFirstWordPending = false;
+                _lineSpot = SpotCache.ToLineSpot(_currentLineText, SurfaceScanner.ToCoreHit(hit));
+                _nudgeSlide = 0.0;
+                _nudgeTurn = 0.0;
+                _nudgeUpright = _lineSpot.Up;
                 if (LinePlaced != null && _recordedLine != token.Line)
                 {
                     _recordedLine = token.Line;
@@ -3352,6 +3415,146 @@ namespace LiftoffLyrics
             return true;
         }
 
+        /// <summary>
+        /// 1.161.7: validate a remembered spot with the same per-letter rules as the scan
+        /// and the predictive path. The ray resolves the current scene, so a moved wall,
+        /// a gap or something in front of the spot refuses it and normal placement runs.
+        /// A floor spot still needs the player looking down. Rooftop never uses this path.
+        /// </summary>
+        /// <summary>
+        /// 1.161.16: check the next line's planned spot for the faint preview with the same
+        /// per-letter safety rules as a real placement, and copy its world box. The preview
+        /// never adds a box to placement, never blocks a live word and never enters emphasis.
+        /// Called only at a line or camera cell change while the preview feature is on.
+        /// </summary>
+        public bool ValidatePreviewSpot(Camera cam, string previewText, LineSpot spot,
+            PreviewGeometry geometry, out string reason)
+        {
+            reason = string.Empty;
+            if (cam == null || spot == null || string.IsNullOrEmpty(previewText) || geometry == null)
+            {
+                reason = "no preview spot";
+                return false;
+            }
+
+            if (_previewQuery == null)
+            {
+                _previewQuery = new WordQuery();
+            }
+
+            var wordQuery = _previewQuery;
+            wordQuery.Word = previewText;
+            wordQuery.Measure = Measure;
+            wordQuery.BaseWordHeight = _settings.WordHeight.Value > 0.0001f
+                ? _settings.WordHeight.Value
+                : LetterHeight.Reference;
+            wordQuery.Style = _style;
+            wordQuery.SignStyle = _settings != null ? _settings.SignStyleNow : SignStyle.Neon;
+            wordQuery.MarginShare = 0.10;
+            wordQuery.MinMargin = SurfaceGuard.AroundWordGapMetres;
+            wordQuery.PlacedBoxes = _boxes;
+            wordQuery.PlacedWords = _wordShapes;
+            wordQuery.HasGhost = false;
+            wordQuery.GhostBox = default(ScreenBox);
+            wordQuery.GhostWord = null;
+            wordQuery.AllowSplit = false;
+            wordQuery.MinReadableCapShare = 0.018;
+            wordQuery.EyeLevelRange = 2.0;
+            wordQuery.HasLineOrigin = false;
+            wordQuery.LineOrigin = Vec3.Zero;
+            wordQuery.LineAreaRadius = _settings.LineAreaRadius.Value;
+            wordQuery.NoShrink = true;
+            wordQuery.PageAnchor = null;
+
+            SurfaceHit hit;
+            if (!EvaluateSaved(cam, spot, wordQuery, out hit, out reason))
+            {
+                return false;
+            }
+
+            if (Gates != null && Gates.Enabled && Gates.HasGateBetween(cam.transform.position, hit.Point))
+            {
+                reason = "gate blocks the preview spot";
+                return false;
+            }
+
+            geometry.Centre = ToCore(hit.Point);
+            geometry.Right = Vec3.Normalize(ToCore(hit.Right));
+            geometry.Up = Vec3.Normalize(ToCore(hit.Up));
+            geometry.Width = Math.Max(0.20, hit.Width);
+            geometry.Height = Math.Max(0.10, hit.RowHeight);
+            reason = "ok";
+            return true;
+        }
+
+        /// <summary>
+        /// 1.161.16: true when the preview box touches any live word box on screen. The
+        /// runtime skips the preview draw then, so it never covers or overlaps live words.
+        /// Only called while the preview is active; no list or box is allocated here.
+        /// </summary>
+        public bool OverlapsLiveWord(ScreenBox box, Camera cam)
+        {
+            if (cam == null || box.IsEmpty)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < _patches.Count; i++)
+            {
+                var patch = _patches[i];
+                if (patch == null || !patch.Active || patch.FadingGhost)
+                {
+                    continue;
+                }
+
+                var live = BoxFor(patch, cam);
+                if (!live.IsEmpty && ScreenBox.Overlaps(box, live, 0.02))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool EvaluateSaved(Camera cam, LineSpot spot, WordQuery query, out SurfaceHit hit,
+            out string reason)
+        {
+            hit = new SurfaceHit();
+            reason = string.Empty;
+            if (spot == null)
+            {
+                reason = "no saved spot";
+                return false;
+            }
+
+            var candidate = _scanner.EvaluatePredicted(cam, spot, query, Rules());
+            if (!candidate.Valid)
+            {
+                reason = string.IsNullOrEmpty(candidate.Reason) ? "rejected" : candidate.Reason;
+                return false;
+            }
+
+            hit = SurfaceScanner.ToSurfaceHit(candidate.Hit);
+            if (!hit.WordValid || hit.Clear <= 0.01f)
+            {
+                reason = "word refused on the saved spot";
+                return false;
+            }
+
+            if (!SurfaceRules.HitAllowedForView(hit.Kind, ToCore(cam.transform.forward)))
+            {
+                reason = "floor needs look down";
+                return false;
+            }
+
+            hit.PickReason = (hit.PickReason ?? string.Empty) +
+                             (string.IsNullOrEmpty(hit.PickReason) ? string.Empty : "; ") +
+                             "saved spot validated";
+            reason = "ok";
+            return true;
+        }
+
         private static void StorePick(PaintPatch patch, SurfaceHit hit)
         {
             if (patch == null)
@@ -3700,6 +3903,7 @@ namespace LiftoffLyrics
             return true;
         }
 
+
         private void ResetLineSpot()
         {
             _lineSpotLocked = false;
@@ -3712,6 +3916,10 @@ namespace LiftoffLyrics
             _lineSpotCentre = Vector3.zero;
             _lineSpotRight = Vector3.zero;
             _lineSpotUp = Vector3.zero;
+            _lineSpot = null;
+            _nudgeSlide = 0.0;
+            _nudgeTurn = 0.0;
+            _nudgeUpright = Vec3.Zero;
             _wrapSpotLocked = false;
             _wrapSpotHit = default(SurfaceHit);
             _wrapSpotWidth = 0.0;
@@ -3766,6 +3974,288 @@ namespace LiftoffLyrics
         /// the smooth-spawn rules and the one nearest the centre of the view wins. The chosen
         /// spot is locked; later frames never re-pick it.
         /// </summary>
+        /// <summary>
+        /// 1.161.16: move the showing line one small step left or right along its surface, or
+        /// turn it a few degrees around the surface normal. The moved spot must pass the same
+        /// per-letter placement rules as a saved spot before it moves, is saved to the same spot
+        /// memory through the background writer, and never touches the camera or the player.
+        /// </summary>
+        public bool NudgeCurrentLine(LineNudgeAction action, SpotMemory memory, out string message)
+        {
+            message = string.Empty;
+            if (_frameCamera == null || !_lineSpotLocked || _lineSpotInvalid || _currentLine < 0 ||
+                _lineSpot == null || _lineSpotHit.ColliderId <= 0 || _lineSpotHit.Fallback ||
+                string.Equals(_lineSpotHit.Kind, "air", StringComparison.OrdinalIgnoreCase))
+            {
+                message = "no line is showing on a surface";
+                return false;
+            }
+
+            if (TricksMode || RooftopOnly)
+            {
+                message = "nudge is for normal surface lines";
+                return false;
+            }
+
+            var normal = Vec3.Normalize(ToCore(_lineSpotHit.Normal));
+            var oldRight = Vec3.Normalize(ToCore(_lineSpotRight));
+            var oldUp = Vec3.Normalize(ToCore(_lineSpotUp));
+            var oldCentre = ToCore(_lineSpotCentre);
+            if (!LineNudgeRules.ValidFrame(normal, oldRight, oldUp))
+            {
+                message = "line frame is not valid";
+                return false;
+            }
+
+            LineSpot candidate;
+            double nextSlide, nextTurn;
+            string reason;
+            var reference = _nudgeUpright.SqrLength > 0.5 ? _nudgeUpright : oldUp;
+            if (!LineNudgeRules.TryStep(_lineSpot, _nudgeSlide, _nudgeTurn, action, reference,
+                    out candidate, out nextSlide, out nextTurn, out reason))
+            {
+                message = string.IsNullOrEmpty(reason) ? "nudge limit reached" : reason;
+                NoteEvent("Nudge refused: " + message);
+                return false;
+            }
+
+            var newRight = Vec3.Normalize(candidate.Right);
+            var newUp = Vec3.Normalize(candidate.Up);
+            var shift = action == LineNudgeAction.Left || action == LineNudgeAction.Right
+                ? nextSlide - _nudgeSlide
+                : 0.0;
+            var slideOffset = newRight * shift;
+            var newCentre = action == LineNudgeAction.TurnLeft || action == LineNudgeAction.TurnRight
+                ? oldCentre
+                : oldCentre + slideOffset;
+
+            if (action == LineNudgeAction.TurnLeft || action == LineNudgeAction.TurnRight)
+            {
+                candidate.SurfacePoint = LineNudgeRules.MovePoint(candidate.SurfacePoint, oldCentre,
+                    oldRight, oldUp, newRight, newUp, normal, Vec3.Zero);
+                candidate.Point = LineNudgeRules.MovePoint(candidate.Point, oldCentre, oldRight, oldUp,
+                    newRight, newUp, normal, Vec3.Zero);
+            }
+
+            // Check the whole line rectangle at the moved place with the normal fit rays. The
+            // free-space shortcut is off, so a ledge, corner or blocker is always probed.
+            var probe = candidate.Clone();
+            var standoff = _lineSpot.Point - _lineSpot.SurfacePoint;
+            probe.SurfacePoint = newCentre;
+            probe.Point = newCentre + standoff;
+            probe.Width = Math.Max(_lineSpotWidth, _lineSpot.Width);
+            probe.Height = Math.Max(_lineSpotHeight, _lineSpot.Height);
+            probe.FreeWidth = 0.0;
+            probe.FreeHeight = 0.0;
+            var measure = MeasureFor((float)probe.CapHeight);
+            if (measure == null)
+            {
+                message = "no word measure";
+                return false;
+            }
+
+            var wordQuery = new WordQuery
+            {
+                Word = _currentLineText,
+                Measure = measure,
+                BaseWordHeight = _settings.WordHeight.Value > 0.0001f
+                    ? _settings.WordHeight.Value
+                    : LetterHeight.Reference,
+                Style = _style,
+                MarginShare = 0.10,
+                MinMargin = SurfaceGuard.AroundWordGapMetres,
+                PlacedBoxes = null,
+                PlacedWords = null,
+                HasGhost = false,
+                AllowSplit = false,
+                MinReadableCapShare = 0.018,
+                EyeLevelRange = 2.0,
+                HasLineOrigin = false,
+                LineAreaRadius = LineRadiusFor(probe.CapHeight),
+                NoShrink = true,
+                PageAnchor = null
+            };
+            wordQuery.SignStyle = _settings.SignStyleNow;
+            var query = wordQuery;
+            var check = _scanner.EvaluatePredicted(_frameCamera, probe, query, Rules());
+            if (!check.Valid)
+            {
+                message = string.IsNullOrEmpty(check.Reason) ? "blocked" : check.Reason;
+                NoteEvent("Nudge refused: " + message);
+                return false;
+            }
+
+            var newRotation = Quaternion.LookRotation(ToUnity(normal * -1.0), ToUnity(newUp));
+            for (var i = 0; i < _patches.Count; i++)
+            {
+                var patch = _patches[i];
+                if (patch == null || !patch.Active || patch.Docked || patch.Fading ||
+                    patch.LineIndex != _currentLine)
+                {
+                    continue;
+                }
+
+                var newPosition = ToUnity(LineNudgeRules.MovePoint(ToCore(patch.Position), oldCentre,
+                    oldRight, oldUp, newRight, newUp, normal, slideOffset));
+                var newTextCentre = ToUnity(LineNudgeRules.MovePoint(ToCore(patch.TextCentre), oldCentre,
+                    oldRight, oldUp, newRight, newUp, normal, slideOffset));
+                var newCurveCentre = ToUnity(LineNudgeRules.MovePoint(ToCore(patch.CurveSurfaceCentre),
+                    oldCentre, oldRight, oldUp, newRight, newUp, normal, slideOffset));
+                patch.MoveRigid(newPosition, newTextCentre, newCurveCentre, newRotation,
+                    ToUnity(newRight), ToUnity(newUp), ToUnity(normal));
+            }
+
+            for (var i = 0; i < _letters.Count; i++)
+            {
+                var cell = _letters[i];
+                if (cell.Owner == null || cell.Owner.LineIndex != _currentLine)
+                {
+                    continue;
+                }
+
+                cell.Point = ToUnity(LineNudgeRules.MovePoint(ToCore(cell.Point), oldCentre, oldRight,
+                    oldUp, newRight, newUp, normal, slideOffset));
+                _letters[i] = cell;
+            }
+
+            if (_hasLineOrigin)
+            {
+                _lineOrigin = ToUnity(LineNudgeRules.MovePoint(ToCore(_lineOrigin), oldCentre, oldRight,
+                    oldUp, newRight, newUp, normal, slideOffset));
+            }
+
+            if (_lineAnchor.Valid)
+            {
+                var anchor = _lineAnchor;
+                anchor.Left = LineNudgeRules.MovePoint(anchor.Left, oldCentre, oldRight, oldUp,
+                    newRight, newUp, normal, slideOffset);
+                anchor.Template.SurfacePoint = LineNudgeRules.MovePoint(anchor.Template.SurfacePoint,
+                    oldCentre, oldRight, oldUp, newRight, newUp, normal, slideOffset);
+                anchor.Template.Point = LineNudgeRules.MovePoint(anchor.Template.Point, oldCentre,
+                    oldRight, oldUp, newRight, newUp, normal, slideOffset);
+                anchor.Template.Right = newRight;
+                anchor.Template.Up = newUp;
+                anchor.Right = newRight;
+                anchor.Up = newUp;
+                _lineAnchor = anchor;
+            }
+
+            _lineSpot = candidate;
+            _nudgeSlide = nextSlide;
+            _nudgeTurn = nextTurn;
+            _lineSpotCentre = ToUnity(newCentre);
+            _lineSpotRight = ToUnity(newRight);
+            _lineSpotUp = ToUnity(newUp);
+            var movedHit = _lineSpotHit;
+            movedHit.SurfacePoint = ToUnity(candidate.SurfacePoint);
+            movedHit.Point = ToUnity(candidate.Point);
+            movedHit.Right = ToUnity(newRight);
+            movedHit.Up = ToUnity(newUp);
+            movedHit.Normal = ToUnity(normal);
+            movedHit.Rotation = newRotation;
+            _lineSpotHit = movedHit;
+            _lineSpotLocked = true;
+            _lineSpotInvalid = false;
+            _pageAnchor = new PhrasePageAnchor();
+            _pageAnchorPatch = null;
+
+            if (memory != null)
+            {
+                memory.NoteLinePlaced(_currentLine, _currentLineText, candidate);
+                memory.SaveNow();
+            }
+
+            message = "Line nudged.";
+            NoteEvent("Line nudged: line " + (_currentLine + 1) + ", " + action +
+                      ", slide " + nextSlide.ToString("0.00", CultureInfo.InvariantCulture) +
+                      " m, turn " + nextTurn.ToString("0", CultureInfo.InvariantCulture) + " deg");
+            return true;
+        }
+
+        /// <summary>
+        /// 1.161.16: put the current line, or the whole song's saved spots, back to fresh
+        /// placement. The current line is retired and restarts through the normal scan; the
+        /// saved spot is removed first, so no nudged memory is reused.
+        /// </summary>
+        public bool ResetNudge(Camera cam, double now, double songTime, WordQueue queue, LyricTrack track,
+            SpotMemory memory, bool wholeSong, out string message)
+        {
+            message = string.Empty;
+            if (_currentLine < 0 || track == null || queue == null || _currentLine >= track.Count)
+            {
+                message = "no line is showing";
+                return false;
+            }
+
+            var line = _currentLine;
+            var text = _currentLineText;
+            var changed = false;
+            if (memory != null)
+            {
+                changed = wholeSong ? memory.ClearCurrentSongSpots() : memory.RemoveSpot(line, text);
+                if (changed)
+                {
+                    memory.SaveNow();
+                }
+            }
+
+            for (var i = _patches.Count - 1; i >= 0; i--)
+            {
+                var patch = _patches[i];
+                if (patch != null && patch.LineIndex == line)
+                {
+                    Retire(i);
+                }
+            }
+
+            _placed.Clear();
+            _letters.Clear();
+            _arrivals.Clear();
+            _boxes.Clear();
+            _wordShapes.Clear();
+            _taken.Clear();
+            _dockTargets.Clear();
+            _hudChain.Clear();
+            _hudItems.Clear();
+            _pageAnchor = new PhrasePageAnchor();
+            _pageAnchorPatch = null;
+            _lastPlacedPatch = null;
+            _mostRecentPatch = null;
+            _lastPlacement = new LinePlacement();
+            _placedLine = -1;
+            _recordedLine = -1;
+            _currentLine = -1;
+            _currentLineText = string.Empty;
+            _lineFirstWordPending = false;
+            _longLineBreakAt = -1;
+            _longLineBreakWord = string.Empty;
+            _longLineSplitComputed = false;
+            _longLineSecondStarted = false;
+            _longLineSecondPlaced = false;
+            _lineFirstShowAt = -1.0;
+            _lineFirstSongShowAt = -1.0;
+            _lineAnchor = new LineAnchorState();
+            _hasLineOrigin = false;
+            _lineOrigin = Vector3.zero;
+            _fallbackCount = 0;
+            _pageSurface = 0;
+            _penSurface = 0;
+            _penRow = 0;
+            _penX = 0f;
+            _seenLine = line;
+            _lineHeldIndex = line;
+            _lineHeldSince = now;
+            ResetLineSpot();
+            _lineGate.ResetTo(line, LineGate.CueAt(now, songTime, track.Lines[line].Start), now);
+            queue.SplitDepth = 0;
+            queue.Reset(track.BuildWindow(line, Mathf.Max(1, (int)_settings.LookaheadLines.Value)));
+            message = wholeSong
+                ? "Song spots reset to fresh placement."
+                : "Line reset to fresh placement.";
+            NoteEvent("Reset: " + message);
+            return true;
+        }
+
         private bool TryLockLineSpot(Camera cam, LyricTrack track, int lineIndex, double now, double songTime)
         {
             if (_lineSpotLocked)
@@ -3838,9 +4328,12 @@ namespace LiftoffLyrics
             }
 
             var margin = MarginFor((float)candidates[0].Hit.CapHeight);
+            var keepCentreClear = _settings != null && _settings.KeepCentreClear.Value;
             // 1.62.0: every existing line rectangle, including a line that is fading out,
             // is a blocked area for the new line's spot pick.
-            var decision = _scanner.ChooseLineSpot(cam, candidates, margin, _style, _boxes);
+            var decision = keepCentreClear
+                ? _scanner.ChooseLineSpot(cam, candidates, margin, _style, _boxes, true)
+                : _scanner.ChooseLineSpot(cam, candidates, margin, _style, _boxes);
             if (!decision.Valid || decision.Hit.CapHeight <= 0.0001 ||
                 string.IsNullOrEmpty(decision.Hit.Kind))
             {
@@ -3874,7 +4367,9 @@ namespace LiftoffLyrics
                 var firstCentre = LineSpotRules.LineCentre(decision.Hit, decision.Width);
                 blocked.Add(LineSpotRules.ScreenRect(view, firstCentre, decision.Hit.Right,
                     decision.Hit.Up, decision.Width, decision.Height));
-                var second = _scanner.ChooseLineSpot(cam, secondCandidates, margin, _style, blocked);
+                var second = keepCentreClear
+                    ? _scanner.ChooseLineSpot(cam, secondCandidates, margin, _style, blocked, true)
+                    : _scanner.ChooseLineSpot(cam, secondCandidates, margin, _style, blocked);
                 if (!second.Valid || second.Hit.CapHeight <= 0.0001 ||
                     string.IsNullOrEmpty(second.Hit.Kind))
                 {
@@ -3900,6 +4395,10 @@ namespace LiftoffLyrics
             _lineSpotCentre = ToUnity(LineSpotRules.LineCentre(decision.Hit, decision.Width));
             _lineSpotRight = ToUnity(decision.Hit.Right);
             _lineSpotUp = ToUnity(decision.Hit.Up);
+            _lineSpot = SpotCache.ToLineSpot(_currentLineText, decision.Hit);
+            _nudgeSlide = 0.0;
+            _nudgeTurn = 0.0;
+            _nudgeUpright = _lineSpot.Up;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             NoteEvent("Line spot picked: " + decision.ViewAngle.ToString("0.0", inv) +
                       " deg from view centre, " + decision.Width.ToString("0.00", inv) +
@@ -4823,7 +5322,9 @@ namespace LiftoffLyrics
                     FadeStart = wordShowAt + TextModes.TricksHoldSeconds,
                     HideAt = wordShowAt + TextModes.TricksHoldSeconds + Mathf.Max(0.01f, fade)
                 }
-                : LineLife.ForLine(track, phrase.FirstLine, fade);
+                : (_settings != null && _settings.HoldFinishedLines.Value
+                    ? LineHold.ForLine(track, phrase.FirstLine, fade, true)
+                    : LineLife.ForLine(track, phrase.FirstLine, fade));
             if (track != null && phrase.FirstLine >= 0 && phrase.FirstLine < track.Count)
             {
                 var lineStart = track.Lines[phrase.FirstLine].Start;

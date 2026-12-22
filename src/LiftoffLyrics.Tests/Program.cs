@@ -95,6 +95,92 @@ namespace LiftoffLyrics.Tests
             }
 
             Directory.CreateDirectory(_outDir);
+            if (args != null && Array.IndexOf(args, "--round1616") >= 0)
+            {
+                RoundOneOneSixOneSixCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
+            if (args != null && Array.IndexOf(args, "--round1617") >= 0)
+            {
+                RoundOneOneSixOneSevenCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+            if (args != null && Array.IndexOf(args, "--round1618") >= 0)
+            {
+                RoundOneOneSixOneEightCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+            if (args != null && Array.IndexOf(args, "--round1619") >= 0)
+            {
+                RoundOneOneSixOneNineCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
+            if (args != null && Array.IndexOf(args, "--round16110") >= 0)
+            {
+                RoundOneOneSixOneTenCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
+            if (args != null && Array.IndexOf(args, "--round16111") >= 0)
+            {
+                RoundOneOneSixOneElevenCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
+            if (args != null && Array.IndexOf(args, "--round16112") >= 0)
+            {
+                RoundOneOneSixOneTwelveCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
+            if (args != null && Array.IndexOf(args, "--round16113") >= 0)
+            {
+                RoundOneOneSixOneThirteenCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
+            if (args != null && Array.IndexOf(args, "--round16114") >= 0)
+            {
+                RoundOneOneSixOneFourteenCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
+            if (args != null && Array.IndexOf(args, "--round16115") >= 0)
+            {
+                RoundOneOneSixOneFifteenCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
+            if (args != null && Array.IndexOf(args, "--round16116") >= 0)
+            {
+                RoundOneOneSixOneSixteenCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--frame-pacing") >= 0)
             {
                 FramePacingCheck.Run();
@@ -337,6 +423,17 @@ namespace LiftoffLyrics.Tests
             RoundOneOneSixOneTwoCheck.Run();
             RoundOneOneSixOneThreeCheck.Run();
             RoundOneOneSixOneFourCheck.Run();
+            RoundOneOneSixOneSixCheck.Run();
+            RoundOneOneSixOneSevenCheck.Run();
+            RoundOneOneSixOneEightCheck.Run();
+            RoundOneOneSixOneNineCheck.Run();
+            RoundOneOneSixOneTenCheck.Run();
+            RoundOneOneSixOneElevenCheck.Run();
+            RoundOneOneSixOneTwelveCheck.Run();
+            RoundOneOneSixOneThirteenCheck.Run();
+            RoundOneOneSixOneFourteenCheck.Run();
+            RoundOneOneSixOneFifteenCheck.Run();
+            RoundOneOneSixOneSixteenCheck.Run();
             FramePacingCheck.Run();
 
             WriteProofs();
@@ -1989,10 +2086,11 @@ namespace LiftoffLyrics.Tests
             var painterSource = File.ReadAllText(Path.Combine(PluginSourceFolder(), "SurfacePainter.cs"));
             Check(CountOf(paintSource, "_root.transform.SetParent") == 1,
                 "a wall word is parented once, when it is built");
-            Check(CountOf(paintSource, "_root.transform.position =") == 2 &&
-                  CountOf(paintSource, "_root.transform.rotation =") == 2 &&
+            Check(CountOf(paintSource, "_root.transform.position =") == 3 &&
+                  CountOf(paintSource, "_root.transform.rotation =") == 3 &&
+                  paintSource.Contains("public void MoveRigid(") &&
                   paintSource.Contains("BeginDock") && paintSource.Contains("UpdateDock"),
-                "a wall word sets its place when placed; only a passed current-line word slides to the HUD dock");
+                "a wall word sets its place when placed; only a passed current-line word slides to the HUD dock, and a manual nudge can move it rigidly");
             Check(!painterSource.Contains("RootObject.transform"),
                 "the paint loop never moves, turns or re-parents a placed word");
             Check(paintSource.Contains("MeshOwned(Text") &&

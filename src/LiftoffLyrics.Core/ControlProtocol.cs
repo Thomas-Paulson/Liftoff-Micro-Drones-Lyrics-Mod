@@ -73,6 +73,20 @@ namespace LiftoffLyrics.Core
         // 1.156.39 AI emphasis setting and the current lyric file path for the app action.
         public bool AiEmphasis = ControlSettings.AiEmphasisDefault;
         public string LyricPath = string.Empty;
+        // 1.161.16 remember lyric spots setting: additive optional field, default off.
+        public bool RememberSpots = ControlSettings.RememberSpotsDefault;
+        // 1.161.16 next line preview setting: additive optional field, default off.
+        public bool NextLinePreview = ControlSettings.NextLinePreviewDefault;
+        // 1.161.16 remember song look setting: additive optional field, default off.
+        public bool RememberSongLook = ControlSettings.RememberSongLookDefault;
+        // 1.161.16 manual line nudge setting: additive optional field, default off.
+        public bool NudgeLine = ControlSettings.NudgeLineDefault;
+        // 1.161.16 keep the middle of the view clear setting: additive optional field, default off.
+        public bool KeepCentreClear = ControlSettings.KeepCentreClearDefault;
+        // 1.161.16 quiet while paused or in a menu: additive optional field, default off.
+        public bool QuietWhilePaused = ControlSettings.QuietWhilePausedDefault;
+        // 1.161.16 hold finished lines a little longer: additive optional field, default off.
+        public bool HoldFinishedLines = ControlSettings.HoldFinishedLinesDefault;
         // 1.156.13 timing memory and cue controls: additive optional fields.
         public bool RememberTiming = ControlSettings.RememberTimingDefault;
         public int CueWords = ControlSettings.CueWordsDefault;
@@ -100,7 +114,7 @@ namespace LiftoffLyrics.Core
     {
         // 1.156.45: protocol 2. An older or unknown protocol is rejected before any change.
         public const int ProtocolVersion = 2;
-        public const string AppVersion = "1.161.5";
+        public const string AppVersion = "1.161.16";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
@@ -130,12 +144,19 @@ namespace LiftoffLyrics.Core
         public const string OpenSongList = "open_song_list";
         public const string Set = "set";
         public const string ResetSettings = "reset_settings";
+        public const string NudgeLineLeft = "nudge_line_left";
+        public const string NudgeLineRight = "nudge_line_right";
+        public const string NudgeLineTurnLeft = "nudge_line_turn_left";
+        public const string NudgeLineTurnRight = "nudge_line_turn_right";
+        public const string ResetLineSpot = "reset_line_spot";
+        public const string ResetSongSpots = "reset_song_spots";
 
         private static readonly string[] Actions =
         {
             PreviousSong, NextSong, PlayPause, NextPlaylist, StartListening, StopListening,
             Nudge, SaveOffset, ResetOffset, AlignHere, NextColour, Preset, SelfTest, TapBeat,
-            OpenSongList, Set, ResetSettings
+            OpenSongList, Set, ResetSettings, NudgeLineLeft, NudgeLineRight, NudgeLineTurnLeft,
+            NudgeLineTurnRight, ResetLineSpot, ResetSongSpots
         };
 
         /// <summary>
@@ -417,6 +438,48 @@ namespace LiftoffLyrics.Core
                 Line(sb, "ai_emphasis", "on");
             }
 
+            // Remember lyric spots is off by default too: emit only when on.
+            if (status.RememberSpots)
+            {
+                Line(sb, "remember_spots", "on");
+            }
+
+            // Next line preview is off by default too: emit only when on.
+            if (status.NextLinePreview)
+            {
+                Line(sb, "next_line_preview", "on");
+            }
+
+            // Remember song look is off by default too: emit only when on.
+            if (status.RememberSongLook)
+            {
+                Line(sb, "remember_song_look", "on");
+            }
+
+            // Nudge the current line is off by default too: emit only when on.
+            if (status.NudgeLine)
+            {
+                Line(sb, "nudge_line", "on");
+            }
+
+            // Keep the middle of the view clear is off by default too: emit only when on.
+            if (status.KeepCentreClear)
+            {
+                Line(sb, "keep_centre_clear", "on");
+            }
+
+            // Quiet while paused or in a menu is off by default too: emit only when on.
+            if (status.QuietWhilePaused)
+            {
+                Line(sb, "quiet_while_paused", "on");
+            }
+
+            // Hold finished lines is off by default too: emit only when on.
+            if (status.HoldFinishedLines)
+            {
+                Line(sb, "hold_finished_lines", "on");
+            }
+
             if (!string.IsNullOrEmpty(status.LyricPath))
             {
                 LineClean(sb, "lyric_path", status.LyricPath);
@@ -570,6 +633,15 @@ namespace LiftoffLyrics.Core
             // 1.157.0: absent or bad falls back to the current look, Neon.
             parsed.SignStyle = SignStyles.Name(SignStyles.ParseOrDefault(Value(map, "sign_style")));
             parsed.AiEmphasis = BoolOr(map, "ai_emphasis", ControlSettings.AiEmphasisDefault);
+            parsed.RememberSpots = BoolOr(map, "remember_spots", ControlSettings.RememberSpotsDefault);
+            parsed.NextLinePreview = BoolOr(map, "next_line_preview", ControlSettings.NextLinePreviewDefault);
+            parsed.RememberSongLook = BoolOr(map, "remember_song_look", ControlSettings.RememberSongLookDefault);
+            parsed.NudgeLine = BoolOr(map, "nudge_line", ControlSettings.NudgeLineDefault);
+            parsed.KeepCentreClear = BoolOr(map, "keep_centre_clear", ControlSettings.KeepCentreClearDefault);
+            parsed.QuietWhilePaused = BoolOr(map, "quiet_while_paused",
+                ControlSettings.QuietWhilePausedDefault);
+            parsed.HoldFinishedLines = BoolOr(map, "hold_finished_lines",
+                ControlSettings.HoldFinishedLinesDefault);
             parsed.SettingsSaved = BoolOr(map, "settings_saved", true);
             parsed.SettingsError = Value(map, "settings_error");
             parsed.LyricPath = Value(map, "lyric_path");
@@ -836,6 +908,13 @@ namespace LiftoffLyrics.Core
         public const string MostRecentColourKey = "most_recent_colour";
         public const string SignStyleKey = "sign_style";
         public const string AiEmphasisKey = "ai_emphasis";
+        public const string RememberSpotsKey = "remember_spots";
+        public const string NextLinePreviewKey = "next_line_preview";
+        public const string RememberSongLookKey = "remember_song_look";
+        public const string NudgeLineKey = "nudge_line";
+        public const string KeepCentreClearKey = "keep_centre_clear";
+        public const string QuietWhilePausedKey = "quiet_while_paused";
+        public const string HoldFinishedLinesKey = "hold_finished_lines";
         public const string RememberTimingKey = "remember_timing";
         public const string CueWordsKey = "cue_words";
         public const string CueCharsKey = "cue_chars";
@@ -873,6 +952,13 @@ namespace LiftoffLyrics.Core
         public const bool EmphasisColourDefault = true;
         public const bool MostRecentColourDefault = false;
         public const bool AiEmphasisDefault = false;
+        public const bool RememberSpotsDefault = false;
+        public const bool NextLinePreviewDefault = false;
+        public const bool RememberSongLookDefault = false;
+        public const bool NudgeLineDefault = false;
+        public const bool KeepCentreClearDefault = false;
+        public const bool QuietWhilePausedDefault = false;
+        public const bool HoldFinishedLinesDefault = false;
         public const double FitBoxDefault = 2.8;
         public const double FitBoxMin = 0.5;
         public const double FitBoxMax = 12.0;
@@ -1313,6 +1399,13 @@ namespace LiftoffLyrics.Core
                    string.Equals(key, EmphasisColourKey, StringComparison.Ordinal) ||
                    string.Equals(key, MostRecentColourKey, StringComparison.Ordinal) ||
                    string.Equals(key, AiEmphasisKey, StringComparison.Ordinal) ||
+                   string.Equals(key, RememberSpotsKey, StringComparison.Ordinal) ||
+                   string.Equals(key, NextLinePreviewKey, StringComparison.Ordinal) ||
+                   string.Equals(key, RememberSongLookKey, StringComparison.Ordinal) ||
+                   string.Equals(key, NudgeLineKey, StringComparison.Ordinal) ||
+                   string.Equals(key, KeepCentreClearKey, StringComparison.Ordinal) ||
+                   string.Equals(key, QuietWhilePausedKey, StringComparison.Ordinal) ||
+                   string.Equals(key, HoldFinishedLinesKey, StringComparison.Ordinal) ||
                    string.Equals(key, RememberTimingKey, StringComparison.Ordinal);
         }
 
