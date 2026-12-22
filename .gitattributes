@@ -1,13 +1,38 @@
-# Keep the same line endings on every machine so a Windows checkout
-# never looks changed after it lands.
+# GitHub `.gitattributes`, brought in for a stable Windows checkout.
+#
+# This file lives on GitHub too. It stops the Windows line-ending clash that
+# made `.gitignore`, `BUILD.md`, `FindGame.ps1`, `Install.ps1` and `SETTINGS.md`
+# look changed while Cloud's work was landing.
+
 * text=auto eol=lf
-*.ps1 text eol=crlf
-*.bat text eol=crlf
-*.cmd text eol=crlf
-*.sln text eol=crlf
-*.csproj text eol=crlf
+
+# PowerShell, batch, IDE and project files are checked out with CRLF on Windows.
+*.ps1 eol=crlf
+*.bat eol=crlf
+*.cmd eol=crlf
+*.sln eol=crlf
+*.csproj eol=crlf
+*.props eol=crlf
+*.targets eol=crlf
+*.config eol=crlf
+*.fsproj eol=crlf
+*.vbproj eol=crlf
+
+# Mark the binaries that must never be converted.
+*.dll binary
+*.pdb binary
+*.exe binary
+*.ttf binary
+*.zip binary
 *.png binary
 *.jpg binary
-*.zip binary
-*.dll binary
-*.exe binary
+*.jpeg binary
+*.gif binary
+*.svg binary
+*.ico binary
+*.unitypackage binary
+*.bundle binary
+*.mp3 binary
+*.ogg binary
+*.wav binary
+
