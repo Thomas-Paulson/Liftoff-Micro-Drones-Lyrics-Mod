@@ -10,7 +10,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.12 offline checks around the companion app files, MediaWatcher.ps1,
+    /// 1.161.13 offline checks around the companion app files, MediaWatcher.ps1,
     /// config files and song start or stop. No game and no network are used.
     /// </summary>
     internal static class RoundOneOneSixOneFourCheck
@@ -22,7 +22,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.161.12 companion app, MediaWatcher, config and song start checks");
+            Program.Section("1.161.13 companion app, MediaWatcher, config and song start checks");
 
             ConductorStopAndStart();
             ConfigFiles();
@@ -30,9 +30,9 @@ namespace LiftoffLyrics.Tests
             CompanionApp();
 
             var report = new StringBuilder();
-            report.AppendLine("Liftoff Lyrics 1.161.12 checks: app files, watcher script, config files and stop/start.");
+            report.AppendLine("Liftoff Lyrics 1.161.13 checks: app files, watcher script, config files and stop/start.");
             Directory.CreateDirectory("testout");
-            File.WriteAllText(Path.Combine("testout", "round-1.161.12.txt"), report.ToString());
+            File.WriteAllText(Path.Combine("testout", "round-1.161.13.txt"), report.ToString());
         }
 
         // ------------------------------------------------------------------ song start and stop
@@ -409,7 +409,7 @@ namespace LiftoffLyrics.Tests
                 "bin", "Release", "net8.0", "LiftoffLyricsControl.dll"));
             if (!File.Exists(appDll))
             {
-                Program.Skip("1.161.12 companion app headless checks (app build not found at " + appDll + ")");
+                Program.Skip("1.161.13 companion app headless checks (app build not found at " + appDll + ")");
                 return;
             }
 

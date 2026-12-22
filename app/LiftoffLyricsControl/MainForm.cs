@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -78,6 +78,10 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkKeepCentreClear;
         private Label _lblAiStatus;
         private Label _lblDataStatus;
+        private DataGridView _gridStoredSongs;
+        private Button _btnClearAllStored;
+        private Label _lblStoredStatus;
+        private List<StoredSongEntry> _storedSongs = new List<StoredSongEntry>();
         private CheckBox _chkTricks;
         private CheckBox _chkDebugPanel;
         private CheckBox _chkDiagnosticLog;
@@ -486,6 +490,185 @@ namespace LiftoffLyrics.Desktop
             AddLocalButton(data, "Import data", 166, 48, 140, 32, RunImportData);
             _lblDataStatus = MakeLabel(data, "Data: choose Export data or Import data.", 16, 84, 696, 20, false);
             _lblDataStatus.AutoEllipsis = true;
+
+            var remembered = new GroupBox
+            {
+                Text = "Remembered song data",
+                Location = new Point(10, 638),
+                Size = new Size(728, 268)
+            };
+            page.Controls.Add(remembered);
+            MakeLabel(remembered,
+                "Songs the mod remembers in LineSpots.txt and SongLooks.txt. Clears take effect on the next song.",
+                16, 22, 696, 20, false);
+            _gridStoredSongs = new DataGridView
+            {
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                AllowUserToResizeRows = false,
+                AutoGenerateColumns = false,
+                BackgroundColor = SystemColors.Window,
+                BorderStyle = BorderStyle.FixedSingle,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
+                EditMode = DataGridViewEditMode.EditProgrammatically,
+                Location = new Point(16, 46),
+                MultiSelect = false,
+                ReadOnly = true,
+                RowHeadersVisible = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                Size = new Size(696, 142)
+            };
+            _gridStoredSongs.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "Song",
+                Name = "Song",
+                ReadOnly = true,
+                Width = 400
+            });
+            _gridStoredSongs.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "Line spots",
+                Name = "LineSpots",
+                ReadOnly = true,
+                Width = 90
+            });
+            _gridStoredSongs.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "Saved look",
+                Name = "SavedLook",
+                ReadOnly = true,
+                Width = 90
+            });
+            _gridStoredSongs.Columns.Add(new DataGridViewButtonColumn
+            {
+                HeaderText = "Clear",
+                Name = "Clear",
+                Text = "Clear",
+                UseColumnTextForButtonValue = true,
+                Width = 80
+            });
+            _gridStoredSongs.CellContentClick += OnStoredSongCellClick;
+            remembered.Controls.Add(_gridStoredSongs);
+            AddLocalButton(remembered, "Clear all stored song data", 16, 196, 220, 32, RunClearAllStoredSongs);
+            _btnClearAllStored = FindClearAllButton(remembered);
+            _lblStoredStatus = MakeLabel(remembered, "", 16, 236, 696, 20, false);
+            _lblStoredStatus.AutoEllipsis = true;
+            RefreshStoredSongs();
+        }
+
+        private static Button FindClearAllButton(Control parent)
+        {
+            for (var i = 0; i < parent.Controls.Count; i++)
+            {
+                var button = parent.Controls[i] as Button;
+                if (button != null && button.Text == "Clear all stored song data")
+                {
+                    return button;
+                }
+            }
+
+            return null;
+        }
+
+        private void RefreshStoredSongs()
+        {
+            var result = SongDataManager.List(_pluginFolder);
+            _storedSongs = result.Songs;
+            _gridStoredSongs.Rows.Clear();
+            if (!result.Ok)
+            {
+                _gridStoredSongs.Enabled = false;
+                if (_btnClearAllStored != null)
+                {
+                    _btnClearAllStored.Enabled = false;
+                }
+
+                _lblStoredStatus.Text = ControlAppText.OneLine(result.Message);
+                return;
+            }
+
+            _gridStoredSongs.Enabled = true;
+            for (var i = 0; i < result.Songs.Count; i++)
+            {
+                var song = result.Songs[i];
+                var row = _gridStoredSongs.Rows.Add(
+                    song.DisplayName,
+                    song.LineSpotCount.ToString(CultureInfo.InvariantCulture),
+                    song.HasSavedLook ? "Yes" : "No",
+                    "Clear");
+                _gridStoredSongs.Rows[row].Tag = song.Key;
+            }
+
+            if (_btnClearAllStored != null)
+            {
+                _btnClearAllStored.Enabled = result.Songs.Count > 0;
+            }
+
+            _lblStoredStatus.Text = ControlAppText.OneLine(result.Songs.Count == 0
+                ? result.Message
+                : "Stored song data: " + result.Songs.Count.ToString(CultureInfo.InvariantCulture) + " song(s).");
+        }
+
+        private void OnStoredSongCellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0)
+            {
+                return;
+            }
+
+            if (!string.Equals(_gridStoredSongs.Columns[e.ColumnIndex].Name, "Clear", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            var row = _gridStoredSongs.Rows[e.RowIndex];
+            var key = row.Tag as string;
+            if (string.IsNullOrEmpty(key))
+            {
+                return;
+            }
+
+            var display = Convert.ToString(row.Cells["Song"].Value, CultureInfo.InvariantCulture);
+            var question = SongDataManager.ClearOneQuestionPrefix + display + "?" +
+                Environment.NewLine + Environment.NewLine +
+                "This removes its line spots and saved look from LineSpots.txt and SongLooks.txt." +
+                SongDataManager.ClearOneNote;
+            var answer = MessageBox.Show(this, question, SongDataManager.ClearTitle,
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes)
+            {
+                _lblStoredStatus.Text = "Clear cancelled. Nothing was changed.";
+                return;
+            }
+
+            var result = SongDataManager.ClearSong(_pluginFolder, key, DateTime.UtcNow);
+            RefreshStoredSongs();
+            if (!string.IsNullOrEmpty(result.Message))
+            {
+                _lblStoredStatus.Text = ControlAppText.OneLine(result.Message);
+            }
+        }
+
+        private void RunClearAllStoredSongs()
+        {
+            var question = SongDataManager.ClearAllQuestion +
+                Environment.NewLine + Environment.NewLine +
+                "This removes every song from LineSpots.txt and SongLooks.txt." +
+                SongDataManager.ClearAllNote;
+            var answer = MessageBox.Show(this, question, SongDataManager.ClearTitle,
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes)
+            {
+                _lblStoredStatus.Text = "Clear cancelled. Nothing was changed.";
+                return;
+            }
+
+            var result = SongDataManager.ClearAll(_pluginFolder, DateTime.UtcNow);
+            RefreshStoredSongs();
+            if (!string.IsNullOrEmpty(result.Message))
+            {
+                _lblStoredStatus.Text = ControlAppText.OneLine(result.Message);
+            }
         }
 
         private void BuildWordsTab(TabControl tabs)
@@ -704,6 +887,7 @@ namespace LiftoffLyrics.Desktop
 
             var result = SongDataTransfer.Import(_pluginFolder, path, DateTime.UtcNow);
             _lblDataStatus.Text = ControlAppText.OneLine(result.Message);
+            RefreshStoredSongs();
         }
 
         private bool ConfirmImportWhilePlaying()

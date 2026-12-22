@@ -73,15 +73,15 @@ namespace LiftoffLyrics.Core
         // 1.156.39 AI emphasis setting and the current lyric file path for the app action.
         public bool AiEmphasis = ControlSettings.AiEmphasisDefault;
         public string LyricPath = string.Empty;
-        // 1.161.12 remember lyric spots setting: additive optional field, default off.
+        // 1.161.13 remember lyric spots setting: additive optional field, default off.
         public bool RememberSpots = ControlSettings.RememberSpotsDefault;
-        // 1.161.12 next line preview setting: additive optional field, default off.
+        // 1.161.13 next line preview setting: additive optional field, default off.
         public bool NextLinePreview = ControlSettings.NextLinePreviewDefault;
-        // 1.161.12 remember song look setting: additive optional field, default off.
+        // 1.161.13 remember song look setting: additive optional field, default off.
         public bool RememberSongLook = ControlSettings.RememberSongLookDefault;
-        // 1.161.12 manual line nudge setting: additive optional field, default off.
+        // 1.161.13 manual line nudge setting: additive optional field, default off.
         public bool NudgeLine = ControlSettings.NudgeLineDefault;
-        // 1.161.12 keep the middle of the view clear setting: additive optional field, default off.
+        // 1.161.13 keep the middle of the view clear setting: additive optional field, default off.
         public bool KeepCentreClear = ControlSettings.KeepCentreClearDefault;
         // 1.156.13 timing memory and cue controls: additive optional fields.
         public bool RememberTiming = ControlSettings.RememberTimingDefault;
@@ -110,7 +110,7 @@ namespace LiftoffLyrics.Core
     {
         // 1.156.45: protocol 2. An older or unknown protocol is rejected before any change.
         public const int ProtocolVersion = 2;
-        public const string AppVersion = "1.161.12";
+        public const string AppVersion = "1.161.13";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";

@@ -3,7 +3,7 @@ using System;
 namespace LiftoffLyrics.Core
 {
     /// <summary>
-    /// 1.161.12 keep the middle of the view clear. A line rectangle near the screen centre
+    /// 1.161.13 keep the middle of the view clear. A line rectangle near the screen centre
     /// is moved by choosing another normal candidate that sits wholly to one side or above
     /// the centre. All values are viewport fractions, 0..1 from the left and the bottom.
     /// </summary>

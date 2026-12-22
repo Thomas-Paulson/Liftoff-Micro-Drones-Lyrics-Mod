@@ -165,10 +165,10 @@ namespace LiftoffLyrics
         /// <summary>Off by default. Remembers the preset, distance and word height (sign scale) he set by hand for each song.</summary>
         public readonly ConfigEntry<bool> RememberSongLook;
 
-        /// <summary>1.161.12 off by default. Lets the small nudge keys move or turn the showing line.</summary>
+        /// <summary>1.161.13 off by default. Lets the small nudge keys move or turn the showing line.</summary>
         public readonly ConfigEntry<bool> NudgeLine;
 
-        /// <summary>1.161.12 off by default. Keeps a fresh line spot out of the middle of the view.</summary>
+        /// <summary>1.161.13 off by default. Keeps a fresh line spot out of the middle of the view.</summary>
         public readonly ConfigEntry<bool> KeepCentreClear;
 
         public readonly ConfigEntry<float> OutlineWidth;

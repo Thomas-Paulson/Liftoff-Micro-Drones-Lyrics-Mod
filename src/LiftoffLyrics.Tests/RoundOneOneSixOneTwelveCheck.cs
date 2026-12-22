@@ -9,7 +9,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.12 keep the middle of the view clear: off parity, centre spots move to a
+    /// 1.161.13 keep the middle of the view clear: off parity, centre spots move to a
     /// clear side or above spot, already-clear spots stay, both camera pitches, no clear
     /// spot keeps the normal place, saved and nudged spots stay put, AI emphasis is
     /// untouched, and the frame cost is measured off and on.
@@ -29,7 +29,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.161.12 keep the middle of the view clear: control, placement, limits, saved/nudged, cost and preview");
+            Program.Section("1.161.13 keep the middle of the view clear: control, placement, limits, saved/nudged, cost and preview");
             ControlAndWiringChecks();
             Fixture fixture;
             if (!BuildFixture(out fixture))
@@ -47,8 +47,8 @@ namespace LiftoffLyrics.Tests
             Preview(fixture);
 
             Directory.CreateDirectory("testout");
-            File.WriteAllText(Path.Combine("testout", "round-1.161.12.txt"),
-                "1.161.12 centre clear checks passed.\n");
+            File.WriteAllText(Path.Combine("testout", "round-1.161.13.txt"),
+                "1.161.13 centre clear checks passed.\n");
         }
 
         // ------------------------------------------------------------------ control and wiring

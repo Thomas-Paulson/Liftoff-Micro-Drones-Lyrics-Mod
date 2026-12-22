@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.161.12. With `Nudge the current line (default off)` on in the Look tab, the Cues tab shows `Left`, `Right`, `Turn left`, `Turn right`, `Reset line` and `Reset song` buttons in the `Nudge the current line (turn the Look tab switch on too)` group.
+The current release is 1.161.13. With `Nudge the current line (default off)` on in the Look tab, the Cues tab shows `Left`, `Right`, `Turn left`, `Turn right`, `Reset line` and `Reset song` buttons in the `Nudge the current line (turn the Look tab switch on too)` group.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.161.12.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.161.13.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -588,6 +588,7 @@ the one next step) and last message.
 - `Make AI marks`: read the numbered words of the current song, ask Groq for marks, validate them and write the `.emph.json` and `.emph.txt` next to the lyrics.
 - `Keep the middle of the view clear (default off)`: with a fresh line spot that would cover the middle of the view, move it to the nearest safe spot clearly to one side or above, within the normal distance and size limits. If no clear spot exists, the normal spot is kept. Saved spots, hand-nudged spots and AI emphasis are never changed. Off keeps 1.161.11 placement and look byte for byte the same.
 - Data backup group: `Export data` opens a file picker and writes one small file holding both `LineSpots.txt` and `SongLooks.txt` plus a short header with the format, version and date. `Import data` opens a file picker, checks the whole file, copies the old files first (`LineSpots.txt.before-import-<date>` and `SongLooks.txt.before-import-<date>`), then writes the data back. A bad, partial or newer-format file is refused with one plain message and never changes existing data. While a song is playing, it asks plainly to stop the song or import now for the next song. Both buttons work with the game closed and never send a mod command.
+- Remembered song data group: a simple list of every song the mod remembers in `LineSpots.txt` and `SongLooks.txt`, with `Song`, `Line spots` and `Saved look` (`Yes` or `No`). Each row has its own `Clear` button, and there is one `Clear all stored song data` button. Both ask first with a plain Yes/No question (No is the safe default). Clear keeps copies of the old files first in the same way Import does (`LineSpots.txt.before-import-<date>` and `SongLooks.txt.before-import-<date>`), and never touches music, lyrics or `Songs.txt`. If the files are missing or damaged, the list says so in one plain line and clears nothing. The game keeps running while the app is open, and the clear takes effect on the next song.
 - `Tube thickness`, `Glow strength`: change the LED look numbers.
 - `Small`, `Medium`, `Large`: set the word size preset.
 
