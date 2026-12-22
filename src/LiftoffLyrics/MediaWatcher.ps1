@@ -1,4 +1,4 @@
-# Liftoff Lyrics MediaWatcher 1.161.3
+# Liftoff Lyrics MediaWatcher 1.161.4
 # Liftoff Lyrics - Windows media session watcher.
 #
 # Reads the song that Windows says is playing (Spotify, a browser tab, VLC, any player
@@ -17,8 +17,44 @@ param(
     [int]$MaxMinutes = 480
 )
 
-$WatcherVersion = "1.161.3"
+$WatcherVersion = "1.161.4"
 $ErrorActionPreference = "Stop"
+
+# 1.161.4: one watcher per output file. A second copy, for example after a game crash
+# left one running, exits at once instead of writing the same song file twice.
+$OutFile = [System.IO.Path]::GetFullPath($OutFile)
+$outDir = Split-Path -Parent $OutFile
+if (-not [string]::IsNullOrEmpty($outDir) -and -not [System.IO.Directory]::Exists($outDir)) {
+    [Console]::Error.WriteLine("MediaWatcher: output folder not found: $outDir")
+    exit 1
+}
+$lockText = $OutFile.ToUpperInvariant()
+$sha = [System.Security.Cryptography.SHA256]::Create()
+try {
+    $lockBytes = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($lockText))
+} finally {
+    $sha.Dispose()
+}
+$lockHash = [System.BitConverter]::ToString($lockBytes).Replace("-", "").Substring(0, 24)
+$lockName = "LiftoffLyricsMediaWatcher-" + $lockHash
+$watcherLock = $null
+$ownsLock = $false
+try {
+    $watcherLock = [System.Threading.Mutex]::new($false, $lockName)
+    try {
+        $ownsLock = $watcherLock.WaitOne(0)
+    } catch [System.Threading.AbandonedMutexException] {
+        # The last owner exited or crashed. This copy owns the lock now.
+        $ownsLock = $true
+    }
+} catch {
+    # A missing OS mutex facility must never stop the watcher.
+    $ownsLock = $true
+    $watcherLock = $null
+}
+if (-not $ownsLock) {
+    exit 0
+}
 # Write numbers with a dot on every Windows display language (nowplaying.txt is read with InvariantCulture).
 [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
 [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
@@ -163,8 +199,10 @@ $deadline = (Get-Date).AddMinutes([Math]::Max(1, $MaxMinutes))
 $lastSessionId = ""
 $lastSongKey = ""
 
+try {
 while ((Get-Date) -lt $deadline) {
     try {
+        if (-not [string]::IsNullOrEmpty($outDir) -and -not [System.IO.Directory]::Exists($outDir)) { break }
         if ($null -eq $manager) {
             $manager = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) `
                 ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
@@ -301,4 +339,17 @@ while ((Get-Date) -lt $deadline) {
     }
 
     Start-Sleep -Milliseconds 500
+}
+
+    # 1.161.4: a clean exit writes the stopped state, so no old song is left in the file.
+    Write-NowPlaying "" "" "" "" 0 0 1.0 $false $false "stopped"
+} finally {
+    try {
+        $temp = "$OutFile.tmp"
+        if ([System.IO.File]::Exists($temp)) { [System.IO.File]::Delete($temp) }
+    } catch { }
+    if ($null -ne $watcherLock) {
+        try { if ($ownsLock) { $watcherLock.ReleaseMutex() } } catch { }
+        try { $watcherLock.Dispose() } catch { }
+    }
 }
