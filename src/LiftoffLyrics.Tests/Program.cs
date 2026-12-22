@@ -327,6 +327,7 @@ namespace LiftoffLyrics.Tests
             RoundOneOneFiveSix43Check.Run();
             RoundOneOneFiveSix44Check.Run();
             RoundOneOneSixOneTwoCheck.Run();
+            RoundOneOneSixOneThreeCheck.Run();
 
             WriteProofs();
 
