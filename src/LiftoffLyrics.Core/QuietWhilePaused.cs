@@ -3,7 +3,7 @@ using System;
 namespace LiftoffLyrics.Core
 {
     /// <summary>
-    /// 1.161.15 quiet while paused or in a menu. Off by default. When on, a paused
+    /// 1.161.16 quiet while paused or in a menu. Off by default. When on, a paused
     /// game or an open game menu stops all lyric drawing and all per-frame lyric work.
     /// The lyric song time is held, not advanced, so resume continues at the same line
     /// and spot with no skipped-time replay and no jump to a later line.

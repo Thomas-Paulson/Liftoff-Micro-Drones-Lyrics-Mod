@@ -55,7 +55,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.15 on-demand status card: a small box in the bottom-right corner with
+        /// 1.161.16 on-demand status card: a small box in the bottom-right corner with
         /// the mod version and only the switches that are on. It is drawn only while the
         /// card is visible; hidden means this method is never called.
         /// </summary>
@@ -154,7 +154,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.15: the next-line preview: very faint plain text only, with no outline, box,
+        /// 1.161.16: the next-line preview: very faint plain text only, with no outline, box,
         /// glow or shadow, so it is never mistaken for a real lyric. The alpha stays well
         /// below the live word alpha and this path never touches emphasis.
         /// </summary>

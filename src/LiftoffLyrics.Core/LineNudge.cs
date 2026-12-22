@@ -2,7 +2,7 @@ using System;
 
 namespace LiftoffLyrics.Core
 {
-    /// <summary>1.161.15: the four small nudge moves for the line that is showing.</summary>
+    /// <summary>1.161.16: the four small nudge moves for the line that is showing.</summary>
     public enum LineNudgeAction
     {
         Left,
@@ -12,7 +12,7 @@ namespace LiftoffLyrics.Core
     }
 
     /// <summary>
-    /// 1.161.15 manual line nudges. Each press moves the line only a small step along its
+    /// 1.161.16 manual line nudges. Each press moves the line only a small step along its
     /// own surface frame, or turns it a few degrees around the surface normal. The total
     /// nudge is capped, the frame stays flat and tangent to the same surface, and the words
     /// stay upright within the turn limit. The caller still validates the moved spot with

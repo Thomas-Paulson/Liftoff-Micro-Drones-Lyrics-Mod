@@ -82,7 +82,8 @@ namespace LiftoffLyrics
             _hintUntil = until;
         }
 
-        public void Update(double now, LyricTrack track, int lineIndex, double songTime, Camera cam)
+        public void Update(double now, LyricTrack track, int lineIndex, double songTime, Camera cam,
+            bool holdFinishedLines = false)
         {
             if (cam != _cam)
             {
@@ -112,7 +113,8 @@ namespace LiftoffLyrics
             }
 
             var showLine = Enabled && track != null && lineIndex >= 0 && lineIndex < track.Count &&
-                           !track.IsGap(lineIndex, songTime);
+                           (!track.IsGap(lineIndex, songTime) ||
+                            LineHold.StillShowing(track, lineIndex, songTime, holdFinishedLines));
             if (!showLine)
             {
                 Showing = false;

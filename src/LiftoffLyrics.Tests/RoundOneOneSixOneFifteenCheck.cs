@@ -5,14 +5,14 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.15 quiet while paused or in a menu checks: off parity, paused and menu
+    /// 1.161.16 quiet while paused or in a menu checks: off parity, paused and menu
     /// detection, hiding all lyric views, no per-frame work or cost while quiet,
     /// clean resume at the same line and spot, no skipped-time catch-up jump,
     /// the plain off-by-default control, protocol and app wiring, and docs.
     /// </summary>
     internal static class RoundOneOneSixOneFifteenCheck
     {
-        private const string ExpectedVersion = "1.161.15";
+        private const string ExpectedVersion = "1.161.16";
         private const string Lrc =
             "[00:00.00]first line here\n" +
             "[00:05.00]second line here\n" +
@@ -21,7 +21,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.161.15 quiet while paused or in a menu: off parity, hide, resume, no catch-up, no cost, control and docs");
+            Program.Section("1.161.16 quiet while paused or in a menu: off parity, hide, resume, no catch-up, no cost, control and docs");
             OffParityCheck();
             DetectionAndQuietStateCheck();
             OnHidesAndStopsWorkCheck();
@@ -32,8 +32,8 @@ namespace LiftoffLyrics.Tests
             DocsChecks();
 
             Directory.CreateDirectory("testout");
-            File.WriteAllText(Path.Combine("testout", "round-1.161.15.txt"),
-                "1.161.15 quiet while paused or in a menu checks passed.\n");
+            File.WriteAllText(Path.Combine("testout", "round-1.161.16.txt"),
+                "1.161.16 quiet while paused or in a menu checks passed.\n");
         }
 
         // ------------------------------------------------------------------ off parity
@@ -335,20 +335,20 @@ namespace LiftoffLyrics.Tests
             var controls = Norm(Read("docs", "CONTROLS.md"));
             var testing = Norm(Read("docs", "TESTING.md"));
             var changelog = Norm(Read("CHANGELOG.md"));
-            var install = Norm(Read("INSTALL_1.161.15.md"));
+            var install = Norm(Read("INSTALL_1.161.16.md"));
             var plugin = Norm(Read("src", "LiftoffLyrics", "Plugin.cs"));
             var protocol = Norm(Read("src", "LiftoffLyrics.Core", "ControlProtocol.cs"));
             var ok = ExtractVersion(plugin, "PluginVersion") == ExpectedVersion &&
                      ExtractVersion(protocol, "AppVersion") == ExpectedVersion &&
                      controls.Contains("`Quiet while paused or in a menu (default off)`") &&
                      controls.Contains("no lines, no ghost preview") &&
-                     testing.Contains("**1o. Quiet while paused or in a menu (1.161.15).**") &&
+                     testing.Contains("**1o. Quiet while paused or in a menu (1.161.16).**") &&
                      testing.Contains("`RoundOneOneSixOneFifteenCheck`") &&
-                     changelog.StartsWith("## 1.161.15 - 2026-12-22") &&
-                     install.Contains("## What changed in 1.161.15") &&
-                     install.Contains("6083 checks, 0 failed.");
+                     changelog.StartsWith("## 1.161.16 - 2026-12-22") &&
+                     install.Contains("## What changed in 1.161.16") &&
+                     install.Contains("6091 checks, 0 failed.");
             Program.Check(ok,
-                "docs and version: version 1.161.15 matches the plugin and app, docs/CONTROLS.md has the plain Look tab switch and quiet behaviour, docs/TESTING.md has Windows check 1o, and the changelog and 1.161.15 install note match");
+                "docs and version: version 1.161.16 matches the plugin and app, docs/CONTROLS.md has the plain Look tab switch and quiet behaviour, docs/TESTING.md has Windows check 1o, and the changelog and 1.161.16 install note match");
         }
 
         // ------------------------------------------------------------------ helpers

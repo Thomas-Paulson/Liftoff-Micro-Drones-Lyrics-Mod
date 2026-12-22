@@ -73,18 +73,20 @@ namespace LiftoffLyrics.Core
         // 1.156.39 AI emphasis setting and the current lyric file path for the app action.
         public bool AiEmphasis = ControlSettings.AiEmphasisDefault;
         public string LyricPath = string.Empty;
-        // 1.161.15 remember lyric spots setting: additive optional field, default off.
+        // 1.161.16 remember lyric spots setting: additive optional field, default off.
         public bool RememberSpots = ControlSettings.RememberSpotsDefault;
-        // 1.161.15 next line preview setting: additive optional field, default off.
+        // 1.161.16 next line preview setting: additive optional field, default off.
         public bool NextLinePreview = ControlSettings.NextLinePreviewDefault;
-        // 1.161.15 remember song look setting: additive optional field, default off.
+        // 1.161.16 remember song look setting: additive optional field, default off.
         public bool RememberSongLook = ControlSettings.RememberSongLookDefault;
-        // 1.161.15 manual line nudge setting: additive optional field, default off.
+        // 1.161.16 manual line nudge setting: additive optional field, default off.
         public bool NudgeLine = ControlSettings.NudgeLineDefault;
-        // 1.161.15 keep the middle of the view clear setting: additive optional field, default off.
+        // 1.161.16 keep the middle of the view clear setting: additive optional field, default off.
         public bool KeepCentreClear = ControlSettings.KeepCentreClearDefault;
-        // 1.161.15 quiet while paused or in a menu: additive optional field, default off.
+        // 1.161.16 quiet while paused or in a menu: additive optional field, default off.
         public bool QuietWhilePaused = ControlSettings.QuietWhilePausedDefault;
+        // 1.161.16 hold finished lines a little longer: additive optional field, default off.
+        public bool HoldFinishedLines = ControlSettings.HoldFinishedLinesDefault;
         // 1.156.13 timing memory and cue controls: additive optional fields.
         public bool RememberTiming = ControlSettings.RememberTimingDefault;
         public int CueWords = ControlSettings.CueWordsDefault;
@@ -112,7 +114,7 @@ namespace LiftoffLyrics.Core
     {
         // 1.156.45: protocol 2. An older or unknown protocol is rejected before any change.
         public const int ProtocolVersion = 2;
-        public const string AppVersion = "1.161.15";
+        public const string AppVersion = "1.161.16";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
@@ -472,6 +474,12 @@ namespace LiftoffLyrics.Core
                 Line(sb, "quiet_while_paused", "on");
             }
 
+            // Hold finished lines is off by default too: emit only when on.
+            if (status.HoldFinishedLines)
+            {
+                Line(sb, "hold_finished_lines", "on");
+            }
+
             if (!string.IsNullOrEmpty(status.LyricPath))
             {
                 LineClean(sb, "lyric_path", status.LyricPath);
@@ -632,6 +640,8 @@ namespace LiftoffLyrics.Core
             parsed.KeepCentreClear = BoolOr(map, "keep_centre_clear", ControlSettings.KeepCentreClearDefault);
             parsed.QuietWhilePaused = BoolOr(map, "quiet_while_paused",
                 ControlSettings.QuietWhilePausedDefault);
+            parsed.HoldFinishedLines = BoolOr(map, "hold_finished_lines",
+                ControlSettings.HoldFinishedLinesDefault);
             parsed.SettingsSaved = BoolOr(map, "settings_saved", true);
             parsed.SettingsError = Value(map, "settings_error");
             parsed.LyricPath = Value(map, "lyric_path");
@@ -904,6 +914,7 @@ namespace LiftoffLyrics.Core
         public const string NudgeLineKey = "nudge_line";
         public const string KeepCentreClearKey = "keep_centre_clear";
         public const string QuietWhilePausedKey = "quiet_while_paused";
+        public const string HoldFinishedLinesKey = "hold_finished_lines";
         public const string RememberTimingKey = "remember_timing";
         public const string CueWordsKey = "cue_words";
         public const string CueCharsKey = "cue_chars";
@@ -947,6 +958,7 @@ namespace LiftoffLyrics.Core
         public const bool NudgeLineDefault = false;
         public const bool KeepCentreClearDefault = false;
         public const bool QuietWhilePausedDefault = false;
+        public const bool HoldFinishedLinesDefault = false;
         public const double FitBoxDefault = 2.8;
         public const double FitBoxMin = 0.5;
         public const double FitBoxMax = 12.0;
@@ -1393,6 +1405,7 @@ namespace LiftoffLyrics.Core
                    string.Equals(key, NudgeLineKey, StringComparison.Ordinal) ||
                    string.Equals(key, KeepCentreClearKey, StringComparison.Ordinal) ||
                    string.Equals(key, QuietWhilePausedKey, StringComparison.Ordinal) ||
+                   string.Equals(key, HoldFinishedLinesKey, StringComparison.Ordinal) ||
                    string.Equals(key, RememberTimingKey, StringComparison.Ordinal);
         }
 

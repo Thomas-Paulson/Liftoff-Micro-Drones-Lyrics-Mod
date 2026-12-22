@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace LiftoffLyrics.Core
 {
     /// <summary>
-    /// 1.161.15 on-demand status card. One key shows a small card with the mod version
+    /// 1.161.16 on-demand status card. One key shows a small card with the mod version
     /// and only the new switches that are on. The same key hides it; it also fades after
     /// a few seconds. Hidden by default: nothing is drawn and no card lines are built.
     /// </summary>

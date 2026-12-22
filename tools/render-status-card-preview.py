@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the 1.161.15 status card preview from testout/status-card-preview.txt.
+"""Draw the 1.161.16 status card preview from testout/status-card-preview.txt.
 
 The card text comes from the real Core StatusCard helper through the offline test.
 Only the drawing is Python (standard library). The bitmap font is uppercase.
@@ -90,7 +90,7 @@ def main():
     canvas.text(460, y, "ALL FIVE OFF", AMBER, 2)
     card(canvas, 460, y + 28, 360, rows["NONE"])
     canvas.text(860, y, "EXACT WORDING", MUTED, 2)
-    canvas.text(860, y + 36, "LIFTOFF LYRICS 1.161.15", TEXT, 2)
+    canvas.text(860, y + 36, "LIFTOFF LYRICS 1.161.16", TEXT, 2)
     canvas.text(860, y + 62, "SWITCHES THAT ARE ON:", HINT, 2)
     canvas.text(860, y + 88, "SPOT MEMORY", SWITCH_ON, 2)
     canvas.text(860, y + 114, "NEXT LINE PREVIEW", SWITCH_ON, 2)

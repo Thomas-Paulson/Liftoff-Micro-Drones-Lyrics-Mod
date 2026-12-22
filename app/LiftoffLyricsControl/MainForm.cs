@@ -77,6 +77,7 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkNudgeLine;
         private CheckBox _chkKeepCentreClear;
         private CheckBox _chkQuietWhilePaused;
+        private CheckBox _chkHoldFinishedLines;
         private Label _lblAiStatus;
         private Label _lblDataStatus;
         private DataGridView _gridStoredSongs;
@@ -353,7 +354,7 @@ namespace LiftoffLyrics.Desktop
             {
                 Text = "Word look",
                 Location = new Point(10, 10),
-                Size = new Size(728, 380)
+                Size = new Size(728, 410)
             };
             page.Controls.Add(look);
 
@@ -461,17 +462,21 @@ namespace LiftoffLyrics.Desktop
                 "Quiet while paused or in a menu (default off)",
                 392, 316, 330, 24, ControlSettings.QuietWhilePausedKey);
             _chkQuietWhilePaused.Checked = ControlSettings.QuietWhilePausedDefault;
+            _chkHoldFinishedLines = MakeCheck(look,
+                "Hold finished lines a little longer (default off)",
+                16, 344, 480, 24, ControlSettings.HoldFinishedLinesKey);
+            _chkHoldFinishedLines.Checked = ControlSettings.HoldFinishedLinesDefault;
             _lblAiStatus = MakeLabel(look, "AI marks: off", 392, 290, 330, 20, false);
             _lblAiStatus.AutoEllipsis = true;
             _lblLookInfo = MakeLabel(look,
                 "Palette: -   Fit box: -   Song look: no saved look; start preset",
-                16, 348, 696, 20, false);
+                16, 378, 696, 20, false);
             _lblLookInfo.AutoEllipsis = true;
 
             var size = new GroupBox
             {
                 Text = "Word size",
-                Location = new Point(10, 398),
+                Location = new Point(10, 428),
                 Size = new Size(728, 112)
             };
             page.Controls.Add(size);
@@ -485,7 +490,7 @@ namespace LiftoffLyrics.Desktop
             var data = new GroupBox
             {
                 Text = "Data backup",
-                Location = new Point(10, 518),
+                Location = new Point(10, 548),
                 Size = new Size(728, 112)
             };
             page.Controls.Add(data);
@@ -499,7 +504,7 @@ namespace LiftoffLyrics.Desktop
             var remembered = new GroupBox
             {
                 Text = "Remembered song data",
-                Location = new Point(10, 638),
+                Location = new Point(10, 668),
                 Size = new Size(728, 268)
             };
             page.Controls.Add(remembered);
@@ -1600,6 +1605,7 @@ namespace LiftoffLyrics.Desktop
                 _chkNudgeLine.Checked = status.NudgeLine;
                 _chkKeepCentreClear.Checked = status.KeepCentreClear;
                 _chkQuietWhilePaused.Checked = status.QuietWhilePaused;
+                _chkHoldFinishedLines.Checked = status.HoldFinishedLines;
                 _chkHud.Checked = status.HudDocking;
                 _chkOcclusion.Checked = status.OcclusionDocking;
                 string modeName;

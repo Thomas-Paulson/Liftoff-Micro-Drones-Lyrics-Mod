@@ -165,14 +165,17 @@ namespace LiftoffLyrics
         /// <summary>Off by default. Remembers the preset, distance and word height (sign scale) he set by hand for each song.</summary>
         public readonly ConfigEntry<bool> RememberSongLook;
 
-        /// <summary>1.161.15 off by default. Lets the small nudge keys move or turn the showing line.</summary>
+        /// <summary>1.161.16 off by default. Lets the small nudge keys move or turn the showing line.</summary>
         public readonly ConfigEntry<bool> NudgeLine;
 
-        /// <summary>1.161.15 off by default. Keeps a fresh line spot out of the middle of the view.</summary>
+        /// <summary>1.161.16 off by default. Keeps a fresh line spot out of the middle of the view.</summary>
         public readonly ConfigEntry<bool> KeepCentreClear;
 
         /// <summary>Off by default. Stops lyric drawing and all lyric work while the game is paused or a menu is open.</summary>
         public readonly ConfigEntry<bool> QuietWhilePaused;
+
+        /// <summary>Off by default. Holds a finished line for a fixed 1.5 seconds after its last word is due, never past the next line.</summary>
+        public readonly ConfigEntry<bool> HoldFinishedLines;
 
         public readonly ConfigEntry<float> OutlineWidth;
         public readonly ConfigEntry<float> SceneLightTint;
@@ -699,6 +702,11 @@ namespace LiftoffLyrics
                 "drawing and all lyric work stops; no lines, no preview, no card. On resume the " +
                 "current line returns at its spot with no skipped-time replay and no jump ahead. " +
                 "Off: the same behaviour as before, including lines staying up while paused.");
+            HoldFinishedLines = config.Bind(style, "Hold finished lines a little longer", false,
+                "Off by default. On: after a line's last word is due, the finished line stays on " +
+                "screen for 1.5 more seconds, then fades normally. The next line still wins: if it " +
+                "starts during the hold, the old line goes. Word timing and the song clock do not " +
+                "change. Off: the exact timing of 1.161.15.");
             OutlineWidth = config.Bind(style, "Outline width", 0.18f,
                 "Dark outline around the letters, as a fraction of the glyph. 0 turns it off. " +
                 "0.18 gives the painted look; 0.10 is thin, 0.30 is heavy.");

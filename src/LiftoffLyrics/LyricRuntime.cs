@@ -134,6 +134,7 @@ namespace LiftoffLyrics
         private readonly QuietSession _quietState = new QuietSession();
         private bool _quietWhilePausedOn;
         private bool _quietNow;
+        private bool _holdFinishedLinesOn;
         private bool _panelChecked;
         private bool _panelStays;
         private double _panelFrom;
@@ -792,6 +793,7 @@ namespace LiftoffLyrics
             _nextLinePreview = new NextLinePreviewRuntime();
             _rememberSongLookOn = settings.RememberSongLook.Value;
             _quietWhilePausedOn = settings.QuietWhilePaused.Value;
+            _holdFinishedLinesOn = settings.HoldFinishedLines.Value;
 
             WorldStyle startStyle;
             if (!WorldStyles.TryParse(settings.StartStyle.Value, out startStyle))
@@ -1753,7 +1755,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.15: check the quiet switch. Off is one bool check and keeps the old path.
+        /// 1.161.16: check the quiet switch. Off is one bool check and keeps the old path.
         /// On while paused or in a game menu, all per-frame work and drawing stay off.
         /// </summary>
         private bool ObserveQuiet()
@@ -2669,7 +2671,7 @@ namespace LiftoffLyrics
             _osd.Enabled = true;
             _osd.Update(_now, _conductor != null ? _conductor.Track : null,
                 _conductor != null ? _conductor.LineIndex : -1,
-                _conductor != null ? _conductor.Time : 0.0, _cam);
+                _conductor != null ? _conductor.Time : 0.0, _cam, _holdFinishedLinesOn);
         }
 
         /// <summary>
@@ -2708,11 +2710,11 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.15: the faint next-line preview. Off is one bool check and returns at once;
+        /// 1.161.16: the faint next-line preview. Off is one bool check and returns at once;
         /// on delegates to the small state machine, which does no per-frame allocation.
         /// </summary>
         /// <summary>
-        /// 1.161.15: per-song hand-set look memory. The whole step is skipped while the
+        /// 1.161.16: per-song hand-set look memory. The whole step is skipped while the
         /// feature is off, so there is no file read, write or per-frame work.
         /// </summary>
         private void StepSongLookMemory()
@@ -2753,7 +2755,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.15: restore only the look values he set by hand, when the mod would otherwise
+        /// 1.161.16: restore only the look values he set by hand, when the mod would otherwise
         /// use the default. AI emphasis and an active preset win, and a mid-song change is
         /// never overwritten because this runs once per song before any hand change.
         /// </summary>
@@ -3432,7 +3434,7 @@ namespace LiftoffLyrics
                     }
                 }
 
-                // 1.161.15 next-line preview. Off by default: one bool check, no projection
+                // 1.161.16 next-line preview. Off by default: one bool check, no projection
                 // and no draw work. On: faint plain text, hidden if it overlaps a live word.
                 if (_nextLinePreviewOn && _nextLinePreview != null && _nextLinePreview.State.Active &&
                     _cam != null)
@@ -3471,7 +3473,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.15: draw the very faint next-line preview at its projected spot box. The
+        /// 1.161.16: draw the very faint next-line preview at its projected spot box. The
         /// plain OnScreenUi label has no glow, effects or shadow and never enters emphasis.
         /// A preview whose screen box touches any live word is skipped, so it never covers
         /// the current line.
@@ -5400,7 +5402,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.15 build the on-demand status card lines from the live switches. Called
+        /// 1.161.16 build the on-demand status card lines from the live switches. Called
         /// only when the key shows the card; hidden means no list and no strings.
         /// </summary>
         private string[] BuildStatusCardLines()
@@ -5923,7 +5925,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            // 1.161.15: manual nudges for the showing line. One bool check while the
+            // 1.161.16: manual nudges for the showing line. One bool check while the
             // feature is off, so the keys do nothing and cost nothing then.
             if (_settings.NudgeLine.Value)
             {
@@ -7899,13 +7901,13 @@ namespace LiftoffLyrics
             }
         }
 
-        /// <summary>1.161.15: word height (sign scale) set by hand in the mouse window, kept for this song.</summary>
+        /// <summary>1.161.16: word height (sign scale) set by hand in the mouse window, kept for this song.</summary>
         public void WindowWordHeightChanged()
         {
             NoteLookScaleChanged();
         }
 
-        /// <summary>1.161.15: max search distance set by hand in the mouse window, kept for this song.</summary>
+        /// <summary>1.161.16: max search distance set by hand in the mouse window, kept for this song.</summary>
         public void WindowMaxDistanceChanged()
         {
             NoteLookDistanceChanged();
@@ -8882,6 +8884,7 @@ namespace LiftoffLyrics
             status.NudgeLine = _settings.NudgeLine.Value;
             status.KeepCentreClear = _settings.KeepCentreClear.Value;
             status.QuietWhilePaused = _settings.QuietWhilePaused.Value;
+            status.HoldFinishedLines = _settings.HoldFinishedLines.Value;
             status.LyricPath = !string.IsNullOrEmpty(_lyricPath)
                 ? _lyricPath
                 : (_conductor.Track != null ? _conductor.Track.SourcePath ?? string.Empty : string.Empty);
@@ -9305,6 +9308,13 @@ namespace LiftoffLyrics
                     SafeLogInfo("Control: quiet while paused or in a menu " +
                                 (setting.BoolValue ? "on" : "off") + ".");
                     return true;
+                case ControlSettings.HoldFinishedLinesKey:
+                    _settings.HoldFinishedLines.Value = setting.BoolValue;
+                    _holdFinishedLinesOn = setting.BoolValue;
+                    Changed("Hold finished lines a little longer " + (setting.BoolValue ? "on" : "off"));
+                    SafeLogInfo("Control: hold finished lines a little longer " +
+                                (setting.BoolValue ? "on" : "off") + ".");
+                    return true;
                 case ControlSettings.RememberSongLookKey:
                     _settings.RememberSongLook.Value = setting.BoolValue;
                     _rememberSongLookOn = setting.BoolValue;
@@ -9461,7 +9471,7 @@ namespace LiftoffLyrics
 
         /// <summary>Move the words and remember the shift for this song.</summary>
         /// <summary>
-        /// 1.161.15: one small nudge of the line that is showing. Off returns at once; on
+        /// 1.161.16: one small nudge of the line that is showing. Off returns at once; on
         /// asks the painter to validate and move the live line and save the moved spot.
         /// </summary>
         private void NudgeLineKey(LineNudgeAction action, double now)
@@ -9502,7 +9512,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.15: reset the current line, or every saved spot for the song, to fresh
+        /// 1.161.16: reset the current line, or every saved spot for the song, to fresh
         /// placement. Off returns at once. The current line restarts through the normal scan.
         /// </summary>
         private void ResetNudgeLine(bool wholeSong, double now)
