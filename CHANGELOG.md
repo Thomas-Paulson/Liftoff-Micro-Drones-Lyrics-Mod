@@ -1,3 +1,10 @@
+## 1.161.4 - 2026-12-22
+- No look changes: words, the six sign styles, colours, placement, timing, `Neon` default and F6 are exactly like 1.161.3. Normal flat-screen play is not worse.
+- Stop mid-song fix: an explicit player stop in the middle of a song now ends the song at once, so the old line fades out and no old words stay on screen. A pause still holds the words. A quick stop and start places the line due at the player position with no old queue words. New `RoundOneOneSixOneFourCheck` fails before this fix and passes after it.
+- `MediaWatcher.ps1`: one watcher per output file now runs. A second copy exits at once, a missing output folder exits cleanly before any Windows call, and a clean exit writes the stopped state and removes the temp file. The mutex and temp file are freed on exit.
+- Offline checks around the companion app files in a missing or read-only plugin folder and refused commands, 1.156.x, corrupt, missing and read-only config files, and song start with no lyrics file or an empty lyrics file. No other product code changed where the checks already passed.
+- Full offline suite prints `5940 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.4.md`; `INSTALL_1.161.3.md` moves to `docs/install-history/` as history. No release or tag is cut for this version.
+
 ## 1.161.3 - 2026-12-22
 - No look changes: words, the six sign styles, colours, placement, timing, `Neon` default and F6 are exactly like 1.161.2. Normal flat-screen play is not worse.
 - AI emphasis cache fix: `Make AI marks` checked the saved file with the raw lyric file name, but the shared writer saves it under a cleaned name. A lyric file name with an emoji (valid on Windows) made the second press call Groq again. The cache check now uses the same cleaned path, so one call is made per song. New `RoundOneOneSixOneThreeCheck` fails before this fix and passes after it.

@@ -540,6 +540,14 @@ namespace LiftoffLyrics.Core
             var reported = hasPosition ? snapshot.PositionAt(unixNow) : _clock.Position;
             if (!snapshot.Playing)
             {
+                // 1.161.4: an explicit stop in the middle of the song ends it now, so no old
+                // line stays on the screen. A pause still holds the words where they are.
+                if (snapshot.PlaybackState == MediaPlaybackState.Stopped &&
+                    !TrackReachedEnd(snapshot, reported))
+                {
+                    return EndSong();
+                }
+
                 // 1.96.0: the track reached its end and stopped (or stopped on the last
                 // line). Do not freeze the last words: let the song clock finish the last
                 // line's hold, then end the song so the normal fade clears everything.
