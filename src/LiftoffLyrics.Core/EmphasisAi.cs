@@ -388,7 +388,11 @@ namespace LiftoffLyrics.Core
         private static bool MakeMarks(EmphasisSource source, out string message)
         {
             message = string.Empty;
-            var jsonPath = string.IsNullOrWhiteSpace(source.LyricPath) ? string.Empty : Path.ChangeExtension(source.LyricPath.Trim(), ".emph.json");
+            // 1.161.3: the cache check uses the same sanitized path as the shared writer, so a
+            // lyric file name with an emoji or other removed character still finds its saved file.
+            var jsonPath = string.IsNullOrWhiteSpace(source.LyricPath)
+                ? string.Empty
+                : EmphasisExport.JsonPathFor(source.LyricPath);
             if (IsCachedAiFile(jsonPath))
             {
                 message = "AI marks already saved for this song; no new call.";

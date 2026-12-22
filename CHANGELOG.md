@@ -1,3 +1,9 @@
+## 1.161.3 - 2026-12-22
+- No look changes: words, the six sign styles, colours, placement, timing, `Neon` default and F6 are exactly like 1.161.2. Normal flat-screen play is not worse.
+- AI emphasis cache fix: `Make AI marks` checked the saved file with the raw lyric file name, but the shared writer saves it under a cleaned name. A lyric file name with an emoji (valid on Windows) made the second press call Groq again. The cache check now uses the same cleaned path, so one call is made per song. New `RoundOneOneSixOneThreeCheck` fails before this fix and passes after it.
+- Offline proof checks around the four Tuesday test areas: Rooftop very short and very long words and the floor footprint at edges, a 0.20 m step drop and a crate-blocked spot; Painted very long words, mixed letter heights and uneven texture scale; AI retry after a failed call, a partial reply, a second song and the toggle off; and a control status round trip that keeps the exact lyric path for the companion app.
+- Full offline suite prints `5923 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.3.md`; `INSTALL_1.161.2.md` moves to `docs/install-history/` as history. No release or tag is cut for this version.
+
 ## 1.161.2 - 2026-12-21
 - No look changes: words, the six sign styles, colours, placement, timing, `Neon` default and F6 are exactly like 1.161.1.
 - Clean-folder install emulation from `LiftoffLyrics-1.161.1.zip`: real `Install.ps1` against an empty game folder ends with PASS Verify and PASS Done; all 29 zip entries land at the expected paths; plugin DLL, companion EXE and SourceCheck versions match the zip name; control protocol 2 still handshakes. New `RoundOneOneSixOneTwoCheck`.
