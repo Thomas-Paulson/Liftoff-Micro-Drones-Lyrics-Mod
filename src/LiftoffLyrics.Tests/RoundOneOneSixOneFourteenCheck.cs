@@ -8,18 +8,18 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.14 on-demand status card checks: hidden by default with no draw calls and
+    /// 1.161.15 on-demand status card checks: hidden by default with no draw calls and
     /// no hidden cost, `~` (backquote) shows and hides it, it stays for a few seconds and fades,
     /// it lists only the switches that are actually on, the version string matches,
-    /// and the hidden state keeps full 1.161.14 parity (including the F6 style toggle).
+    /// and the hidden state keeps full 1.161.15 parity (including the F6 style toggle).
     /// </summary>
     internal static class RoundOneOneSixOneFourteenCheck
     {
-        private const string ExpectedVersion = "1.161.14";
+        private const string ExpectedVersion = "1.161.15";
 
         public static void Run()
         {
-            Program.Section("1.161.14 on-demand status card: hidden default, key, wording, switches, version, hidden parity and preview");
+            Program.Section("1.161.15 on-demand status card: hidden default, key, wording, switches, version, hidden parity and preview");
             WordingAndVersionChecks();
             AllSwitchCombinationsCheck();
             HiddenDefaultAndCostChecks();
@@ -30,8 +30,8 @@ namespace LiftoffLyrics.Tests
             Preview();
 
             Directory.CreateDirectory("testout");
-            File.WriteAllText(Path.Combine("testout", "round-1.161.14.txt"),
-                "1.161.14 status card checks passed.\n");
+            File.WriteAllText(Path.Combine("testout", "round-1.161.15.txt"),
+                "1.161.15 status card checks passed.\n");
         }
 
         // ------------------------------------------------------------------ wording and version
@@ -61,7 +61,7 @@ namespace LiftoffLyrics.Tests
             var appCsprojOk = appCsproj.Contains("<Version>" + ExpectedVersion + "</Version>");
             Program.Check(exactAllOn && exactNone && pluginVersion == ExpectedVersion &&
                           appVersion == ExpectedVersion && pluginCsprojOk && appCsprojOk,
-                "card wording and version: the title is Liftoff Lyrics 1.161.14, all five switches use their exact plain labels in fixed order, all-off says No new switches are on., and the version matches the mod, app and projects");
+                "card wording and version: the title is Liftoff Lyrics 1.161.15, all five switches use their exact plain labels in fixed order, all-off says No new switches are on., and the version matches the mod, app and projects");
         }
 
         private static void AllSwitchCombinationsCheck()
@@ -283,22 +283,22 @@ namespace LiftoffLyrics.Tests
             var controls = Norm(Read("docs", "CONTROLS.md"));
             var testing = Norm(Read("docs", "TESTING.md"));
             var changelog = Norm(Read("CHANGELOG.md"));
-            var install = Norm(Read("INSTALL_1.161.14.md"));
+            var install = Norm(Read("INSTALL_1.161.15.md"));
             var ok = controls.Contains("| `~` |") &&
                      controls.Contains("status card") &&
                      controls.Contains("bottom-right corner") &&
                      controls.Contains("Switches that are on:") &&
                      controls.Contains("No new switches are on.") &&
-                     controls.Contains("Liftoff Lyrics 1.161.14") &&
+                     controls.Contains("Liftoff Lyrics 1.161.15") &&
                      controls.Contains("Press the `~` (backquote) key again to hide it") &&
-                     testing.Contains("**1n. Status card (1.161.14).**") &&
+                     testing.Contains("**1n. Status card (1.161.15).**") &&
                      testing.Contains("`RoundOneOneSixOneFourteenCheck`") &&
-                     changelog.StartsWith("## 1.161.14 - 2026-12-22") &&
-                     install.Contains("## What changed in 1.161.14") &&
+                     changelog.StartsWith("## 1.161.15 - 2026-12-22") &&
+                     install.Contains("## What changed in 1.161.15") &&
                      install.Contains("backquote") && install.Contains("`~`") &&
-                     install.Contains("6075 checks, 0 failed.");
+                     install.Contains("6083 checks, 0 failed.");
             Program.Check(ok,
-                "docs: the ~ key row, bottom-right card wording and hide line are in docs/CONTROLS.md, the Windows check 1n is in docs/TESTING.md, and the changelog and 1.161.14 install note match");
+                "docs: the ~ key row, bottom-right card wording and hide line are in docs/CONTROLS.md, the Windows check 1n is in docs/TESTING.md, and the changelog and 1.161.15 install note match");
         }
 
         private static void Preview()
@@ -334,7 +334,7 @@ namespace LiftoffLyrics.Tests
                 return string.Empty;
             }
 
-            var end = runtime.IndexOf("/// <summary>\n        /// 1.161.14: draw the very faint next-line preview", start, StringComparison.Ordinal);
+            var end = runtime.IndexOf("/// <summary>\n        /// 1.161.15: draw the very faint next-line preview", start, StringComparison.Ordinal);
             return end > start ? runtime.Substring(start, end - start) : runtime.Substring(start, Math.Min(4000, runtime.Length - start));
         }
 

@@ -445,15 +445,15 @@ namespace LiftoffLyrics.Tests
 
         private static void InstallDocHasExactStepsAndPaths()
         {
-            var path = "INSTALL_1.161.14.md";
+            var path = "INSTALL_1.161.15.md";
             if (!File.Exists(path))
             {
-                Program.Check(false, "INSTALL_1.161.14.md exists");
+                Program.Check(false, "INSTALL_1.161.15.md exists");
                 return;
             }
 
             var doc = Read(path);
-            Program.Check(doc.Contains("1.161.14") &&
+            Program.Check(doc.Contains("1.161.15") &&
                           doc.Contains("BepInEx\\plugins\\LiftoffLyrics") &&
                           doc.Contains("BepInEx\\config\\com.freebuff.liftofflyrics.cfg") &&
                           doc.Contains("%APPDATA%\\LiftoffLyrics\\groq.key") &&
@@ -467,7 +467,7 @@ namespace LiftoffLyrics.Tests
                           doc.Contains("LyricOffsets.txt") &&
                           doc.Contains("Songs.txt") &&
                           doc.Contains("Keep your existing `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs` and `control`"),
-                "INSTALL_1.161.14.md gives exact paths, step-by-step install and upgrade, the backup rule and what to do when the mod does not show");
+                "INSTALL_1.161.15.md gives exact paths, step-by-step install and upgrade, the backup rule and what to do when the mod does not show");
         }
 
         private static string Read(string relative)

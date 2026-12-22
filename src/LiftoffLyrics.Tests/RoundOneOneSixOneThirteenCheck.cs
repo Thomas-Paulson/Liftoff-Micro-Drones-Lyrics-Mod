@@ -8,10 +8,10 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.14 companion app remembered song list and clear: list reads real files,
+    /// 1.161.15 companion app remembered song list and clear: list reads real files,
     /// one row clears only that song, clear all empties both files, clear asks first,
     /// missing and corrupt files are refused with one plain line, old-file copies are
-    /// kept, and the running game / plugin path is unchanged from 1.161.14.
+    /// kept, and the running game / plugin path is unchanged from 1.161.15.
     /// </summary>
     internal static class RoundOneOneSixOneThirteenCheck
     {
@@ -19,7 +19,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.161.14 companion app remembered song data: list, clear one, clear all, confirm, missing/corrupt, copies and 1.161.14 parity");
+            Program.Section("1.161.15 companion app remembered song data: list, clear one, clear all, confirm, missing/corrupt, copies and 1.161.15 parity");
             var root = Temp("ll16113-");
             try
             {
@@ -46,8 +46,8 @@ namespace LiftoffLyrics.Tests
             }
 
             Directory.CreateDirectory("testout");
-            File.WriteAllText(Path.Combine("testout", "round-1.161.14.txt"),
-                "1.161.14 companion app remembered song data checks passed.\n");
+            File.WriteAllText(Path.Combine("testout", "round-1.161.15.txt"),
+                "1.161.15 companion app remembered song data checks passed.\n");
         }
 
         // ------------------------------------------------------------------ app list and confirm
@@ -294,8 +294,8 @@ namespace LiftoffLyrics.Tests
             }
 
             var appOnlySourceOk = !pluginUsesManager &&
-                                  ControlProtocol.AppVersion == "1.161.14" &&
-                                  appCsproj.Contains("<Version>1.161.14</Version>") &&
+                                  ControlProtocol.AppVersion == "1.161.15" &&
+                                  appCsproj.Contains("<Version>1.161.15</Version>") &&
                                   appCsproj.Contains("SongDataManager.cs") &&
                                   CountOf(form, "SongDataManager.") >= 6 &&
                                   !RegexLike(protocol, "song_data") &&
@@ -311,7 +311,7 @@ namespace LiftoffLyrics.Tests
             Directory.CreateDirectory(commands);
             var statusPath = Path.Combine(control, "status.txt");
             var commandPath = Path.Combine(commands, "play.txt");
-            var status = Encoding.UTF8.GetBytes("version=1.161.14\nplaying=on\n");
+            var status = Encoding.UTF8.GetBytes("version=1.161.15\nplaying=on\n");
             var command = Encoding.UTF8.GetBytes("Play\n");
             File.WriteAllBytes(statusPath, status);
             File.WriteAllBytes(commandPath, command);
@@ -326,7 +326,7 @@ namespace LiftoffLyrics.Tests
                 !form.Contains("SendClear") &&
                 !form.Contains("ClearPlaying");
             Program.Check(appOnlySourceOk && controlOk && handlersDoNotTalkToGame,
-                "app-only parity: 1.161.14 code lives in the companion app and Core helper, the mod and control protocol have no new keys, and app list/clear leaves the control folder alone so the game keeps running and reads the files on the next song");
+                "app-only parity: 1.161.15 code lives in the companion app and Core helper, the mod and control protocol have no new keys, and app list/clear leaves the control folder alone so the game keeps running and reads the files on the next song");
         }
 
         // ------------------------------------------------------------------ fixture and helpers

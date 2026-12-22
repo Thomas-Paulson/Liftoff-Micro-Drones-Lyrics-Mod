@@ -533,7 +533,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.14: the same choice, with the optional keep-middle-clear pass. The off path
+        /// 1.161.15: the same choice, with the optional keep-middle-clear pass. The off path
         /// calls the unchanged six-argument rule and does no extra work.
         /// </summary>
         public LineSpotDecision ChooseLineSpot(Camera cam, IList<LineSpotCandidate> candidates,

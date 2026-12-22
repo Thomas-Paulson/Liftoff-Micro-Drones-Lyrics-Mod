@@ -877,7 +877,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.161.14: the current camera cell and facing, for the next-line preview cache.
+        /// 1.161.15: the current camera cell and facing, for the next-line preview cache.
         /// </summary>
         public bool TryGetCurrentCell(out CellKey key)
         {
@@ -892,7 +892,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.161.14: read the confident planned spot for a line without changing the
+        /// 1.161.15: read the confident planned spot for a line without changing the
         /// last decision, counts, cache or log. The next-line preview calls this at a
         /// line or cell change only; a missing or low-confidence spot returns false so
         /// the preview shows nothing instead of a made-up spot.

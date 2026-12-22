@@ -873,7 +873,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.161.14: save a nudge or a reset now through the same background writer, even
+        /// 1.161.15: save a nudge or a reset now through the same background writer, even
         /// after the song's first spot save. The snapshot is cloned before queuing.
         /// </summary>
         public bool SaveNow()

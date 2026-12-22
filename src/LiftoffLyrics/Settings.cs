@@ -165,11 +165,14 @@ namespace LiftoffLyrics
         /// <summary>Off by default. Remembers the preset, distance and word height (sign scale) he set by hand for each song.</summary>
         public readonly ConfigEntry<bool> RememberSongLook;
 
-        /// <summary>1.161.14 off by default. Lets the small nudge keys move or turn the showing line.</summary>
+        /// <summary>1.161.15 off by default. Lets the small nudge keys move or turn the showing line.</summary>
         public readonly ConfigEntry<bool> NudgeLine;
 
-        /// <summary>1.161.14 off by default. Keeps a fresh line spot out of the middle of the view.</summary>
+        /// <summary>1.161.15 off by default. Keeps a fresh line spot out of the middle of the view.</summary>
         public readonly ConfigEntry<bool> KeepCentreClear;
+
+        /// <summary>Off by default. Stops lyric drawing and all lyric work while the game is paused or a menu is open.</summary>
+        public readonly ConfigEntry<bool> QuietWhilePaused;
 
         public readonly ConfigEntry<float> OutlineWidth;
         public readonly ConfigEntry<float> SceneLightTint;
@@ -691,6 +694,11 @@ namespace LiftoffLyrics
                 "to the nearest safe spot clearly to one side or above, within the normal distance and " +
                 "size limits. If no clear spot exists, the normal spot is kept. Saved spots and spots " +
                 "nudged by hand are never moved. A bad value uses the default, off.");
+            QuietWhilePaused = config.Bind(style, "Quiet while paused or in a menu", false,
+                "Off by default. On: while the game is paused or a menu is open, the lyrics stop " +
+                "drawing and all lyric work stops; no lines, no preview, no card. On resume the " +
+                "current line returns at its spot with no skipped-time replay and no jump ahead. " +
+                "Off: the same behaviour as before, including lines staying up while paused.");
             OutlineWidth = config.Bind(style, "Outline width", 0.18f,
                 "Dark outline around the letters, as a fraction of the glyph. 0 turns it off. " +
                 "0.18 gives the painted look; 0.10 is thin, 0.30 is heavy.");

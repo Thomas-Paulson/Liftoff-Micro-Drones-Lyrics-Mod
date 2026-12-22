@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.161.14. With `Nudge the current line (default off)` on in the Look tab, the Cues tab shows `Left`, `Right`, `Turn left`, `Turn right`, `Reset line` and `Reset song` buttons in the `Nudge the current line (turn the Look tab switch on too)` group.
+The current release is 1.161.15. With `Nudge the current line (default off)` on in the Look tab, the Cues tab shows `Left`, `Right`, `Turn left`, `Turn right`, `Reset line` and `Reset song` buttons in the `Nudge the current line (turn the Look tab switch on too)` group.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.161.14.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.161.15.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -506,7 +506,7 @@ These are the default keys. You can change them in
 | `F8` | Open the song picker. |
 | `F9` | The placement debug overlay. Shows where the next words are planned before they land, then the landed spot of the nearest word. It starts off. |
 | `F10` | The placement self-test screen. Opens and writes `logs\report.txt`, shows the current view, and measures again as you turn or move. Press F10 or Esc to close it and clear it. Press Numpad Enter or Enter to save `logs\selftest-<time>.txt` and update `logs\report.txt`. |
-| `~` | Show or hide the status card in the bottom-right corner for a few seconds. It shows the mod version and only the new switches that are on: `Spot memory`, `Next line preview`, `Song look memory`, `Nudge` and `Keep middle clear`. The title is `Liftoff Lyrics 1.161.14`, the header is `Switches that are on:`, and when none are on it says `No new switches are on.` Press the `~` (backquote) key again to hide it. Nothing is drawn unless pressed; the existing F6 word-style toggle is unchanged. |
+| `~` | Show or hide the status card in the bottom-right corner for a few seconds. It shows the mod version and only the new switches that are on: `Spot memory`, `Next line preview`, `Song look memory`, `Nudge` and `Keep middle clear`. The title is `Liftoff Lyrics 1.161.15`, the header is `Switches that are on:`, and when none are on it says `No new switches are on.` Press the `~` (backquote) key again to hide it. Nothing is drawn unless pressed; the existing F6 word-style toggle is unchanged. |
 | `Numpad 0` | Open or close the settings menu. |
 | `Numpad 1` | Turn words on the level on or off. |
 | `Numpad 2` | Toggle on-screen lyrics. Shows or hides the current lyric line on screen, inside the safe area and clear of the HUD. |
@@ -588,6 +588,7 @@ the one next step) and last message.
 - `Nudge the current line (default off)`: let `[` / `]` slide the showing line 0.10 m left/right along its surface (max 0.50 m each way) and `;` / `'` turn it 5 degrees (max 15 degrees each way), with words upright and on the wall. Each move passes the normal placement check and saves the spot in `LineSpots.txt`; off makes the keys do nothing.
 - `Make AI marks`: read the numbered words of the current song, ask Groq for marks, validate them and write the `.emph.json` and `.emph.txt` next to the lyrics.
 - `Keep the middle of the view clear (default off)`: with a fresh line spot that would cover the middle of the view, move it to the nearest safe spot clearly to one side or above, within the normal distance and size limits. If no clear spot exists, the normal spot is kept. Saved spots, hand-nudged spots and AI emphasis are never changed. Off keeps 1.161.11 placement and look byte for byte the same.
+- `Quiet while paused or in a menu (default off)`: while the game is paused or a game menu is open, stop drawing the lyrics and stop all lyric work: no lines, no ghost preview, no status card, and no per-frame work or frame cost. On resume the current line returns at its spot with no skipped-time replay and no jump to a later line. Off keeps exact 1.161.14 behaviour, including lines staying up while paused.
 - Data backup group: `Export data` opens a file picker and writes one small file holding both `LineSpots.txt` and `SongLooks.txt` plus a short header with the format, version and date. `Import data` opens a file picker, checks the whole file, copies the old files first (`LineSpots.txt.before-import-<date>` and `SongLooks.txt.before-import-<date>`), then writes the data back. A bad, partial or newer-format file is refused with one plain message and never changes existing data. While a song is playing, it asks plainly to stop the song or import now for the next song. Both buttons work with the game closed and never send a mod command.
 - Remembered song data group: a simple list of every song the mod remembers in `LineSpots.txt` and `SongLooks.txt`, with `Song`, `Line spots` and `Saved look` (`Yes` or `No`). Each row has its own `Clear` button, and there is one `Clear all stored song data` button. Both ask first with a plain Yes/No question (No is the safe default). Clear keeps copies of the old files first in the same way Import does (`LineSpots.txt.before-import-<date>` and `SongLooks.txt.before-import-<date>`), and never touches music, lyrics or `Songs.txt`. If the files are missing or damaged, the list says so in one plain line and clears nothing. The game keeps running while the app is open, and the clear takes effect on the next song.
 - `Tube thickness`, `Glow strength`: change the LED look numbers.

@@ -18,8 +18,8 @@ namespace LiftoffLyrics.Tests
 
             var readme = Read("README.md");
             var readmeOk = readme.Length > 0 && readme.Length < 2000 &&
-                           readme.Contains("# Liftoff Lyrics 1.161.14") &&
-                           readme.Contains("LiftoffLyrics-1.161.14.zip") &&
+                           readme.Contains("# Liftoff Lyrics 1.161.15") &&
+                           readme.Contains("LiftoffLyrics-1.161.15.zip") &&
                            readme.Contains("[Controls](docs/CONTROLS.md)") &&
                            !readme.Contains("VR") && !readme.Contains("1.156.25") &&
                            !readme.Contains("Round 29") && !readme.Contains("Full offline suite prints") &&
@@ -163,26 +163,26 @@ namespace LiftoffLyrics.Tests
             var routes = Read("docs", "source-routes.md");
             var manifest = Read("RELEASE-FILES.txt");
             var manifestLines = manifest.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-            var docsOk = File.Exists("INSTALL_1.161.14.md") &&
+            var docsOk = File.Exists("INSTALL_1.161.15.md") &&
                          File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.161.3.md")) &&
                          File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.161.2.md")) &&
                          File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.161.1.md")) &&
                          File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.156.25.md")) &&
-                         Has(Read("INSTALL_1.161.14.md"), "# Liftoff Lyrics 1.161.14 - install and quick try",
-                             "LiftoffLyrics-1.161.14.zip", "## What changed in 1.161.14", "## What changed in 1.161.3", "## What changed in 1.161.2", "## What changed in 1.161.1",
+                         Has(Read("INSTALL_1.161.15.md"), "# Liftoff Lyrics 1.161.15 - install and quick try",
+                             "LiftoffLyrics-1.161.15.zip", "## What changed in 1.161.15", "## What changed in 1.161.3", "## What changed in 1.161.2", "## What changed in 1.161.1",
                              "## What changed in 1.156.45", "INSTALL_1.161.1.md",
-                             "FlatGameplayPassCheck", "HitchPassCheck", "5096 checks, 0 failed.", "INSTALL_1.161.14.md", "INSTALL_1.156.25.md") &&
+                             "FlatGameplayPassCheck", "HitchPassCheck", "5096 checks, 0 failed.", "INSTALL_1.161.15.md", "INSTALL_1.156.25.md") &&
                          Has(Read("docs", "install-history", "INSTALL_1.161.1.md"),
                              "# Liftoff Lyrics 1.161.1 - install and quick try", "## What changed in 1.161.1") &&
                          Has(Read("docs", "install-history", "INSTALL_1.156.25.md"), "# Liftoff Lyrics 1.156.25 - install and quick try") &&
-                         Has(controls, "The current release is 1.161.14.", "Unzip `LiftoffLyrics-1.161.14.zip`") &&
-                         Has(trouble, "installed plugin and control app are 1.161.14", "installed plugin is 1.161.14") &&
-                         Has(routes, "SourceCheck 1.161.14") &&
-                         manifestLines.Length == 29 && Has(manifest, "INSTALL_1.161.14.md") &&
+                         Has(controls, "The current release is 1.161.15.", "Unzip `LiftoffLyrics-1.161.15.zip`") &&
+                         Has(trouble, "installed plugin and control app are 1.161.15", "installed plugin is 1.161.15") &&
+                         Has(routes, "SourceCheck 1.161.15") &&
+                         manifestLines.Length == 29 && Has(manifest, "INSTALL_1.161.15.md") &&
                          !manifest.Contains("INSTALL_1.156.25.md") &&
                          !manifest.Contains("docs/TESTING.md") && !manifest.Contains("unity-shader");
             Program.Check(docsOk,
-                "1.161.14: current docs, install notes and the 29-entry release list name 1.161.14, and the older install note stays as history");
+                "1.161.15: current docs, install notes and the 29-entry release list name 1.161.15, and the older install note stays as history");
         }
 
         private static List<string> Walk(string root)

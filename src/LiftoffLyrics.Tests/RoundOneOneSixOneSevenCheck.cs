@@ -8,7 +8,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.14 checks for remembering good lyric spots per song: cache file round trip,
+    /// 1.161.15 checks for remembering good lyric spots per song: cache file round trip,
     /// same song, other song, changed map, corrupt and missing files, the song cap, no
     /// file access while the feature is off, safe validation, full placement parity with
     /// the feature off, the companion app setting and a before/after preview of one song.
@@ -39,7 +39,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.161.14 lyric spots: cache, safety, parity, control and preview");
+            Program.Section("1.161.15 lyric spots: cache, safety, parity, control and preview");
             CacheRoundTripAndCap();
             MemoryRules();
             SafetyChecks();
@@ -48,8 +48,8 @@ namespace LiftoffLyrics.Tests
             Preview();
 
             Directory.CreateDirectory("testout");
-            File.WriteAllText(Path.Combine("testout", "round-1.161.14.txt"),
-                "1.161.14 lyric spots checks passed.\n");
+            File.WriteAllText(Path.Combine("testout", "round-1.161.15.txt"),
+                "1.161.15 lyric spots checks passed.\n");
         }
 
         // ------------------------------------------------------------------ cache file

@@ -9,7 +9,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.14 checks for the faint next-line preview: off is free, on shows the first few
+    /// 1.161.15 checks for the faint next-line preview: off is free, on shows the first few
     /// words at the safe planned spot, hides at line start and when no safe spot exists,
     /// never overlaps live words, never enters emphasis, and keeps zero steady-frame
     /// allocations and a tiny frame cost. Also writes data for the before/after picture.
@@ -29,7 +29,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.161.14 faint next-line preview: state, safety, cost, control and picture");
+            Program.Section("1.161.15 faint next-line preview: state, safety, cost, control and picture");
             ControlChecks();
             StateChecks();
             SafetyChecks();
@@ -38,8 +38,8 @@ namespace LiftoffLyrics.Tests
             Preview();
 
             Directory.CreateDirectory("testout");
-            File.WriteAllText(Path.Combine("testout", "round-1.161.14.txt"),
-                "1.161.14 next-line preview checks passed.\n");
+            File.WriteAllText(Path.Combine("testout", "round-1.161.15.txt"),
+                "1.161.15 next-line preview checks passed.\n");
         }
 
         // ------------------------------------------------------------------ control
@@ -607,7 +607,7 @@ namespace LiftoffLyrics.Tests
                           runtime.Contains("_nextLinePreview.Clear(\"song changed\")") &&
                           runtime.Contains("_nextLinePreview.Clear(\"map changed\")");
             Program.Check(offGate && drawWired && oncePerChange && cleanup,
-                "1.161.14 wiring: off returns after one bool check, on resolves only at a line or camera cell change, and a draw or reset path clears the state");
+                "1.161.15 wiring: off returns after one bool check, on resolves only at a line or camera cell change, and a draw or reset path clears the state");
 
             // Off parity: placement data and search are untouched by the preview feature.
             var font = TrueTypeFont.Load(Path.Combine("tools", "fonts", "ArchivoBlack-Regular.ttf"));

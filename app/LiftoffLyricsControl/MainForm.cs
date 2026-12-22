@@ -76,6 +76,7 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkRememberSongLook;
         private CheckBox _chkNudgeLine;
         private CheckBox _chkKeepCentreClear;
+        private CheckBox _chkQuietWhilePaused;
         private Label _lblAiStatus;
         private Label _lblDataStatus;
         private DataGridView _gridStoredSongs;
@@ -454,8 +455,12 @@ namespace LiftoffLyrics.Desktop
                 ControlSettings.NudgeLineKey);
             _chkNudgeLine.Checked = ControlSettings.NudgeLineDefault;
             _chkKeepCentreClear = MakeCheck(look, "Keep the middle of the view clear (default off)",
-                16, 316, 430, 24, ControlSettings.KeepCentreClearKey);
+                16, 316, 360, 24, ControlSettings.KeepCentreClearKey);
             _chkKeepCentreClear.Checked = ControlSettings.KeepCentreClearDefault;
+            _chkQuietWhilePaused = MakeCheck(look,
+                "Quiet while paused or in a menu (default off)",
+                392, 316, 330, 24, ControlSettings.QuietWhilePausedKey);
+            _chkQuietWhilePaused.Checked = ControlSettings.QuietWhilePausedDefault;
             _lblAiStatus = MakeLabel(look, "AI marks: off", 392, 290, 330, 20, false);
             _lblAiStatus.AutoEllipsis = true;
             _lblLookInfo = MakeLabel(look,
@@ -1594,6 +1599,7 @@ namespace LiftoffLyrics.Desktop
                 _chkRememberSongLook.Checked = status.RememberSongLook;
                 _chkNudgeLine.Checked = status.NudgeLine;
                 _chkKeepCentreClear.Checked = status.KeepCentreClear;
+                _chkQuietWhilePaused.Checked = status.QuietWhilePaused;
                 _chkHud.Checked = status.HudDocking;
                 _chkOcclusion.Checked = status.OcclusionDocking;
                 string modeName;
