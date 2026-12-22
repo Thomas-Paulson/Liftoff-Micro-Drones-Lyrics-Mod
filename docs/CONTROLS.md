@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.161.9.
+The current release is 1.161.10. With `Nudge the current line (default off)` on in the Look tab, the Cues tab shows `Left`, `Right`, `Turn left`, `Turn right`, `Reset line` and `Reset song` buttons in the `Nudge the current line (turn the Look tab switch on too)` group.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.161.9.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.161.10.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -523,9 +523,12 @@ These are the default keys. You can change them in
 | `Numpad .` | Run the 12 second demo proof and write `liftofflyrics-proof.txt`. It ends with one plain PASS or FAIL line on screen and in the file, and changes no saved setting. |
 | `Numpad =` | All words off and on (cost meter). Turn all words off, then on again, while the cost meter keeps counting. |
 | `Numpad Enter` | Write the report files now. On the self-test screen, save the self-test file and update `logs\report.txt`. |
+| `[` / `]` | Nudge line left / right | With `Nudge the current line` on: slide the showing line 0.10 m along its surface, max 0.50 m each way. |
+| `;` / `'` | Nudge line turn left / right | With `Nudge the current line` on: turn the showing line 5 degrees, max 15 degrees each way. |
+| Ctrl+Backspace | Reset nudge on this song | With `Nudge the current line` on: clear every saved spot for this song. |
 | `Enter` | In a list or screen, choose the selected item. On the self-test screen, save the self-test file. |
 | `Esc` | Close the open screen, menu or window. |
-| `Backspace` | Delete one letter in the song picker or Song Finder. |
+| `Backspace` | Delete one letter in the song picker or Song Finder. With `Nudge the current line` on and no text field open: reset the current line to fresh placement. |
 | `Tab` | In the song picker, sort by title, artist or length. |
 | `Up` | Move up the list in the song picker, or the result list in Song Finder. |
 | `Down` | Move down the list in the song picker, or the result list in Song Finder. |
@@ -581,6 +584,7 @@ the one next step) and last message.
 - `Remember lyric spots (default off)`: remember the spot each lyric line used in `LineSpots.txt` next to `Songs.txt`, keyed by song and map, and reuse it next time on the same map after the normal safety checks. Off reads and writes nothing in the cache.
 - `Faint next line preview (default off)`: in the last 1.5 s before the next line starts, show the first 3 words very faintly (alpha 0.16, no glow, effects or shadow) at its safe planned spot. It hides at line start, when no safe spot exists, and when it would touch a live word. Off draws nothing.
 - `Remember song look (default off)`: remember the preset (distance and size), the sign scale (word height) and the max search distance he set by hand for each song in `SongLooks.txt` next to `Songs.txt` and `LineSpots.txt`, and restore them when the mod would otherwise use defaults. Active AI emphasis or an active preset wins. Off reads and writes nothing.
+- `Nudge the current line (default off)`: let `[` / `]` slide the showing line 0.10 m left/right along its surface (max 0.50 m each way) and `;` / `'` turn it 5 degrees (max 15 degrees each way), with words upright and on the wall. Each move passes the normal placement check and saves the spot in `LineSpots.txt`; off makes the keys do nothing.
 - `Make AI marks`: read the numbered words of the current song, ask Groq for marks, validate them and write the `.emph.json` and `.emph.txt` next to the lyrics.
 - `Tube thickness`, `Glow strength`: change the LED look numbers.
 - `Small`, `Medium`, `Large`: set the word size preset.
@@ -601,6 +605,7 @@ the one next step) and last message.
 - `Remember timing per song (default on)`: save per-song offsets and taps to `LyricOffsets.txt` and `Songs.txt`. Off applies them live only.
 - `Words per cue` (1 to 6) and `Max characters per cue` (6 to 40): the cue size used by the words.
 - `Change word stay time`: steps through the Word stay time pair (shortest and longest seconds), the same as the keyboard settings menu.
+- `Nudge the current line (turn the Look tab switch on too)` group: `Left`, `Right`, `Turn left`, `Turn right`, `Reset line` and `Reset song`. They work only while `Nudge the current line (default off)` is on in the Look tab; `Reset line` returns the current line to fresh placement and `Reset song` clears all saved spots for the song.
 
 Small or high-DPI F2 window: the control window uses short labels, stacked buttons, wrapped text and a short `Close` button. Tab names stay readable, the footer says how to close, and the card scrolls to the end.
 

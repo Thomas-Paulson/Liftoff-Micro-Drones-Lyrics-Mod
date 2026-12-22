@@ -1,4 +1,4 @@
-# Liftoff Lyrics MediaWatcher 1.161.9
+# Liftoff Lyrics MediaWatcher 1.161.10
 # Liftoff Lyrics - Windows media session watcher.
 #
 # Reads the song that Windows says is playing (Spotify, a browser tab, VLC, any player
@@ -17,10 +17,10 @@ param(
     [int]$MaxMinutes = 480
 )
 
-$WatcherVersion = "1.161.9"
+$WatcherVersion = "1.161.10"
 $ErrorActionPreference = "Stop"
 
-# 1.161.9: one watcher per output file. A second copy, for example after a game crash
+# 1.161.10: one watcher per output file. A second copy, for example after a game crash
 # left one running, exits at once instead of writing the same song file twice.
 $OutFile = [System.IO.Path]::GetFullPath($OutFile)
 $outDir = Split-Path -Parent $OutFile
@@ -341,7 +341,7 @@ while ((Get-Date) -lt $deadline) {
     Start-Sleep -Milliseconds 500
 }
 
-    # 1.161.9: a clean exit writes the stopped state, so no old song is left in the file.
+    # 1.161.10: a clean exit writes the stopped state, so no old song is left in the file.
     Write-NowPlaying "" "" "" "" 0 0 1.0 $false $false "stopped"
 } finally {
     try {

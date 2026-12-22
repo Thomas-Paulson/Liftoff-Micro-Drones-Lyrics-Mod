@@ -165,6 +165,9 @@ namespace LiftoffLyrics
         /// <summary>Off by default. Remembers the preset, distance and word height (sign scale) he set by hand for each song.</summary>
         public readonly ConfigEntry<bool> RememberSongLook;
 
+        /// <summary>1.161.10 off by default. Lets the small nudge keys move or turn the showing line.</summary>
+        public readonly ConfigEntry<bool> NudgeLine;
+
         public readonly ConfigEntry<float> OutlineWidth;
         public readonly ConfigEntry<float> SceneLightTint;
 
@@ -241,6 +244,11 @@ namespace LiftoffLyrics
         public readonly ConfigEntry<KeyCode> KeySelfTest;
         public readonly ConfigEntry<KeyCode> KeyControlWindow;
         public readonly ConfigEntry<KeyCode> KeyWordsToggle;
+        public readonly ConfigEntry<KeyCode> KeyNudgeLeft;
+        public readonly ConfigEntry<KeyCode> KeyNudgeRight;
+        public readonly ConfigEntry<KeyCode> KeyNudgeTurnLeft;
+        public readonly ConfigEntry<KeyCode> KeyNudgeTurnRight;
+        public readonly ConfigEntry<KeyCode> KeyNudgeReset;
         public readonly ConfigEntry<string> RememberedSong;
         public readonly ConfigEntry<int> SongPickerScroll;
         public readonly ConfigEntry<string> RecentSongs;
@@ -355,7 +363,12 @@ namespace LiftoffLyrics
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("the placement debug overlay", KeyPlacementDebug),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("the placement self-test screen", KeySelfTest),
                 new KeyValuePair<string, ConfigEntry<KeyCode>>("the control window", KeyControlWindow),
-                new KeyValuePair<string, ConfigEntry<KeyCode>>("all words off and on for the cost meter", KeyWordsToggle)
+                new KeyValuePair<string, ConfigEntry<KeyCode>>("all words off and on for the cost meter", KeyWordsToggle),
+                new KeyValuePair<string, ConfigEntry<KeyCode>>("nudge the line left", KeyNudgeLeft),
+                new KeyValuePair<string, ConfigEntry<KeyCode>>("nudge the line right", KeyNudgeRight),
+                new KeyValuePair<string, ConfigEntry<KeyCode>>("turn the line left", KeyNudgeTurnLeft),
+                new KeyValuePair<string, ConfigEntry<KeyCode>>("turn the line right", KeyNudgeTurnRight),
+                new KeyValuePair<string, ConfigEntry<KeyCode>>("reset the nudged line (with Ctrl: reset the song spots)", KeyNudgeReset)
             };
         }
 
@@ -661,6 +674,13 @@ namespace LiftoffLyrics
                 "scale) you set by hand for each song in SongLooks.txt next to Songs.txt and restores " +
                 "them when that song plays, unless AI emphasis or an active preset takes over. Only " +
                 "hand-set values are saved. Off: the file is never read or written. A bad value uses the default, off.");
+            NudgeLine = config.Bind(style, "Nudge the current line", false,
+                "Off by default. On: the nudge keys (default [ and ] slide, ; and ' turn, Backspace resets " +
+                "this line; Ctrl with Backspace resets the song spots) and the companion app buttons move " +
+                "the showing line by one small step along its surface or turn it a few degrees. The moved " +
+                "spot is checked by the normal rules, then saved to LineSpots.txt for the next play, " +
+                "with the same background write as spot memory. A blocked spot falls back to fresh " +
+                "placement. Off: the keys do nothing and cost nothing. A bad value uses the default, off.");
             OutlineWidth = config.Bind(style, "Outline width", 0.18f,
                 "Dark outline around the letters, as a fraction of the glyph. 0 turns it off. " +
                 "0.18 gives the painted look; 0.10 is thin, 0.30 is heavy.");
@@ -860,6 +880,16 @@ namespace LiftoffLyrics
             KeyWordsToggle = config.Bind(keys, "All words off and on (cost meter)", KeyCode.KeypadEquals,
                 "Default Numpad =. Turns every word off, then back on, while the cost meter keeps " +
                 "counting, so one flight gives both numbers in liftofflyrics-report.txt.");
+            KeyNudgeLeft = config.Bind(keys, "Nudge the line left", KeyCode.LeftBracket,
+                "Default [. Only works when Nudge the current line is on. Slides the showing line 0.10 m left along its surface.");
+            KeyNudgeRight = config.Bind(keys, "Nudge the line right", KeyCode.RightBracket,
+                "Default ]. Only works when Nudge the current line is on. Slides the showing line 0.10 m right along its surface.");
+            KeyNudgeTurnLeft = config.Bind(keys, "Turn the line left", KeyCode.Semicolon,
+                "Default ;. Only works when Nudge the current line is on. Turns the showing line 5 degrees left on its surface.");
+            KeyNudgeTurnRight = config.Bind(keys, "Turn the line right", KeyCode.Quote,
+                "Default '. Only works when Nudge the current line is on. Turns the showing line 5 degrees right on its surface.");
+            KeyNudgeReset = config.Bind(keys, "Reset the nudged line", KeyCode.Backspace,
+                "Default Backspace. Only works when Nudge the current line is on. Puts the current line back to fresh placement; Ctrl with it clears every saved spot for this song.");
             KeyMenu = config.Bind(keys, "The settings menu", KeyCode.Keypad0,
                 "Default Numpad 0. Each setting with a key, saved when the menu closes.");
             KeySongPicker = config.Bind(keys, "The song picker", KeyCode.F8,

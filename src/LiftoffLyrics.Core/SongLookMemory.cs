@@ -7,7 +7,7 @@ using System.Text;
 namespace LiftoffLyrics.Core
 {
     /// <summary>
-    /// 1.161.9: one song's hand-set look choices. Empty fields mean he did not set
+    /// 1.161.10: one song's hand-set look choices. Empty fields mean he did not set
     /// that choice by hand, so the normal default or preset stays in force.
     /// </summary>
     public sealed class SongLookRecord
@@ -63,7 +63,7 @@ namespace LiftoffLyrics.Core
     }
 
     /// <summary>
-    /// 1.161.9: clear precedence for the saved per-song look. Off, AI emphasis or an
+    /// 1.161.10: clear precedence for the saved per-song look. Off, AI emphasis or an
     /// active preset wins. A saved value is restored only when the mod would otherwise
     /// use the default and only for values he set by hand.
     /// </summary>

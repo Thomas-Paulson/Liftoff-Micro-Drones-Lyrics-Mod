@@ -2554,11 +2554,11 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.9: the faint next-line preview. Off is one bool check and returns at once;
+        /// 1.161.10: the faint next-line preview. Off is one bool check and returns at once;
         /// on delegates to the small state machine, which does no per-frame allocation.
         /// </summary>
         /// <summary>
-        /// 1.161.9: per-song hand-set look memory. The whole step is skipped while the
+        /// 1.161.10: per-song hand-set look memory. The whole step is skipped while the
         /// feature is off, so there is no file read, write or per-frame work.
         /// </summary>
         private void StepSongLookMemory()
@@ -2599,7 +2599,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.9: restore only the look values he set by hand, when the mod would otherwise
+        /// 1.161.10: restore only the look values he set by hand, when the mod would otherwise
         /// use the default. AI emphasis and an active preset win, and a mid-song change is
         /// never overwritten because this runs once per song before any hand change.
         /// </summary>
@@ -3265,7 +3265,7 @@ namespace LiftoffLyrics
                     }
                 }
 
-                // 1.161.9 next-line preview. Off by default: one bool check, no projection
+                // 1.161.10 next-line preview. Off by default: one bool check, no projection
                 // and no draw work. On: faint plain text, hidden if it overlaps a live word.
                 if (_nextLinePreviewOn && _nextLinePreview != null && _nextLinePreview.State.Active &&
                     _cam != null)
@@ -3298,7 +3298,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.9: draw the very faint next-line preview at its projected spot box. The
+        /// 1.161.10: draw the very faint next-line preview at its projected spot box. The
         /// plain OnScreenUi label has no glow, effects or shadow and never enters emphasis.
         /// A preview whose screen box touches any live word is skipped, so it never covers
         /// the current line.
@@ -5735,6 +5735,36 @@ namespace LiftoffLyrics
                 return;
             }
 
+            // 1.161.10: manual nudges for the showing line. One bool check while the
+            // feature is off, so the keys do nothing and cost nothing then.
+            if (_settings.NudgeLine.Value)
+            {
+                if (Input.GetKeyDown(_settings.KeyNudgeLeft.Value))
+                {
+                    NudgeLineKey(LineNudgeAction.Left, now);
+                }
+
+                if (Input.GetKeyDown(_settings.KeyNudgeRight.Value))
+                {
+                    NudgeLineKey(LineNudgeAction.Right, now);
+                }
+
+                if (Input.GetKeyDown(_settings.KeyNudgeTurnLeft.Value))
+                {
+                    NudgeLineKey(LineNudgeAction.TurnLeft, now);
+                }
+
+                if (Input.GetKeyDown(_settings.KeyNudgeTurnRight.Value))
+                {
+                    NudgeLineKey(LineNudgeAction.TurnRight, now);
+                }
+
+                if (Input.GetKeyDown(_settings.KeyNudgeReset.Value))
+                {
+                    ResetNudgeLine(CtrlDown(), now);
+                }
+            }
+
             if (Input.GetKeyDown(_settings.KeyMenu.Value))
             {
                 if (_menu == null)
@@ -7665,13 +7695,13 @@ namespace LiftoffLyrics
             }
         }
 
-        /// <summary>1.161.9: word height (sign scale) set by hand in the mouse window, kept for this song.</summary>
+        /// <summary>1.161.10: word height (sign scale) set by hand in the mouse window, kept for this song.</summary>
         public void WindowWordHeightChanged()
         {
             NoteLookScaleChanged();
         }
 
-        /// <summary>1.161.9: max search distance set by hand in the mouse window, kept for this song.</summary>
+        /// <summary>1.161.10: max search distance set by hand in the mouse window, kept for this song.</summary>
         public void WindowMaxDistanceChanged()
         {
             NoteLookDistanceChanged();
@@ -8645,6 +8675,7 @@ namespace LiftoffLyrics
             status.RememberSpots = _settings.RememberSpots.Value;
             status.NextLinePreview = _settings.NextLinePreview.Value;
             status.RememberSongLook = _settings.RememberSongLook.Value;
+            status.NudgeLine = _settings.NudgeLine.Value;
             status.LyricPath = !string.IsNullOrEmpty(_lyricPath)
                 ? _lyricPath
                 : (_conductor.Track != null ? _conductor.Track.SourcePath ?? string.Empty : string.Empty);
@@ -8828,6 +8859,24 @@ namespace LiftoffLyrics
                 }
                 case ControlProtocol.ResetSettings:
                     ResetAllSettings();
+                    return true;
+                case ControlProtocol.NudgeLineLeft:
+                    NudgeLineKey(LineNudgeAction.Left, _now);
+                    return true;
+                case ControlProtocol.NudgeLineRight:
+                    NudgeLineKey(LineNudgeAction.Right, _now);
+                    return true;
+                case ControlProtocol.NudgeLineTurnLeft:
+                    NudgeLineKey(LineNudgeAction.TurnLeft, _now);
+                    return true;
+                case ControlProtocol.NudgeLineTurnRight:
+                    NudgeLineKey(LineNudgeAction.TurnRight, _now);
+                    return true;
+                case ControlProtocol.ResetLineSpot:
+                    ResetNudgeLine(false, _now);
+                    return true;
+                case ControlProtocol.ResetSongSpots:
+                    ResetNudgeLine(true, _now);
                     return true;
                 default:
                     return false;
@@ -9031,6 +9080,12 @@ namespace LiftoffLyrics
                     SafeLogInfo("Control: remember lyric spots " +
                                 (setting.BoolValue ? "on" : "off") + ".");
                     return true;
+                case ControlSettings.NudgeLineKey:
+                    _settings.NudgeLine.Value = setting.BoolValue;
+                    Changed("Nudge the current line " + (setting.BoolValue ? "on" : "off"));
+                    SafeLogInfo("Control: nudge the current line " +
+                                (setting.BoolValue ? "on" : "off") + ".");
+                    return true;
                 case ControlSettings.RememberSongLookKey:
                     _settings.RememberSongLook.Value = setting.BoolValue;
                     _rememberSongLookOn = setting.BoolValue;
@@ -9186,6 +9241,73 @@ namespace LiftoffLyrics
         }
 
         /// <summary>Move the words and remember the shift for this song.</summary>
+        /// <summary>
+        /// 1.161.10: one small nudge of the line that is showing. Off returns at once; on
+        /// asks the painter to validate and move the live line and save the moved spot.
+        /// </summary>
+        private void NudgeLineKey(LineNudgeAction action, double now)
+        {
+            if (_settings == null || !_settings.NudgeLine.Value || _painter == null)
+            {
+                return;
+            }
+
+            string message;
+            if (_painter.NudgeCurrentLine(action, _spots, out message))
+            {
+                string label;
+                switch (action)
+                {
+                    case LineNudgeAction.Left:
+                        label = "left";
+                        break;
+                    case LineNudgeAction.Right:
+                        label = "right";
+                        break;
+                    case LineNudgeAction.TurnLeft:
+                        label = "turned left";
+                        break;
+                    default:
+                        label = "turned right";
+                        break;
+                }
+
+                _hintText = "Line nudged " + label;
+                _hintUntil = now + 1.4;
+                RecordEvent("Nudge: " + message + " (" + label + ")");
+            }
+            else if (!string.IsNullOrEmpty(message))
+            {
+                RecordEvent("Nudge refused: " + message);
+            }
+        }
+
+        /// <summary>
+        /// 1.161.10: reset the current line, or every saved spot for the song, to fresh
+        /// placement. Off returns at once. The current line restarts through the normal scan.
+        /// </summary>
+        private void ResetNudgeLine(bool wholeSong, double now)
+        {
+            if (_settings == null || !_settings.NudgeLine.Value || _painter == null ||
+                _conductor == null || _spots == null)
+            {
+                return;
+            }
+
+            string message;
+            if (_painter.ResetNudge(_cam, now, _conductor.Time, _conductor.Queue, _conductor.Track,
+                    _spots, wholeSong, out message))
+            {
+                _hintText = message;
+                _hintUntil = now + 1.4;
+                RecordEvent("Nudge reset: " + message);
+            }
+            else if (!string.IsNullOrEmpty(message))
+            {
+                RecordEvent("Nudge reset refused: " + message);
+            }
+        }
+
         private void Nudge(double seconds, double now)
         {
             var limited = _conductor.Nudge(seconds);

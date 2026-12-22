@@ -9,7 +9,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.9 checks for remembered per-song look choices: off is free and reads or
+    /// 1.161.10 checks for remembered per-song look choices: off is free and reads or
     /// writes nothing, on restores only hand-set preset, sign scale and distance values,
     /// a hand change mid song wins and is saved, bad files fall back cleanly, caps hold,
     /// writes stay off the frame thread, and the display path is unchanged while off.
@@ -33,7 +33,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.161.9 remembered song look: control, cache, precedence, cost and parity");
+            Program.Section("1.161.10 remembered song look: control, cache, precedence, cost and parity");
             ControlChecks();
             StoreChecks();
             CapChecks();
@@ -47,8 +47,8 @@ namespace LiftoffLyrics.Tests
             CostChecks();
 
             Directory.CreateDirectory("testout");
-            File.WriteAllText(Path.Combine("testout", "round-1.161.9.txt"),
-                "1.161.9 song look memory checks passed.\n");
+            File.WriteAllText(Path.Combine("testout", "round-1.161.10.txt"),
+                "1.161.10 song look memory checks passed.\n");
         }
 
         // ------------------------------------------------------------------ control

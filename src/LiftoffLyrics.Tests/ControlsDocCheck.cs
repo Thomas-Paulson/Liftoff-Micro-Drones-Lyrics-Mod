@@ -150,6 +150,14 @@ namespace LiftoffLyrics.Tests
                 case "LeftControl":
                 case "RightControl":
                     return "Ctrl";
+                case "LeftBracket":
+                    return "[";
+                case "RightBracket":
+                    return "]";
+                case "Semicolon":
+                    return ";";
+                case "Quote":
+                    return "'";
             }
 
             if (!keyCode.StartsWith("Keypad", StringComparison.Ordinal))

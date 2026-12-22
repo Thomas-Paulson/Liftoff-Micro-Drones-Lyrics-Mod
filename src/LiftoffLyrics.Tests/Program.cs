@@ -125,6 +125,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round16110") >= 0)
+            {
+                RoundOneOneSixOneTenCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--frame-pacing") >= 0)
             {
                 FramePacingCheck.Run();
@@ -371,6 +379,7 @@ namespace LiftoffLyrics.Tests
             RoundOneOneSixOneSevenCheck.Run();
             RoundOneOneSixOneEightCheck.Run();
             RoundOneOneSixOneNineCheck.Run();
+            RoundOneOneSixOneTenCheck.Run();
             FramePacingCheck.Run();
 
             WriteProofs();
@@ -2023,10 +2032,11 @@ namespace LiftoffLyrics.Tests
             var painterSource = File.ReadAllText(Path.Combine(PluginSourceFolder(), "SurfacePainter.cs"));
             Check(CountOf(paintSource, "_root.transform.SetParent") == 1,
                 "a wall word is parented once, when it is built");
-            Check(CountOf(paintSource, "_root.transform.position =") == 2 &&
-                  CountOf(paintSource, "_root.transform.rotation =") == 2 &&
+            Check(CountOf(paintSource, "_root.transform.position =") == 3 &&
+                  CountOf(paintSource, "_root.transform.rotation =") == 3 &&
+                  paintSource.Contains("public void MoveRigid(") &&
                   paintSource.Contains("BeginDock") && paintSource.Contains("UpdateDock"),
-                "a wall word sets its place when placed; only a passed current-line word slides to the HUD dock");
+                "a wall word sets its place when placed; only a passed current-line word slides to the HUD dock, and a manual nudge can move it rigidly");
             Check(!painterSource.Contains("RootObject.transform"),
                 "the paint loop never moves, turns or re-parents a placed word");
             Check(paintSource.Contains("MeshOwned(Text") &&

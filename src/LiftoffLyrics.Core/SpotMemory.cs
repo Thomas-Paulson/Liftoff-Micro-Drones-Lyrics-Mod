@@ -151,6 +151,19 @@ namespace LiftoffLyrics.Core
             return copy;
         }
 
+        /// <summary>Remove one song from the cache, for a reset that returns it to fresh placement.</summary>
+        public bool Remove(string key)
+        {
+            if (string.IsNullOrEmpty(key))
+            {
+                return false;
+            }
+
+            var removed = _songs.Remove(key);
+            _order.Remove(key);
+            return removed;
+        }
+
         /// <summary>Record a placed line's spot. Uses the same shape as the predictive cache.</summary>
         public static LineSpot ToLineSpot(string text, SurfaceHitData hit)
         {
@@ -856,12 +869,39 @@ namespace LiftoffLyrics.Core
                 return false;
             }
 
+            return WriteCache();
+        }
+
+        /// <summary>
+        /// 1.161.10: save a nudge or a reset now through the same background writer, even
+        /// after the song's first spot save. The snapshot is cloned before queuing.
+        /// </summary>
+        public bool SaveNow()
+        {
+            if (!_active || _current == null || !_dirty)
+            {
+                return false;
+            }
+
+            return WriteCache();
+        }
+
+        private bool WriteCache()
+        {
             if (_cache == null)
             {
                 _cache = new SpotCache();
             }
 
-            _cache.Put(_current.Clone());
+            if (_current.Lines.Count > 0)
+            {
+                _cache.Put(_current.Clone());
+            }
+            else
+            {
+                _cache.Remove(_songKey);
+            }
+
             _dirty = false;
             _savedForSong = true;
             if (string.IsNullOrEmpty(_filePath))
@@ -879,6 +919,47 @@ namespace LiftoffLyrics.Core
                 // A failed write never stops play or shows an error.
                 return false;
             }
+        }
+
+        /// <summary>Forget one line's saved spot so its next placement is fresh.</summary>
+        public bool RemoveSpot(int line, string text)
+        {
+            if (!_active || _current == null || line < 0)
+            {
+                return false;
+            }
+
+            var clean = OneLine(text);
+            for (var i = _current.Lines.Count - 1; i >= 0; i--)
+            {
+                var item = _current.Lines[i];
+                if (item == null || item.Line != line ||
+                    !string.Equals(OneLine(item.Text), clean, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                _current.Lines.RemoveAt(i);
+                _loadedLines = _current.Lines.Count;
+                _dirty = true;
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>Forget every saved line spot for this song on this map.</summary>
+        public bool ClearCurrentSongSpots()
+        {
+            if (!_active || _current == null || _current.Lines.Count == 0)
+            {
+                return false;
+            }
+
+            _current.Lines.Clear();
+            _loadedLines = 0;
+            _dirty = true;
+            return true;
         }
 
         public void ResetForSongChange()

@@ -74,6 +74,7 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkRememberSpots;
         private CheckBox _chkNextLinePreview;
         private CheckBox _chkRememberSongLook;
+        private CheckBox _chkNudgeLine;
         private Label _lblAiStatus;
         private CheckBox _chkTricks;
         private CheckBox _chkDebugPanel;
@@ -442,7 +443,10 @@ namespace LiftoffLyrics.Desktop
             _chkRememberSongLook = MakeCheck(look, "Remember song look (default off)", 392, 260, 330, 24,
                 ControlSettings.RememberSongLookKey);
             _chkRememberSongLook.Checked = ControlSettings.RememberSongLookDefault;
-            _lblAiStatus = MakeLabel(look, "AI marks: off", 16, 294, 696, 20, false);
+            _chkNudgeLine = MakeCheck(look, "Nudge the current line (default off)", 16, 288, 360, 24,
+                ControlSettings.NudgeLineKey);
+            _chkNudgeLine.Checked = ControlSettings.NudgeLineDefault;
+            _lblAiStatus = MakeLabel(look, "AI marks: off", 392, 290, 330, 20, false);
             _lblAiStatus.AutoEllipsis = true;
             _lblLookInfo = MakeLabel(look,
                 "Palette: -   Fit box: -   Song look: no saved look; start preset",
@@ -567,6 +571,28 @@ namespace LiftoffLyrics.Desktop
             _lblDwell = MakeLabel(cues, "Word stay: 1.2 - 8.0 s (shortest 0.3 to 3.0, longest 1.0 to 8.0)",
                 250, 182, 460, 20, false);
             _lblDwell.AutoEllipsis = true;
+
+            var nudge = new GroupBox
+            {
+                Text = "Nudge the current line (turn the Look tab switch on too)",
+                Location = new Point(10, 260),
+                Size = new Size(728, 146)
+            };
+            page.Controls.Add(nudge);
+            AddButton(nudge, "Left", 16, 28, 100, 32,
+                () => SendAction(ControlProtocol.NudgeLineLeft));
+            AddButton(nudge, "Right", 126, 28, 100, 32,
+                () => SendAction(ControlProtocol.NudgeLineRight));
+            AddButton(nudge, "Turn left", 236, 28, 106, 32,
+                () => SendAction(ControlProtocol.NudgeLineTurnLeft));
+            AddButton(nudge, "Turn right", 352, 28, 106, 32,
+                () => SendAction(ControlProtocol.NudgeLineTurnRight));
+            AddButton(nudge, "Reset line", 16, 72, 140, 32,
+                () => SendAction(ControlProtocol.ResetLineSpot));
+            AddButton(nudge, "Reset song", 166, 72, 140, 32,
+                () => SendAction(ControlProtocol.ResetSongSpots));
+            MakeLabel(nudge, "Keys: [ and ] slide, ; and ' turn, Backspace resets this line, Ctrl+Backspace resets the song.",
+                322, 78, 392, 20, false).AutoEllipsis = true;
         }
 
         private void RunMakeAiMarks()
@@ -1279,6 +1305,7 @@ namespace LiftoffLyrics.Desktop
                 _chkRememberSpots.Checked = status.RememberSpots;
                 _chkNextLinePreview.Checked = status.NextLinePreview;
                 _chkRememberSongLook.Checked = status.RememberSongLook;
+                _chkNudgeLine.Checked = status.NudgeLine;
                 _chkHud.Checked = status.HudDocking;
                 _chkOcclusion.Checked = status.OcclusionDocking;
                 string modeName;
