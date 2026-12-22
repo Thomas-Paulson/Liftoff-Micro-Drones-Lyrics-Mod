@@ -11,7 +11,7 @@
     <LangVersion>7.3</LangVersion>
     <AssemblyName>LiftoffLyricsControl</AssemblyName>
     <RootNamespace>LiftoffLyrics.Desktop</RootNamespace>
-    <Version>1.161.5</Version>
+    <Version>1.161.6</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
 

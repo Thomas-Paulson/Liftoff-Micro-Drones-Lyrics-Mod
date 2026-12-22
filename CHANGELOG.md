@@ -1,4 +1,9 @@
-﻿## 1.161.5 - 2026-12-22
+﻿## 1.161.6 - 2026-12-22
+- Safe round with no player-code change: words, the six sign styles, colours, placement, timing, `Neon` default and F6 are exactly like 1.161.5. No fault was proven in the 1.161.3, 1.161.4 or 1.161.5 changes.
+- New `RoundOneOneSixOneSixCheck`: a heavier frame pacing run (48 lines, 240 words, 12 saved AI marks, 10080 frames at 90 fps, up to 25 visible signs, with a pause, seek, mid-song stop and restart) shows 0 bytes per frame, a bounded 1 s stage budget line and 0 bytes for unchanged offset reloads; cached phrase offsets, the stage budget line and `LyricOffsets.txt` edits stay correct across seek, restart and a different song. Extra AI cache checks cover an emoji in the middle of the name, composed unicode, names that clean to the same stem, and missing or bad cache fallback. MediaWatcher checks cover two copies, an abandoned lock and a crash-left temp file.
+- Full offline suite prints `5964 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.6.md`; `INSTALL_1.161.5.md` moves to `docs/install-history/` as history. No release or tag is cut for this version.
+
+## 1.161.5 - 2026-12-22
 - No look changes: words, the six sign styles, colours, placement, timing, `Neon` default and F6 are exactly like 1.161.4. Normal flat-screen play is not worse.
 - Frame pacing pass: new offline `FramePacingCheck` plays a word-timed lyric set at 90 fps through the placement and emphasis path. Per-frame allocations stay at 0 bytes. Phrase character offsets are cached in `PhrasePlan.Build`, so reveal, bright-word and current-word lookups do not rescan the word list each frame.
 - Regular timer work: the 1 s `StageCostProfiler.BudgetLine` no longer copies and sorts each 600-frame window to read average and worst; the 1 s `ReloadIfChanged` check reuses one `FileInfo`; and the 1 s `Diag: painted=...` string in `SurfacePainter` is removed. These change no word look or word timing.
