@@ -73,6 +73,7 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkAiEmphasis;
         private CheckBox _chkRememberSpots;
         private CheckBox _chkNextLinePreview;
+        private CheckBox _chkRememberSongLook;
         private Label _lblAiStatus;
         private CheckBox _chkTricks;
         private CheckBox _chkDebugPanel;
@@ -438,6 +439,9 @@ namespace LiftoffLyrics.Desktop
             _chkNextLinePreview = MakeCheck(look, "Faint next line preview (default off)", 16, 260, 360, 24,
                 ControlSettings.NextLinePreviewKey);
             _chkNextLinePreview.Checked = ControlSettings.NextLinePreviewDefault;
+            _chkRememberSongLook = MakeCheck(look, "Remember song look (default off)", 392, 260, 330, 24,
+                ControlSettings.RememberSongLookKey);
+            _chkRememberSongLook.Checked = ControlSettings.RememberSongLookDefault;
             _lblAiStatus = MakeLabel(look, "AI marks: off", 16, 294, 696, 20, false);
             _lblAiStatus.AutoEllipsis = true;
             _lblLookInfo = MakeLabel(look,
@@ -1274,6 +1278,7 @@ namespace LiftoffLyrics.Desktop
                 _chkAiEmphasis.Checked = status.AiEmphasis;
                 _chkRememberSpots.Checked = status.RememberSpots;
                 _chkNextLinePreview.Checked = status.NextLinePreview;
+                _chkRememberSongLook.Checked = status.RememberSongLook;
                 _chkHud.Checked = status.HudDocking;
                 _chkOcclusion.Checked = status.OcclusionDocking;
                 string modeName;

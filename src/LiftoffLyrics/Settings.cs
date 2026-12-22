@@ -162,6 +162,9 @@ namespace LiftoffLyrics
         /// <summary>Off by default. Shows a very faint preview of the next few words at the next line's safe planned spot.</summary>
         public readonly ConfigEntry<bool> NextLinePreview;
 
+        /// <summary>Off by default. Remembers the preset, distance and word height (sign scale) he set by hand for each song.</summary>
+        public readonly ConfigEntry<bool> RememberSongLook;
+
         public readonly ConfigEntry<float> OutlineWidth;
         public readonly ConfigEntry<float> SceneLightTint;
 
@@ -653,6 +656,11 @@ namespace LiftoffLyrics
                 "few words very faintly at the safe planned spot, with no glow, effects or shadow. It " +
                 "disappears the moment the real line starts and never overlaps live words. Off: no " +
                 "preview draw and no extra work. A bad value uses the default, off.");
+            RememberSongLook = config.Bind(style, "Remember song look", false,
+                "Off by default. On: remembers the preset, max search distance and word height (sign " +
+                "scale) you set by hand for each song in SongLooks.txt next to Songs.txt and restores " +
+                "them when that song plays, unless AI emphasis or an active preset takes over. Only " +
+                "hand-set values are saved. Off: the file is never read or written. A bad value uses the default, off.");
             OutlineWidth = config.Bind(style, "Outline width", 0.18f,
                 "Dark outline around the letters, as a fraction of the glyph. 0 turns it off. " +
                 "0.18 gives the painted look; 0.10 is thin, 0.30 is heavy.");

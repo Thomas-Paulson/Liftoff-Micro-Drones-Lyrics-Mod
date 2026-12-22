@@ -14,7 +14,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.8 checks before Thomas installs on Tuesday: a clean-folder install
+    /// 1.161.9 checks before Thomas installs on Tuesday: a clean-folder install
     /// emulation from the real 1.161.1 zip, and the opt-in AI emphasis steps.
     /// No real network and no game are used.
     /// </summary>
@@ -33,9 +33,9 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.161.8 install emulation from 1.161.1 zip and AI emphasis safety");
+            Program.Section("1.161.9 install emulation from 1.161.1 zip and AI emphasis safety");
             var report = new StringBuilder();
-            report.AppendLine("Liftoff Lyrics 1.161.8 install emulation and AI emphasis safety");
+            report.AppendLine("Liftoff Lyrics 1.161.9 install emulation and AI emphasis safety");
             report.AppendLine();
 
             InstallEmulation(report);
@@ -43,8 +43,8 @@ namespace LiftoffLyrics.Tests
             AiOffChecks(report);
 
             Directory.CreateDirectory("testout");
-            File.WriteAllText(Path.Combine("testout", "install-ai-1.161.8.txt"), report.ToString());
-            Program.Note("wrote testout/install-ai-1.161.8.txt");
+            File.WriteAllText(Path.Combine("testout", "install-ai-1.161.9.txt"), report.ToString());
+            Program.Note("wrote testout/install-ai-1.161.9.txt");
         }
 
         // ------------------------------------------------------------------ install

@@ -156,6 +156,13 @@ namespace LiftoffLyrics
         private PredictionRuntime _prediction;
         private Action _stepSpotMemory;
         private SpotMemory _spots;
+        private Action _stepSongLookMemory;
+        private SongLookMemory _lookMemory;
+        private bool _rememberSongLookOn;
+        private string _appliedLookKey = string.Empty;
+        private bool _lookPresetFromMemory;
+        private bool _lookScaleFromMemory;
+        private bool _lookDistanceFromMemory;
         private Action _stepNextLinePreview;
         private NextLinePreviewRuntime _nextLinePreview;
         private bool _nextLinePreviewOn;
@@ -386,6 +393,7 @@ namespace LiftoffLyrics
             _stepPaint = StepPaint;
             _stepPrediction = StepPrediction;
             _stepSpotMemory = StepSpotMemory;
+            _stepSongLookMemory = StepSongLookMemory;
             _stepNextLinePreview = StepNextLinePreview;
             _stepPlace = StepPlace;
             _stepGates = StepGates;
@@ -777,6 +785,7 @@ namespace LiftoffLyrics
             _ghostOn = settings.GhostLineOn.Value;
             _nextLinePreviewOn = settings.NextLinePreview.Value;
             _nextLinePreview = new NextLinePreviewRuntime();
+            _rememberSongLookOn = settings.RememberSongLook.Value;
 
             WorldStyle startStyle;
             if (!WorldStyles.TryParse(settings.StartStyle.Value, out startStyle))
@@ -820,6 +829,18 @@ namespace LiftoffLyrics
                 _spots = null;
                 SafeLogWarning("Spot cache: could not start: " + OneLine(exception.Message) +
                                ". Normal placement still runs.");
+            }
+
+            try
+            {
+                _lookMemory = new SongLookMemory(_plugin != null ? _plugin.PluginFolder : string.Empty,
+                    line => SafeLogInfo(line));
+            }
+            catch (Exception exception)
+            {
+                _lookMemory = null;
+                SafeLogWarning("Song look cache: could not start: " + OneLine(exception.Message) +
+                               ". The normal look is used.");
             }
 
             _guard.Run(Parts.Paint, () =>
@@ -1192,6 +1213,12 @@ namespace LiftoffLyrics
                 {
                     _spots.Shutdown();
                     _spots = null;
+                }
+
+                if (_lookMemory != null)
+                {
+                    _lookMemory.Shutdown();
+                    _lookMemory = null;
                 }
             }
             catch (Exception exception)
@@ -1750,6 +1777,11 @@ namespace LiftoffLyrics
             _isolation.Run(Parts.Neon, _now, _stepNeon);
             _isolation.Run(Parts.Osd, _now, _stepOsd);
             _isolation.Run(Parts.CanvasWords, _now, _stepCanvasWords);
+            if (_rememberSongLookOn)
+            {
+                _isolation.Run(Parts.Paint, _now, _stepSongLookMemory);
+            }
+
             _isolation.Run(Parts.Paint, _now, _stepSpotMemory);
             _isolation.Run(Parts.Paint, _now, _stepPrediction);
             _isolation.Run(Parts.Paint, _now, _stepNextLinePreview);
@@ -2522,9 +2554,226 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.8: the faint next-line preview. Off is one bool check and returns at once;
+        /// 1.161.9: the faint next-line preview. Off is one bool check and returns at once;
         /// on delegates to the small state machine, which does no per-frame allocation.
         /// </summary>
+        /// <summary>
+        /// 1.161.9: per-song hand-set look memory. The whole step is skipped while the
+        /// feature is off, so there is no file read, write or per-frame work.
+        /// </summary>
+        private void StepSongLookMemory()
+        {
+            if (_lookMemory == null || _conductor == null || _settings == null)
+            {
+                return;
+            }
+
+            if (!_settings.RememberSongLook.Value)
+            {
+                if (_lookMemory.Active)
+                {
+                    _lookMemory.Disable();
+                }
+
+                _appliedLookKey = string.Empty;
+                ClearLookMemoryFlags();
+                return;
+            }
+
+            _lookMemory.Update(_conductor.Title, _conductor.Artist, true);
+            var key = _lookMemory.SongKey;
+            if (key.Length == 0 || string.Equals(key, _appliedLookKey, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _appliedLookKey = key;
+            RestoreSongLook();
+        }
+
+        private void ClearLookMemoryFlags()
+        {
+            _lookPresetFromMemory = false;
+            _lookScaleFromMemory = false;
+            _lookDistanceFromMemory = false;
+        }
+
+        /// <summary>
+        /// 1.161.9: restore only the look values he set by hand, when the mod would otherwise
+        /// use the default. AI emphasis and an active preset win, and a mid-song change is
+        /// never overwritten because this runs once per song before any hand change.
+        /// </summary>
+        private void RestoreSongLook()
+        {
+            if (_lookMemory == null || _settings == null || _presets == null)
+            {
+                ClearLookMemoryFlags();
+                return;
+            }
+
+            var saved = _lookMemory.Current;
+            if (saved == null || saved.IsEmpty)
+            {
+                ResetMemoryAppliedLook(true, true, true);
+                ClearLookMemoryFlags();
+                return;
+            }
+
+            var presetDefault = _presets.Current.Kind == PresetKind.Medium;
+            var presetActive = !presetDefault && !_lookPresetFromMemory;
+            var scaleDefault = Math.Abs(_settings.WordHeight.Value -
+                (float)ControlSettings.WordHeightDefault) < 0.0001f || _lookScaleFromMemory;
+            var distanceDefault = Math.Abs(_settings.MaxDistance.Value -
+                (float)ControlSettings.MaxDistanceDefault) < 0.0001f || _lookDistanceFromMemory;
+            var plan = SongLookPrecedence.Plan(saved, true, _settings.AiEmphasis.Value,
+                presetActive, presetDefault || _lookPresetFromMemory, scaleDefault, distanceDefault);
+            if (plan.IsEmpty)
+            {
+                if (!_settings.AiEmphasis.Value)
+                {
+                    ClearLookMemoryFlags();
+                }
+
+                return;
+            }
+
+            var changed = false;
+            var resetPreset = _lookPresetFromMemory && !plan.HasPreset;
+            var resetScale = _lookScaleFromMemory && !plan.HasScale && !plan.HasPreset;
+            var resetDistance = _lookDistanceFromMemory && !plan.HasDistance && !plan.HasPreset;
+            changed = ResetMemoryAppliedLook(resetPreset, resetScale, resetDistance) || changed;
+            if (resetPreset)
+            {
+                _lookPresetFromMemory = false;
+                _lookScaleFromMemory = false;
+                _lookDistanceFromMemory = false;
+            }
+
+            if (resetScale)
+            {
+                _lookScaleFromMemory = false;
+            }
+
+            if (resetDistance)
+            {
+                _lookDistanceFromMemory = false;
+            }
+
+            PresetKind kind;
+            if (plan.HasPreset && Presets.TryParse(plan.Preset, out kind))
+            {
+                _presets.Apply(kind, false);
+                _lookPresetFromMemory = true;
+                _lookScaleFromMemory = false;
+                _lookDistanceFromMemory = false;
+                changed = true;
+            }
+
+            if (plan.HasScale)
+            {
+                _settings.WordHeight.Value = (float)plan.Scale;
+                _lookScaleFromMemory = true;
+                changed = true;
+            }
+
+            if (plan.HasDistance)
+            {
+                _settings.MaxDistance.Value = (float)plan.Distance;
+                _lookDistanceFromMemory = true;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                if (_rig != null)
+                {
+                    _rig.RebuildScale();
+                }
+
+                if (_painter != null)
+                {
+                    _painter.RefreshTextLook();
+                }
+
+                if (_midair != null)
+                {
+                    _midair.RefreshLayout();
+                }
+            }
+        }
+
+        private bool ResetMemoryAppliedLook(bool preset, bool scale, bool distance)
+        {
+            var changed = false;
+            if (preset && _presets != null && _presets.Current.Kind != PresetKind.Medium)
+            {
+                _presets.Apply(PresetKind.Medium, false);
+                changed = true;
+            }
+
+            if (scale && Math.Abs(_settings.WordHeight.Value -
+                    (float)ControlSettings.WordHeightDefault) > 0.0001f)
+            {
+                _settings.WordHeight.Value = (float)ControlSettings.WordHeightDefault;
+                changed = true;
+            }
+
+            if (distance && Math.Abs(_settings.MaxDistance.Value -
+                    (float)ControlSettings.MaxDistanceDefault) > 0.0001f)
+            {
+                _settings.MaxDistance.Value = (float)ControlSettings.MaxDistanceDefault;
+                changed = true;
+            }
+
+            return changed;
+        }
+
+        private void NoteLookPresetChanged()
+        {
+            ClearLookMemoryFlags();
+            if (_lookMemory == null || _settings == null || _conductor == null ||
+                !_settings.RememberSongLook.Value)
+            {
+                return;
+            }
+
+            _lookMemory.Update(_conductor.Title, _conductor.Artist, true);
+            if (_presets != null)
+            {
+                _lookMemory.NotePresetChanged(_presets.Current.Name);
+            }
+
+            _appliedLookKey = _lookMemory.SongKey;
+        }
+
+        private void NoteLookScaleChanged()
+        {
+            _lookScaleFromMemory = false;
+            if (_lookMemory == null || _settings == null || _conductor == null ||
+                !_settings.RememberSongLook.Value)
+            {
+                return;
+            }
+
+            _lookMemory.Update(_conductor.Title, _conductor.Artist, true);
+            _lookMemory.NoteScaleChanged(_settings.WordHeight.Value);
+            _appliedLookKey = _lookMemory.SongKey;
+        }
+
+        private void NoteLookDistanceChanged()
+        {
+            _lookDistanceFromMemory = false;
+            if (_lookMemory == null || _settings == null || _conductor == null ||
+                !_settings.RememberSongLook.Value)
+            {
+                return;
+            }
+
+            _lookMemory.Update(_conductor.Title, _conductor.Artist, true);
+            _lookMemory.NoteDistanceChanged(_settings.MaxDistance.Value);
+            _appliedLookKey = _lookMemory.SongKey;
+        }
+
         private void StepNextLinePreview()
         {
             if (_nextLinePreview == null)
@@ -3016,7 +3265,7 @@ namespace LiftoffLyrics
                     }
                 }
 
-                // 1.161.8 next-line preview. Off by default: one bool check, no projection
+                // 1.161.9 next-line preview. Off by default: one bool check, no projection
                 // and no draw work. On: faint plain text, hidden if it overlaps a live word.
                 if (_nextLinePreviewOn && _nextLinePreview != null && _nextLinePreview.State.Active &&
                     _cam != null)
@@ -3049,7 +3298,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.8: draw the very faint next-line preview at its projected spot box. The
+        /// 1.161.9: draw the very faint next-line preview at its projected spot box. The
         /// plain OnScreenUi label has no glow, effects or shadow and never enters emphasis.
         /// A preview whose screen box touches any live word is skipped, so it never covers
         /// the current line.
@@ -6525,6 +6774,13 @@ namespace LiftoffLyrics
                 _spots.ResetForSongChange();
             }
 
+            _appliedLookKey = string.Empty;
+            ClearLookMemoryFlags();
+            if (_lookMemory != null)
+            {
+                _lookMemory.ResetForSongChange();
+            }
+
             _manualTrack = null;
             _manualKey = string.Empty;
             _manualLyricChoice = false;
@@ -7053,6 +7309,7 @@ namespace LiftoffLyrics
                 SaveSongLook();
             }
 
+            NoteLookPresetChanged();
             SaveConfig();
         }
 
@@ -7406,6 +7663,18 @@ namespace LiftoffLyrics
             {
                 SaveSongLook();
             }
+        }
+
+        /// <summary>1.161.9: word height (sign scale) set by hand in the mouse window, kept for this song.</summary>
+        public void WindowWordHeightChanged()
+        {
+            NoteLookScaleChanged();
+        }
+
+        /// <summary>1.161.9: max search distance set by hand in the mouse window, kept for this song.</summary>
+        public void WindowMaxDistanceChanged()
+        {
+            NoteLookDistanceChanged();
         }
 
         /// <summary>1.156.31: recent-word colour toggled in F2 or the app, kept for this song.</summary>
@@ -8375,6 +8644,7 @@ namespace LiftoffLyrics
             status.AiEmphasis = _settings.AiEmphasis.Value;
             status.RememberSpots = _settings.RememberSpots.Value;
             status.NextLinePreview = _settings.NextLinePreview.Value;
+            status.RememberSongLook = _settings.RememberSongLook.Value;
             status.LyricPath = !string.IsNullOrEmpty(_lyricPath)
                 ? _lyricPath
                 : (_conductor.Track != null ? _conductor.Track.SourcePath ?? string.Empty : string.Empty);
@@ -8571,6 +8841,7 @@ namespace LiftoffLyrics
             {
                 case ControlSettings.WordHeightKey:
                     _settings.WordHeight.Value = (float)setting.NumberValue;
+                    NoteLookScaleChanged();
                     Changed("Word height " + setting.NumberValue.ToString("0.00", inv) + " m");
                     return true;
                 case ControlSettings.MaxVisibleWordsKey:
@@ -8579,6 +8850,7 @@ namespace LiftoffLyrics
                     return true;
                 case ControlSettings.MaxDistanceKey:
                     _settings.MaxDistance.Value = (float)setting.NumberValue;
+                    NoteLookDistanceChanged();
                     Changed("Max distance " + setting.NumberValue.ToString("0", inv) + " m");
                     return true;
                 case ControlSettings.FadeOutKey:
@@ -8757,6 +9029,30 @@ namespace LiftoffLyrics
                     _settings.RememberSpots.Value = setting.BoolValue;
                     Changed("Remember lyric spots " + (setting.BoolValue ? "on" : "off"));
                     SafeLogInfo("Control: remember lyric spots " +
+                                (setting.BoolValue ? "on" : "off") + ".");
+                    return true;
+                case ControlSettings.RememberSongLookKey:
+                    _settings.RememberSongLook.Value = setting.BoolValue;
+                    _rememberSongLookOn = setting.BoolValue;
+                    if (!setting.BoolValue)
+                    {
+                        if (_lookMemory != null)
+                        {
+                            _lookMemory.Disable();
+                        }
+
+                        _appliedLookKey = string.Empty;
+                        ClearLookMemoryFlags();
+                    }
+                    else if (_lookMemory != null && _conductor != null && HasSong())
+                    {
+                        _lookMemory.Update(_conductor.Title, _conductor.Artist, true);
+                        _appliedLookKey = _lookMemory.SongKey;
+                        ClearLookMemoryFlags();
+                    }
+
+                    Changed("Remember song look " + (setting.BoolValue ? "on" : "off"));
+                    SafeLogInfo("Control: remember song look " +
                                 (setting.BoolValue ? "on" : "off") + ".");
                     return true;
                 case ControlSettings.NextLinePreviewKey:

@@ -3409,7 +3409,7 @@ namespace LiftoffLyrics
         /// A floor spot still needs the player looking down. Rooftop never uses this path.
         /// </summary>
         /// <summary>
-        /// 1.161.8: check the next line's planned spot for the faint preview with the same
+        /// 1.161.9: check the next line's planned spot for the faint preview with the same
         /// per-letter safety rules as a real placement, and copy its world box. The preview
         /// never adds a box to placement, never blocks a live word and never enters emphasis.
         /// Called only at a line or camera cell change while the preview feature is on.
@@ -3475,7 +3475,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.8: true when the preview box touches any live word box on screen. The
+        /// 1.161.9: true when the preview box touches any live word box on screen. The
         /// runtime skips the preview draw then, so it never covers or overlaps live words.
         /// Only called while the preview is active; no list or box is allocated here.
         /// </summary>
