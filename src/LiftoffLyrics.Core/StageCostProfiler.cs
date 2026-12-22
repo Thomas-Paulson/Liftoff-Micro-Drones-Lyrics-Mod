@@ -198,35 +198,59 @@ namespace LiftoffLyrics.Core
         /// <summary>The whole-mod budget check. Names every stage that goes over.</summary>
         public string BudgetLine()
         {
-            var total = _total.Stats();
-            var slow = SlowStages();
-            var totalOver = total.Frames > 0 &&
-                            (total.AverageMs > FrameBudgetMs + 1e-9 ||
-                             total.WorstMs > WorstBudgetMs + 1e-9);
-            var head = "Stage budget: " + ((slow.Count == 0 && !totalOver) ? "PASS" : "FAIL") +
-                       " - whole mod avg " + Ms(total.AverageMs) + " (limit " +
-                       Ms(FrameBudgetMs) + "), worst " + Ms(total.WorstMs) + " (limit " +
+            // 1.161.5: the once-a-second budget line needs only average and worst. Read those
+            // directly, so it does not copy and sort every stage's 600-frame window.
+            var totalFrames = _total.Count;
+            var totalAverage = _total.AverageMs;
+            var totalWorst = _total.WorstMs;
+            var anySlow = false;
+            for (var i = 0; i < StageCount; i++)
+            {
+                var meter = _stages[i];
+                if (meter.Count > 0 &&
+                    (meter.AverageMs > FrameBudgetMs + 1e-9 ||
+                     meter.WorstMs > WorstBudgetMs + 1e-9))
+                {
+                    anySlow = true;
+                    break;
+                }
+            }
+
+            var totalOver = totalFrames > 0 &&
+                            (totalAverage > FrameBudgetMs + 1e-9 ||
+                             totalWorst > WorstBudgetMs + 1e-9);
+            var head = "Stage budget: " + ((!anySlow && !totalOver) ? "PASS" : "FAIL") +
+                       " - whole mod avg " + Ms(totalAverage) + " (limit " +
+                       Ms(FrameBudgetMs) + "), worst " + Ms(totalWorst) + " (limit " +
                        Ms(WorstBudgetMs) + "); ";
-            if (slow.Count == 0 && !totalOver)
+            if (!anySlow && !totalOver)
             {
                 return head + "over: none";
             }
 
             var parts = new StringBuilder();
             parts.Append("over budget: ");
-            if (slow.Count > 0)
+            if (anySlow)
             {
-                for (var i = 0; i < slow.Count; i++)
+                var added = 0;
+                for (var i = 0; i < StageCount; i++)
                 {
-                    if (i > 0)
+                    var meter = _stages[i];
+                    if (meter.Count == 0 ||
+                        (meter.AverageMs <= FrameBudgetMs + 1e-9 &&
+                         meter.WorstMs <= WorstBudgetMs + 1e-9))
+                    {
+                        continue;
+                    }
+
+                    if (added > 0)
                     {
                         parts.Append("; ");
                     }
 
-                    var index = StageOf(slow[i]);
-                    var stats = _stages[index].Stats();
-                    parts.Append(slow[i]).Append(" (avg ").Append(Ms(stats.AverageMs))
-                        .Append(", worst ").Append(Ms(stats.WorstMs)).Append(")");
+                    parts.Append(Names[i]).Append(" (avg ").Append(Ms(meter.AverageMs))
+                        .Append(", worst ").Append(Ms(meter.WorstMs)).Append(")");
+                    added++;
                 }
             }
             else

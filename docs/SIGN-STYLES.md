@@ -1,4 +1,4 @@
-﻿# Sign styles (1.161.4)
+﻿# Sign styles (1.161.5)
 
 This note describes the five 3D sign styles added beside the current `Neon` look.
 It is a design note for the repository and is not part of the release zip.
@@ -196,6 +196,11 @@ The offline numbers below come from `SignStyleDistanceCheck` and `testout/sign-s
 - No pop: Close, Mid and Far give the same width, box and letter cells for every style
   and test letter. The largest visible depth change between levels is 0.7 % of the cap
   height (Industrial); the other styles change by 0.9 % or less.
+
+## 1.161.5 updates
+
+- No look changes from 1.161.4. Words, the six sign styles, colours, placement and timing are unchanged.
+- Frame pacing pass: cached phrase character offsets, cheaper 1 s stage budget line, offsets reload reuses its file stamp object, and the 1 s diagnostic log line in the placement loop is removed. See `CHANGELOG.md`.
 
 ## 1.161.4 updates
 
