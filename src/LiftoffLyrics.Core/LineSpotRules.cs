@@ -283,9 +283,14 @@ namespace LiftoffLyrics.Core
             return string.Empty;
         }
 
-        /// <summary>Choose the valid spot nearest the centre of the view.</summary>
+        /// <summary>
+        /// Choose the valid spot nearest the centre of the view. When keepCentreClear is on,
+        /// a chosen spot that overlaps the centre is replaced by the nearest valid spot that
+        /// sits clearly to one side or above. If none exists, the normal spot is kept.
+        /// </summary>
         public static LineSpotDecision Choose(ScanView cam, IList<LineSpotCandidate> candidates,
-            double margin, WorldStyle style, IRayWorld world, IList<ScreenBox> blocked = null)
+            double margin, WorldStyle style, IRayWorld world, IList<ScreenBox> blocked = null,
+            bool keepCentreClear = false)
         {
             var decision = new LineSpotDecision();
             if (candidates == null || candidates.Count == 0)
@@ -297,6 +302,9 @@ namespace LiftoffLyrics.Core
             var best = -1;
             var bestAngle = double.MaxValue;
             var bestScore = double.MinValue;
+            var clearBest = -1;
+            var clearBestAngle = double.MaxValue;
+            var clearBestScore = double.MinValue;
             var firstReason = "no spot";
             for (var i = 0; i < candidates.Count; i++)
             {
@@ -322,6 +330,22 @@ namespace LiftoffLyrics.Core
                     bestAngle = angle;
                     bestScore = score;
                 }
+
+                if (keepCentreClear)
+                {
+                    var width = Math.Max(0.01, candidate.Width);
+                    var height = Math.Max(0.01, candidate.Height);
+                    var rect = ScreenRect(cam, LineCentre(candidate.Hit, width), candidate.Hit.Right,
+                        candidate.Hit.Up, width, height);
+                    if (CentreClear.IsSideOrAbove(rect) &&
+                        (clearBest < 0 || angle < clearBestAngle - 1e-9 ||
+                         (Math.Abs(angle - clearBestAngle) <= 1e-9 && score > clearBestScore)))
+                    {
+                        clearBest = i;
+                        clearBestAngle = angle;
+                        clearBestScore = score;
+                    }
+                }
             }
 
             if (best < 0)
@@ -330,11 +354,27 @@ namespace LiftoffLyrics.Core
                 return decision;
             }
 
-            var chosen = candidates[best];
+            var chosenIndex = best;
+            var chosenAngle = bestAngle;
+            if (keepCentreClear)
+            {
+                var normal = candidates[best];
+                var normalWidth = Math.Max(0.01, normal.Width);
+                var normalHeight = Math.Max(0.01, normal.Height);
+                var normalRect = ScreenRect(cam, LineCentre(normal.Hit, normalWidth), normal.Hit.Right,
+                    normal.Hit.Up, normalWidth, normalHeight);
+                if (CentreClear.OverlapsCentre(normalRect) && clearBest >= 0)
+                {
+                    chosenIndex = clearBest;
+                    chosenAngle = clearBestAngle;
+                }
+            }
+
+            var chosen = candidates[chosenIndex];
             decision.Valid = true;
-            decision.Index = best;
+            decision.Index = chosenIndex;
             decision.Reason = "picked";
-            decision.ViewAngle = bestAngle;
+            decision.ViewAngle = chosenAngle;
             decision.Hit = chosen.Hit;
             decision.Width = chosen.Width;
             decision.Height = chosen.Height;

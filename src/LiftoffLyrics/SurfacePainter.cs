@@ -213,7 +213,7 @@ namespace LiftoffLyrics
         private int _lineSpotPicks;
         private int _lineSpotChanges;
         private bool _lineSpotWaitingForOld;
-        // 1.161.10: the current line spot and the total nudge from this session.
+        // 1.161.12: the current line spot and the total nudge from this session.
         private LineSpot _lineSpot;
         private double _nudgeSlide;
         private double _nudgeTurn;
@@ -3422,7 +3422,7 @@ namespace LiftoffLyrics
         /// A floor spot still needs the player looking down. Rooftop never uses this path.
         /// </summary>
         /// <summary>
-        /// 1.161.10: check the next line's planned spot for the faint preview with the same
+        /// 1.161.12: check the next line's planned spot for the faint preview with the same
         /// per-letter safety rules as a real placement, and copy its world box. The preview
         /// never adds a box to placement, never blocks a live word and never enters emphasis.
         /// Called only at a line or camera cell change while the preview feature is on.
@@ -3488,7 +3488,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.10: true when the preview box touches any live word box on screen. The
+        /// 1.161.12: true when the preview box touches any live word box on screen. The
         /// runtime skips the preview draw then, so it never covers or overlaps live words.
         /// Only called while the preview is active; no list or box is allocated here.
         /// </summary>
@@ -3975,7 +3975,7 @@ namespace LiftoffLyrics
         /// spot is locked; later frames never re-pick it.
         /// </summary>
         /// <summary>
-        /// 1.161.10: move the showing line one small step left or right along its surface, or
+        /// 1.161.12: move the showing line one small step left or right along its surface, or
         /// turn it a few degrees around the surface normal. The moved spot must pass the same
         /// per-letter placement rules as a saved spot before it moves, is saved to the same spot
         /// memory through the background writer, and never touches the camera or the player.
@@ -4173,7 +4173,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.10: put the current line, or the whole song's saved spots, back to fresh
+        /// 1.161.12: put the current line, or the whole song's saved spots, back to fresh
         /// placement. The current line is retired and restarts through the normal scan; the
         /// saved spot is removed first, so no nudged memory is reused.
         /// </summary>
@@ -4328,9 +4328,12 @@ namespace LiftoffLyrics
             }
 
             var margin = MarginFor((float)candidates[0].Hit.CapHeight);
+            var keepCentreClear = _settings != null && _settings.KeepCentreClear.Value;
             // 1.62.0: every existing line rectangle, including a line that is fading out,
             // is a blocked area for the new line's spot pick.
-            var decision = _scanner.ChooseLineSpot(cam, candidates, margin, _style, _boxes);
+            var decision = keepCentreClear
+                ? _scanner.ChooseLineSpot(cam, candidates, margin, _style, _boxes, true)
+                : _scanner.ChooseLineSpot(cam, candidates, margin, _style, _boxes);
             if (!decision.Valid || decision.Hit.CapHeight <= 0.0001 ||
                 string.IsNullOrEmpty(decision.Hit.Kind))
             {
@@ -4364,7 +4367,9 @@ namespace LiftoffLyrics
                 var firstCentre = LineSpotRules.LineCentre(decision.Hit, decision.Width);
                 blocked.Add(LineSpotRules.ScreenRect(view, firstCentre, decision.Hit.Right,
                     decision.Hit.Up, decision.Width, decision.Height));
-                var second = _scanner.ChooseLineSpot(cam, secondCandidates, margin, _style, blocked);
+                var second = keepCentreClear
+                    ? _scanner.ChooseLineSpot(cam, secondCandidates, margin, _style, blocked, true)
+                    : _scanner.ChooseLineSpot(cam, secondCandidates, margin, _style, blocked);
                 if (!second.Valid || second.Hit.CapHeight <= 0.0001 ||
                     string.IsNullOrEmpty(second.Hit.Kind))
                 {

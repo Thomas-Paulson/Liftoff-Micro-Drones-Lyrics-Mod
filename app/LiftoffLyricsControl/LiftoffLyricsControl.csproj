@@ -11,7 +11,7 @@
     <LangVersion>7.3</LangVersion>
     <AssemblyName>LiftoffLyricsControl</AssemblyName>
     <RootNamespace>LiftoffLyrics.Desktop</RootNamespace>
-    <Version>1.161.10</Version>
+    <Version>1.161.12</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
 
@@ -35,6 +35,7 @@
     <Compile Include="SteamGameFinder.cs" />
     <!-- The mod and the app share the same file parser and setting checks. -->
     <Compile Include="..\..\src\LiftoffLyrics.Core\FileResilience.cs" Link="FileResilience.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\SongDataTransfer.cs" Link="SongDataTransfer.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\SimpleJson.cs" Link="SimpleJson.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\EmphasisEffects.cs" Link="EmphasisEffects.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\EmphasisExport.cs" Link="EmphasisExport.cs" />

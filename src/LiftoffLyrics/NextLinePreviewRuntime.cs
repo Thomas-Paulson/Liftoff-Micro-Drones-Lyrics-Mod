@@ -6,7 +6,7 @@ using UnityEngine;
 namespace LiftoffLyrics
 {
     /// <summary>
-    /// 1.161.10: the next-line faint preview. Off by default. While off the caller returns
+    /// 1.161.12: the next-line faint preview. Off by default. While off the caller returns
     /// before this class runs, so no clock, song, camera or cache work is added. While on,
     /// the steady frame only checks scalars and copies the cached pose; the planned spot
     /// is looked up and validated once per line or camera cell change, never each frame.

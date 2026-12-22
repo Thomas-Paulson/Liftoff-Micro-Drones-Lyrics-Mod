@@ -116,7 +116,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.10: the next-line preview: very faint plain text only, with no outline, box,
+        /// 1.161.12: the next-line preview: very faint plain text only, with no outline, box,
         /// glow or shadow, so it is never mistaken for a real lyric. The alpha stays well
         /// below the live word alpha and this path never touches emphasis.
         /// </summary>

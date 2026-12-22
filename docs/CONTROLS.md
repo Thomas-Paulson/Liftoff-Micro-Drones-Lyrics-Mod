@@ -1,14 +1,14 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.161.10. With `Nudge the current line (default off)` on in the Look tab, the Cues tab shows `Left`, `Right`, `Turn left`, `Turn right`, `Reset line` and `Reset song` buttons in the `Nudge the current line (turn the Look tab switch on too)` group.
+The current release is 1.161.12. With `Nudge the current line (default off)` on in the Look tab, the Cues tab shows `Left`, `Right`, `Turn left`, `Turn right`, `Reset line` and `Reset song` buttons in the `Nudge the current line (turn the Look tab switch on too)` group.
 
 ## Install steps
 
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.161.10.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.161.12.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -586,6 +586,8 @@ the one next step) and last message.
 - `Remember song look (default off)`: remember the preset (distance and size), the sign scale (word height) and the max search distance he set by hand for each song in `SongLooks.txt` next to `Songs.txt` and `LineSpots.txt`, and restore them when the mod would otherwise use defaults. Active AI emphasis or an active preset wins. Off reads and writes nothing.
 - `Nudge the current line (default off)`: let `[` / `]` slide the showing line 0.10 m left/right along its surface (max 0.50 m each way) and `;` / `'` turn it 5 degrees (max 15 degrees each way), with words upright and on the wall. Each move passes the normal placement check and saves the spot in `LineSpots.txt`; off makes the keys do nothing.
 - `Make AI marks`: read the numbered words of the current song, ask Groq for marks, validate them and write the `.emph.json` and `.emph.txt` next to the lyrics.
+- `Keep the middle of the view clear (default off)`: with a fresh line spot that would cover the middle of the view, move it to the nearest safe spot clearly to one side or above, within the normal distance and size limits. If no clear spot exists, the normal spot is kept. Saved spots, hand-nudged spots and AI emphasis are never changed. Off keeps 1.161.11 placement and look byte for byte the same.
+- Data backup group: `Export data` opens a file picker and writes one small file holding both `LineSpots.txt` and `SongLooks.txt` plus a short header with the format, version and date. `Import data` opens a file picker, checks the whole file, copies the old files first (`LineSpots.txt.before-import-<date>` and `SongLooks.txt.before-import-<date>`), then writes the data back. A bad, partial or newer-format file is refused with one plain message and never changes existing data. While a song is playing, it asks plainly to stop the song or import now for the next song. Both buttons work with the game closed and never send a mod command.
 - `Tube thickness`, `Glow strength`: change the LED look numbers.
 - `Small`, `Medium`, `Large`: set the word size preset.
 

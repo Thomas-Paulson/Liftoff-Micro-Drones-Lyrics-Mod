@@ -2554,11 +2554,11 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.10: the faint next-line preview. Off is one bool check and returns at once;
+        /// 1.161.12: the faint next-line preview. Off is one bool check and returns at once;
         /// on delegates to the small state machine, which does no per-frame allocation.
         /// </summary>
         /// <summary>
-        /// 1.161.10: per-song hand-set look memory. The whole step is skipped while the
+        /// 1.161.12: per-song hand-set look memory. The whole step is skipped while the
         /// feature is off, so there is no file read, write or per-frame work.
         /// </summary>
         private void StepSongLookMemory()
@@ -2599,7 +2599,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.10: restore only the look values he set by hand, when the mod would otherwise
+        /// 1.161.12: restore only the look values he set by hand, when the mod would otherwise
         /// use the default. AI emphasis and an active preset win, and a mid-song change is
         /// never overwritten because this runs once per song before any hand change.
         /// </summary>
@@ -3265,7 +3265,7 @@ namespace LiftoffLyrics
                     }
                 }
 
-                // 1.161.10 next-line preview. Off by default: one bool check, no projection
+                // 1.161.12 next-line preview. Off by default: one bool check, no projection
                 // and no draw work. On: faint plain text, hidden if it overlaps a live word.
                 if (_nextLinePreviewOn && _nextLinePreview != null && _nextLinePreview.State.Active &&
                     _cam != null)
@@ -3298,7 +3298,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.10: draw the very faint next-line preview at its projected spot box. The
+        /// 1.161.12: draw the very faint next-line preview at its projected spot box. The
         /// plain OnScreenUi label has no glow, effects or shadow and never enters emphasis.
         /// A preview whose screen box touches any live word is skipped, so it never covers
         /// the current line.
@@ -5735,7 +5735,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            // 1.161.10: manual nudges for the showing line. One bool check while the
+            // 1.161.12: manual nudges for the showing line. One bool check while the
             // feature is off, so the keys do nothing and cost nothing then.
             if (_settings.NudgeLine.Value)
             {
@@ -7695,13 +7695,13 @@ namespace LiftoffLyrics
             }
         }
 
-        /// <summary>1.161.10: word height (sign scale) set by hand in the mouse window, kept for this song.</summary>
+        /// <summary>1.161.12: word height (sign scale) set by hand in the mouse window, kept for this song.</summary>
         public void WindowWordHeightChanged()
         {
             NoteLookScaleChanged();
         }
 
-        /// <summary>1.161.10: max search distance set by hand in the mouse window, kept for this song.</summary>
+        /// <summary>1.161.12: max search distance set by hand in the mouse window, kept for this song.</summary>
         public void WindowMaxDistanceChanged()
         {
             NoteLookDistanceChanged();
@@ -8676,6 +8676,7 @@ namespace LiftoffLyrics
             status.NextLinePreview = _settings.NextLinePreview.Value;
             status.RememberSongLook = _settings.RememberSongLook.Value;
             status.NudgeLine = _settings.NudgeLine.Value;
+            status.KeepCentreClear = _settings.KeepCentreClear.Value;
             status.LyricPath = !string.IsNullOrEmpty(_lyricPath)
                 ? _lyricPath
                 : (_conductor.Track != null ? _conductor.Track.SourcePath ?? string.Empty : string.Empty);
@@ -9086,6 +9087,12 @@ namespace LiftoffLyrics
                     SafeLogInfo("Control: nudge the current line " +
                                 (setting.BoolValue ? "on" : "off") + ".");
                     return true;
+                case ControlSettings.KeepCentreClearKey:
+                    _settings.KeepCentreClear.Value = setting.BoolValue;
+                    Changed("Keep the middle of the view clear " + (setting.BoolValue ? "on" : "off"));
+                    SafeLogInfo("Control: keep the middle of the view clear " +
+                                (setting.BoolValue ? "on" : "off") + ".");
+                    return true;
                 case ControlSettings.RememberSongLookKey:
                     _settings.RememberSongLook.Value = setting.BoolValue;
                     _rememberSongLookOn = setting.BoolValue;
@@ -9242,7 +9249,7 @@ namespace LiftoffLyrics
 
         /// <summary>Move the words and remember the shift for this song.</summary>
         /// <summary>
-        /// 1.161.10: one small nudge of the line that is showing. Off returns at once; on
+        /// 1.161.12: one small nudge of the line that is showing. Off returns at once; on
         /// asks the painter to validate and move the live line and save the moved spot.
         /// </summary>
         private void NudgeLineKey(LineNudgeAction action, double now)
@@ -9283,7 +9290,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.10: reset the current line, or every saved spot for the song, to fresh
+        /// 1.161.12: reset the current line, or every saved spot for the song, to fresh
         /// placement. Off returns at once. The current line restarts through the normal scan.
         /// </summary>
         private void ResetNudgeLine(bool wholeSong, double now)

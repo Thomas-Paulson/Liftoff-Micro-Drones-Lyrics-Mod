@@ -75,7 +75,9 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkNextLinePreview;
         private CheckBox _chkRememberSongLook;
         private CheckBox _chkNudgeLine;
+        private CheckBox _chkKeepCentreClear;
         private Label _lblAiStatus;
+        private Label _lblDataStatus;
         private CheckBox _chkTricks;
         private CheckBox _chkDebugPanel;
         private CheckBox _chkDiagnosticLog;
@@ -339,13 +341,14 @@ namespace LiftoffLyrics.Desktop
         private void BuildLookTab(TabControl tabs)
         {
             var page = new TabPage("Look");
+            page.AutoScroll = true;
             tabs.TabPages.Add(page);
 
             var look = new GroupBox
             {
                 Text = "Word look",
                 Location = new Point(10, 10),
-                Size = new Size(728, 330)
+                Size = new Size(728, 380)
             };
             page.Controls.Add(look);
 
@@ -446,17 +449,20 @@ namespace LiftoffLyrics.Desktop
             _chkNudgeLine = MakeCheck(look, "Nudge the current line (default off)", 16, 288, 360, 24,
                 ControlSettings.NudgeLineKey);
             _chkNudgeLine.Checked = ControlSettings.NudgeLineDefault;
+            _chkKeepCentreClear = MakeCheck(look, "Keep the middle of the view clear (default off)",
+                16, 316, 430, 24, ControlSettings.KeepCentreClearKey);
+            _chkKeepCentreClear.Checked = ControlSettings.KeepCentreClearDefault;
             _lblAiStatus = MakeLabel(look, "AI marks: off", 392, 290, 330, 20, false);
             _lblAiStatus.AutoEllipsis = true;
             _lblLookInfo = MakeLabel(look,
                 "Palette: -   Fit box: -   Song look: no saved look; start preset",
-                16, 318, 696, 20, false);
+                16, 348, 696, 20, false);
             _lblLookInfo.AutoEllipsis = true;
 
             var size = new GroupBox
             {
                 Text = "Word size",
-                Location = new Point(10, 348),
+                Location = new Point(10, 398),
                 Size = new Size(728, 112)
             };
             page.Controls.Add(size);
@@ -466,6 +472,20 @@ namespace LiftoffLyrics.Desktop
             AddButton(size, "Large", 264, 60, 116, 32, () => SendPreset("Large"));
             _lblPreset = MakeLabel(size, "Current word size: Medium 0.35 m", 400, 66, 312, 20, false);
             _lblPreset.AutoEllipsis = true;
+
+            var data = new GroupBox
+            {
+                Text = "Data backup",
+                Location = new Point(10, 518),
+                Size = new Size(728, 112)
+            };
+            page.Controls.Add(data);
+            MakeLabel(data, "Save and restore LineSpots.txt and SongLooks.txt together. Works with the game closed.",
+                16, 22, 696, 20, false);
+            AddLocalButton(data, "Export data", 16, 48, 140, 32, RunExportData);
+            AddLocalButton(data, "Import data", 166, 48, 140, 32, RunImportData);
+            _lblDataStatus = MakeLabel(data, "Data: choose Export data or Import data.", 16, 84, 696, 20, false);
+            _lblDataStatus.AutoEllipsis = true;
         }
 
         private void BuildWordsTab(TabControl tabs)
@@ -620,6 +640,89 @@ namespace LiftoffLyrics.Desktop
             }
 
             _lblAiStatus.Text = (message ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ');
+        }
+
+        private void RunExportData()
+        {
+            if (!_pluginFound)
+            {
+                _lblDataStatus.Text = "Export data: plugin folder not found.";
+                return;
+            }
+
+            string path;
+            using (var dialog = new SaveFileDialog())
+            {
+                dialog.Title = SongDataTransfer.ExportTitle;
+                dialog.Filter = "Liftoff Lyrics data (*.txt)|*.txt|All files (*.*)|*.*";
+                dialog.FileName = SongDataTransfer.DefaultFileName;
+                dialog.OverwritePrompt = true;
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                {
+                    return;
+                }
+
+                path = dialog.FileName;
+            }
+
+            string message;
+            if (!SongDataTransfer.Export(_pluginFolder, path, ControlProtocol.AppVersion, DateTime.UtcNow, out message))
+            {
+                _lblDataStatus.Text = ControlAppText.OneLine(message);
+                return;
+            }
+
+            _lblDataStatus.Text = ControlAppText.OneLine(message);
+        }
+
+        private void RunImportData()
+        {
+            if (!_pluginFound)
+            {
+                _lblDataStatus.Text = "Import data: plugin folder not found.";
+                return;
+            }
+
+            string path;
+            using (var dialog = new OpenFileDialog())
+            {
+                dialog.Title = SongDataTransfer.ImportTitle;
+                dialog.Filter = "Liftoff Lyrics data (*.txt)|*.txt|All files (*.*)|*.*";
+                dialog.CheckFileExists = true;
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                {
+                    return;
+                }
+
+                path = dialog.FileName;
+            }
+
+            if (!ConfirmImportWhilePlaying())
+            {
+                return;
+            }
+
+            var result = SongDataTransfer.Import(_pluginFolder, path, DateTime.UtcNow);
+            _lblDataStatus.Text = ControlAppText.OneLine(result.Message);
+        }
+
+        private bool ConfirmImportWhilePlaying()
+        {
+            if (!_connected || _lastStatus == null || !_lastStatus.Playing)
+            {
+                return true;
+            }
+
+            var answer = MessageBox.Show(this, SongDataTransfer.PlayingQuestion,
+                SongDataTransfer.ImportTitle, MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            if (answer == DialogResult.Yes)
+            {
+                return true;
+            }
+
+            _lblDataStatus.Text = "Import cancelled. Stop the song, then click Import data again.";
+            return false;
         }
 
         private void CycleDwell()
@@ -1306,6 +1409,7 @@ namespace LiftoffLyrics.Desktop
                 _chkNextLinePreview.Checked = status.NextLinePreview;
                 _chkRememberSongLook.Checked = status.RememberSongLook;
                 _chkNudgeLine.Checked = status.NudgeLine;
+                _chkKeepCentreClear.Checked = status.KeepCentreClear;
                 _chkHud.Checked = status.HudDocking;
                 _chkOcclusion.Checked = status.OcclusionDocking;
                 string modeName;

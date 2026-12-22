@@ -165,8 +165,11 @@ namespace LiftoffLyrics
         /// <summary>Off by default. Remembers the preset, distance and word height (sign scale) he set by hand for each song.</summary>
         public readonly ConfigEntry<bool> RememberSongLook;
 
-        /// <summary>1.161.10 off by default. Lets the small nudge keys move or turn the showing line.</summary>
+        /// <summary>1.161.12 off by default. Lets the small nudge keys move or turn the showing line.</summary>
         public readonly ConfigEntry<bool> NudgeLine;
+
+        /// <summary>1.161.12 off by default. Keeps a fresh line spot out of the middle of the view.</summary>
+        public readonly ConfigEntry<bool> KeepCentreClear;
 
         public readonly ConfigEntry<float> OutlineWidth;
         public readonly ConfigEntry<float> SceneLightTint;
@@ -681,6 +684,11 @@ namespace LiftoffLyrics
                 "spot is checked by the normal rules, then saved to LineSpots.txt for the next play, " +
                 "with the same background write as spot memory. A blocked spot falls back to fresh " +
                 "placement. Off: the keys do nothing and cost nothing. A bad value uses the default, off.");
+            KeepCentreClear = config.Bind(style, "Keep the middle of the view clear", false,
+                "Off by default. On: a fresh line spot that would cover the middle of the view is moved " +
+                "to the nearest safe spot clearly to one side or above, within the normal distance and " +
+                "size limits. If no clear spot exists, the normal spot is kept. Saved spots and spots " +
+                "nudged by hand are never moved. A bad value uses the default, off.");
             OutlineWidth = config.Bind(style, "Outline width", 0.18f,
                 "Dark outline around the letters, as a fraction of the glyph. 0 turns it off. " +
                 "0.18 gives the painted look; 0.10 is thin, 0.30 is heavy.");

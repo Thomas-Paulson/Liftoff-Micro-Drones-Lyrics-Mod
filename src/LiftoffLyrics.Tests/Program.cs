@@ -133,6 +133,22 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round16111") >= 0)
+            {
+                RoundOneOneSixOneElevenCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
+            if (args != null && Array.IndexOf(args, "--round16112") >= 0)
+            {
+                RoundOneOneSixOneTwelveCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--frame-pacing") >= 0)
             {
                 FramePacingCheck.Run();
@@ -380,6 +396,8 @@ namespace LiftoffLyrics.Tests
             RoundOneOneSixOneEightCheck.Run();
             RoundOneOneSixOneNineCheck.Run();
             RoundOneOneSixOneTenCheck.Run();
+            RoundOneOneSixOneElevenCheck.Run();
+            RoundOneOneSixOneTwelveCheck.Run();
             FramePacingCheck.Run();
 
             WriteProofs();

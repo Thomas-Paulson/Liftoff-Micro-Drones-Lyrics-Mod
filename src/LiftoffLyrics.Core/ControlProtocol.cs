@@ -73,14 +73,16 @@ namespace LiftoffLyrics.Core
         // 1.156.39 AI emphasis setting and the current lyric file path for the app action.
         public bool AiEmphasis = ControlSettings.AiEmphasisDefault;
         public string LyricPath = string.Empty;
-        // 1.161.10 remember lyric spots setting: additive optional field, default off.
+        // 1.161.12 remember lyric spots setting: additive optional field, default off.
         public bool RememberSpots = ControlSettings.RememberSpotsDefault;
-        // 1.161.10 next line preview setting: additive optional field, default off.
+        // 1.161.12 next line preview setting: additive optional field, default off.
         public bool NextLinePreview = ControlSettings.NextLinePreviewDefault;
-        // 1.161.10 remember song look setting: additive optional field, default off.
+        // 1.161.12 remember song look setting: additive optional field, default off.
         public bool RememberSongLook = ControlSettings.RememberSongLookDefault;
-        // 1.161.10 manual line nudge setting: additive optional field, default off.
+        // 1.161.12 manual line nudge setting: additive optional field, default off.
         public bool NudgeLine = ControlSettings.NudgeLineDefault;
+        // 1.161.12 keep the middle of the view clear setting: additive optional field, default off.
+        public bool KeepCentreClear = ControlSettings.KeepCentreClearDefault;
         // 1.156.13 timing memory and cue controls: additive optional fields.
         public bool RememberTiming = ControlSettings.RememberTimingDefault;
         public int CueWords = ControlSettings.CueWordsDefault;
@@ -108,7 +110,7 @@ namespace LiftoffLyrics.Core
     {
         // 1.156.45: protocol 2. An older or unknown protocol is rejected before any change.
         public const int ProtocolVersion = 2;
-        public const string AppVersion = "1.161.10";
+        public const string AppVersion = "1.161.12";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
@@ -456,6 +458,12 @@ namespace LiftoffLyrics.Core
                 Line(sb, "nudge_line", "on");
             }
 
+            // Keep the middle of the view clear is off by default too: emit only when on.
+            if (status.KeepCentreClear)
+            {
+                Line(sb, "keep_centre_clear", "on");
+            }
+
             if (!string.IsNullOrEmpty(status.LyricPath))
             {
                 LineClean(sb, "lyric_path", status.LyricPath);
@@ -613,6 +621,7 @@ namespace LiftoffLyrics.Core
             parsed.NextLinePreview = BoolOr(map, "next_line_preview", ControlSettings.NextLinePreviewDefault);
             parsed.RememberSongLook = BoolOr(map, "remember_song_look", ControlSettings.RememberSongLookDefault);
             parsed.NudgeLine = BoolOr(map, "nudge_line", ControlSettings.NudgeLineDefault);
+            parsed.KeepCentreClear = BoolOr(map, "keep_centre_clear", ControlSettings.KeepCentreClearDefault);
             parsed.SettingsSaved = BoolOr(map, "settings_saved", true);
             parsed.SettingsError = Value(map, "settings_error");
             parsed.LyricPath = Value(map, "lyric_path");
@@ -883,6 +892,7 @@ namespace LiftoffLyrics.Core
         public const string NextLinePreviewKey = "next_line_preview";
         public const string RememberSongLookKey = "remember_song_look";
         public const string NudgeLineKey = "nudge_line";
+        public const string KeepCentreClearKey = "keep_centre_clear";
         public const string RememberTimingKey = "remember_timing";
         public const string CueWordsKey = "cue_words";
         public const string CueCharsKey = "cue_chars";
@@ -924,6 +934,7 @@ namespace LiftoffLyrics.Core
         public const bool NextLinePreviewDefault = false;
         public const bool RememberSongLookDefault = false;
         public const bool NudgeLineDefault = false;
+        public const bool KeepCentreClearDefault = false;
         public const double FitBoxDefault = 2.8;
         public const double FitBoxMin = 0.5;
         public const double FitBoxMax = 12.0;
@@ -1368,6 +1379,7 @@ namespace LiftoffLyrics.Core
                    string.Equals(key, NextLinePreviewKey, StringComparison.Ordinal) ||
                    string.Equals(key, RememberSongLookKey, StringComparison.Ordinal) ||
                    string.Equals(key, NudgeLineKey, StringComparison.Ordinal) ||
+                   string.Equals(key, KeepCentreClearKey, StringComparison.Ordinal) ||
                    string.Equals(key, RememberTimingKey, StringComparison.Ordinal);
         }
 

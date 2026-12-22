@@ -11,7 +11,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.10 safe-round checks around the newest changes: heavy frame pacing with cached
+    /// 1.161.12 safe-round checks around the newest changes: heavy frame pacing with cached
     /// phrase offsets, stage budget line and offset file reload; the AI marks cache path
     /// rules; and the single MediaWatcher instance, stale temp file and abandoned lock.
     /// No game is used. The MediaWatcher media read needs Windows; on other hosts only
@@ -36,7 +36,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.161.10 safe round checks: heavy frame pacing, AI cache names, MediaWatcher instance");
+            Program.Section("1.161.12 safe round checks: heavy frame pacing, AI cache names, MediaWatcher instance");
 
             HeavyFramePacing();
             OffsetsAndBudget();
@@ -44,9 +44,9 @@ namespace LiftoffLyrics.Tests
             MediaWatcherSingleInstance();
 
             var report = new StringBuilder();
-            report.AppendLine("Liftoff Lyrics 1.161.10 safe round checks.");
+            report.AppendLine("Liftoff Lyrics 1.161.12 safe round checks.");
             Directory.CreateDirectory("testout");
-            File.WriteAllText(Path.Combine("testout", "round-1.161.10.txt"), report.ToString());
+            File.WriteAllText(Path.Combine("testout", "round-1.161.12.txt"), report.ToString());
         }
 
         // ------------------------------------------------------------------ heavy frame pacing
@@ -106,7 +106,7 @@ namespace LiftoffLyrics.Tests
 
         private static void HeavyFramePacing()
         {
-            Program.Section("1.161.10 heavy frame pacing: long song, many signs, AI marks, pause, stop, restart");
+            Program.Section("1.161.12 heavy frame pacing: long song, many signs, AI marks, pause, stop, restart");
 
             var temp = Path.Combine(Path.GetTempPath(), "LiftoffLyrics-1616-pace-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temp);
@@ -630,7 +630,7 @@ namespace LiftoffLyrics.Tests
 
         private static void OffsetsAndBudget()
         {
-            Program.Section("1.161.10 offsets, stage budget line and conductor seek/restart/song checks");
+            Program.Section("1.161.12 offsets, stage budget line and conductor seek/restart/song checks");
 
             BudgetLineReference();
             NudgeFileReload();
@@ -1013,7 +1013,7 @@ namespace LiftoffLyrics.Tests
 
         private static void AiCacheExtra()
         {
-            Program.Section("1.161.10 AI marks cache: emoji in the middle, composed unicode, same cleaned stem, missing and bad cache");
+            Program.Section("1.161.12 AI marks cache: emoji in the middle, composed unicode, same cleaned stem, missing and bad cache");
 
             var oldAppData = Environment.GetEnvironmentVariable("APPDATA");
             var oldPost = EmphasisAi.Post;
@@ -1237,14 +1237,14 @@ namespace LiftoffLyrics.Tests
 
         private static void MediaWatcherSingleInstance()
         {
-            Program.Section("1.161.10 MediaWatcher: two copies, abandoned lock after a crash, stale temp file");
+            Program.Section("1.161.12 MediaWatcher: two copies, abandoned lock after a crash, stale temp file");
 
             var scriptPath = Path.Combine("src", "LiftoffLyrics", "MediaWatcher.ps1");
             var script = File.Exists(scriptPath) ? File.ReadAllText(scriptPath) : string.Empty;
             var pwsh = FindPwsh();
             if (string.IsNullOrEmpty(pwsh))
             {
-                Program.Skip("1.161.10 MediaWatcher process checks (pwsh not found)");
+                Program.Skip("1.161.12 MediaWatcher process checks (pwsh not found)");
                 return;
             }
 

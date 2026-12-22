@@ -1315,7 +1315,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.10: move a placed word by a small rigid nudge. Its letters keep their shape
+        /// 1.161.12: move a placed word by a small rigid nudge. Its letters keep their shape
         /// and stay on the same surface; the root and both sign layers follow at once.
         /// </summary>
         public void MoveRigid(Vector3 newPosition, Vector3 newTextCentre, Vector3 newCurveCentre,
