@@ -153,7 +153,6 @@ namespace LiftoffLyrics
         private bool _frontCueGroup;
         private bool _frontCueEmphasis;
         private double _nextGradeAt;
-        private double _nextDiagAt;
         /// <summary>How a line is cut, and how long a piece stays. Set from the config at start.</summary>
         public CueRules Cues = CueRules.Defaults();
 
@@ -1664,22 +1663,9 @@ namespace LiftoffLyrics
                 }
             }
 
-            if (now >= _nextDiagAt && LogAccept != null)
-            {
-                _nextDiagAt = now + 1.0;
-                var diagWordTime = queue.Remaining > 0 && queue.Cursor >= 0 &&
-                                   queue.Cursor < queue.Window.Count
-                    ? CueSheet.WordTime(queue.Window, queue.Cursor, track)
-                    : -1.0;
-                LogAccept("Diag: painted=" + painted + " rem=" + queue.Remaining + " cur=" +
-                          queue.Cursor + " wordTime=" + diagWordTime.ToString("0.00", CultureInfo.InvariantCulture) +
-                          " song=" + songTime.ToString("0.00", CultureInfo.InvariantCulture) +
-                          " lod=" + _lodBudget.Remaining + " mesh=" + _meshBudget.Remaining +
-                          " limit=" + limit + " nonfade=" + NonFadingCount + " hits=" + _hits.Count +
-                          " waitOld=" + _lineSpotWaitingForOld + " locked=" + _lineSpotLocked +
-                          " invalid=" + _lineSpotInvalid + " chorus=" + _chorusWords +
-                          " fallback=" + _fallbackCount + " resume=" + _resumeAt.ToString("0.00", CultureInfo.InvariantCulture));
-            }
+            // 1.161.5: the once-a-second "Diag: painted=..." line built a long string and
+            // wrote it to the log and event ring during play. Removed: it added timer garbage
+            // and disk log work every second and no look or timing depended on it.
 
             if (!chorusPlaced && queue.Remaining > 0 && queue.Cursor >= 0 &&
                 queue.Cursor < queue.Window.Count)

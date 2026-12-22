@@ -141,6 +141,7 @@ namespace LiftoffLyrics.Core
         private bool _signatureExists;
         private DateTime _signatureWriteUtc;
         private long _signatureLength;
+        private FileInfo _signatureInfo;
 
         public NudgeFile(string path)
             : this(path, null)
@@ -391,7 +392,18 @@ namespace LiftoffLyrics.Core
             length = 0;
             try
             {
-                var info = new FileInfo(_path);
+                // 1.161.5: refresh one FileInfo instead of making a new one on every 1 s check.
+                var info = _signatureInfo;
+                if (info == null)
+                {
+                    info = new FileInfo(_path);
+                    _signatureInfo = info;
+                }
+                else
+                {
+                    info.Refresh();
+                }
+
                 if (!info.Exists)
                 {
                     return true;

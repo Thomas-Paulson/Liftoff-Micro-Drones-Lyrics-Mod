@@ -95,6 +95,14 @@ namespace LiftoffLyrics.Tests
             }
 
             Directory.CreateDirectory(_outDir);
+            if (args != null && Array.IndexOf(args, "--frame-pacing") >= 0)
+            {
+                FramePacingCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--real-emphasis") >= 0)
             {
                 EmphasisFileCheck.Run();
@@ -329,6 +337,7 @@ namespace LiftoffLyrics.Tests
             RoundOneOneSixOneTwoCheck.Run();
             RoundOneOneSixOneThreeCheck.Run();
             RoundOneOneSixOneFourCheck.Run();
+            FramePacingCheck.Run();
 
             WriteProofs();
 

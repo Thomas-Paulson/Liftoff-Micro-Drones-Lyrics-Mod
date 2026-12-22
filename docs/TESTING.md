@@ -1,8 +1,8 @@
-# Liftoff Lyrics 1.161.4 - Windows test sheet
+# Liftoff Lyrics 1.161.5 - Windows test sheet
 
-Run this checklist once on Windows against `LiftoffLyrics-1.161.4.zip`. Start with the **Release check** list below. It takes about 20 minutes on the real game. The numbered sections after it keep the older detailed checks and history.
+Run this checklist once on Windows against `LiftoffLyrics-1.161.5.zip`. Start with the **Release check** list below. It takes about 20 minutes on the real game. The numbered sections after it keep the older detailed checks and history.
 
-**Expected offline result for 1.161.4:** the offline suite prints `5940 checks, 0 failed.`
+**Expected offline result for 1.161.5:** the offline suite prints `5945 checks, 0 failed.`
 
 Install first: unzip, run `INSTALL.bat` (or copy `BepInEx`), keep your `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs` and `control` folders, then start the game.
 
@@ -12,11 +12,11 @@ Reports are in `testout\...` after you run the offline suite on Windows:
 `dotnet src\LiftoffLyrics.Tests\bin\Release\net8.0\LiftoffLyrics.Tests.dll`
 On a machine without the game, run `bash tools/refs/fetch-lib.sh` once before the suite so the build check can compile the plugin with the offline references.
 
-## Release check (1.161.4)
+## Release check (1.161.5)
 Do these in order on the real game. It takes about 20 minutes. Brackets name the older sections with more detail.
 - [ ] **1. Install and upgrade (game closed).** Install 1.156.45 over an older build with user files, an old shader bundle and stale docs. Confirm `INSTALL.bat` passes, `Verify.bat` shows all PASS, the backup holds the old files, old leftovers are gone, and `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs`, `control` and BepInEx config stay unchanged. Confirm the end line names `Songs.txt` with the kept files. [28, 29, 36]
 - [ ] **1b. Mixed install and version warning.** Put an old `LiftoffLyricsControl.exe` next to the new DLL, then the reverse: the plugin log and the app show one plain protocol message that names the plugin version and the app version, and no setting or `.emph` file changes. The app version line shows the plugin version and its own version; if they differ it shows `VERSION MISMATCH` and a plain footer warning. An old `MediaWatcher.ps1` is not started, and an old `SourceCheck.exe` or old report fails `Verify.bat`. [1, 28]
-- [ ] **1d. Fresh install and handoff (1.156.45).** Open `testout\fresh-install-1.161.4.txt`: the real 29-entry zip is unpacked into an empty folder and the headless startup creates Music, lyrics, logs, control and report once, writes one start log line, does no per-frame repeat work in 20 s of idle frames, then picks up one added song and lyric file and plays through two lines. Read `docs\TUESDAY-CHECK.md` for the short Tuesday check. Offline check: `RoundOneOneFiveSix42Check`.
+- [ ] **1d. Fresh install and handoff (1.156.45).** Open `testout\fresh-install-1.161.5.txt`: the real 29-entry zip is unpacked into an empty folder and the headless startup creates Music, lyrics, logs, control and report once, writes one start log line, does no per-frame repeat work in 20 s of idle frames, then picks up one added song and lyric file and plays through two lines. Read `docs\TUESDAY-CHECK.md` for the short Tuesday check. Offline check: `RoundOneOneFiveSix42Check`.
 - [ ] **1e. Messy music library (1.156.45).** Open `testout\messy-library-1.156.45.txt`: the check builds 2000 songs in nested folders plus every messy name, duplicate song, damaged lyric and `.emph.txt` case, and proves each scans and plays with its own lyric, offset and emphasis; the fake `.mp3` stops with one plain log line and the scan does not repeat per frame. Offline check: `RoundOneOneFiveSix43Check`.
 - [ ] **1g. Docs layout rule (1.156.45).** The repo top holds only the current `INSTALL_1.156.45.md`; older install notes are in `docs/install-history/` with their names and content unchanged, and `docs/install-history/README.md` lists them newest first. The offline release check (`PublishCheck`) fails if more than one `INSTALL_*.md` sits at the repo top.
 - [ ] **1f. Companion app and bridge (1.156.45).** Open `testout\control-app-1.156.45.txt`: the real control app headless build and the real plugin bridge run in separate processes. Start the app with no game, then start the game (connect in a few seconds, version shown, no error); close the game and start it again (reconnect with no stale version); close the app while the game runs (one plain log line, game keeps going); kill the app mid-write (no half command applied, partial temp cleaned); two app copies (one wins, one plain line, one command once); no processes, handles or temp files remain. Offline check: `RoundOneOneFiveSix44Check`.
@@ -449,5 +449,5 @@ About 10 minutes in Liftoff. These items need the real game and headset; the off
 - [ ] **Tricks song end:** let a Tricks song play to its end. The last Tricks words fade on the game clock and disappear cleanly, with no old word, collision box, live sign or spare sign left behind.
 - [ ] **Tricks overlap and player clearance:** watch Tricks words appear close to you and near walls and the floor. Words do not overlap each other, your head or the near plane; floor and wall words stay just outside the surface, and close backup words stay readable in front of the wall.
 - [ ] **Normal fallback and saved style:** play Normal mode near a wall and with a saved song style. Normal keeps its old fallback placement, and the song restores its saved style and colour when it starts again.
-- [ ] **Upgrade from 1.141.0:** install 1.161.4 over 1.141.0 with a custom `Word style (LED only)` key and an old max distance under 20 m. The key binding and max distance stay, and a config value of `NaN` or `infinity` falls back to its shipped default.
+- [ ] **Upgrade from 1.141.0:** install 1.161.5 over 1.141.0 with a custom `Word style (LED only)` key and an old max distance under 20 m. The key binding and max distance stay, and a config value of `NaN` or `infinity` falls back to its shipped default.
 - [ ] **Line-timed song in Tricks mode:** play a plain line-timed `.lrc` song with no word tags in Tricks mode. Each line shows in groups of three (one word at line end) at separate spots and times, with a readable hold, no stacking or overlap, and no empty screen while the line is due. Word-timed songs keep their old timing.

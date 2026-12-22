@@ -1,3 +1,9 @@
+﻿## 1.161.5 - 2026-12-22
+- No look changes: words, the six sign styles, colours, placement, timing, `Neon` default and F6 are exactly like 1.161.4. Normal flat-screen play is not worse.
+- Frame pacing pass: new offline `FramePacingCheck` plays a word-timed lyric set at 90 fps through the placement and emphasis path. Per-frame allocations stay at 0 bytes. Phrase character offsets are cached in `PhrasePlan.Build`, so reveal, bright-word and current-word lookups do not rescan the word list each frame.
+- Regular timer work: the 1 s `StageCostProfiler.BudgetLine` no longer copies and sorts each 600-frame window to read average and worst; the 1 s `ReloadIfChanged` check reuses one `FileInfo`; and the 1 s `Diag: painted=...` string in `SurfacePainter` is removed. These change no word look or word timing.
+- Full offline suite prints `5945 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.5.md`; `INSTALL_1.161.4.md` moves to `docs/install-history/` as history. No release or tag is cut for this version.
+
 ## 1.161.4 - 2026-12-22
 - No look changes: words, the six sign styles, colours, placement, timing, `Neon` default and F6 are exactly like 1.161.3. Normal flat-screen play is not worse.
 - Stop mid-song fix: an explicit player stop in the middle of a song now ends the song at once, so the old line fades out and no old words stay on screen. A pause still holds the words. A quick stop and start places the line due at the player position with no old queue words. New `RoundOneOneSixOneFourCheck` fails before this fix and passes after it.

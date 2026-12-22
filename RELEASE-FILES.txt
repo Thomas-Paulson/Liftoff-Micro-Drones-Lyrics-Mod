@@ -1,4 +1,4 @@
-BepInEx/plugins/LiftoffLyrics/ArchivoBlack-Regular.ttf
+﻿BepInEx/plugins/LiftoffLyrics/ArchivoBlack-Regular.ttf
 BepInEx/plugins/LiftoffLyrics/LiftoffLyrics.dll
 BepInEx/plugins/LiftoffLyrics/LiftoffLyricsControl.exe
 BepInEx/plugins/LiftoffLyrics/MediaWatcher.ps1
@@ -11,7 +11,7 @@ Collect.ps1
 FindGame.ps1
 INSTALL.bat
 INSTALL.txt
-INSTALL_1.161.4.md
+INSTALL_1.161.5.md
 Install.ps1
 QUICKSTART.md
 README.md

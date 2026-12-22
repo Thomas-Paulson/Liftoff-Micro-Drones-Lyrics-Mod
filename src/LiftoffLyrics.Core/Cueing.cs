@@ -785,6 +785,10 @@ namespace LiftoffLyrics.Core
         private int _cachedChars = -1;
         private string _cachedCharsText;
 
+        // 1.161.5: character start of each word, built once with the phrase. The frame
+        // reveal and bright-word lookups read it instead of walking the word list each frame.
+        private int[] _wordStarts = new int[0];
+
         /// <summary>Song time when the last line of this phrase ends.</summary>
         public double EndTime;
 
@@ -857,12 +861,16 @@ namespace LiftoffLyrics.Core
             plan.Cues = CueSheet.Build(tokens, page.FirstWord, page.WordCount, track, rules);
             plan.WordTimes = new double[words.Length];
             plan.Marks = new EmphasisMark[words.Length];
+            plan._wordStarts = new int[words.Length];
             var emphasis = Emphasis.For(track);
+            var charStart = 0;
             for (var i = 0; i < words.Length; i++)
             {
                 var token = tokens[page.FirstWord + i];
                 plan.WordTimes[i] = CueSheet.WordTime(tokens, page.FirstWord + i, track);
                 plan.Marks[i] = emphasis.At(token.Line, token.WordInLine);
+                plan._wordStarts[i] = charStart;
+                charStart += (words[i] == null ? 0 : words[i].Length) + 1;
             }
             plan.FirstLine = page.FirstLine;
             plan.LastLine = page.LastLine;
@@ -1027,7 +1035,19 @@ namespace LiftoffLyrics.Core
         private int CharsBefore(int words)
         {
             var count = Math.Max(0, Math.Min(words, TotalWords));
-            var chars = count > 0 ? count - 1 : 0;
+            if (count <= 0)
+            {
+                return 0;
+            }
+
+            if (_wordStarts != null && _wordStarts.Length >= count &&
+                _wordStarts.Length == TotalWords)
+            {
+                return _wordStarts[count - 1] +
+                       (Words[count - 1] == null ? 0 : Words[count - 1].Length);
+            }
+
+            var chars = count - 1;
             for (var i = 0; i < count; i++)
             {
                 chars += Words[i] == null ? 0 : Words[i].Length;
@@ -1138,9 +1158,10 @@ namespace LiftoffLyrics.Core
         public int BrightCharsAt(double songTime, double letterSeconds)
         {
             var chars = 0;
+            var cachedStarts = _wordStarts != null && _wordStarts.Length == TotalWords;
             for (var i = 0; i < TotalWords && i < Words.Length; i++)
             {
-                var start = i == 0 ? 0 : CharsBefore(i) + 1;
+                var start = i == 0 ? 0 : (cachedStarts ? _wordStarts[i] : CharsBefore(i) + 1);
                 var letters = Words[i] == null ? 0 : Words[i].Length;
                 if (i >= WordTimes.Length || songTime < WordTimes[i])
                 {
@@ -1208,13 +1229,20 @@ namespace LiftoffLyrics.Core
             }
 
             // The phrase text places one separator between words (a space, or a newline between rows).
-            start = 0;
-            for (var i = 0; i < wordIndex && i < Words.Length; i++)
+            if (_wordStarts != null && _wordStarts.Length == TotalWords)
             {
-                start += Words[i] == null ? 0 : Words[i].Length;
-                if (i > 0 || wordIndex > 0)
+                start = _wordStarts[wordIndex];
+            }
+            else
+            {
+                start = 0;
+                for (var i = 0; i < wordIndex && i < Words.Length; i++)
                 {
-                    start += 1;
+                    start += Words[i] == null ? 0 : Words[i].Length;
+                    if (i > 0 || wordIndex > 0)
+                    {
+                        start += 1;
+                    }
                 }
             }
 
