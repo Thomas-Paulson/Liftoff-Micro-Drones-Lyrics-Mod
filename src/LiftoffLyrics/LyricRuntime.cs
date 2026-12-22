@@ -154,6 +154,8 @@ namespace LiftoffLyrics
         private Action _stepPrediction;
         private Action _stepPlace;
         private PredictionRuntime _prediction;
+        private Action _stepSpotMemory;
+        private SpotMemory _spots;
         private bool _ghostOn;
         private Action _stepGates;
         private Action _stepReport;
@@ -380,6 +382,7 @@ namespace LiftoffLyrics
             _stepCanvasWords = StepCanvasWords;
             _stepPaint = StepPaint;
             _stepPrediction = StepPrediction;
+            _stepSpotMemory = StepSpotMemory;
             _stepPlace = StepPlace;
             _stepGates = StepGates;
             _stepReport = StepReport;
@@ -801,6 +804,18 @@ namespace LiftoffLyrics
                                ". Normal placement still runs.");
             }
 
+            try
+            {
+                _spots = new SpotMemory(_plugin != null ? _plugin.PluginFolder : string.Empty,
+                    line => SafeLogInfo(line));
+            }
+            catch (Exception exception)
+            {
+                _spots = null;
+                SafeLogWarning("Spot cache: could not start: " + OneLine(exception.Message) +
+                               ". Normal placement still runs.");
+            }
+
             _guard.Run(Parts.Paint, () =>
             {
                 if (_holder == null)
@@ -815,11 +830,17 @@ namespace LiftoffLyrics
                 painter.LogEvent = line => RecordEvent(line);
                 painter.LogHold = OnHold;
                 painter.Prediction = _prediction != null ? _prediction.Engine : null;
+                painter.Spots = _spots;
                 painter.LinePlaced = (line, text, hit) =>
                 {
                     if (_prediction != null)
                     {
                         _prediction.NoteLinePlaced(line, text, hit);
+                    }
+
+                    if (_spots != null)
+                    {
+                        _spots.NoteLinePlaced(line, text, SurfaceScanner.ToCoreHit(hit));
                     }
                 };
                 painter.StageCosts = _stages;
@@ -1158,7 +1179,20 @@ namespace LiftoffLyrics
                 SafeLogWarning("Shutdown: placement self-test: " + exception.Message);
             }
 
-            // Save the prediction cache first, then write the final report that names it.
+            // Save the spot cache and the prediction cache first, then write the final report.
+            try
+            {
+                if (_spots != null)
+                {
+                    _spots.Shutdown();
+                    _spots = null;
+                }
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Shutdown: spot cache: " + exception.Message);
+            }
+
             try
             {
                 BackgroundFileWriter.Flush(1500);
@@ -1710,6 +1744,7 @@ namespace LiftoffLyrics
             _isolation.Run(Parts.Neon, _now, _stepNeon);
             _isolation.Run(Parts.Osd, _now, _stepOsd);
             _isolation.Run(Parts.CanvasWords, _now, _stepCanvasWords);
+            _isolation.Run(Parts.Paint, _now, _stepSpotMemory);
             _isolation.Run(Parts.Paint, _now, _stepPrediction);
             _isolation.Run(Parts.Paint, _now, _stepPaint);
             _isolation.Run(Parts.Place, _now, _stepPlace);
@@ -2459,6 +2494,26 @@ namespace LiftoffLyrics
         /// Feed the camera and the current lyric line to the small counter model before
         /// the painter runs, so a predicted spot is ready when a line is due.
         /// </summary>
+        /// <summary>
+        /// 1.161.7: tell the spot cache which song and map is playing. With the feature off
+        /// this returns at once and never reads or writes the cache file.
+        /// </summary>
+        private void StepSpotMemory()
+        {
+            if (_spots == null || _conductor == null || _settings == null)
+            {
+                return;
+            }
+
+            var enabled = _settings.RememberSpots.Value;
+            if (!enabled && !_spots.Active)
+            {
+                return;
+            }
+
+            _spots.Update(_conductor.Title, _conductor.Artist, CurrentSceneName(), enabled);
+        }
+
         private void StepPrediction()
         {
             if (_prediction == null || _conductor == null)
@@ -6346,6 +6401,11 @@ namespace LiftoffLyrics
                 _prediction.ResetForSongChange();
             }
 
+            if (_spots != null)
+            {
+                _spots.ResetForSongChange();
+            }
+
             _manualTrack = null;
             _manualKey = string.Empty;
             _manualLyricChoice = false;
@@ -8194,6 +8254,7 @@ namespace LiftoffLyrics
             status.EmphasisColour = _settings.EmphasisColour.Value;
             status.MostRecentColour = _settings.MostRecentColour.Value;
             status.AiEmphasis = _settings.AiEmphasis.Value;
+            status.RememberSpots = _settings.RememberSpots.Value;
             status.LyricPath = !string.IsNullOrEmpty(_lyricPath)
                 ? _lyricPath
                 : (_conductor.Track != null ? _conductor.Track.SourcePath ?? string.Empty : string.Empty);
@@ -8570,6 +8631,12 @@ namespace LiftoffLyrics
                     _settings.AiEmphasis.Value = setting.BoolValue;
                     Changed("AI emphasis " + (setting.BoolValue ? "on" : "off"));
                     SafeLogInfo("Control: AI emphasis " +
+                                (setting.BoolValue ? "on" : "off") + ".");
+                    return true;
+                case ControlSettings.RememberSpotsKey:
+                    _settings.RememberSpots.Value = setting.BoolValue;
+                    Changed("Remember lyric spots " + (setting.BoolValue ? "on" : "off"));
+                    SafeLogInfo("Control: remember lyric spots " +
                                 (setting.BoolValue ? "on" : "off") + ".");
                     return true;
                 case ControlSettings.MostRecentColourKey:

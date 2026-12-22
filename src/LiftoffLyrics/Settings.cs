@@ -156,6 +156,9 @@ namespace LiftoffLyrics
         /// <summary>Off by default. Allows the companion app to make AI emphasis marks with Groq. The plugin itself never calls the network.</summary>
         public readonly ConfigEntry<bool> AiEmphasis;
 
+        /// <summary>Off by default. Remembers good line spots per song and map and reuses them when still safe.</summary>
+        public readonly ConfigEntry<bool> RememberSpots;
+
         public readonly ConfigEntry<float> OutlineWidth;
         public readonly ConfigEntry<float> SceneLightTint;
 
@@ -638,6 +641,10 @@ namespace LiftoffLyrics
                 "Off by default. On: the companion app can make AI emphasis marks for the current song " +
                 "with Groq and save the .emph.json and .emph.txt next to the lyrics. The plugin never " +
                 "calls the network; it only reads those files. A bad value uses the default, off.");
+            RememberSpots = config.Bind(style, "Remember lyric spots", false,
+                "Off by default. On: remembers the spot each lyric line used in LineSpots.txt next to " +
+                "Songs.txt and reuses it the next time the same song plays on the same map, after a " +
+                "fresh safety check. Off: the cache file is never read or written. A bad value uses the default, off.");
             OutlineWidth = config.Bind(style, "Outline width", 0.18f,
                 "Dark outline around the letters, as a fraction of the glyph. 0 turns it off. " +
                 "0.18 gives the painted look; 0.10 is thin, 0.30 is heavy.");

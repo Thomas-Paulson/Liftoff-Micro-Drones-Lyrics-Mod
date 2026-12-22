@@ -295,6 +295,9 @@ namespace LiftoffLyrics
         /// <summary>The small counter model, when predictive placement is on.</summary>
         public PredictionEngine Prediction { get; set; }
 
+        /// <summary>1.161.7: remembered line spots for this song and map, when the feature is on.</summary>
+        public ISavedSpotSource Spots { get; set; }
+
         /// <summary>Told once when the first good word of a line lands on a wall.</summary>
         public System.Action<int, string, SurfaceHit> LinePlaced { get; set; }
 
@@ -1713,6 +1716,52 @@ namespace LiftoffLyrics
                                     songTime, phraseCount, phraseText, phrasePage, ref painted))
                             {
                                 // The next phrase is up at that spot; no normal placement this frame.
+                            }
+
+                            // 1.161.7: when the remember-spots feature is on and this line has
+                            // a recorded spot on this map, try it first. Any refusal falls
+                            // through to prediction and the normal scan below. With the feature
+                            // off Spots is inactive and this block does no work.
+                            if (painted == 0 && !TricksMode && !RooftopOnly && Spots != null &&
+                                Spots.HasSavedSpots && _lineFirstWordPending && !_lineSpotInvalid &&
+                                !_lineSpotWaitingForOld && followAnchor == null && wordQuery != null &&
+                                _lodBudget.CanReserve(1))
+                            {
+                                LineSpot savedSpot;
+                                if (Spots.TryGetSavedSpot(_currentLine, _currentLineText, out savedSpot))
+                                {
+                                    string savedReason;
+                                    SurfaceHit savedHit;
+                                    if (EvaluateSaved(cam, savedSpot, wordQuery, out savedHit, out savedReason) &&
+                                        TryPlaceWholeWord(cam, savedHit, token,
+                                            phraseText.Length > 0 ? phraseText : word, queue, track, now,
+                                            songTime, ref painted, false, phrasePage))
+                                    {
+                                        // Keep the line lock on the saved place so later words and
+                                        // the fade check use the same spot as the recorded line.
+                                        double lineWidth, lineHeight;
+                                        var savedCore = SurfaceScanner.ToCoreHit(savedHit);
+                                        if (!LineExtentFor(savedCore, track, _currentLine, out lineWidth,
+                                                out lineHeight))
+                                        {
+                                            lineWidth = savedHit.Width;
+                                            lineHeight = savedHit.Height;
+                                        }
+
+                                        _lineSpotLocked = true;
+                                        _lineSpotInvalid = false;
+                                        _lineSpotWaitingForOld = false;
+                                        _lineSpotPicks++;
+                                        _lineSpotHit = savedHit;
+                                        _lineSpotWidth = lineWidth;
+                                        _lineSpotHeight = lineHeight;
+                                        _lineSpotCentre = ToUnity(LineSpotRules.LineCentre(savedCore, lineWidth));
+                                        _lineSpotRight = savedHit.Right;
+                                        _lineSpotUp = savedHit.Up;
+                                        NoteEvent("Saved spot used: line " + (_currentLine + 1) + ", " +
+                                                  (savedSpot.SurfaceType == SurfaceType.Floor ? "floor" : "surface"));
+                                    }
+                                }
                             }
 
                             // Predictive placement: when the counter model is sure, the stored
@@ -3348,6 +3397,50 @@ namespace LiftoffLyrics
             hit.PickReason = (hit.PickReason ?? string.Empty) +
                              (string.IsNullOrEmpty(hit.PickReason) ? string.Empty : "; ") +
                              "predicted spot validated";
+            reason = "ok";
+            return true;
+        }
+
+        /// <summary>
+        /// 1.161.7: validate a remembered spot with the same per-letter rules as the scan
+        /// and the predictive path. The ray resolves the current scene, so a moved wall,
+        /// a gap or something in front of the spot refuses it and normal placement runs.
+        /// A floor spot still needs the player looking down. Rooftop never uses this path.
+        /// </summary>
+        private bool EvaluateSaved(Camera cam, LineSpot spot, WordQuery query, out SurfaceHit hit,
+            out string reason)
+        {
+            hit = new SurfaceHit();
+            reason = string.Empty;
+            if (spot == null)
+            {
+                reason = "no saved spot";
+                return false;
+            }
+
+            var candidate = _scanner.EvaluatePredicted(cam, spot, query, Rules());
+            if (!candidate.Valid)
+            {
+                reason = string.IsNullOrEmpty(candidate.Reason) ? "rejected" : candidate.Reason;
+                return false;
+            }
+
+            hit = SurfaceScanner.ToSurfaceHit(candidate.Hit);
+            if (!hit.WordValid || hit.Clear <= 0.01f)
+            {
+                reason = "word refused on the saved spot";
+                return false;
+            }
+
+            if (!SurfaceRules.HitAllowedForView(hit.Kind, ToCore(cam.transform.forward)))
+            {
+                reason = "floor needs look down";
+                return false;
+            }
+
+            hit.PickReason = (hit.PickReason ?? string.Empty) +
+                             (string.IsNullOrEmpty(hit.PickReason) ? string.Empty : "; ") +
+                             "saved spot validated";
             reason = "ok";
             return true;
         }

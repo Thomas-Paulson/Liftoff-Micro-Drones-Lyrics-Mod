@@ -71,6 +71,7 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkEmphasis;
         private CheckBox _chkRecent;
         private CheckBox _chkAiEmphasis;
+        private CheckBox _chkRememberSpots;
         private Label _lblAiStatus;
         private CheckBox _chkTricks;
         private CheckBox _chkDebugPanel;
@@ -426,10 +427,13 @@ namespace LiftoffLyrics.Desktop
             _chkRecent = MakeCheck(look, "Most recent word colour (default off)", 270, 200, 330, 24,
                 ControlSettings.MostRecentColourKey);
             _chkRecent.Checked = ControlSettings.MostRecentColourDefault;
-            _chkAiEmphasis = MakeCheck(look, "AI emphasis (uses Groq) (default off)", 16, 232, 340, 24,
+            _chkAiEmphasis = MakeCheck(look, "AI emphasis (uses Groq) (default off)", 16, 232, 300, 24,
                 ControlSettings.AiEmphasisKey);
             _chkAiEmphasis.Checked = ControlSettings.AiEmphasisDefault;
-            AddLocalButton(look, "Make AI marks", 470, 230, 150, 28, RunMakeAiMarks);
+            AddLocalButton(look, "Make AI marks", 324, 230, 130, 28, RunMakeAiMarks);
+            _chkRememberSpots = MakeCheck(look, "Remember lyric spots (default off)", 466, 232, 240, 24,
+                ControlSettings.RememberSpotsKey);
+            _chkRememberSpots.Checked = ControlSettings.RememberSpotsDefault;
             _lblAiStatus = MakeLabel(look, "AI marks: off", 16, 268, 696, 20, false);
             _lblAiStatus.AutoEllipsis = true;
             _lblLookInfo = MakeLabel(look,
@@ -1264,6 +1268,7 @@ namespace LiftoffLyrics.Desktop
                 _chkEmphasis.Checked = status.EmphasisColour;
                 _chkRecent.Checked = status.MostRecentColour;
                 _chkAiEmphasis.Checked = status.AiEmphasis;
+                _chkRememberSpots.Checked = status.RememberSpots;
                 _chkHud.Checked = status.HudDocking;
                 _chkOcclusion.Checked = status.OcclusionDocking;
                 string modeName;

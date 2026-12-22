@@ -73,6 +73,8 @@ namespace LiftoffLyrics.Core
         // 1.156.39 AI emphasis setting and the current lyric file path for the app action.
         public bool AiEmphasis = ControlSettings.AiEmphasisDefault;
         public string LyricPath = string.Empty;
+        // 1.161.7 remember lyric spots setting: additive optional field, default off.
+        public bool RememberSpots = ControlSettings.RememberSpotsDefault;
         // 1.156.13 timing memory and cue controls: additive optional fields.
         public bool RememberTiming = ControlSettings.RememberTimingDefault;
         public int CueWords = ControlSettings.CueWordsDefault;
@@ -100,7 +102,7 @@ namespace LiftoffLyrics.Core
     {
         // 1.156.45: protocol 2. An older or unknown protocol is rejected before any change.
         public const int ProtocolVersion = 2;
-        public const string AppVersion = "1.161.6";
+        public const string AppVersion = "1.161.7";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
@@ -417,6 +419,12 @@ namespace LiftoffLyrics.Core
                 Line(sb, "ai_emphasis", "on");
             }
 
+            // Remember lyric spots is off by default too: emit only when on.
+            if (status.RememberSpots)
+            {
+                Line(sb, "remember_spots", "on");
+            }
+
             if (!string.IsNullOrEmpty(status.LyricPath))
             {
                 LineClean(sb, "lyric_path", status.LyricPath);
@@ -570,6 +578,7 @@ namespace LiftoffLyrics.Core
             // 1.157.0: absent or bad falls back to the current look, Neon.
             parsed.SignStyle = SignStyles.Name(SignStyles.ParseOrDefault(Value(map, "sign_style")));
             parsed.AiEmphasis = BoolOr(map, "ai_emphasis", ControlSettings.AiEmphasisDefault);
+            parsed.RememberSpots = BoolOr(map, "remember_spots", ControlSettings.RememberSpotsDefault);
             parsed.SettingsSaved = BoolOr(map, "settings_saved", true);
             parsed.SettingsError = Value(map, "settings_error");
             parsed.LyricPath = Value(map, "lyric_path");
@@ -836,6 +845,7 @@ namespace LiftoffLyrics.Core
         public const string MostRecentColourKey = "most_recent_colour";
         public const string SignStyleKey = "sign_style";
         public const string AiEmphasisKey = "ai_emphasis";
+        public const string RememberSpotsKey = "remember_spots";
         public const string RememberTimingKey = "remember_timing";
         public const string CueWordsKey = "cue_words";
         public const string CueCharsKey = "cue_chars";
@@ -873,6 +883,7 @@ namespace LiftoffLyrics.Core
         public const bool EmphasisColourDefault = true;
         public const bool MostRecentColourDefault = false;
         public const bool AiEmphasisDefault = false;
+        public const bool RememberSpotsDefault = false;
         public const double FitBoxDefault = 2.8;
         public const double FitBoxMin = 0.5;
         public const double FitBoxMax = 12.0;
@@ -1313,6 +1324,7 @@ namespace LiftoffLyrics.Core
                    string.Equals(key, EmphasisColourKey, StringComparison.Ordinal) ||
                    string.Equals(key, MostRecentColourKey, StringComparison.Ordinal) ||
                    string.Equals(key, AiEmphasisKey, StringComparison.Ordinal) ||
+                   string.Equals(key, RememberSpotsKey, StringComparison.Ordinal) ||
                    string.Equals(key, RememberTimingKey, StringComparison.Ordinal);
         }
 

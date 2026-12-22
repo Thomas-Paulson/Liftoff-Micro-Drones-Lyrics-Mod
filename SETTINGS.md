@@ -120,6 +120,7 @@ Every setting and its default is in this one table.
 | Emphasis colour | 4 - Look | on or off | true (on; gold ffd23a and warm white fff1d0, off gives the old look) |
 | Most recent word colour | 4 - Look | on or off | false (off; fff1d0 on the newest word only) |
 | AI emphasis (uses Groq) | 4 - Look | on or off | false (off; the app action Make AI marks uses Groq and writes .emph.json/.emph.txt; the plugin only reads the files) |
+| Remember lyric spots | 4 - Look | on or off | false (off; on remembers the best line spot per song and map in LineSpots.txt next to Songs.txt and reuses it after a safety check; off makes no cache file access) |
 | Outline width | 4 - Look | 0 to 0.6 | 0.18 |
 | Scene light tint | 4 - Look | 0 to 1 | 0.45 |
 | Letter glow (TextMeshPro) | 4 - Look | on or off | true (on) |
