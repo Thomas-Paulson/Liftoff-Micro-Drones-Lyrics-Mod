@@ -1,10 +1,12 @@
 ﻿# Liftoff Lyrics 1.161.16 - install and quick try
 
+Old install notes and internal notes named in the older history below are not kept in the public repository. They remain in git history.
+
 ## What changed in 1.161.16
 - Release 1.161.16, feature round, off by default: hold finished lines a little longer. New Look tab check `Hold finished lines a little longer (default off)` next to the other new switches. Off: exact 1.161.15 timing.
 - On: each finished line stays fully on screen for a fixed 1.5 seconds more after its last word is due, then fades normally over 1.2 seconds. Word show times and the song clock do not change.
 - The next line still wins: if the next line starts during the hold, the new line takes over and the old line keeps normal 1.161.15 timing with no overlap past the next line start. Pause holds the line with the song clock, and song, seek and map changes reset cleanly.
-- New `RoundOneOneSixOneSixteenCheck` adds 8 checks: off parity, on holds the line for the fixed time, next line takes over, song end and pause reset, no clock drift over a 400-line song, frame cost off and on (0 bytes in 200000 calls), control and protocol wiring, and docs. Full offline suite prints `6091 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.16.md`; `INSTALL_1.161.15.md` moves to `docs/install-history/`. This is the released 1.161.16 build.
+- New `RoundOneOneSixOneSixteenCheck` adds 8 checks: off parity, on holds the line for the fixed time, next line takes over, song end and pause reset, no clock drift over a 400-line song, frame cost off and on (0 bytes in 200000 calls), control and protocol wiring, and docs. Full offline suite prints `6091 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.16.md`; `INSTALL_1.161.15.md` moves to the old install notes. This is the released 1.161.16 build.
 
 
 Lyrics are 3D signs fixed in the world around the player, in time with the song.
@@ -179,7 +181,7 @@ Use these steps to make the release zip from a clean clone.
 - Small feature round, no release or tag cut: an on-demand status card in the bottom-right corner. Press `~` (the backquote key, left of 1; default key in section `9 - Keys`) to show it for a few seconds; press `~` again to hide it. Nothing is drawn unless the key is pressed.
 - The card shows the mod version `Liftoff Lyrics 1.161.16` and only the new switches that are on: `Spot memory`, `Next line preview`, `Song look memory`, `Nudge` and `Keep middle clear`. When none are on it says `No new switches are on.` Plain words only; the version is the only number.
 - While the card is hidden there are no draw calls, no card line building and no overlay cost. The card is not added to the on-screen lyrics or normal HUD, and the existing `F6` word-style toggle is unchanged. Hidden state keeps full 1.161.13 parity.
-- New `RoundOneOneSixOneFourteenCheck` adds 8 checks: card wording and version, all 32 switch combinations, hidden default with no draw calls and 0 bytes allocated on 200000 hidden ticks, `~` (backquote) show/hide with F6 unchanged, 4 second timer and fade, bottom-right drawing, hidden parity with no OSD/HUD text, and docs plus preview data. Preview image: `testout/previews/status_card_preview.png`. Full offline suite prints `6091 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.16.md`; `INSTALL_1.161.13.md` moves to `docs/install-history/`. No release or tag is cut for this version.
+- New `RoundOneOneSixOneFourteenCheck` adds 8 checks: card wording and version, all 32 switch combinations, hidden default with no draw calls and 0 bytes allocated on 200000 hidden ticks, `~` (backquote) show/hide with F6 unchanged, 4 second timer and fade, bottom-right drawing, hidden parity with no OSD/HUD text, and docs plus preview data. Preview image: `testout/previews/status_card_preview.png`. Full offline suite prints `6091 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.16.md`; `INSTALL_1.161.13.md` moves to the old install notes. No release or tag is cut for this version.
 
 ## What changed in 1.161.11
 - Feature round, no new mod switch and no look change: all switches stay off by default exactly as in 1.161.10. The Look tab now has a `Data backup` group with `Export data` and `Import data` in plain words. Both buttons work with the game closed and do nothing until pressed.
@@ -187,21 +189,21 @@ Use these steps to make the release zip from a clean clone.
 - `Import data` reads the file, checks the whole file first, copies the old data files aside (`LineSpots.txt.before-import-<date>` and `SongLooks.txt.before-import-<date>`), then writes the exported values back. A round trip gives byte-identical data, and the old-file copies let a bad import be undone.
 - A bad, partial, damaged or newer-format file is refused with one plain message and never wipes or changes existing data. While a song is playing, Import data asks plainly whether to stop the song first or import now for the next song (cancel is the safe default).
 - Export and import run only in the companion app process: nothing is added to game frames, the mod protocol gets no new command, and with the app closed nothing changes. All 1.161.10 behavior, switches and look stay the same.
-- New `RoundOneOneSixOneElevenCheck` adds 10 checks: header and export untouched files, byte-identical round trip with old-file backups, missing-file restore, refusal of bad/partial/damaged files, refusal of a newer format, Look tab local buttons and file pickers, mid-song prompt, no frame or timer work, and 1.161.10 parity with defaults off. Full offline suite prints `6046 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.11.md`; `INSTALL_1.161.10.md` moves to `docs/install-history/` as history. No release or tag is cut for this version.
+- New `RoundOneOneSixOneElevenCheck` adds 10 checks: header and export untouched files, byte-identical round trip with old-file backups, missing-file restore, refusal of bad/partial/damaged files, refusal of a newer format, Look tab local buttons and file pickers, mid-song prompt, no frame or timer work, and 1.161.10 parity with defaults off. Full offline suite prints `6046 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.11.md`; `INSTALL_1.161.10.md` moves to the old install notes as history. No release or tag is cut for this version.
 
 ## What changed in 1.161.10
 - New feature, off by default: nudge the showing lyric line himself. The companion app has a new check, `Nudge the current line (default off)`, in the Look tab next to the other new toggles. Off: the keys do nothing, cost nothing, and the look matches 1.161.9.
 - With the check on and a line showing, `[` and `]` or the app `Left` and `Right` buttons slide the line 0.10 m left or right along its surface, up to 0.50 m each way. `;` and `'` or `Turn left` and `Turn right` turn it 5 degrees around the surface normal, up to 15 degrees each way. Words stay upright and on the wall.
 - Every nudge passes the normal placement check first, so it never leaves a ledge, enters a blocker or shrinks past the wall. The moved spot saves to `LineSpots.txt` in the same per-song spot memory as 1.161.7, on the background writer, and is reused next time through the same safety checks. A spot that gets blocked later falls back to fresh placement.
 - `Backspace` or `Reset line` removes the current line's saved spot and restarts fresh placement for it. `Ctrl+Backspace` or `Reset song` clears every saved spot for the song. A nudge never moves the camera or the player.
-- New `RoundOneOneSixOneTenCheck` adds 16 checks: control and label wiring, key defaults, each allowed slide and turn, limits, blockers and ledges, save and reuse, background write, reset line and song, corrupt memory fallback, off ignored with 0 bytes and no reads or writes over 200,000 frames, and preview data. Preview pictures: `testout/previews/nudge_off.png` and `testout/previews/nudge_on.png`. Full offline suite prints `6036 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.10.md`; `INSTALL_1.161.9.md` moves to `docs/install-history/` as history. No release or tag is cut for this version.
+- New `RoundOneOneSixOneTenCheck` adds 16 checks: control and label wiring, key defaults, each allowed slide and turn, limits, blockers and ledges, save and reuse, background write, reset line and song, corrupt memory fallback, off ignored with 0 bytes and no reads or writes over 200,000 frames, and preview data. Preview pictures: `testout/previews/nudge_off.png` and `testout/previews/nudge_on.png`. Full offline suite prints `6036 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.10.md`; `INSTALL_1.161.9.md` moves to the old install notes as history. No release or tag is cut for this version.
 
 ## What changed in 1.161.9
 - New feature, off by default: remember the look choices per song. The companion app has a new check, `Remember song look (default off)`, in the Look tab next to the other new toggles. Off: no look file is read or written and the frame path is the same as 1.161.8.
 - With the check on, each song comes back with the preset (Small, Medium or Large) and the sign scale (word height) and max search distance he set by hand. Only hand-set values are saved, never a value a preset or the mod filled in for him. A mid-song change wins and is saved at once.
 - The data sits in `SongLooks.txt` next to `Songs.txt` and `LineSpots.txt`, keyed by cleaned artist and title. Same caps as the spot cache: at most 60 songs, 120-character cleaned keys, scale and distance clamped to their limits. Writes go through `BackgroundFileWriter` only, never the frame thread. A missing or corrupt file falls back to the normal defaults with no error shown.
 - Precedence: off, active AI emphasis or an active preset wins. The memory restores only what he set by hand, and only when the mod would otherwise use the default. It never touches AI emphasis, style, colour, timing or 1.161.7 spot memory or the 1.161.8 next-line preview.
-- New `RoundOneOneSixOneNineCheck` adds 14 checks: control default and label, cache round trip, caps, missing and corrupt fallback, zero off reads/writes/cost, known-song restore, different-song defaults, mid-song hand change newest-wins, precedence, hand-hook wiring, background worker write, and a frame cost comparison with off and on (0 bytes allocated on both over 200,000 steady frames; off 1.934 ms total, on 2.357 ms total). Full offline suite prints `6020 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.9.md`; `INSTALL_1.161.8.md` moves to `docs/install-history/` as history. No release or tag is cut for this version.
+- New `RoundOneOneSixOneNineCheck` adds 14 checks: control default and label, cache round trip, caps, missing and corrupt fallback, zero off reads/writes/cost, known-song restore, different-song defaults, mid-song hand change newest-wins, precedence, hand-hook wiring, background worker write, and a frame cost comparison with off and on (0 bytes allocated on both over 200,000 steady frames; off 1.934 ms total, on 2.357 ms total). Full offline suite prints `6020 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.9.md`; `INSTALL_1.161.8.md` moves to the old install notes as history. No release or tag is cut for this version.
 
 ## What changed in 1.161.8
 - New feature, off by default: a faint preview of the next lyric line. The companion app has a new check, `Faint next line preview (default off)`, in the Look tab next to the AI emphasis and lyric spots checks. Off: no preview is drawn and no extra work runs, so the look matches 1.161.7.
@@ -209,7 +211,7 @@ Use these steps to make the release zip from a clean clone.
 - The preview uses plain faint text only: no bright neon, no glow, no effects and no shadow. It never enters the emphasis path, never changes placement boxes and is never lit by AI marks. It disappears at the moment the real line starts, and the draw is skipped if its screen box touches any live word. Pausing, a map change, a song change or clearing words also hides it.
 - Off costs zero: one bool check, no projection, no draw and no allocation. On uses zero per-frame allocations in steady play (0 bytes over 200,000 frames) and adds about 0.000005 ms per frame in the state check. Existing placement rules, ranges, presets, styles, AI marks path and 1.161.7 spot memory are unchanged.
 - New `RoundOneOneSixOneEightCheck` adds 16 checks: off has no preview or cost, on shows at the right spot, fades at line start, skips when no safe spot or low confidence, refuses overlap with live words, stays out of emphasis, keeps steady-frame allocations at zero, full parity with 1.161.7 when off, the companion app control and a before/after preview picture.
-- Full offline suite prints `6006 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.8.md`; `INSTALL_1.161.7.md` moves to `docs/install-history/` as history. No release or tag is cut for this version.
+- Full offline suite prints `6006 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.8.md`; `INSTALL_1.161.7.md` moves to the old install notes as history. No release or tag is cut for this version.
 
 ## What changed in 1.161.7
 - New feature, off by default: remember good lyric spots per song. The companion app has a new check, `Remember lyric spots (default off)`, next to the AI emphasis check in the Look tab. With it off, the cache file is never read or written and placement is exactly like 1.161.6.
@@ -217,7 +219,7 @@ Use these steps to make the release zip from a clean clone.
 - The next time the same song plays on the same map, the mod prefers each recorded line spot when it still passes the normal safety checks: the recorded surface is still there, the ray from the camera reaches it, the word still fits with no blocker or overlap, and a floor spot only applies when the player looks down. If the map name differs, the surface moved, or the spot is blocked or unsafe, normal placement runs. A corrupt or missing file falls back to normal placement with no error shown.
 - One plain log line per song at load says `Spot cache: recorded spots used ...` or `Spot cache: fresh placement ran ...`.
 - No placement rules, ranges, presets, styles, AI marks or look changed. New `RoundOneOneSixOneSevenCheck` adds 26 checks: cache write and read, same song, different song, changed map, corrupt and missing files, too many songs, no file access when off, safe validation, full placement parity when off, the companion app control and a before/after preview of one song with recorded spots off and on.
-- Full offline suite prints `5990 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.7.md`; `INSTALL_1.161.6.md` moves to `docs/install-history/` as history. No release or tag is cut for this version.
+- Full offline suite prints `5990 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.7.md`; `INSTALL_1.161.6.md` moves to the old install notes as history. No release or tag is cut for this version.
 
 ## What changed in 1.161.6
 - No look changes and no player-code changes: words, the six sign styles, colours, placement, timing, `Neon` default and F6 are exactly like 1.161.5. Normal flat-screen play is not worse.
@@ -225,26 +227,26 @@ Use these steps to make the release zip from a clean clone.
 - Heavier frame pacing: 48 lines, 240 words, 12 saved AI marks, 10080 frames at 90 fps with up to 25 visible signs, plus a pause, a seek, a mid-song stop and a restart. The frame path allocates 0 bytes; the 1 s stage budget line stays bounded; the 1 s offsets check allocates 0 bytes while the file is unchanged; one edit of `LyricOffsets.txt` during the run is read. Cached phrase character offsets match the old per-call scan after start, seek, restart and a different song. The 1 s stage budget line matches the old stats result in every case. Saved offsets survive seek, pause, resume, stop and restart, and a different song keeps its own offset.
 - AI marks cache names: an emoji in the middle of a lyric file name, composed NFC and decomposed NFD names, and two names that clean to the same stem each keep their own cache file and make one Groq call per song; a missing or bad cache falls back to the plain lyric and a later press replaces it.
 - MediaWatcher single instance: two copies started together leave one running; a copy started while another runs exits 0; a killed copy leaves an abandoned lock that the next copy takes over; the real write helper overwrites a crash-left temp file and leaves no `.tmp` behind. The Windows media read itself needs Windows and was not run on this host.
-- Full offline suite prints `5964 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.6.md`; `INSTALL_1.161.5.md` moves to `docs/install-history/` as history. No release or tag is cut for this version.
+- Full offline suite prints `5964 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.6.md`; `INSTALL_1.161.5.md` moves to the old install notes as history. No release or tag is cut for this version.
 
 ## What changed in 1.161.5
 - No look changes: words, the six sign styles, colours, placement, timing, `Neon` default and F6 are exactly like 1.161.4. Normal flat-screen play is not worse.
 - Frame pacing pass: new offline `FramePacingCheck` plays a word-timed lyric set at 90 fps through the placement and emphasis path. Per-frame allocations stay at 0 bytes; the 1 s stage budget line no longer copies and sorts every stage window, the 1 s offsets reload reuses one `FileInfo`, and the 1 s diagnostic log string in placement is removed. Phrase character offsets are cached so reveal and current-word lookups do not rescan the word list each frame.
-- Full offline suite prints `5945 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.5.md`; `INSTALL_1.161.4.md` moves to `docs/install-history/` as history. No release or tag is cut for this version.
+- Full offline suite prints `5945 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.5.md`; `INSTALL_1.161.4.md` moves to the old install notes as history. No release or tag is cut for this version.
 
 ## What changed in 1.161.4
 - No look changes: words, the six sign styles, colours, placement, timing, `Neon` default and F6 are exactly like 1.161.3. Normal flat-screen play is not worse.
 - Stop mid-song fix: an explicit player stop in the middle of a song now ends the song at once, so the old line fades out and no old words stay on screen. A pause still holds the words. A quick stop and start places the line due at the player position with no old queue words. New `RoundOneOneSixOneFourCheck` fails before this fix and passes after it.
 - `MediaWatcher.ps1`: one watcher per output file now runs. A second copy exits at once, a missing output folder exits cleanly before any Windows call, and a clean exit writes the stopped state and removes the temp file. The mutex and temp file are freed on exit.
 - Offline checks around the companion app files in a missing or read-only plugin folder and refused commands, 1.156.x, corrupt, missing and read-only config files, and song start with no lyrics file or an empty lyrics file. No other product code changed where the checks already passed.
-- Full offline suite prints `5940 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.4.md`; `INSTALL_1.161.3.md` moves to `docs/install-history/` as history. No release or tag is cut for this version.
+- Full offline suite prints `5940 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.161.4.md`; `INSTALL_1.161.3.md` moves to the old install notes as history. No release or tag is cut for this version.
 
 ## What changed in 1.161.3
 - No look changes: the words, the six sign styles, colours, placement, timing, `Neon` default and F6 are exactly like 1.161.2.
 - AI emphasis cache fix: a lyric file name with an emoji (or another character removed from the saved emphasis name) now finds its saved `.emph.json` when `Make AI marks` is pressed again, so one call is made per song. A failed call still writes no file and keeps rule-based emphasis, a retry works, a partial reply saves its valid marks and reports the skipped bad entries without moving or losing words, and a second song uses rule-based emphasis while the first song keeps its saved AI marks.
 - Offline checks in `RoundOneOneSixOneThreeCheck`: Rooftop very short and very long words and the floor footprint at edges, a step drop and a partly blocked spot; Painted very long words, mixed letter heights and even texture scale; the AI cache, retry, partial reply, second song and toggle-off cases; and a control status round trip that keeps the exact lyric path for the companion app.
 - Upgrade keeps the existing `LiftoffLyrics-1.161.2.zip` install rules: Music, lyrics, `LyricOffsets.txt`, `Songs.txt`, logs, control and `BepInEx\config` stay in place, and a dated backup is made before any replace.
-- Full offline suite prints `5923 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.161.4.md` in the zip and `INSTALL_1.161.2.md` kept in `docs/install-history/` as history.
+- Full offline suite prints `5923 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.161.4.md` in the zip and `INSTALL_1.161.2.md` kept in the old install notes as history.
 
 ## What changed in 1.161.2
 - No look changes: the words, the six sign styles, colours, placement and timing are exactly like 1.161.1. `Neon` stays the default and F6 is unchanged.
@@ -253,7 +255,7 @@ Use these steps to make the release zip from a clean clone.
 - AI emphasis off (the default): the plugin, runtime and headless app never touch the Groq path and no network call is made. The `AI emphasis (uses Groq) (default off)` toggle stays off in the `Look` tab until you tick it and press `Make AI marks`.
 - `docs/TUESDAY-CHECK.md` now has a short section on clicking `Rooftop` on a real floor, `Painted` at distance and the AI emphasis toggle.
 - These changes are checked offline only. They were not viewed in the Unity game.
-- Full offline suite prints `5912 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.161.2.md` in the zip and `INSTALL_1.161.1.md` kept in `docs/install-history/` as history.
+- Full offline suite prints `5912 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.161.2.md` in the zip and `INSTALL_1.161.1.md` kept in the old install notes as history.
 
 ## What changed in 1.161.1
 - `Rooftop` signs now stand only on the floor: posts and feet sit flat on the floor, the letter faces stand upright at 90 degrees to it and face the player. `Rooftop` is never placed on a wall or in the air. If there is no valid floor spot near the player, that cue is skipped with one plain log line instead of forcing a spot.
@@ -292,11 +294,11 @@ Lyrics are 3D signs fixed in the world around the player, in time with the song.
 
 ## What changed in 1.156.45
 
-- Install notes tidy: older `INSTALL_*.md` files now live in `docs/install-history/` with their file names and content unchanged. The repo top holds only the current `INSTALL_1.156.45.md`, and `docs/install-history/README.md` lists the past notes, newest first.
+- Install notes tidy: older `INSTALL_*.md` files moved to the old install notes with their file names and content unchanged. The repo top holds only the current `INSTALL_1.156.45.md`, and a short list named the past notes, newest first. Those old install notes are not kept in the public repo now.
 - Release rule: the offline release check now fails if more than one `INSTALL_*.md` sits at the repo top.
 - Release tag: `v1.156.45` points at the merged main commit, with `LiftoffLyrics-1.156.45.zip` as its only asset.
 - No look change and no new player-visible feature.
-- Full offline suite prints `5187 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.45.md`; `INSTALL_1.156.44.md` stays in `docs/install-history/` as history.
+- Full offline suite prints `5187 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.45.md`; `INSTALL_1.156.44.md` stays in the old install notes as history.
 
 ## What changed in 1.156.44
 
@@ -997,7 +999,7 @@ the audio and lyric file lengths differ.
 - **Small fixes:** the aligned status follows the recording identity, so switching between two versions of the same song does not show a stale aligned status, and it resets on a song change. The app clears the hint line when disconnected or the plugin folder is missing.
 - **Docs:** the player guide for intro sync is `docs\EXTRA-BEGINNING-SYNC.md`; the old developer design note no longer ships.
 - **Offline checks:** the suite prints `4186 checks, 0 failed.` The control app self-check prints `22 checks, 0 failed.` Plugin build: 0 warnings, 0 errors; app build: 0 warnings, 0 errors; SourceCheck builds with the existing MSB3245 reference warning.
-- **Release:** `LiftoffLyrics-1.116.0.zip` has 45 entries: the 44 files from 1.115.0 plus new `docs/INTRO-SYNC-DESIGN.md`, with updated docs and `INSTALL_1.116.0.md` in place of `INSTALL_1.115.0.md`; the DLL, app and SourceCheck in the zip are byte equal to the builds. Size and SHA-256 are reported with the release.
+- **Release:** `LiftoffLyrics-1.116.0.zip` has 45 entries: the 44 files from 1.115.0 plus the new internal intro sync design note, with updated docs and `INSTALL_1.116.0.md` in place of `INSTALL_1.115.0.md`; the DLL, app and SourceCheck in the zip are byte equal to the builds. Size and SHA-256 are reported with the release.
 - **Windows check:** install 1.116.0. Play an old song that already has a saved offset to confirm it still applies. Play album and long-intro versions of one song: align the video with F3, check the album version starts at 0.0 s or its own saved offset, and return to the video. Confirm the app shows `Length differs; align if line one is off.` only when the offset is 0.0 s and hides it after align or reset. Press `Numpad 9` / Reset to confirm both live and saved timing clear while the other version stays. Confirm there is no new in-game popup.
 
 ## Feel and robustness pass (1.115.0)
@@ -1960,5 +1962,5 @@ cleaner wall at about the same distance. Phrase placement from 1.82.0 is still
 active: each cue is one whole phrase on one surface row or one air panel. Local
 placement from 1.81.0 is still active: the scan is limited to 15 m and 60
 degrees and picks the free spot nearest the centre of the view when starting
-fresh. Old install files stay in the source tree for history; this file matches
-the 1.156.3 zip.
+fresh. Old install notes are not kept in the public repository; they stay in git
+history. This file matches the 1.161.16 zip.

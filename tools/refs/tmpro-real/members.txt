@@ -1,4 +1,4 @@
-Stub (tools/refs/tmpro-stub) vs real TextMeshPro 3.0.6, built from Unity's own source.
+Old stub (since deleted) vs real TextMeshPro 3.0.6, built from Unity's own source.
 Every member the stub declares was looked up in the real assembly (Mono.Cecil, names + full parameter and return types).
 
 Result: 76 of 78 match. The 2 differences:

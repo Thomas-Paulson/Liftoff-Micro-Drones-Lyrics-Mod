@@ -3,6 +3,8 @@
 This page lists every key, the control app buttons and the install steps.
 The current release is 1.161.16. With `Nudge the current line (default off)` on in the Look tab, the Cues tab shows `Left`, `Right`, `Turn left`, `Turn right`, `Reset line` and `Reset song` buttons in the `Nudge the current line (turn the Look tab switch on too)` group.
 
+The history sections lower on this page name old install notes and old files that are not kept in the public repository.
+
 ## Install steps
 
 Do these steps in order.
@@ -331,8 +333,8 @@ song's line from `LyricOffsets.txt` while the game is closed. Full details are i
 
 ## Installer package fix (1.108.1)
 
-- `LiftoffLyrics-1.108.1.zip` adds `READY_TO_TEST.md` at the zip root. `INSTALL.bat` and `Install.ps1` need this file and stop before changing files if it is missing. The 1.108.0 zip was missing it.
-- No plugin behavior changed from 1.108.0. The zip has 43 entries: the 42 files from 1.108.0 plus `READY_TO_TEST.md`, with `INSTALL_1.108.1.md` in place of `INSTALL_1.108.0.md`.
+- `LiftoffLyrics-1.108.1.zip` added `READY_TO_TEST.md` at the zip root. The 1.108.1 `INSTALL.bat` and `Install.ps1` needed this file and stopped before changing files if it was missing. The 1.108.0 zip was missing it. That old file is not used or shipped now.
+- No plugin behavior changed from 1.108.0. The old zip had 43 entries: the 42 files from 1.108.0 plus `READY_TO_TEST.md`, with `INSTALL_1.108.1.md` in place of `INSTALL_1.108.0.md`.
 - Offline checks: `4051 checks, 0 failed.` The installer prints `PASS Source files`, `PASS Install files`, `PASS Verify` and `PASS Done`.
 
 ## Smooth HUD dock and more lyric sources (1.108.0)

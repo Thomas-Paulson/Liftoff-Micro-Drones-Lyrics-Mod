@@ -4,6 +4,8 @@ Run this checklist once on Windows against `LiftoffLyrics-1.161.16.zip`. Start w
 
 **Expected offline result for 1.161.16:** the offline suite prints `6091 checks, 0 failed.`
 
+The numbered sections below keep the older history. Old install notes (`INSTALL_1.x.md`), bug-hunt notes and other internal notes named there are not kept in the public repository.
+
 Install first: unzip, run `INSTALL.bat` (or copy `BepInEx`), keep your `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs` and `control` folders, then start the game.
 
 **Offline** means the rule is already proved by a `testout\...` report from the offline suite. **Game look** means the item comes from offline checks only and still needs a real look in Liftoff, because the offline check uses simulated frames or test files. Items 12 and 13 do not need a game look; run them on Windows with the game closed.
@@ -175,7 +177,7 @@ Do these in order on the real game. It takes about 20 minutes. Brackets name the
 - [ ] **Pass:** the HUD word flies in smoothly from a screen edge, the column stays left of centre, earlier words arrive in order, word timing moves per word when available, and Baby Blue is found.
 
 ## 18. Installer package fix (1.108.1)
-**Offline:** the zip root has `READY_TO_TEST.md`; the rest of the suite is unchanged (`4051 checks, 0 failed.`). **Windows check:** run `INSTALL.bat` from the unzipped folder.
+**Offline:** the old 1.108.1 zip root had `READY_TO_TEST.md`; the rest of the suite is unchanged (`4051 checks, 0 failed.`). **Windows check:** run `INSTALL.bat` from the unzipped folder.
 - [ ] **Setup:** Unzip `LiftoffLyrics-1.108.1.zip` into a new folder and double-click `INSTALL.bat`. Choose your game folder if asked.
 - [ ] **Look for:** `PASS Source files`, `PASS Install files`, `PASS Verify` with LiftoffLyrics 1.108.1, and `PASS Done`. The installer prints the backup folder name and keeps Music and lyrics.
 - [ ] **Pass:** the install finishes, the game starts, a docked word slides smoothly to centre-left, and a song that missed before finds words from another source.
@@ -241,7 +243,7 @@ Do these in order on the real game. It takes about 20 minutes. Brackets name the
 - [ ] **Zero-offset status:** play a song with a saved offset of `+30.0 s` and `Remember timing per song` on. Make `LyricOffsets.txt` read-only and press `Numpad 9` or `Reset to 0.0 s`. Confirm the error shows and the app Offset status says `Live offset is 0.0 s, but LyricOffsets.txt could not be updated; an old saved offset may come back on the next play.` It must not say `no offset saved`. Repeat after a failed save and `Numpad +` (`This song starts now`). Make the file writable and reset again: the status says `Default 0.0 s; no offset saved.` and the old offset is gone.
 - [ ] **Player docs and scripts:** read the `F3` row in `SETTINGS.md` and the intro in `docs/EXTRA-BEGINNING-SYNC.md`. Confirm both say the offset is saved only when `Remember timing per song` is on, applies live only when it is off, and the error text is `aligned, but could not save the offset`. Run `scripts\check.bat` on a current install and `bash scripts/proof.sh`: both use the plugin version from the csproj and no longer expect 1.50.0.
 - [ ] **Pass:** all round 29 behaviours hold; `CONTROLS.md` says 1.141.0; zip has 29 entries and matches `RELEASE-FILES.txt`.
-- [ ] **Docs check:** README, `INSTALL_1.141.0.md`, CHANGELOG and current docs show 1.141.0; zip has 29 entries and matches `RELEASE-FILES.txt`; `docs/bug-hunt-8.md` through `docs/bug-hunt-16.md` are in the source tree, not the zip.
+- [ ] **Docs check:** README, `INSTALL_1.141.0.md`, CHANGELOG and current docs show 1.141.0; zip has 29 entries and matches `RELEASE-FILES.txt`; the old bug-hunt notes are not in the zip.
 
 ## 49. Round 28 bug hunt 15 fixes (1.140.0)
 **Offline:** `Round28Check` adds 3 checks: `StartNow` clears `_alignedKey` and a zero live offset status names a saved offset that will apply on the next play; `SongStore.IsTapSaved` is per song, so another song's failed write or a failed bad-line rewrite leaves a restored tap saved; and the config help for `Tap the beat` and `Align first line to now` states the `Remember timing per song` on/off rule and `PublishCheck` guards it. The full suite prints `4352 checks, 0 failed.`
@@ -250,7 +252,7 @@ Do these in order on the real game. It takes about 20 minutes. Brackets name the
 - [ ] **Restored tap per song:** start with a saved tap line for song A in `Songs.txt`, play song A, then make `Songs.txt` read-only and change the colour for song B. Play song A again: confirm the app still says `Saved for this recording (tap sync).` Repeat with `Songs.txt` holding one good tap line and one bad line and read-only on startup: confirm the restored tap still shows as saved.
 - [ ] **Config help:** open `BepInEx\config\com.freebuff.liftofflyrics.cfg` and read `Tap the beat` and `Align first line to now`. Confirm both say the value is saved only when `Remember timing per song` is on, applies live only when it is off, and `Align first line to now` says `for this audio length`.
 - [ ] **Pass:** all round 28 behaviours hold; `CONTROLS.md` says 1.140.0; zip has 29 entries and matches `RELEASE-FILES.txt`.
-- [ ] **Docs check:** README, `INSTALL_1.140.0.md`, CHANGELOG and current docs show 1.140.0; zip has 29 entries and matches `RELEASE-FILES.txt`; `docs/bug-hunt-8.md` through `docs/bug-hunt-15.md` are in the source tree, not the zip.
+- [ ] **Docs check:** README, `INSTALL_1.140.0.md`, CHANGELOG and current docs show 1.140.0; zip has 29 entries and matches `RELEASE-FILES.txt`; the old bug-hunt notes are not in the zip.
 
 ## 48. Round 27 bug hunt 14 fixes (1.139.0)
 **Offline:** `Round27Check` adds 7 checks: a failed `LyricOffsets.txt` clear is unsaved and retried; a failed `Songs.txt` tap clear tracks pending state and retries through `ForgetTapShift`; status and report warn about a stale tap; `Numpad -` keeps the StartNow tap-clear error; a restored tap loads with `LastSaveOk` true; troubleshooting section 4, Quick start and Controls state the Remember-timing rule and PublishCheck guards it; and a no-song colour change logs `live only; not saved`. The full suite prints `4349 checks, 0 failed.`
@@ -262,7 +264,7 @@ Do these in order on the real game. It takes about 20 minutes. Brackets name the
 - [ ] **Align timing docs:** open `docs\TROUBLESHOOTING.md` section 4, `QUICKSTART.md` and `docs\CONTROLS.md`. Confirm the `F3` align text says the offset is saved for this audio length when `Remember timing per song` is on, and applies live only when it is off. Confirm PublishCheck fails if section 4 has the old unconditional phrase.
 - [ ] **No-song colour:** with no song playing, press `Shift+F6`. Confirm the log says `Colour: <hex>, live only; not saved.` and not `for every song`. Play a song: confirm the normal or saved song colour applies.
 - [ ] **Pass:** all round 27 behaviours hold; `CONTROLS.md` says 1.139.0; zip has 29 entries and matches `RELEASE-FILES.txt`.
-- [ ] **Docs check:** README, `INSTALL_1.139.0.md`, CHANGELOG and current docs show 1.139.0; zip has 29 entries and matches `RELEASE-FILES.txt`; `docs/bug-hunt-8.md` through `docs/bug-hunt-14.md` are in the source tree, not the zip.
+- [ ] **Docs check:** README, `INSTALL_1.139.0.md`, CHANGELOG and current docs show 1.139.0; zip has 29 entries and matches `RELEASE-FILES.txt`; the old bug-hunt notes are not in the zip.
 
 ## 47. Round 26 bug hunt 13 fixes (1.138.0)
 **Offline:** `Round26Check` adds 6 checks: `StartNow` in the no-media branch clears a negative offset and starts line one at 0:00; Remember timing off has its own align message, hint and app status; a failed `LyricOffsets.txt` write is marked unsaved so the app and report do not say saved; a colour change reports whether `Songs.txt` was written; a failed tap clear in `Songs.txt` sets `TapClearFailed` and is shown on nudge, reset, StartNow, Align and `Ctrl+F1`; and `docs/TROUBLESHOOTING.md` uses the real limit message, the corrected Numpad 9 wording and the `F3` save scope. The full suite prints `4342 checks, 0 failed.`
@@ -273,7 +275,7 @@ Do these in order on the real game. It takes about 20 minutes. Brackets name the
 - [ ] **Tap clear failure:** make `Songs.txt` read-only after it has a saved tap for a song. Play that song, press `F1` twice or more on the beat, then press `Numpad 8` or `Ctrl+F1`. Confirm the error says `could not update Songs.txt; the old tap shift may come back` and the log does not say forgotten or saved. Restore write access and repeat once on a fresh song: confirm the old words `tap sync: 0.0 s` and `forgotten for this song` return.
 - [ ] **Troubleshooting text:** open `docs\TROUBLESHOOTING.md` section 3. Confirm step 1 uses `offset must be between -600.0 and 600.0 s` and says `Numpad 9` clears the old value, then `F3` at the first sung line or a nudge sets it again. Confirm step 8 says the offset is saved for this audio length when `Remember timing per song` is on and applies live only when it is off.
 - [ ] **Pass:** all round 26 behaviours hold; `CONTROLS.md` says 1.138.0; zip has 29 entries and matches `RELEASE-FILES.txt`.
-- [ ] **Docs check:** README, `INSTALL_1.138.0.md`, CHANGELOG and current docs show 1.138.0; zip has 29 entries and matches `RELEASE-FILES.txt`; `docs/bug-hunt-8.md` through `docs/bug-hunt-13.md` are in the source tree, not the zip.
+- [ ] **Docs check:** README, `INSTALL_1.138.0.md`, CHANGELOG and current docs show 1.138.0; zip has 29 entries and matches `RELEASE-FILES.txt`; the old bug-hunt notes are not in the zip.
 
 ## 46. Round 25 bug hunt 12 fixes (1.137.0)
 **Offline:** `Round25Check` adds 6 checks: `StartNow` starts line one now with a saved offset and with a tap shift; a nudge during tap sync keeps the tap shift, moves one step and saves the new value; `Remember timing per song = off` makes `EnsureNudges` return false before creating the file, so Align stays live only and Save refuses; `SongStore.LastSaveOk` drives the tap sync status so it says saved only when `Songs.txt` was written; `package.bat` captures the PowerShell exit code before `pause` and exits with it; and `docs/TROUBLESHOOTING.md` says `Numpad 9` undoes the `F3` align if needed. The full suite prints `4336 checks, 0 failed.`
@@ -284,7 +286,7 @@ Do these in order on the real game. It takes about 20 minutes. Brackets name the
 - [ ] **Package batch exit code:** make a package fail (for example rename the built `LiftoffLyrics.dll`). Run `scripts\package.bat` from Command Prompt. Confirm the red error shows, the window pauses, and `echo %ERRORLEVEL%` after closing prints 1 (or run it from a script and check the exit code is not 0). Restore the DLL, run it again and confirm exit 0 with 29 entries.
 - [ ] **Troubleshooting wording:** open `docs\TROUBLESHOOTING.md` section 4 and confirm the extra-intro step says to press `F3` once at the first sung line and that `Numpad 9` undoes it if needed. It must not tell the player to press `Numpad 9` right after `F3`.
 - [ ] **Pass:** all round 25 behaviours hold; `CONTROLS.md` says 1.137.0; zip has 29 entries and matches `RELEASE-FILES.txt`.
-- [ ] **Docs check:** README, `INSTALL_1.137.0.md`, CHANGELOG and current docs show 1.137.0; zip has 29 entries and matches `RELEASE-FILES.txt`; `docs/bug-hunt-8.md` through `docs/bug-hunt-12.md` are in the source tree, not the zip.
+- [ ] **Docs check:** README, `INSTALL_1.137.0.md`, CHANGELOG and current docs show 1.137.0; zip has 29 entries and matches `RELEASE-FILES.txt`; the old bug-hunt notes are not in the zip.
 
 ## 45. Round 24 bug hunt 11 fixes (1.136.0)
 **Offline:** `Round24Check` adds 5 checks: the package script copies the control app; the package script ships exactly the 29 `RELEASE-FILES.txt` entries with no dev files; a nudge after `StartNow` or `Numpad -` below 600 s saves the offset; saving above 600 s is refused so file and app agree; and the release docs name 1.136.0 with no stale plugin version. The full suite prints `4330 checks, 0 failed.`
@@ -293,7 +295,7 @@ Do these in order on the real game. It takes about 20 minutes. Brackets name the
 - [ ] **Save above 600 s:** on a track longer than 10 minutes, press `This song starts now` past 600 s, then press `Save offset for this recording` in the app or F2. Confirm the app shows `offset must be between -600.0 and 600.0 s`, the file is not changed, and the status still agrees with the live offset.
 - [ ] **Docs versions:** open `docs\TROUBLESHOOTING.md` section 4 and confirm every current step says plugin 1.136.0. Check README, `INSTALL_1.136.0.md`, `START-HERE.txt`, `QUICKSTART.md`, `SETTINGS.md`, `docs\CONTROLS.md` and `docs\TROUBLESHOOTING.md` all say 1.136.0.
 - [ ] **Pass:** all round 24 behaviours hold; `CONTROLS.md` says 1.136.0; zip has 29 entries and matches `RELEASE-FILES.txt`.
-- [ ] **Docs check:** README, `INSTALL_1.136.0.md`, CHANGELOG and current docs show 1.136.0; zip has 29 entries and matches `RELEASE-FILES.txt`; `docs/bug-hunt-8.md` through `docs/bug-hunt-11.md` are in the source tree, not the zip.
+- [ ] **Docs check:** README, `INSTALL_1.136.0.md`, CHANGELOG and current docs show 1.136.0; zip has 29 entries and matches `RELEASE-FILES.txt`; the old bug-hunt notes are not in the zip.
 
 ## 44. Round 23 bug hunt 10 fixes (1.135.0)
 **Offline:** `Round23Check` adds 4 checks: dangling separators after noise removal; Edge headline rejection and real profile names with periods or a 3-word apostrophe; song-first dots with label-like artist names; and StartNow past 600 s followed by a nudge. The full suite prints `4324 checks, 0 failed.`
@@ -302,7 +304,7 @@ Do these in order on the real game. It takes about 20 minutes. Brackets name the
 - [ ] **Song-first dots:** play `Pretender · Official Hige Dandism | Spotify` and `Overcome · Live | Spotify`. Confirm the artist and title split. Play `Song · Live at Wembley | Spotify`: confirm `Live at Wembley` stays with the song.
 - [ ] **StartNow and 600 s:** on a track longer than 10 minutes, press `This song starts now` past 600 s, then nudge once. Confirm the words move by one step and do not jump. Replay the song: confirm no `+600 s` offset was saved.
 - [ ] **Pass:** all round 23 behaviours hold; `CONTROLS.md` says 1.135.0; zip has 29 entries and matches `RELEASE-FILES.txt`.
-- [ ] **Docs check:** README, `INSTALL_1.135.0.md`, CHANGELOG and current docs show 1.135.0; zip has 29 entries and matches `RELEASE-FILES.txt`; `docs/bug-hunt-8.md`, `docs/bug-hunt-9.md` and `docs/bug-hunt-10.md` are in the source tree, not the zip.
+- [ ] **Docs check:** README, `INSTALL_1.135.0.md`, CHANGELOG and current docs show 1.135.0; zip has 29 entries and matches `RELEASE-FILES.txt`; the old bug-hunt notes are not in the zip.
 
 ## 43. Round 22 bug hunt 9 fixes (1.134.0)
 **Offline:** `Round22Check` adds 5 checks: real numbered names after a mark or Edge tab tail; plus counters and plain-counter lookup forms; middle dots and bullets inside names; headline-like profile rejection; and extra profile punctuation. The full suite prints `4320 checks, 0 failed.`
@@ -310,7 +312,7 @@ Do these in order on the real game. It takes about 20 minutes. Brackets name the
 - [ ] **Middle dots and bullets:** play `Beyoncé • Live - YouTube`, `Beyoncé • Live | Spotify` and `AC•DC - Back in Black - YouTube`. Confirm the name stays whole. Confirm `Get Lucky • Daft Punk | Spotify` still splits into artist and song, and `Jay-Z` / `T-Pain` stay whole.
 - [ ] **Edge profiles:** play in Edge windows with profiles such as `Thomas & Work`, `Work, Home`, `Work: Home` and `Thomas's profile`. Confirm they parse and play. Open Edge/Chrome tabs like `The Story - YouTube - Today's news - Microsoft Edge` and `News - Spotify - U.S. update - Microsoft Edge`: confirm they show nothing.
 - [ ] **Pass:** all round 22 behaviours hold; `CONTROLS.md` says 1.134.0; zip has 29 entries and matches `RELEASE-FILES.txt`.
-- [ ] **Docs check:** README, `INSTALL_1.134.0.md`, CHANGELOG and current docs show 1.134.0; zip has 29 entries and matches `RELEASE-FILES.txt`; `docs/bug-hunt-8.md` and `docs/bug-hunt-9.md` are in the source tree, not the zip.
+- [ ] **Docs check:** README, `INSTALL_1.134.0.md`, CHANGELOG and current docs show 1.134.0; zip has 29 entries and matches `RELEASE-FILES.txt`; the old bug-hunt notes are not in the zip.
 
 ## 42. Round 21 bug hunt 8 fixes (1.133.0)
 **Offline:** `Round21Check` adds 3 checks: tab counters versus real numbered names and marks; dash and bullet separators that split the artist and song; and renamed Edge profile names. The full suite prints `4315 checks, 0 failed.`
@@ -408,7 +410,7 @@ Do these in order on the real game. It takes about 20 minutes. Brackets name the
 - [ ] **Docs check:** README, `INSTALL_1.122.0.md`, CHANGELOG and current docs show 1.122.0; zip has 30 entries and matches `RELEASE-FILES.txt`.
 
 ## 31. Round 9 bug hunt 2 (1.121.0)
-**Offline:** `Round9Check` proves all 7 round 9 fixes with one check each: manual lyric file song key, backward clock step command handling, fuzzy title guard, missing lyrics folder pass, Desktop copy note, on-screen docs/setting agreement, and no 5.5 s lookup join on quit. The other six findings from `docs/bug-hunt-2.md` were already fixed in 1.119.0/1.120.0 and have existing tests. The full suite prints `4239 checks, 0 failed.`
+**Offline:** `Round9Check` proves all 7 round 9 fixes with one check each: manual lyric file song key, backward clock step command handling, fuzzy title guard, missing lyrics folder pass, Desktop copy note, on-screen docs/setting agreement, and no 5.5 s lookup join on quit. The other six findings from the old bug-hunt 2 note were already fixed in 1.119.0/1.120.0 and have existing tests. The full suite prints `4239 checks, 0 failed.`
 - [ ] **Manual file and next song:** play a song, press `Numpad 6` to pick a local lyric file, then let Spotify or YouTube move to another song. The new song gets its own lyrics or a lookup, never the old file's words. `Numpad 6` on the current song still switches files.
 - [ ] **Backward clock step:** while the game runs, move the Windows clock back 10 minutes and press an app button (nudge or next). It runs. An old command left from before game start still does not run.
 - [ ] **Title match:** play `Hello Goodbye` by an artist with a `Hello` lyric file or cached result. The wrong short-title lyrics are not used. A radio-edit or live version still matches its song.

@@ -305,7 +305,7 @@ namespace LiftoffLyrics.Tests
                           changelog119 > changelog120 &&
                           changelog118 > changelog119 && changelog117 > changelog118 && changelog116 > changelog117 &&
                           Has(changelog, "## 1.156.45 - 2026-12-20",
-                              "Install notes tidy", "docs/install-history/README.md",
+                              "Install notes tidy", "old install notes",
                               "Release rule", "more than one `INSTALL_*.md` sits at the repo top",
                               "Release tag", "v1.156.45",
                               "5187 checks, 0 failed.",
@@ -577,7 +577,7 @@ namespace LiftoffLyrics.Tests
                               "What changed in 1.161.16",
                               "What changed in 1.161.1",
                               "What changed in 1.156.45",
-                              "Install notes tidy", "Release rule", "docs/install-history/README.md", "PublishCheck",
+                              "Install notes tidy", "Release rule", "old install notes", "PublishCheck",
                               "RoundOneOneFiveSix44Check", "RoundOneOneFiveSix43Check", "RoundOneOneFiveSix42Check", "docs/TUESDAY-CHECK.md",
                               "5187 checks, 0 failed.",
                               "INSTALL_1.156.45.md",

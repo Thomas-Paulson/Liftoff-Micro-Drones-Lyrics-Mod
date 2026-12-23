@@ -1,7 +1,7 @@
 # Real TextMeshPro for the offline build (developer only — never shipped, never installed)
 
 TextMeshPro is not on nuget.org, so the offline build used to compile against a hand-written
-stub (`../tmpro-stub`). A stub can only prove that the names we wrote down are self-consistent;
+stub (since deleted). A stub can only prove that the names we wrote down are self-consistent;
 it cannot prove that they match the assembly in the game. This folder removes that doubt.
 
 ## What is here

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace LiftoffLyrics.Tests
 {
@@ -179,6 +180,104 @@ namespace LiftoffLyrics.Tests
                          !manifest.Contains("docs/TESTING.md") && !manifest.Contains("unity-shader");
             Program.Check(docsOk,
                 "1.161.16: current docs, the one install note and the 29-entry release list name 1.161.16, and old duplicate install notes are out of the tree");
+
+            // Public repo docs check: no doc names a removed folder or file as a live path,
+            // and every local Markdown link in a repo doc points at a file that exists now.
+            var docList = new List<string>();
+            var rootMd = Directory.GetFiles(".", "*.md", SearchOption.TopDirectoryOnly);
+            for (var i = 0; i < rootMd.Length; i++)
+            {
+                docList.Add(Path.GetFileName(rootMd[i]));
+            }
+
+            var rootTxt = Directory.GetFiles(".", "*.txt", SearchOption.TopDirectoryOnly);
+            for (var i = 0; i < rootTxt.Length; i++)
+            {
+                docList.Add(Path.GetFileName(rootTxt[i]));
+            }
+
+            if (Directory.Exists("docs"))
+            {
+                var docsHere = Directory.GetFiles("docs", "*.md", SearchOption.TopDirectoryOnly);
+                for (var i = 0; i < docsHere.Length; i++)
+                {
+                    docList.Add("docs/" + Path.GetFileName(docsHere[i]));
+                }
+            }
+
+            docList.Add("src/LiftoffLyrics.LoadCheck/README.md");
+            docList.Add("tools/refs/README.md");
+            docList.Add("tools/refs/tmpro-real/README.md");
+            docList.Add("tools/refs/tmpro-real/members.txt");
+            docList.Add("unity-shader/README.md");
+
+            var removedNames = new[]
+            {
+                "docs/install-history", "docs/INTRO-SYNC-DESIGN.md", "docs/QUALITY.md",
+                "docs/emphasis-design.md", "docs/RULES-AUDIT.md", "docs/previews",
+                "docs/renders", "docs/bug-hunt-", "tmpro-stub"
+            };
+            var docLink = new Regex(@"\]\(([^)\s]+)\)");
+            var docProblems = new List<string>();
+            var docCount = 0;
+            for (var i = 0; i < docList.Count; i++)
+            {
+                var docPath = docList[i];
+                if (!File.Exists(docPath))
+                {
+                    continue;
+                }
+
+                docCount++;
+                var docText = File.ReadAllText(docPath);
+                for (var n = 0; n < removedNames.Length; n++)
+                {
+                    if (docText.IndexOf(removedNames[n], StringComparison.Ordinal) >= 0)
+                    {
+                        docProblems.Add(docPath + " names " + removedNames[n]);
+                    }
+                }
+
+                var dir = Path.GetDirectoryName(docPath.Replace('\\', '/')) ?? string.Empty;
+                var docLines = docText.Split(new[] { '\r', '\n' }, StringSplitOptions.None);
+                for (var n = 0; n < docLines.Length; n++)
+                {
+                    foreach (Match m in docLink.Matches(docLines[n]))
+                    {
+                        var target = m.Groups[1].Value.Trim();
+                        if (target.Length == 0 || target.StartsWith("#", StringComparison.Ordinal) ||
+                            target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                            target.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                            target.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+
+                        var cut = target.IndexOfAny(new[] { '#', '?' });
+                        if (cut >= 0)
+                        {
+                            target = target.Substring(0, cut);
+                        }
+
+                        if (target.Length == 0)
+                        {
+                            continue;
+                        }
+
+                        var resolved = Path.GetFullPath(Path.Combine(
+                            dir.Replace('/', Path.DirectorySeparatorChar),
+                            target.Replace('/', Path.DirectorySeparatorChar)));
+                        if (!File.Exists(resolved))
+                        {
+                            docProblems.Add(docPath + " has dead link " + target);
+                        }
+                    }
+                }
+            }
+
+            Program.Check(docCount >= 20 && docProblems.Count == 0,
+                "public docs: no doc names a removed folder or file as a live path, and every local Markdown link resolves" +
+                (docProblems.Count > 0 ? ": " + string.Join(", ", docProblems.ToArray()) : string.Empty));
         }
 
         private static List<string> Walk(string root)
