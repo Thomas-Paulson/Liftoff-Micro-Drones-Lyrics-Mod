@@ -313,14 +313,58 @@ namespace LiftoffLyrics.Core
             var face = new ColorRGBA(1f, 1f, 1f, 1f);
             var sideBase = new ColorRGBA(0.14f, 0.17f, 0.24f, 1f);
             var frontNormal = new Point3D(0, 0, 1);
+            var leftColour = LitColour(sideBase, new Point3D(-1, 0, 0), 0.55);
+            var rightColour = LitColour(sideBase, new Point3D(1, 0, 0), 0.55);
+            var bottomColour = LitColour(sideBase, new Point3D(0, -1, 0), 0.55);
+            var topColour = LitColour(sideBase, new Point3D(0, 1, 0), 0.55);
+            int maxDots = cols * rows;
+            if (mesh.Positions.Capacity < maxDots * 20)
+            {
+                mesh.Positions.Capacity = maxDots * 20;
+                mesh.Normals.Capacity = maxDots * 20;
+                mesh.UVs.Capacity = maxDots * 20;
+                mesh.Colours.Capacity = maxDots * 20;
+                mesh.Triangles.Capacity = maxDots * 30;
+            }
+
+            var crossings = new List<double>(32);
             int lit = 0;
             for (int r = 0; r < rows; r++)
             {
                 double cy = minY + (r + 0.5) * cellH;
+                // Find the outline crossings once per row instead of once per dot.
+                // The even-odd rule is the same as InsideGlyph at every cell centre.
+                crossings.Clear();
+                for (int c = 0; c < contours.Count; c++)
+                {
+                    var contour = contours[c];
+                    if (contour == null || contour.Count < 3)
+                    {
+                        continue;
+                    }
+
+                    for (int i = 0, j = contour.Count - 1; i < contour.Count; j = i++)
+                    {
+                        var a = contour[i];
+                        var b = contour[j];
+                        if ((a.Y > cy) != (b.Y > cy))
+                        {
+                            crossings.Add((b.X - a.X) * (cy - a.Y) / (b.Y - a.Y) + a.X);
+                        }
+                    }
+                }
+
+                crossings.Sort();
+                int passed = 0;
                 for (int col = 0; col < cols; col++)
                 {
                     double cx = minX + (col + 0.5) * cellW;
-                    if (!InsideGlyph(contours, cx, cy))
+                    while (passed < crossings.Count && crossings[passed] <= cx)
+                    {
+                        passed++;
+                    }
+
+                    if (((crossings.Count - passed) & 1) == 0)
                     {
                         continue;
                     }
@@ -330,10 +374,10 @@ namespace LiftoffLyrics.Core
                     double x1 = cx + half;
                     double y0 = cy - half;
                     double y1 = cy + half;
-                    ColorRGBA left = LitColour(sideBase, new Point3D(-1, 0, 0), 0.55);
-                    ColorRGBA right = LitColour(sideBase, new Point3D(1, 0, 0), 0.55);
-                    ColorRGBA bottom = LitColour(sideBase, new Point3D(0, -1, 0), 0.55);
-                    ColorRGBA top = LitColour(sideBase, new Point3D(0, 1, 0), 0.55);
+                    ColorRGBA left = leftColour;
+                    ColorRGBA right = rightColour;
+                    ColorRGBA bottom = bottomColour;
+                    ColorRGBA top = topColour;
                     int start = mesh.Positions.Count;
                     mesh.Add(new Point3D(x0, y0, 0), frontNormal, new PointD(0, 0), face);
                     mesh.Add(new Point3D(x1, y0, 0), frontNormal, new PointD(1, 0), face);
