@@ -148,6 +148,17 @@ namespace LiftoffLyrics.Core
             return frame;
         }
 
+        /// <summary>
+        /// 1.161.16: turn a world word to face the viewer with the viewer's roll. The
+        /// heading stays flat and horizontal as before, and the up axis uses the same
+        /// view-up rule as Frame, so an upright view matches the old world-up pose and an
+        /// inverted view flips the word upside down with the view.
+        /// </summary>
+        public static SurfaceFrame Billboard(Vec3 flatAway, Vec3 camForward, Vec3 camRight)
+        {
+            return Frame(flatAway * -1.0, camForward, camRight);
+        }
+
         /// <summary>Half-extent of a box along a direction (how much of it the surface shows).</summary>
         public static double ExtentAlong(Vec3 halfExtents, Vec3 direction)
         {

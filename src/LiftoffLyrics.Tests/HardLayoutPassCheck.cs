@@ -230,13 +230,27 @@ namespace LiftoffLyrics.Tests
             Program.Check(billboard.Length > 0 &&
                           billboard.Contains("if (TricksMode)") &&
                           billboard.Contains("new Vector3(away.x, 0f, away.z)") &&
-                          billboard.Contains("Quaternion.LookRotation(flatAway, Vector3.up)") &&
+                          billboard.Contains("PlacementMath.Billboard(ToCore(flatAway), camForward, camRight)") &&
+                          billboard.Contains("Quaternion.LookRotation(flatAway, ToUnity(frame.Up))") &&
                           billboard.Contains("patch.FacePlayer(target)") &&
                           !billboard.Contains("Quaternion.LookRotation(away, camUp)") &&
                           !billboard.Contains("surfaceFacesPlayer") &&
                           billboard.Contains("\"floor\"") && billboard.Contains("\"ceiling\"") &&
                           billboard.Contains("StringComparison.OrdinalIgnoreCase"),
-                "every non-floor sign yaws to face the player with world up only, so no sign shows its back or rolls");
+                "every non-floor sign faces the player with the view's roll, so no sign shows its back and an upside-down view flips it with the player");
+
+            var uprightFrame = PlacementMath.Billboard(new Vec3(0.0, 0.0, 1.0), new Vec3(0.0, 0.0, 1.0),
+                new Vec3(1.0, 0.0, 0.0));
+            var invertedFrame = PlacementMath.Billboard(new Vec3(0.0, 0.0, 1.0), new Vec3(0.0, 0.0, 1.0),
+                new Vec3(-1.0, 0.0, 0.0));
+            var uprightSameAsToday = Vec3.Dot(uprightFrame.Away, new Vec3(0.0, 0.0, 1.0)) > 0.999 &&
+                                     Vec3.Dot(uprightFrame.Up, new Vec3(0.0, 1.0, 0.0)) > 0.999 &&
+                                     Vec3.Dot(uprightFrame.Right, new Vec3(1.0, 0.0, 0.0)) > 0.999;
+            var invertedFlipped = Vec3.Dot(invertedFrame.Away, uprightFrame.Away) > 0.999 &&
+                                  Vec3.Dot(invertedFrame.Up, uprightFrame.Up) < -0.999 &&
+                                  Vec3.Dot(invertedFrame.Right, uprightFrame.Right) < -0.999;
+            Program.Check(uprightSameAsToday && invertedFlipped,
+                "billboard facing follows view roll: an upright view builds the same world-up pose as today, and an inverted view builds the flipped upside-down pose");
 
             var settings = Norm(Read("src", "LiftoffLyrics", "Settings.cs"));
             Program.Check(settings.Contains("GhostLineOn = config.Bind(general, \"Ghost line\", false,") &&

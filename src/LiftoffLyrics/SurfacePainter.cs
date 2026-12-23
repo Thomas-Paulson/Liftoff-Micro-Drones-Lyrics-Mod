@@ -6391,6 +6391,8 @@ namespace LiftoffLyrics
             }
 
             var camPos = cam.transform.position;
+            var camForward = ToCore(cam.transform.forward);
+            var camRight = ToCore(cam.transform.right);
             for (var i = 0; i < _patches.Count; i++)
             {
                 var patch = _patches[i];
@@ -6407,9 +6409,11 @@ namespace LiftoffLyrics
                     continue;
                 }
 
-                // Yaw only: keep the sign vertical with world up so it has no roll or tilt,
-                // even when it was placed on a slanted surface. Flat away keeps the back
-                // turned from the player; a sign never shows its back.
+                // 1.161.16: follow the view's roll as well as its yaw. Keep the heading
+                // horizontal and use the same view-up rule as placement, so an upright
+                // view matches the old world-up look and an inverted view flips the sign
+                // upside down with the view. Flat away keeps the back turned from the
+                // player; a sign never shows its back.
                 var away = patch.Position - camPos;
                 var flatAway = new Vector3(away.x, 0f, away.z);
                 if (flatAway.sqrMagnitude < 0.0004f)
@@ -6417,7 +6421,8 @@ namespace LiftoffLyrics
                     continue;
                 }
 
-                var target = Quaternion.LookRotation(flatAway, Vector3.up);
+                var frame = PlacementMath.Billboard(ToCore(flatAway), camForward, camRight);
+                var target = Quaternion.LookRotation(flatAway, ToUnity(frame.Up));
                 if (Quaternion.Angle(patch.Rotation, target) > 0.15f)
                 {
                     patch.FacePlayer(target);

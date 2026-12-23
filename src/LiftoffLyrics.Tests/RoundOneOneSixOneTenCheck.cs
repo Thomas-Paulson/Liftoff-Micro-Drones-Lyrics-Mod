@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using LiftoffLyrics.Core;
 
@@ -675,15 +676,9 @@ namespace LiftoffLyrics.Tests
                     memory.Update(Title, Artist, Map, false);
                 }
 
-                var before = GC.GetAllocatedBytesForCurrentThread();
                 var start = Stopwatch.GetTimestamp();
-                for (var i = 0; i < frames; i++)
-                {
-                    memory.Update(Title, Artist, Map, false);
-                }
-
+                var alloc = MeasureOffSpotMemory(memory, frames);
                 var ms = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
-                var alloc = GC.GetAllocatedBytesForCurrentThread() - before;
                 Program.Check(guarded && noFrameHook && oneCall && defaultsOff &&
                               loads == 0 && writes == 0 && alloc == 0,
                     "off cost and parity: keys are read only behind the off-by-default switch, the helpers return at once when off, no per-frame nudge step exists, and the off spot memory path makes no read, write or allocation over " +
@@ -696,6 +691,20 @@ namespace LiftoffLyrics.Tests
             {
                 Cleanup(root);
             }
+        }
+
+        // Full optimization before entry keeps tiered JIT or OSR allocation out of this
+        // current-thread allocation window, so the measured 200000 calls stay exact.
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        private static long MeasureOffSpotMemory(SpotMemory memory, int frames)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < frames; i++)
+            {
+                memory.Update(Title, Artist, Map, false);
+            }
+
+            return GC.GetAllocatedBytesForCurrentThread() - before;
         }
 
         // ------------------------------------------------------------------ preview
