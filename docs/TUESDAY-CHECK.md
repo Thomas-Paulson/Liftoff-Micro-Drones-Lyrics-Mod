@@ -1,6 +1,6 @@
-# Liftoff Lyrics 1.161.16 - Tuesday check
+# Liftoff Lyrics 1.161.16 - handover check
 
-Short check for Tuesday, after Windows is back.
+Short handover check for a new install.
 
 ## Install
 

@@ -13,14 +13,13 @@ All numbers below are offline numbers from the same `LiftoffLyrics.Core` code th
 game runs. The full table is written to `testout/sign-styles.txt` by the offline
 suite. The renders and numbers are offline; the game look was checked in an interactive preview.
 
-Preview renders live in `docs/renders/` (wireframe and shaded, front and 45 degrees,
-`HELLO WORLD` and a longer line, same light for all styles). They are painted
-from the real geometry and texture code by `tools/SignRender` and
-`tools/render-sign-styles.py`.
+Render previews can be regenerated on demand from the real geometry and texture code
+by `tools/SignRender` and `tools/render-sign-styles.py`. Generated preview images are
+not kept in the repository.
 
 ## Why these four styles
 
-- `Rooftop` is Thomas's example: a big sign standing on a roof. It has the most
+- `Rooftop` is the roof sign example: a big sign standing on a roof. It has the most
   structure around the letters, so it reads as a real sign object from far away
   (frame, legs, feet) and up close (lattice ties, bolts, boards).
 - `Industrial` is the common channel-letter sign on a building wall. It shows
@@ -31,7 +30,7 @@ from the real geometry and texture code by `tools/SignRender` and
 - `Bracket` is the current neon idea built as a real object: thick glossy glass
   tubes with electrode ends, wall arm, clips, transformer box and cable. It bridges
   the old look and the new physical set.
-- `Painted` (1.159.0) is one thick extruded metal letter, taken from Thomas's
+- `Painted` (1.159.0) is one thick extruded metal letter, taken from the
   Blender reference letter: weathered blue paint on the shell, a raised painted
   rim around the original letter and an off-white plastic face inside it (1.161.0).
   See its own section below.
@@ -47,7 +46,7 @@ player. The text is never mirrored. Nothing moves.
 Every sign is built inside the same layout box as the neon word: same width, same
 cap height, same letter cells, same baseline. Placement, timing, emphasis words,
 most recent colour, wrap and F6 therefore work unchanged. Emphasis and colour tint
-the letter faces or tubes of the active style. The bigger `Painted` letters (0.76 of
+the letter faces or tubes of the active style. The bigger `Painted` letters (0.90 of
 the box height) are centred in the box, so their ascenders and descenders lean a
 little past it, the same way the outline word styles do.
 
@@ -129,14 +128,19 @@ The Marquee Close budget is a little higher (1600 + 780 per letter) because of
 the bulb cups; half of that is the base. The Mid and Far budgets are unchanged.
 `SignStyleDetailCheck` proves the detail counts, the Far drop and the budgets.
 
-## Painted letter (1.159.0, outward rim 1.161.0, larger letters 2026-12-22)
+## Painted letter (1.159.0, outward rim 1.161.0, fitted UVs and larger letters 2026-12-23)
 
-Letter size is 0.76 of the word box height (was 0.70), centred with the font's
-ascender and descender so those edges lean slightly past the box like the outline
-styles. The painted rim keeps its full width except on narrow punctuation, where
-it shrinks only enough to stay inside the glyph's own advance cell.
+Letter size is 0.90 of the word box height (was 0.76, then 0.70), centred with the
+font's ascender and descender so those edges lean slightly past the box like the
+outline styles. The painted rim keeps its full width except on narrow punctuation,
+where it shrinks only enough to stay inside the glyph's own advance cell.
 
-Built with Thomas's method from the Blender reference `text prev.obj` (letter S,
+The `WornBlue` texture is fitted to each actual letter shell, not projected as one
+world-scale sheet cut for the reference letter S: flat faces and the rim use the
+shell's own X/Y bounds, and walls and chamfers use contour arc and shell depth. Every
+narrow or wide letter gets one full texture tile.
+
+Built from the Blender reference `text prev.obj` (letter S,
 height 0.770, painted shell width 0.456, white face width 0.386, depth 0.139 =
 0.18 h, raised rim, face dropped 0.042 = 0.055 h below the rim): take the glyph,
 offset the curve outward, extrude the offset shape to the full height, then
@@ -237,20 +241,20 @@ The offline numbers below come from `SignStyleDistanceCheck` and `testout/sign-s
 - Other styles: `Industrial` gets steel backplate edge trims with side bracket
   tabs and bolts; `Bracket` gets standoff sockets behind the tubes and arm edge
   trims; `Marquee` is unchanged. All detail is static and calm.
-- `Painted` UVs: the bevel maps by proportional arc and slope, and the `WornBlue`
-  grain is isotropic, so chipped paint and worn blue stay in proportion on every
-  letter and word regardless of size or letter count, with no smearing on tall or
-  wide letters and steady grain. `PaintedUvCheck` measures texture scale on narrow
-  and wide letters.
+- `Painted` UVs: one texture tile fits each actual glyph shell, with flat faces mapped
+  by the shell's X/Y bounds and walls and chamfers by contour arc and shell depth, so
+  narrow and wide letters no longer show a slice cut for the reference S. The `WornBlue`
+  grain stays isotropic. `PaintedUvCheck` checks the full-tile fit on narrow and wide
+  letters and at several sign sizes.
 - All six styles stay; none was dropped. `Neon` remains the default and F6 is
   unchanged.
 
-## What still needs Thomas in game
+## What still needs an in-game check
 
 - How each style looks and reads in the real game: size, colours, brightness
   under scene light, and whether the styles read as different at distance.
 - Real frame rate with several signs on screen (the numbers here are triangle,
   material and draw call budgets, not a frame time measured in game).
 - Emphasis colour, most recent colour and wrap with each style in the game.
-- Whether any style should become the future default. Thomas approved the styles
+- Whether any style should become the future default. The styles are approved
   for main and the default stays `Neon`.

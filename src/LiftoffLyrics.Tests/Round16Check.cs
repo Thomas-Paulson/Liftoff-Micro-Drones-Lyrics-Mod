@@ -266,10 +266,9 @@ namespace LiftoffLyrics.Tests
         {
             var readme = Read("README.md");
             var controls = Read("docs", "CONTROLS.md");
-            var quality = Read("docs", "QUALITY.md");
             var spawn = Read("docs", "SMOOTH-SPAWN.md");
             var trouble = Read("docs", "TROUBLESHOOTING.md");
-            var docs = readme + controls + quality + spawn + trouble;
+            var docs = readme + controls + spawn + trouble;
             var source = Read("src", "LiftoffLyrics.Core", "SourceReading.cs");
             var ok = !docs.Contains("at most 0.05 per frame") &&
                      !docs.Contains("no frame step over 0.05") &&

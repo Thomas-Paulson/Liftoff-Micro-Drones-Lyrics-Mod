@@ -12,4 +12,16 @@
     <Compile Include="..\LiftoffLyrics\ControlBridge.cs" Link="ControlBridge.cs" />
     <Compile Include="..\LiftoffLyrics\ReportWriter.cs" Link="ReportWriter.cs" />
   </ItemGroup>
+  <!-- Real plugin settings checks need BepInEx 5; skip them when the offline reference DLL is absent. -->
+  <PropertyGroup Condition="Exists('..\..\tools\refs\lib\BepInEx.dll')">
+    <DefineConstants>$(DefineConstants);PLUGIN_SETTINGS_AVAILABLE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('..\..\tools\refs\lib\BepInEx.dll')">
+    <Compile Include="..\LiftoffLyrics\Settings.cs" Link="PluginSettings.cs" />
+    <Compile Include="..\LiftoffLyrics\SettingsStore.cs" Link="PluginSettingsStore.cs" />
+    <Compile Include="..\LiftoffLyrics\SettingsCheck.cs" Link="PluginSettingsCheck.cs" />
+    <Reference Include="BepInEx">
+      <HintPath>..\..\tools\refs\lib\BepInEx.dll</HintPath>
+    </Reference>
+  </ItemGroup>
 </Project>

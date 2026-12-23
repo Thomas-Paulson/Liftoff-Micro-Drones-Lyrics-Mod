@@ -115,7 +115,7 @@ namespace LiftoffLyrics.Core
         public const double IndustrialLetterShare = 0.62;
         public const double MarqueeLetterShare = 0.60;
         public const double BracketLetterShare = 0.59;
-        public const double PaintedLetterShare = 0.76;
+        public const double PaintedLetterShare = 0.90;
 
         // Painted: Archivo Black's tallest ascender and deepest descender, as shares of its
         // cap height. The painted letters are centred with these so the ascenders and
@@ -1550,15 +1550,19 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
+            // 1.161.16: WornBlue was drawn for the reference S. Fit one texture tile to
+            // each actual glyph shell instead of one world-scale sheet shared by all letters.
+            var uv = PaintedUvMap.For(shell, zBack, zRim);
+
             // Closed back face of the extrusion, on the wall side, facing the wall.
-            AppendGlyphBack(parts.Paint, shell, zBack, ColorRGBA.White);
+            AppendGlyphBack(parts.Paint, shell, zBack, ColorRGBA.White, uv);
 
             if (level == WordLodLevel.Far)
             {
                 // Far: outer wall, flat rim ring and the plastic face at rim height. Still a
                 // closed solid, with the coarsest outline the budget allows.
-                AppendGlyphReturns(parts.Paint, shell, zRim, zBack, ColorRGBA.White);
-                AppendZipperRing(parts.Paint, shell, contours, zRim, ColorRGBA.White);
+                AppendGlyphReturns(parts.Paint, shell, zRim, zBack, ColorRGBA.White, uv);
+                AppendZipperRing(parts.Paint, shell, contours, zRim, ColorRGBA.White, uv);
                 AppendGlyphFront(parts.Lit, contours, zRim, ColorRGBA.White);
                 StripDegenerate(parts.Paint);
                 StripDegenerate(parts.Lit);
@@ -1569,14 +1573,14 @@ namespace LiftoffLyrics.Core
             if (level == WordLodLevel.Mid)
             {
                 // Mid: no chamfer; one outer wall run from the back to rim height.
-                AppendGlyphReturns(parts.Paint, shell, zRim, zBack, ColorRGBA.White);
+                AppendGlyphReturns(parts.Paint, shell, zRim, zBack, ColorRGBA.White, uv);
                 rimOuter = shell;
             }
             else
             {
                 // Close: outer wall to the chamfer start, then a small inward-and-up chamfer
                 // from the shell edge up to the raised rim.
-                AppendGlyphReturns(parts.Paint, shell, zWallTop, zBack, ColorRGBA.White);
+                AppendGlyphReturns(parts.Paint, shell, zWallTop, zBack, ColorRGBA.White, uv);
                 List<List<PointD>> bevel = null;
                 var tryChamfer = chamfer;
                 for (var attempt = 0; attempt < 5; attempt++)
@@ -1594,14 +1598,14 @@ namespace LiftoffLyrics.Core
                 rimOuter = bevel != null ? bevel : shell;
                 if (bevel != null)
                 {
-                    AppendInsetBevel(parts.Paint, shell, bevel, zWallTop, zRim, ColorRGBA.White);
+                    AppendInsetBevel(parts.Paint, shell, bevel, zWallTop, zRim, ColorRGBA.White, uv);
                 }
             }
 
             // Flat painted rim from the shell edge inward to the original letter, then the
             // inner rim wall that drops down to the plastic face.
-            AppendZipperRing(parts.Paint, rimOuter, contours, zRim, ColorRGBA.White);
-            AppendGlyphReturnsReverse(parts.Paint, contours, zRim, zFace, ColorRGBA.White);
+            AppendZipperRing(parts.Paint, rimOuter, contours, zRim, ColorRGBA.White, uv);
+            AppendGlyphReturnsReverse(parts.Paint, contours, zRim, zFace, ColorRGBA.White, uv);
 
             // Smooth off-white plastic face: the original letter outline, recessed below the rim.
             AppendGlyphFront(parts.Lit, contours, zFace, ColorRGBA.White);
@@ -1662,7 +1666,7 @@ namespace LiftoffLyrics.Core
         /// letters; U follows the outer contour arc and V follows the real 3D bevel width.
         /// </summary>
         private static void AppendInsetBevel(SimpleMesh mesh, List<List<PointD>> outer, List<List<PointD>> inner,
-            double zOuter, double zInner, ColorRGBA colour)
+            double zOuter, double zInner, ColorRGBA colour, PaintedUvMap uv = null)
         {
             var s = OuterSign(outer);
             var dz = zInner - zOuter;
@@ -1677,6 +1681,7 @@ namespace LiftoffLyrics.Core
 
                 var count = o.Count;
                 var arc = 0.0;
+                var fractions = uv != null ? ArcFractions(o) : null;
                 for (var i = 0; i < count; i++)
                 {
                     var next = (i + 1) % count;
@@ -1688,15 +1693,32 @@ namespace LiftoffLyrics.Core
                         continue;
                     }
 
-                    var u0 = arc / Tile;
-                    var u1 = (arc + len) / Tile;
-                    var slopeA = Math.Sqrt((n[i].X - o[i].X) * (n[i].X - o[i].X) +
-                                           (n[i].Y - o[i].Y) * (n[i].Y - o[i].Y) + dz * dz);
-                    var slopeB = Math.Sqrt((n[next].X - o[next].X) * (n[next].X - o[next].X) +
-                                           (n[next].Y - o[next].Y) * (n[next].Y - o[next].Y) + dz * dz);
-                    var v0 = zOuter / Tile;
-                    var vA = (zOuter + slopeA) / Tile;
-                    var vB = (zOuter + slopeB) / Tile;
+                    double u0;
+                    double u1;
+                    double v0;
+                    double vA;
+                    double vB;
+                    if (uv != null)
+                    {
+                        u0 = fractions[i];
+                        u1 = next == 0 ? 1.0 : fractions[next];
+                        v0 = uv.Depth(zOuter);
+                        vA = uv.Depth(zInner);
+                        vB = vA;
+                    }
+                    else
+                    {
+                        u0 = arc / Tile;
+                        u1 = (arc + len) / Tile;
+                        var slopeA = Math.Sqrt((n[i].X - o[i].X) * (n[i].X - o[i].X) +
+                                               (n[i].Y - o[i].Y) * (n[i].Y - o[i].Y) + dz * dz);
+                        var slopeB = Math.Sqrt((n[next].X - o[next].X) * (n[next].X - o[next].X) +
+                                               (n[next].Y - o[next].Y) * (n[next].Y - o[next].Y) + dz * dz);
+                        v0 = zOuter / Tile;
+                        vA = (zOuter + slopeA) / Tile;
+                        vB = (zOuter + slopeB) / Tile;
+                    }
+
                     var a = new Point3D(o[i].X, o[i].Y, zOuter);
                     var b = new Point3D(o[next].X, o[next].Y, zOuter);
                     var cc = new Point3D(n[next].X, n[next].Y, zInner);
@@ -1743,7 +1765,8 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>Flat closed face that faces the wall (normal -Z), the back of the extrusion.</summary>
-        private static void AppendGlyphBack(SimpleMesh mesh, List<List<PointD>> contours, double z, ColorRGBA colour)
+        private static void AppendGlyphBack(SimpleMesh mesh, List<List<PointD>> contours, double z, ColorRGBA colour,
+            PaintedUvMap uv = null)
         {
             if (contours == null || contours.Count == 0)
             {
@@ -1759,8 +1782,10 @@ namespace LiftoffLyrics.Core
                 for (var v = 0; v < poly.Vertices.Count; v++)
                 {
                     var point = poly.Vertices[v];
-                    mesh.Add(new Point3D(point.X, point.Y, z), normal,
-                        new PointD(point.X / Tile, point.Y / Tile), colour);
+                    var tex = uv != null
+                        ? uv.Planar(point.X, point.Y)
+                        : new PointD(point.X / Tile, point.Y / Tile);
+                    mesh.Add(new Point3D(point.X, point.Y, z), normal, tex, colour);
                 }
 
                 for (var t = 0; t + 2 < poly.Triangles.Count; t += 3)
@@ -1959,7 +1984,7 @@ namespace LiftoffLyrics.Core
         }
 
         private static void AppendGlyphReturns(SimpleMesh mesh, List<List<PointD>> contours, double zFront,
-            double zBack, ColorRGBA colour)
+            double zBack, ColorRGBA colour, PaintedUvMap uv = null)
         {
             if (contours == null || contours.Count == 0 || zFront <= zBack)
             {
@@ -1977,10 +2002,12 @@ namespace LiftoffLyrics.Core
 
                 var n = contour.Count;
                 var arc = 0.0;
+                var fractions = uv != null ? ArcFractions(contour) : null;
                 for (var i = 0; i < n; i++)
                 {
+                    var next = (i + 1) % n;
                     var a = contour[i];
-                    var b = contour[(i + 1) % n];
+                    var b = contour[next];
                     var dx = b.X - a.X;
                     var dy = b.Y - a.Y;
                     var len = Math.Sqrt(dx * dx + dy * dy);
@@ -1992,10 +2019,25 @@ namespace LiftoffLyrics.Core
                     var nx = s * dy / len;
                     var ny = -s * dx / len;
                     var normal = new Point3D(nx, ny, 0);
-                    var u0 = arc / Tile;
-                    var u1 = (arc + len) / Tile;
-                    var v0 = zFront / Tile;
-                    var v1 = zBack / Tile;
+                    double u0;
+                    double u1;
+                    double v0;
+                    double v1;
+                    if (uv != null)
+                    {
+                        u0 = fractions[i];
+                        u1 = next == 0 ? 1.0 : fractions[next];
+                        v0 = uv.Depth(zFront);
+                        v1 = uv.Depth(zBack);
+                    }
+                    else
+                    {
+                        u0 = arc / Tile;
+                        u1 = (arc + len) / Tile;
+                        v0 = zFront / Tile;
+                        v1 = zBack / Tile;
+                    }
+
                     var start = mesh.Positions.Count;
                     mesh.Add(new Point3D(a.X, a.Y, zFront), normal, new PointD(u0, v0), colour);
                     mesh.Add(new Point3D(a.X, a.Y, zBack), normal, new PointD(u0, v1), colour);
@@ -2019,7 +2061,7 @@ namespace LiftoffLyrics.Core
 
         /// <summary>Side walls of an inset contour, facing back into the opening (reversed).</summary>
         private static void AppendGlyphReturnsReverse(SimpleMesh mesh, List<List<PointD>> contours, double zFront,
-            double zBack, ColorRGBA colour)
+            double zBack, ColorRGBA colour, PaintedUvMap uv = null)
         {
             if (contours == null || contours.Count == 0 || zFront <= zBack)
             {
@@ -2037,10 +2079,12 @@ namespace LiftoffLyrics.Core
 
                 var n = contour.Count;
                 var arc = 0.0;
+                var fractions = uv != null ? ArcFractions(contour) : null;
                 for (var i = 0; i < n; i++)
                 {
+                    var next = (i + 1) % n;
                     var a = contour[i];
-                    var b = contour[(i + 1) % n];
+                    var b = contour[next];
                     var dx = b.X - a.X;
                     var dy = b.Y - a.Y;
                     var len = Math.Sqrt(dx * dx + dy * dy);
@@ -2052,13 +2096,30 @@ namespace LiftoffLyrics.Core
                     var nx = s * dy / len;
                     var ny = -s * dx / len;
                     var normal = new Point3D(nx, ny, 0);
+                    double u0;
+                    double u1;
+                    double v0;
+                    double v1;
+                    if (uv != null)
+                    {
+                        u0 = fractions[i];
+                        u1 = next == 0 ? 1.0 : fractions[next];
+                        v0 = uv.Depth(zFront);
+                        v1 = uv.Depth(zBack);
+                    }
+                    else
+                    {
+                        u0 = arc / Tile;
+                        u1 = (arc + len) / Tile;
+                        v0 = zFront / Tile;
+                        v1 = zBack / Tile;
+                    }
+
                     var start = mesh.Positions.Count;
-                    mesh.Add(new Point3D(a.X, a.Y, zFront), normal, new PointD(arc / Tile, zFront / Tile), colour);
-                    mesh.Add(new Point3D(a.X, a.Y, zBack), normal, new PointD(arc / Tile, zBack / Tile), colour);
-                    mesh.Add(new Point3D(b.X, b.Y, zFront), normal,
-                        new PointD((arc + len) / Tile, zFront / Tile), colour);
-                    mesh.Add(new Point3D(b.X, b.Y, zBack), normal,
-                        new PointD((arc + len) / Tile, zBack / Tile), colour);
+                    mesh.Add(new Point3D(a.X, a.Y, zFront), normal, new PointD(u0, v0), colour);
+                    mesh.Add(new Point3D(a.X, a.Y, zBack), normal, new PointD(u0, v1), colour);
+                    mesh.Add(new Point3D(b.X, b.Y, zFront), normal, new PointD(u1, v0), colour);
+                    mesh.Add(new Point3D(b.X, b.Y, zBack), normal, new PointD(u1, v1), colour);
                     if (s > 0)
                     {
                         mesh.AddTriangle(start, start + 1, start + 2);
@@ -2082,7 +2143,7 @@ namespace LiftoffLyrics.Core
         /// so a rim never twists and never turns a triangle face down.
         /// </summary>
         private static void AppendZipperRing(SimpleMesh mesh, List<List<PointD>> outer, List<List<PointD>> inner,
-            double z, ColorRGBA colour)
+            double z, ColorRGBA colour, PaintedUvMap uv = null)
         {
             for (var c = 0; c < outer.Count && c < inner.Count; c++)
             {
@@ -2124,7 +2185,7 @@ namespace LiftoffLyrics.Core
                         var b = o[(i + 1) % on];
                         var cc2 = n[j % nn];
                         AddFlatTriZ(mesh, new Point3D(a.X, a.Y, z), new Point3D(b.X, b.Y, z),
-                            new Point3D(cc2.X, cc2.Y, z), normal, colour);
+                            new Point3D(cc2.X, cc2.Y, z), normal, colour, uv);
                         i++;
                     }
                     else
@@ -2133,7 +2194,7 @@ namespace LiftoffLyrics.Core
                         var b = n[j % nn];
                         var cc2 = n[(j + 1) % nn];
                         AddFlatTriZ(mesh, new Point3D(a.X, a.Y, z), new Point3D(b.X, b.Y, z),
-                            new Point3D(cc2.X, cc2.Y, z), normal, colour);
+                            new Point3D(cc2.X, cc2.Y, z), normal, colour, uv);
                         j++;
                     }
                 }
@@ -2194,16 +2255,16 @@ namespace LiftoffLyrics.Core
         }
 
         private static void AddQuadZ(SimpleMesh mesh, Point3D a, Point3D b, Point3D c, Point3D d,
-            Point3D normal, ColorRGBA colour)
+            Point3D normal, ColorRGBA colour, PaintedUvMap uv = null)
         {
             // 1.161.0: add the two flat triangles one at a time and orient each to the wanted
             // normal, so a rim quad with uneven corners never turns a triangle face down.
-            AddFlatTriZ(mesh, a, b, c, normal, colour);
-            AddFlatTriZ(mesh, a, c, d, normal, colour);
+            AddFlatTriZ(mesh, a, b, c, normal, colour, uv);
+            AddFlatTriZ(mesh, a, c, d, normal, colour, uv);
         }
 
         private static void AddFlatTriZ(SimpleMesh mesh, Point3D a, Point3D b, Point3D c,
-            Point3D normal, ColorRGBA colour)
+            Point3D normal, ColorRGBA colour, PaintedUvMap uv = null)
         {
             var crossZ = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
             var want = normal.Z >= 0.0 ? 1.0 : -1.0;
@@ -2215,10 +2276,87 @@ namespace LiftoffLyrics.Core
             }
 
             var start = mesh.Positions.Count;
-            mesh.Add(new Point3D(a.X, a.Y, a.Z), normal, new PointD(a.X / Tile, a.Y / Tile), colour);
-            mesh.Add(new Point3D(b.X, b.Y, b.Z), normal, new PointD(b.X / Tile, b.Y / Tile), colour);
-            mesh.Add(new Point3D(c.X, c.Y, c.Z), normal, new PointD(c.X / Tile, c.Y / Tile), colour);
+            var ua = uv != null ? uv.Planar(a.X, a.Y) : new PointD(a.X / Tile, a.Y / Tile);
+            var ub = uv != null ? uv.Planar(b.X, b.Y) : new PointD(b.X / Tile, b.Y / Tile);
+            var uc = uv != null ? uv.Planar(c.X, c.Y) : new PointD(c.X / Tile, c.Y / Tile);
+            mesh.Add(new Point3D(a.X, a.Y, a.Z), normal, ua, colour);
+            mesh.Add(new Point3D(b.X, b.Y, b.Z), normal, ub, colour);
+            mesh.Add(new Point3D(c.X, c.Y, c.Z), normal, uc, colour);
             mesh.AddTriangle(start, start + 1, start + 2);
+        }
+
+        /// <summary>
+        /// 1.161.16 Painted UV map: one texture tile fitted to one actual glyph shell.
+        /// Flat faces use the shell's X/Y bounds; walls and chamfers use contour arc and
+        /// shell depth, so narrow and wide letters all show the whole WornBlue paint.
+        /// </summary>
+        private sealed class PaintedUvMap
+        {
+            private readonly double _minX;
+            private readonly double _minY;
+            private readonly double _invWidth;
+            private readonly double _invHeight;
+            private readonly double _minZ;
+            private readonly double _invDepth;
+
+            private PaintedUvMap(double minX, double maxX, double minY, double maxY,
+                double minZ, double maxZ)
+            {
+                _minX = minX;
+                _minY = minY;
+                var width = maxX - minX;
+                var height = maxY - minY;
+                var depth = maxZ - minZ;
+                _invWidth = width > 1e-12 ? 1.0 / width : 0.0;
+                _invHeight = height > 1e-12 ? 1.0 / height : 0.0;
+                _minZ = minZ;
+                _invDepth = depth > 1e-12 ? 1.0 / depth : 0.0;
+            }
+
+            public static PaintedUvMap For(List<List<PointD>> contours, double minZ, double maxZ)
+            {
+                var minX = double.MaxValue;
+                var maxX = double.MinValue;
+                var minY = double.MaxValue;
+                var maxY = double.MinValue;
+                if (contours != null)
+                {
+                    for (var c = 0; c < contours.Count; c++)
+                    {
+                        var contour = contours[c];
+                        if (contour == null)
+                        {
+                            continue;
+                        }
+
+                        for (var i = 0; i < contour.Count; i++)
+                        {
+                            var p = contour[i];
+                            if (p.X < minX) minX = p.X;
+                            if (p.X > maxX) maxX = p.X;
+                            if (p.Y < minY) minY = p.Y;
+                            if (p.Y > maxY) maxY = p.Y;
+                        }
+                    }
+                }
+
+                if (minX == double.MaxValue || maxX <= minX || maxY <= minY)
+                {
+                    return new PaintedUvMap(0.0, 1.0, 0.0, 1.0, minZ, maxZ);
+                }
+
+                return new PaintedUvMap(minX, maxX, minY, maxY, minZ, maxZ);
+            }
+
+            public PointD Planar(double x, double y)
+            {
+                return new PointD((x - _minX) * _invWidth, (y - _minY) * _invHeight);
+            }
+
+            public double Depth(double z)
+            {
+                return (z - _minZ) * _invDepth;
+            }
         }
 
         /// <summary>Sign of the outer contour winding: +1 for counter-clockwise, -1 for clockwise.</summary>

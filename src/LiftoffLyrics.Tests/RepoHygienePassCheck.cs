@@ -36,7 +36,9 @@ namespace LiftoffLyrics.Tests
                 "docs/branch-review-1.151.md", "docs/audit-1to1.md", "docs/RULES-AUDIT.md",
                 "docs/hooks.md", "docs/look-parity.md", "docs/placement-parity.md",
                 "docs/placement.md", "docs/reference-lyrical.md", "docs/safety.md",
-                "docs/scene-change.md", "docs/neon-vr-settings.md"
+                "docs/scene-change.md", "docs/neon-vr-settings.md",
+                "docs/install-history", "docs/renders", "docs/QUALITY.md",
+                "docs/INTRO-SYNC-DESIGN.md", "docs/emphasis-design.md"
             };
             var removedOk = true;
             for (var i = 0; i < gone.Length; i++)
@@ -164,17 +166,11 @@ namespace LiftoffLyrics.Tests
             var manifest = Read("RELEASE-FILES.txt");
             var manifestLines = manifest.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
             var docsOk = File.Exists("INSTALL_1.161.16.md") &&
-                         File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.161.3.md")) &&
-                         File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.161.2.md")) &&
-                         File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.161.1.md")) &&
-                         File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.156.25.md")) &&
+                         !Directory.Exists(Path.Combine("docs", "install-history")) &&
                          Has(Read("INSTALL_1.161.16.md"), "# Liftoff Lyrics 1.161.16 - install and quick try",
                              "LiftoffLyrics-1.161.16.zip", "## What changed in 1.161.16", "## What changed in 1.161.3", "## What changed in 1.161.2", "## What changed in 1.161.1",
                              "## What changed in 1.156.45", "INSTALL_1.161.1.md",
                              "FlatGameplayPassCheck", "HitchPassCheck", "5096 checks, 0 failed.", "INSTALL_1.161.16.md", "INSTALL_1.156.25.md") &&
-                         Has(Read("docs", "install-history", "INSTALL_1.161.1.md"),
-                             "# Liftoff Lyrics 1.161.1 - install and quick try", "## What changed in 1.161.1") &&
-                         Has(Read("docs", "install-history", "INSTALL_1.156.25.md"), "# Liftoff Lyrics 1.156.25 - install and quick try") &&
                          Has(controls, "The current release is 1.161.16.", "Unzip `LiftoffLyrics-1.161.16.zip`") &&
                          Has(trouble, "installed plugin and control app are 1.161.16", "installed plugin is 1.161.16") &&
                          Has(routes, "SourceCheck 1.161.16") &&
@@ -182,7 +178,7 @@ namespace LiftoffLyrics.Tests
                          !manifest.Contains("INSTALL_1.156.25.md") &&
                          !manifest.Contains("docs/TESTING.md") && !manifest.Contains("unity-shader");
             Program.Check(docsOk,
-                "1.161.16: current docs, install notes and the 29-entry release list name 1.161.16, and the older install note stays as history");
+                "1.161.16: current docs, the one install note and the 29-entry release list name 1.161.16, and old duplicate install notes are out of the tree");
         }
 
         private static List<string> Walk(string root)

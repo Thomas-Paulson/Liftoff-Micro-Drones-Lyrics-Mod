@@ -491,7 +491,6 @@ namespace LiftoffLyrics.Tests
             var painter = Read("src", "LiftoffLyrics", "SurfacePainter.cs");
             var patch = Read("src", "LiftoffLyrics", "PaintPatch.cs");
             var emphasisSource = Read("src", "LiftoffLyrics.Core", "Emphasis.cs");
-            var designDoc = Read("docs", "emphasis-design.md");
             var neon = Read("src", "LiftoffLyrics", "NeonSign.cs");
             var settings = Read("src", "LiftoffLyrics", "Settings.cs");
             var runtime = Read("src", "LiftoffLyrics", "LyricRuntime.cs");
@@ -572,9 +571,10 @@ namespace LiftoffLyrics.Tests
             Program.Check(restore.Contains("_emphasis = emphasis;") &&
                           restore.Contains("_emphasisLocalWord = localWord;") &&
                           restore.Contains("_baseColour = Settings.ParseColour(emphasis.ColourHex) ?? _hudColour;") &&
-                          restore.Contains("if (!_mostRecent)") &&
+                          restore.Contains("_colour = _baseColour;") &&
+                          restore.Contains("_brightColour = _mostRecent ? _recentColour : _colour;") &&
                           restore.Contains("_sign.SetColour(_colour);") &&
-                          restore.Contains("_brightSign.SetColour(_colour);") &&
+                          restore.Contains("_brightSign.SetColour(_brightColour);") &&
                           !restore.Contains("Position =") && !restore.Contains("localScale =") &&
                           !restore.Contains("|| Docked") &&
                           refresh.Contains("else if (patch.Active && !patch.FadingGhost &&") &&
@@ -584,12 +584,8 @@ namespace LiftoffLyrics.Tests
 
             Program.Check(!emphasisSource.Contains("StrongHookScale") &&
                           emphasisSource.Contains("Repeated hooks and lines never set this.") &&
-                          designDoc.Contains("Repeated hooks and repeated lines never give a strong signal.") &&
-                          designDoc.Contains("Repeated hooks and lines stay Accent only.") &&
-                          !designDoc.Contains("or repeated hook):") &&
-                          !designDoc.Contains("Strong can come only from a repeated hook") &&
-                          !designDoc.Contains("letters 20% taller, only where the line itself repeats"),
-                "the design doc and code agree that repeated hooks and lines are Accent only, with no unused StrongHookScale path");
+                          !File.Exists(Path.Combine("docs", "emphasis-design.md")),
+                "the code keeps repeated hooks and lines Accent only with no unused StrongHookScale path, and the internal emphasis design note is out of the public repo");
 
             var setStart = neon.IndexOf("public void SetEmphasis(", StringComparison.Ordinal);
             var setEnd = neon.IndexOf("public void SetViewDistance(", setStart, StringComparison.Ordinal);

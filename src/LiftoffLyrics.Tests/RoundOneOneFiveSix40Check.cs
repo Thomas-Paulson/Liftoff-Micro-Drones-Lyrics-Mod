@@ -222,6 +222,29 @@ namespace LiftoffLyrics.Tests
                 var builtDll = Path.Combine("src", "LiftoffLyrics", "bin", "Release", "netstandard2.1", "LiftoffLyrics.dll");
                 var hashMatch = File.Exists(unpackedDll) && File.Exists(builtDll) &&
                                 string.Equals(Sha256(unpackedDll), Sha256(builtDll), StringComparison.OrdinalIgnoreCase);
+                var shippedBinaries = new[]
+                {
+                    "BepInEx/plugins/LiftoffLyrics/LiftoffLyrics.dll",
+                    "BepInEx/plugins/LiftoffLyrics/LiftoffLyricsControl.exe",
+                    "BepInEx/plugins/LiftoffLyrics/SourceCheck.exe",
+                    "SourceCheck.exe"
+                };
+                var cleanDebug = true;
+                var dirtyBinary = string.Empty;
+                for (var i = 0; i < shippedBinaries.Length; i++)
+                {
+                    var binaryPath = Path.Combine(unpacked, shippedBinaries[i].Replace('/', Path.DirectorySeparatorChar));
+                    if (!File.Exists(binaryPath) || !HasCleanDebugPaths(binaryPath))
+                    {
+                        cleanDebug = false;
+                        dirtyBinary = shippedBinaries[i];
+                        break;
+                    }
+                }
+
+                Program.Check(allFilesExist && cleanDebug,
+                    "the shipped plugin, control app and SourceCheck binaries hold no build machine, user folder or workspace path in their debug records" +
+                    (dirtyBinary.Length > 0 ? " (found in " + dirtyBinary + ")" : string.Empty));
                 Program.Check(allFilesExist && noForbidden && hashMatch &&
                               actual.Contains("BepInEx/plugins/LiftoffLyrics/lyrics/example.lrc") &&
                               actual.Contains("BepInEx/plugins/LiftoffLyrics/LiftoffLyricsControl.exe") &&
@@ -278,9 +301,56 @@ namespace LiftoffLyrics.Tests
                           doc.Contains("Keep your existing `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs` and `control`") &&
                           doc.Contains("protocol 2") &&
                           doc.Contains("VERSION MISMATCH") &&
-                          File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.156.39.md")) &&
-                          File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.161.1.md")),
-                "INSTALL_1.161.16.md gives exact paths, upgrade steps and the mixed version and old leftover rules, and keeps the 1.161.1 and 1.156.39 guides as history");
+                          !Directory.Exists(Path.Combine("docs", "install-history")),
+                "INSTALL_1.161.16.md gives exact paths, upgrade steps and the mixed version and old leftover rules, and old duplicate install notes are out of the tree");
+        }
+
+        private static bool HasCleanDebugPaths(string binaryPath)
+        {
+            var bytes = File.ReadAllBytes(binaryPath);
+            var root = Path.GetFullPath(".").Replace('\\', '/').TrimEnd('/');
+            var rootUtf8 = Encoding.UTF8.GetString(bytes);
+            var rootUnicode = Encoding.Unicode.GetString(bytes);
+            var windowsRoot = root.Replace('/', '\\');
+            if (rootUtf8.IndexOf(root, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                rootUtf8.IndexOf(windowsRoot, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                rootUnicode.IndexOf(root, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                rootUnicode.IndexOf(windowsRoot, StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return false;
+            }
+
+            for (var i = 0; i + 3 < bytes.Length; i++)
+            {
+                if (bytes[i] != (byte)'.' || bytes[i + 1] != (byte)'p' ||
+                    bytes[i + 2] != (byte)'d' || bytes[i + 3] != (byte)'b')
+                {
+                    continue;
+                }
+
+                var start = i;
+                while (start > 0 && bytes[start - 1] >= 0x20 && bytes[start - 1] < 0x7f)
+                {
+                    start--;
+                }
+
+                var end = i + 4;
+                while (end < bytes.Length && bytes[end] >= 0x20 && bytes[end] < 0x7f)
+                {
+                    end++;
+                }
+
+                var token = Encoding.ASCII.GetString(bytes, start, end - start);
+                if ((token.IndexOf('/') >= 0 || token.IndexOf('\\') >= 0) &&
+                    !token.StartsWith("/_/", StringComparison.Ordinal))
+                {
+                    return false;
+                }
+
+                i = end - 1;
+            }
+
+            return true;
         }
 
         private static string Sha256(string path)

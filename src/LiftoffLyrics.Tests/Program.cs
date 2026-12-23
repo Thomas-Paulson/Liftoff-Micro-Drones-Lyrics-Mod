@@ -181,6 +181,22 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--upgrade-nokey") >= 0)
+            {
+                UpgradeNoKeySafetyCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
+            if (args != null && Array.IndexOf(args, "--long-session") >= 0)
+            {
+                LongSessionSafetyCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--round3") >= 0)
             {
                 RoundThreeEdgeCheck.Run();
@@ -450,6 +466,8 @@ namespace LiftoffLyrics.Tests
             RoundOneOneSixOneFourteenCheck.Run();
             RoundOneOneSixOneFifteenCheck.Run();
             RoundOneOneSixOneSixteenCheck.Run();
+            UpgradeNoKeySafetyCheck.Run();
+            LongSessionSafetyCheck.Run();
             RoundThreeEdgeCheck.Run();
             RoundFourCheck.Run();
             FramePacingCheck.Run();

@@ -225,6 +225,7 @@ namespace LiftoffLyrics
         private double _lastFrameAt = double.NaN;
         private double _lastDockNow;
         private double _frameNow;
+        private Color _recentColour = Color.white;
         private readonly List<PaintPatch> _dockTargets = new List<PaintPatch>(4);
         private LyricTrack _dockTrack;
         private readonly List<HudDockItem> _hudItems = new List<HudDockItem>(16);
@@ -260,6 +261,7 @@ namespace LiftoffLyrics
             _rig = rig;
             _holder = holder;
             _workshop = workshop;
+            _recentColour = Settings.ParseColour(PaletteCheck.MostRecentColour) ?? Color.white;
             _scanner = new SurfaceScanner(settings);
             _usableHit = GateUsable;
             _window.Fade = entry => RetireSoonPatch(entry.Mesh as PaintPatch, entry.FadeStart,
@@ -4665,11 +4667,25 @@ namespace LiftoffLyrics
         /// </summary>
         private void RevealPatches(double songTime)
         {
+            var recentOn = _settings != null && _settings.ActiveRecent;
+            var brightOn = _settings.BrightCurrentWord.Value;
+            PaintPatch latestPatch = null;
+            var latestWord = -1;
+            if (recentOn)
+            {
+                FindLatestWord(songTime, out latestPatch, out latestWord);
+            }
+
             for (var i = 0; i < _patches.Count; i++)
             {
                 var patch = _patches[i];
                 if (patch.Phrase == null)
                 {
+                    if (patch.MostRecent)
+                    {
+                        patch.SetMostRecent(false, Color.white);
+                    }
+
                     continue;
                 }
 
@@ -4694,16 +4710,22 @@ namespace LiftoffLyrics
                 // Keep the revealed count on the song clock even when the bright character
                 // count does not change.
                 patch.Revealed = patch.Phrase.RevealedAt(songTime);
-                if (_settings.BrightCurrentWord.Value && !singleWord)
+                var brightStart = 0;
+                var brightCount = 0;
+                if (brightOn || recentOn)
                 {
-                    int brightStart, brightCount;
                     patch.Phrase.CurrentWordCharsAt(songTime, out brightStart, out brightCount);
-                    if (brightCount <= 0)
-                    {
-                        patch.SetBrightRange(0, 0);
-                    }
-                    else if ((brightStart != patch.BrightStart || brightCount != patch.BrightCount) &&
-                             _meshBudget.CanBuild && _meshBudget.TryBeginBuild())
+                }
+
+                var isLatestPatch = recentOn && ReferenceEquals(patch, latestPatch);
+                // The recent-colour setting uses the bright layer even when the bright
+                // current-word setting is off, so the latest word always gets its colour.
+                var wantBright = brightCount > 0 &&
+                                 (brightOn ? (!singleWord || isLatestPatch) : isLatestPatch);
+                if (wantBright)
+                {
+                    if ((brightStart != patch.BrightStart || brightCount != patch.BrightCount) &&
+                        _meshBudget.CanBuild && _meshBudget.TryBeginBuild())
                     {
                         // The next frame takes the build if this frame already used its one.
                         patch.SetBrightRange(brightStart, brightCount);
@@ -4713,6 +4735,70 @@ namespace LiftoffLyrics
                 {
                     // Off keeps the whole line even: no bright layer at all.
                     patch.SetBrightRange(0, 0);
+                }
+
+                var rangeReady = wantBright && patch.BrightCount > 0 &&
+                                 patch.BrightStart == brightStart && patch.BrightCount == brightCount;
+                // Only the single latest word takes the recent colour, and only on the bright
+                // layer. Older words and the base phrase keep their normal colour.
+                patch.SetMostRecent(isLatestPatch && rangeReady && latestWord >= 0,
+                    _recentColour);
+            }
+
+            _mostRecentPatch = recentOn && latestPatch != null && latestPatch.MostRecent
+                ? latestPatch
+                : null;
+        }
+
+        /// <summary>
+        /// The single word whose start has passed most recently, with the latest text order
+        /// breaking an exact cue tie. Used so only that one word gets the recent colour.
+        /// </summary>
+        private void FindLatestWord(double songTime, out PaintPatch latestPatch, out int latestWord)
+        {
+            latestPatch = null;
+            latestWord = -1;
+            var latestTime = double.NegativeInfinity;
+            var latestLine = int.MinValue;
+            var latestOrder = int.MinValue;
+            for (var i = 0; i < _patches.Count; i++)
+            {
+                var patch = _patches[i];
+                if (patch == null || !patch.Active || patch.FadingGhost || patch.Phrase == null)
+                {
+                    continue;
+                }
+
+                var times = patch.Phrase.WordTimes;
+                if (times == null)
+                {
+                    continue;
+                }
+
+                var count = Math.Min(times.Length, patch.Phrase.TotalWords);
+                for (var w = 0; w < count; w++)
+                {
+                    var start = times[w];
+                    if (start > songTime || start < latestTime)
+                    {
+                        continue;
+                    }
+
+                    var order = patch.LineWordStart + w;
+                    var later = start > latestTime ||
+                                (start == latestTime &&
+                                 (patch.LineIndex > latestLine ||
+                                  (patch.LineIndex == latestLine && order >= latestOrder)));
+                    if (!later)
+                    {
+                        continue;
+                    }
+
+                    latestTime = start;
+                    latestLine = patch.LineIndex;
+                    latestOrder = order;
+                    latestPatch = patch;
+                    latestWord = w;
                 }
             }
         }
@@ -4845,8 +4931,7 @@ namespace LiftoffLyrics
             }
 
             _mostRecentPatch = patch;
-            var recent = Settings.ParseColour(PaletteCheck.MostRecentColour) ?? Color.white;
-            patch.SetMostRecent(true, recent);
+            patch.SetMostRecent(true, _recentColour);
         }
 
         private IWordMeasure MeasureFor(SurfaceHit hit)
@@ -5952,12 +6037,6 @@ namespace LiftoffLyrics
             // spot to the HUD slot. The first UpdateDock call next frame moves it a step.
             // 1.109.0: a word behind the camera or too close starts from a visible screen
             // edge with the HUD scale, so the whole flight is seen.
-            if (ReferenceEquals(_mostRecentPatch, patch))
-            {
-                patch.SetMostRecent(false, Color.white);
-                _mostRecentPatch = null;
-            }
-
             patch.PrepareHudMesh();
 
             Vector3 startPosition;
@@ -6391,6 +6470,8 @@ namespace LiftoffLyrics
             }
 
             var camPos = cam.transform.position;
+            var camForward = ToCore(cam.transform.forward);
+            var camRight = ToCore(cam.transform.right);
             for (var i = 0; i < _patches.Count; i++)
             {
                 var patch = _patches[i];
@@ -6407,9 +6488,11 @@ namespace LiftoffLyrics
                     continue;
                 }
 
-                // Yaw only: keep the sign vertical with world up so it has no roll or tilt,
-                // even when it was placed on a slanted surface. Flat away keeps the back
-                // turned from the player; a sign never shows its back.
+                // 1.161.16: follow the view's roll as well as its yaw. Keep the heading
+                // horizontal and use the same view-up rule as placement, so an upright
+                // view matches the old world-up look and an inverted view flips the sign
+                // upside down with the view. Flat away keeps the back turned from the
+                // player; a sign never shows its back.
                 var away = patch.Position - camPos;
                 var flatAway = new Vector3(away.x, 0f, away.z);
                 if (flatAway.sqrMagnitude < 0.0004f)
@@ -6417,7 +6500,8 @@ namespace LiftoffLyrics
                     continue;
                 }
 
-                var target = Quaternion.LookRotation(flatAway, Vector3.up);
+                var frame = PlacementMath.Billboard(ToCore(flatAway), camForward, camRight);
+                var target = Quaternion.LookRotation(flatAway, ToUnity(frame.Up));
                 if (Quaternion.Angle(patch.Rotation, target) > 0.15f)
                 {
                     patch.FacePlayer(target);

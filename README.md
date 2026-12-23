@@ -9,6 +9,12 @@ Lyrics as 3D neon signs in the world around you, in time with the song, for Lift
 3. Start the game and play a song.
 4. Open the control app: `BepInEx\plugins\LiftoffLyrics\LiftoffLyricsControl.exe`.
 
+## Settings
+
+Change settings in the settings menu (`Numpad 0`), in the control app, or in
+`BepInEx\config\com.freebuff.liftofflyrics.cfg`. See [Settings](SETTINGS.md) for every
+setting and data file.
+
 ## Controls
 
 - `F2` - open or close the in-game control window.
@@ -24,6 +30,8 @@ Lyrics as 3D neon signs in the world around you, in time with the song, for Lift
 ## Docs
 
 - [Controls](docs/CONTROLS.md)
+- [Settings](SETTINGS.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
-- [Testing](docs/TESTING.md)
 - [Changelog](CHANGELOG.md)
+
+Build and test notes for developers are in the source repository: `BUILD.md`, `docs/TESTING.md` and `docs/HANDOVER.md`.

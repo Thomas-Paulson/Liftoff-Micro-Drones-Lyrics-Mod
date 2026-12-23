@@ -46,6 +46,8 @@ namespace LiftoffLyrics
         private Color _colour = Color.white;
         private Color _baseColour = Color.white;
         private Color _hudColour = Color.white;
+        private Color _recentColour = Color.white;
+        private Color _brightColour = Color.white;
         private EmphasisMark _emphasis;
         private Color _emphasisFxColour = Color.white;
         private int _emphasisLocalWord = -1;
@@ -401,7 +403,9 @@ namespace LiftoffLyrics
             _emphasisLocalWord = emphasisLocalWord;
             _emphasisShown = 0f;
             _mostRecent = false;
+            _recentColour = Color.white;
             _hudColour = hudColour ?? colour;
+            _brightColour = colour;
             LodLevel = lod;
             Lod.Reset(lod);
 
@@ -662,7 +666,7 @@ namespace LiftoffLyrics
             // The bright mesh is planned on the full phrase, so its glyph positions are
             // already the base's own. Only the 12 mm step toward the camera remains.
             var position = SignOrigin(0f) + (_rotation * Vector3.back) * _workshop.BrightLift;
-            _brightSign.Show(mesh, _colour, position, _rotation, _workshop, _rotation * Vector3.back,
+            _brightSign.Show(mesh, _brightColour, position, _rotation, _workshop, _rotation * Vector3.back,
                 true, Style, true);
             _brightSign.SetDim(0f);
             _brightSign.SetAlpha(VisibleAlpha);
@@ -828,7 +832,7 @@ namespace LiftoffLyrics
                     }
 
                     var position = SignOrigin(0f) + (_rotation * Vector3.back) * _workshop.BrightLift;
-                    _brightSign.Show(mesh, _colour, position, _rotation, _workshop,
+                    _brightSign.Show(mesh, _brightColour, position, _rotation, _workshop,
                         _rotation * Vector3.back, true, Style, true);
                     _brightSign.SetDim(0f);
                     _brightSign.SetAlpha(VisibleAlpha);
@@ -1103,8 +1107,9 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// Optional most-recent-word colour. It only changes the colour of the existing signs;
-        /// it never moves the piece and adds no glow.
+        /// Most-recent-word colour on the bright layer only. The base sign keeps its normal
+        /// colour, so older words in the same phrase are never special. Only colour changes;
+        /// nothing moves and no glow is added.
         /// </summary>
         public void SetMostRecent(bool on, Color recentColour)
         {
@@ -1113,21 +1118,21 @@ namespace LiftoffLyrics
                 on = false;
             }
 
-            var target = on ? recentColour : _baseColour;
+            var target = on ? recentColour : _colour;
             var changed = _mostRecent != on ||
-                          Mathf.Abs(_colour.r - target.r) > 0.001f ||
-                          Mathf.Abs(_colour.g - target.g) > 0.001f ||
-                          Mathf.Abs(_colour.b - target.b) > 0.001f;
+                          Mathf.Abs(_brightColour.r - target.r) > 0.001f ||
+                          Mathf.Abs(_brightColour.g - target.g) > 0.001f ||
+                          Mathf.Abs(_brightColour.b - target.b) > 0.001f;
             _mostRecent = on;
-            _colour = target;
+            if (on)
+            {
+                _recentColour = recentColour;
+            }
+
+            _brightColour = target;
             if (!changed)
             {
                 return;
-            }
-
-            if (_sign != null && _sign.IsShown)
-            {
-                _sign.SetColour(target);
             }
 
             if (_brightSign != null && _brightSign.IsShown)
@@ -1160,18 +1165,24 @@ namespace LiftoffLyrics
                 }
             }
 
-            if (_mostRecent || _colour != _hudColour)
+            if (_colour != _hudColour)
             {
-                _mostRecent = false;
                 _colour = _hudColour;
                 if (_sign != null && _sign.IsShown)
                 {
                     _sign.SetColour(_hudColour);
                 }
+            }
 
+            var bright = _mostRecent ? _recentColour : _hudColour;
+            if (Mathf.Abs(_brightColour.r - bright.r) > 0.001f ||
+                Mathf.Abs(_brightColour.g - bright.g) > 0.001f ||
+                Mathf.Abs(_brightColour.b - bright.b) > 0.001f)
+            {
+                _brightColour = bright;
                 if (_brightSign != null && _brightSign.IsShown)
                 {
-                    _brightSign.SetColour(_hudColour);
+                    _brightSign.SetColour(bright);
                 }
             }
         }
@@ -1192,10 +1203,8 @@ namespace LiftoffLyrics
             _emphasisLocalWord = localWord;
             _emphasisShown = 0f;
             _baseColour = Settings.ParseColour(emphasis.ColourHex) ?? _hudColour;
-            if (!_mostRecent)
-            {
-                _colour = _baseColour;
-            }
+            _colour = _baseColour;
+            _brightColour = _mostRecent ? _recentColour : _colour;
 
             if (_sign != null && _sign.IsShown)
             {
@@ -1204,7 +1213,7 @@ namespace LiftoffLyrics
 
             if (_brightSign != null && _brightSign.IsShown)
             {
-                _brightSign.SetColour(_colour);
+                _brightSign.SetColour(_brightColour);
             }
         }
 
@@ -1533,6 +1542,8 @@ namespace LiftoffLyrics
             _emphasisLocalWord = -1;
             _emphasisShown = 0f;
             _mostRecent = false;
+            _recentColour = Color.white;
+            _brightColour = Color.white;
             Revealed = 0;
             ShownChars = 0;
             _baseChars = -1;

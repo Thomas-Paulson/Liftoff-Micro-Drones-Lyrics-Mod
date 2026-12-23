@@ -469,8 +469,8 @@ namespace LiftoffLyrics.Tests
                             width = r.Width;
                         }
 
-                        var cellLow = style == SignStyle.Painted ? -Cap * 0.07 : 0.0;
-                        var cellHigh = style == SignStyle.Painted ? Cap * 1.06 : Cap;
+                        var cellLow = style == SignStyle.Painted ? -Cap * 0.18 : 0.0;
+                        var cellHigh = style == SignStyle.Painted ? Cap * 1.20 : Cap;
                         if (Math.Abs(r.Width - width) > 1e-9 || r.MinX < -1e-6 || r.MaxX > r.Width + 1e-6 ||
                             r.MinY < cellLow - 1e-6 || r.MaxY > cellHigh + 1e-6 || r.MinZ < -1e-9)
                         {

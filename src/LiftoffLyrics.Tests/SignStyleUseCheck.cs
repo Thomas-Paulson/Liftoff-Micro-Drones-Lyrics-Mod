@@ -185,9 +185,9 @@ namespace LiftoffLyrics.Tests
                                        Math.Abs(b.Height - refBox.Height) <= 1e-9 &&
                                        Math.Abs(b.MinX - refBox.MinX) <= 1e-9 &&
                                        Math.Abs(b.MaxX - refBox.MaxX) <= 1e-9 &&
-                                       b.MinY >= refBox.MinY - cap * 0.07 - 1e-6 &&
+                                       b.MinY >= refBox.MinY - cap * 0.18 - 1e-6 &&
                                        b.MinY <= refBox.MinY + 1e-6 &&
-                                       b.MaxY <= refBox.MaxY + cap * 0.07 + 1e-6 &&
+                                       b.MaxY <= refBox.MaxY + cap * 0.20 + 1e-6 &&
                                        b.MaxY >= refBox.MaxY - 1e-9 &&
                                        (paintedFirst == null ||
                                         (Math.Abs(b.MinY - paintedFirst.MinY) <= 5e-4 &&

@@ -24,6 +24,7 @@
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <Deterministic>true</Deterministic>
     <DebugType>portable</DebugType>
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../..'))=/_/</PathMap>
     <NoWarn>$(NoWarn);CS0169;CS0649;CS0414</NoWarn>
 
     <GameDir Condition="'$(GameDir)' == ''">$(LIFTOFF_GAME_DIR)</GameDir>

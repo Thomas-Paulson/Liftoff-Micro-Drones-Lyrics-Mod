@@ -141,9 +141,7 @@ namespace LiftoffLyrics.Tests
             var dockNow = dockStart >= 0 && dockEnd > dockStart
                 ? painter.Substring(dockStart, dockEnd - dockStart)
                 : string.Empty;
-            var guard = dockNow.IndexOf("if (ReferenceEquals(_mostRecentPatch, patch))", StringComparison.Ordinal);
-            var setAt = guard >= 0 ? dockNow.IndexOf("patch.SetMostRecent(false, Color.white);", guard, StringComparison.Ordinal) : -1;
-            var nullAt = guard >= 0 ? dockNow.IndexOf("_mostRecentPatch = null;", guard, StringComparison.Ordinal) : -1;
+            var clearAt = dockNow.IndexOf("patch.SetMostRecent(false", StringComparison.Ordinal);
             var prepAt = dockNow.IndexOf("patch.PrepareHudMesh();", StringComparison.Ordinal);
 
             var markStart = painter.IndexOf("private void MarkMostRecent(PaintPatch patch)", StringComparison.Ordinal);
@@ -152,11 +150,10 @@ namespace LiftoffLyrics.Tests
                 ? painter.Substring(markStart, markEnd - markStart)
                 : string.Empty;
             var clearOld = mark.IndexOf("_mostRecentPatch.SetMostRecent(false, Color.white);", StringComparison.Ordinal);
-            var setNew = mark.IndexOf("patch.SetMostRecent(true, recent);", StringComparison.Ordinal);
-            var ok = guard >= 0 && setAt > guard && nullAt > setAt && prepAt > setAt &&
-                     clearOld >= 0 && setNew > clearOld;
+            var setNew = mark.IndexOf("patch.SetMostRecent(true, _recentColour);", StringComparison.Ordinal);
+            var ok = prepAt >= 0 && clearAt < 0 && clearOld >= 0 && setNew > clearOld;
             Program.Check(ok,
-                "a word sent to the HUD drops the newest-word colour before its HUD mesh is built, and a new newest word clears the old one, so the HUD word uses the normal colour");
+                "a docked word keeps the latest-word colour while it is newest, and a new newest word clears the old one");
         }
     }
 }

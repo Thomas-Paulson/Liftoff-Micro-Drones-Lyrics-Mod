@@ -292,7 +292,7 @@ namespace LiftoffLyrics.Tests
                     // The larger centred letters lean a little past the word box at tall
                     // ascenders and deep descenders, like the outline word styles do.
                     if (r.MinX < -1e-6 || r.MaxX > advance + 1e-6 ||
-                        r.MinY < -Cap * 0.07 - 1e-6 || r.MaxY > Cap * 1.06 + 1e-6)
+                        r.MinY < -Cap * 0.18 - 1e-6 || r.MaxY > Cap * 1.20 + 1e-6)
                     {
                         ok = false;
                         why += level + ":box ";
@@ -678,9 +678,9 @@ namespace LiftoffLyrics.Tests
                     // style; only their ascenders and descenders lean past the box vertically.
                     if (Math.Abs(b.Width - reference.Width) > 1e-9 || Math.Abs(b.Height - reference.Height) > 1e-9 ||
                         Math.Abs(b.MinX - reference.MinX) > 1e-9 || Math.Abs(b.MaxX - reference.MaxX) > 1e-9 ||
-                        b.MinY < reference.MinY - Cap * 0.07 - 1e-6 ||
+                        b.MinY < reference.MinY - Cap * 0.18 - 1e-6 ||
                         b.MinY > reference.MinY + 1e-6 ||
-                        b.MaxY > reference.MaxY + Cap * 0.07 + 1e-6 ||
+                        b.MaxY > reference.MaxY + Cap * 0.20 + 1e-6 ||
                         b.MaxY < reference.MaxY - 1e-9 ||
                         (first != null &&
                          (Math.Abs(b.MinY - first.MinY) > 5e-4 || Math.Abs(b.MaxY - first.MaxY) > 5e-4)) ||

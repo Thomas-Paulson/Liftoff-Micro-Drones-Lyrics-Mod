@@ -181,9 +181,11 @@ namespace LiftoffLyrics
                 _line.SetFxSeconds(_fxSeconds);
             }
 
-            // The current word is the same word the world text lights.
+            // The current word is the same word the world text lights. The recent-word
+            // colour still marks the latest word when the bright layer is off.
             var word = _phrase != null ? _phrase.CurrentWordAt(songTime) : -1;
-            if (!_settings.BrightCurrentWord.Value)
+            var recentOn = _settings != null && _settings.ActiveRecent;
+            if (!_settings.BrightCurrentWord.Value && !recentOn)
             {
                 word = -1;
             }

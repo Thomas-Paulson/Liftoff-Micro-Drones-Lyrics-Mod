@@ -554,6 +554,71 @@ namespace LiftoffLyrics.Tests
             Program.Check(bad.Count == 0,
                 "no shipped doc tells the player to open or read a file that is not in the zip" +
                 (bad.Count > 0 ? ": " + string.Join(", ", bad.ToArray()) : string.Empty));
+
+            // 1.161.16 fresh-install check: every local Markdown link in a shipped doc must
+            // point at a file that is inside the zip, resolved from the doc's own folder.
+            var badLinks = new List<string>();
+            var markdownLink = new Regex(@"\]\(([^)\s]+)\)");
+            var rootFull = Path.GetFullPath(".").Replace('\\', '/').TrimEnd('/') + "/";
+            for (var i = 0; i < manifestLines.Length; i++)
+            {
+                var file = manifestLines[i].Trim();
+                if (!file.EndsWith(".md", StringComparison.Ordinal) || !File.Exists(file))
+                {
+                    continue;
+                }
+
+                var fileLines = File.ReadAllLines(file);
+                for (var n = 0; n < fileLines.Length; n++)
+                {
+                    foreach (Match m in markdownLink.Matches(fileLines[n]))
+                    {
+                        var target = m.Groups[1].Value.Trim();
+                        if (target.Length == 0 || target.StartsWith("#", StringComparison.Ordinal) ||
+                            target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                            target.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                            target.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+
+                        var cut = target.IndexOfAny(new[] { '#', '?' });
+                        if (cut >= 0)
+                        {
+                            target = target.Substring(0, cut);
+                        }
+
+                        if (target.Length == 0)
+                        {
+                            continue;
+                        }
+
+                        string resolved;
+                        try
+                        {
+                            var baseDir = Path.GetDirectoryName(file.Replace('\\', '/')) ?? string.Empty;
+                            resolved = Path.GetFullPath(Path.Combine(baseDir, target.Replace('/', Path.DirectorySeparatorChar)))
+                                .Replace('\\', '/');
+                        }
+                        catch (Exception)
+                        {
+                            resolved = target;
+                        }
+
+                        var relative = resolved.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase)
+                            ? resolved.Substring(rootFull.Length)
+                            : resolved;
+                        if (!shipped.Contains(relative))
+                        {
+                            badLinks.Add(file + ":" + (n + 1).ToString() + " -> " + target);
+                        }
+                    }
+                }
+            }
+
+            Program.Check(badLinks.Count == 0,
+                "every local Markdown link in a shipped doc points at a file in the zip" +
+                (badLinks.Count > 0 ? ": " + string.Join(", ", badLinks.ToArray()) : string.Empty));
         }
 
         private static string Norm(string text)

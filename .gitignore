@@ -20,6 +20,7 @@ PERFORMANCE.md
 perf-before-*.txt
 docs/preview/
 docs/previews/
+docs/renders/
 
 # big binary or package files
 *.dll

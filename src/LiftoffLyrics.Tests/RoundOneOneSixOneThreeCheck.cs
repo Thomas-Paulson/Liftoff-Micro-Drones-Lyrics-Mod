@@ -306,7 +306,7 @@ namespace LiftoffLyrics.Tests
                              lit.Triangles > 0 && lit.Triangles < painted.Triangles &&
                              Math.Abs(painted.Width - reference.Width) < 1e-9 &&
                              painted.MinX >= reference.MinX - 1e-9 && painted.MaxX <= reference.MaxX + 1e-9 &&
-                             painted.MinY >= -cap * 0.07 - 1e-6 && painted.MaxY <= cap * 1.06 + 1e-6 &&
+                             painted.MinY >= -cap * 0.18 - 1e-6 && painted.MaxY <= cap * 1.20 + 1e-6 &&
                              Finite(painted.MinZ) && Finite(painted.MaxZ) &&
                              painted.MinZ >= -1e-9 && painted.MaxZ <= cap * 0.40;
                     if (!ok)
@@ -354,8 +354,8 @@ namespace LiftoffLyrics.Tests
                              Finite(built.MinZ) && Finite(built.MaxZ) &&
                              built.MinZ >= -1e-9 && built.MaxZ <= cap * 0.40 &&
                              built.MinX >= -1e-6 && built.MaxX <= built.Width + 1e-6 &&
-                             built.MinY >= (styles[si] == SignStyle.Painted ? -cap * 0.07 : 0.0) - 1e-6 &&
-                             built.MaxY <= built.Height + cap * (styles[si] == SignStyle.Painted ? 0.07 : 0.05) + 1e-6;
+                             built.MinY >= (styles[si] == SignStyle.Painted ? -cap * 0.18 : 0.0) - 1e-6 &&
+                             built.MaxY <= built.Height + cap * (styles[si] == SignStyle.Painted ? 0.20 : 0.05) + 1e-6;
                     if (!ok)
                     {
                         mixedOk = false;
@@ -376,28 +376,76 @@ namespace LiftoffLyrics.Tests
                 "mixed letter heights, narrow letters and descenders: every style (Painted, Rooftop, Industrial, Marquee, Bracket) places all letters at Close, Mid and Far inside its box with finite bounds" +
                 (mixedOk ? string.Empty : " (" + mixedDetail + ")"));
 
-            // Painted texture density on a very long word and on one narrow letter stays the
-            // same as on a wide word at all levels.
-            var target = 1.0 / SignGeometry.Tile;
-            double narrowDensity;
-            double longDensity;
-            double longMin;
-            double longMax;
-            int longTiny;
-            int longDegenerate;
-            var narrowOk = MeasureDensity(SignGeometry.Build(font, "I", 0, 1, SignStyle.Painted, cap, spacing,
-                WordLodLevel.Close, false).Paint, out narrowDensity, out longMin, out longMax, out longTiny, out longDegenerate);
+            // Painted texture fit: one narrow letter and a 56 letter word both keep the
+            // full tile fitted to the actual letters, with no degenerate UV triangles.
+            var narrowPaint = SignGeometry.Build(font, "I", 0, 1, SignStyle.Painted, cap, spacing,
+                WordLodLevel.Close, false).Paint;
             var longWord = longWords[0];
             var longBuilt = SignGeometry.Build(font, longWord, 0, longWord.Length, SignStyle.Painted, cap, spacing,
                 WordLodLevel.Close, false);
-            var longOk = MeasureDensity(longBuilt.Paint, out longDensity, out longMin, out longMax, out longTiny, out longDegenerate);
-            var ratio = Math.Abs(longDensity - narrowDensity) / Math.Max(1e-9, target);
-            Program.Check(narrowOk && longOk && ratio <= 0.05 && longMin >= target * 0.82 && longMax <= target * 1.22 &&
-                          longDegenerate == 0,
-                "Painted texture scale stays even on a 56 letter word at Close: " +
-                longDensity.ToString("0.000", CultureInfo.InvariantCulture) + " tiles/m vs " +
-                narrowDensity.ToString("0.000", CultureInfo.InvariantCulture) + " on a single narrow I (target " +
-                target.ToString("0.000", CultureInfo.InvariantCulture) + ")");
+            Program.Check(UvFitsTile(narrowPaint) && UvFitsTile(longBuilt.Paint),
+                "Painted texture fits the actual letters on a 56 letter word and a single narrow I at Close: both use the full tile with no stretched or degenerate UVs");
+        }
+
+        private static bool UvFitsTile(SimpleMesh mesh)
+        {
+            if (mesh == null || mesh.UVs.Count == 0 || mesh.Triangles.Count == 0)
+            {
+                return false;
+            }
+
+            var minU = double.MaxValue;
+            var maxU = double.MinValue;
+            var minV = double.MaxValue;
+            var maxV = double.MinValue;
+            for (var i = 0; i < mesh.UVs.Count; i++)
+            {
+                var uv = mesh.UVs[i];
+                if (!Finite(uv.X) || !Finite(uv.Y))
+                {
+                    return false;
+                }
+
+                if (uv.X < minU) minU = uv.X;
+                if (uv.X > maxU) maxU = uv.X;
+                if (uv.Y < minV) minV = uv.Y;
+                if (uv.Y > maxV) maxV = uv.Y;
+            }
+
+            if (minU < -0.05 || maxU > 1.05 || minV < -0.05 || maxV > 1.05 ||
+                maxU - minU < 0.95 || maxV - minV < 0.95)
+            {
+                return false;
+            }
+
+            for (var t = 0; t + 2 < mesh.Triangles.Count; t += 3)
+            {
+                var ia = mesh.Triangles[t];
+                var ib = mesh.Triangles[t + 1];
+                var ic = mesh.Triangles[t + 2];
+                if (ia < 0 || ib < 0 || ic < 0 || ia >= mesh.Positions.Count || ib >= mesh.Positions.Count ||
+                    ic >= mesh.Positions.Count || ia >= mesh.UVs.Count || ib >= mesh.UVs.Count ||
+                    ic >= mesh.UVs.Count)
+                {
+                    continue;
+                }
+
+                if (TriangleArea(mesh.Positions[ia], mesh.Positions[ib], mesh.Positions[ic]) < 1e-10)
+                {
+                    continue;
+                }
+
+                var ua = mesh.UVs[ia];
+                var ub = mesh.UVs[ib];
+                var uc = mesh.UVs[ic];
+                var uvArea = 0.5 * Math.Abs((ub.X - ua.X) * (uc.Y - ua.Y) - (ub.Y - ua.Y) * (uc.X - ua.X));
+                if (uvArea < 1e-14)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static bool MeasureDensity(SimpleMesh mesh, out double density, out double minDensity,

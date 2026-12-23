@@ -6,118 +6,131 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.1 offline checks for the Painted texture mapping: every part of every Painted
-    /// letter must use the same world texel density (1 UV tile per Tile metres) regardless
-    /// of letter width, height or word length, with no smeared UVs on narrow or wide
-    /// letters, and the WornBlue chipped paint grain must be steady in both directions.
+    /// 1.161.16 offline checks for the Painted texture mapping: every actual glyph shell
+    /// gets one full texture tile fitted to its own bounds (flat faces by X/Y, walls by
+    /// contour arc and depth), so narrow and wide letters no longer show a slice cut for
+    /// the reference S. The WornBlue chipped paint grain stays steady in both directions.
     /// </summary>
     internal static class PaintedUvCheck
     {
         public static void Run()
         {
-            Program.Section("1.161.1 Painted UVs: same texel density on narrow and wide letters, steady grain");
-            CheckLetterTextureScale();
+            Program.Section("1.161.16 Painted UVs: the texture fits each actual letter");
+            CheckEachGlyphUsesFullTile();
             CheckWornBlueGrainIsotropy();
         }
 
-        private static void CheckLetterTextureScale()
+        private static void CheckEachGlyphUsesFullTile()
         {
             var font = TrueTypeFont.Load(Path.Combine("tools", "fonts", "ArchivoBlack-Regular.ttf"));
             if (font == null)
             {
-                Program.Skip("Painted UV texture scale (font file not found)");
+                Program.Skip("Painted UV texture fit (font file not found)");
                 return;
             }
 
-            var target = 1.0 / SignGeometry.Tile; // tiles per metre
-            var densities = new double[7];
-            var labels = new[] { "I narrow 0.25", "W wide 0.25", "i narrow 0.35", "M wide 0.35", "HELLO WORLD 0.35", "WIDE 0.48", "Flying through the night 0.42" };
-            var words = new[] { "I", "W", "i", "M", "HELLO WORLD", "WIDE", "Flying through the night" };
-            var caps = new[] { 0.25, 0.25, 0.35, 0.35, 0.35, 0.48, 0.42 };
+            var glyphs = new[] { "I", "W", "i", "M", "S", "O", "g", "&", "1" };
             WordLodLevel[] levels = { WordLodLevel.Close, WordLodLevel.Mid, WordLodLevel.Far };
-
             var ok = true;
             var detail = string.Empty;
-            for (var w = 0; w < words.Length; w++)
+            for (var g = 0; g < glyphs.Length; g++)
             {
-                var word = words[w];
-                var cap = caps[w];
-                var wordOk = true;
-                double weightedSum = 0.0;
-                var weightedCount = 0;
-                var line = new System.Text.StringBuilder();
+                var glyph = glyphs[g];
                 foreach (var level in levels)
                 {
-                    var r = SignGeometry.Build(font, word, 0, word.Length, SignStyle.Painted, cap, 1.15, level, false);
-                    double density, bigMin, bigMax;
-                    int tiny, degenerate;
-                    if (!MeasureUV(r.Paint, out density, out bigMin, out bigMax, out tiny, out degenerate))
+                    var r = SignGeometry.Build(font, glyph, 0, 1, SignStyle.Painted, 0.35, 1.15, level, false);
+                    double minU, maxU, minV, maxV;
+                    int badUv;
+                    if (!MeasureUVSpan(r.Paint, out minU, out maxU, out minV, out maxV, out badUv))
                     {
-                        wordOk = false;
-                        line.Append(level + ": no paint triangles; ");
+                        ok = false;
+                        detail += glyph + " " + level + ": no paint UVs; ";
                         continue;
                     }
 
-                    // Weighted density: sqrt(total UV area / total world area), in UV tiles per metre.
-                    // The target is 1 / Tile = 4 tiles per metre for every letter and word. The
-                    // bigMin/bigMax range covers the triangles that carry most of the surface
-                    // area (tiny bevel corner slivers are ignored only if they carry no area).
-                    var rel = Math.Abs(density - target) / target;
-                    if (rel > 0.03 || degenerate > 0 ||
-                        bigMin < target * 0.82 || bigMax > target * 1.22)
+                    var spanU = maxU - minU;
+                    var spanV = maxV - minV;
+                    if (minU < -0.05 || maxU > 1.05 || minV < -0.05 || maxV > 1.05 ||
+                        spanU < 0.95 || spanV < 0.95 || badUv > 0)
                     {
-                        wordOk = false;
-                        line.Append(level + ": density " + density.ToString("0.000", CultureInfo.InvariantCulture) +
-                                    " (target " + target.ToString("0.000", CultureInfo.InvariantCulture) +
-                                    "), main triangle range " + bigMin.ToString("0.000", CultureInfo.InvariantCulture) + "-" +
-                                    bigMax.ToString("0.000", CultureInfo.InvariantCulture) +
-                                    ", degenerate " + degenerate + ", tiny " + tiny + "; ");
+                        ok = false;
+                        detail += glyph + " " + level + ": U " +
+                                  minU.ToString("0.000", CultureInfo.InvariantCulture) + ".." +
+                                  maxU.ToString("0.000", CultureInfo.InvariantCulture) + " V " +
+                                  minV.ToString("0.000", CultureInfo.InvariantCulture) + ".." +
+                                  maxV.ToString("0.000", CultureInfo.InvariantCulture) + " bad " + badUv + "; ";
                     }
-
-                    if (level == WordLodLevel.Close)
-                    {
-                        weightedSum += density;
-                        weightedCount++;
-                    }
-                }
-
-                densities[w] = weightedCount > 0 ? weightedSum / weightedCount : 0.0;
-                if (!wordOk)
-                {
-                    ok = false;
-                    detail += labels[w] + " [" + line + "] ";
                 }
             }
 
-            Program.Check(ok, "Painted UV density is " + target.ToString("0.000", CultureInfo.InvariantCulture) +
-                             " tiles per metre on every tested narrow and wide letter and word, at Close, Mid and Far, with no smeared or zero-area UV triangles" +
-                             (detail.Length > 0 ? " (" + detail + ")" : string.Empty));
+            Program.Check(ok,
+                "every Painted glyph uses one full texture tile fitted to its own letter (U and V span 0..1, finite, no zero-area UV triangles) at Close, Mid and Far" +
+                (detail.Length > 0 ? " (" + detail + ")" : string.Empty));
 
-            // Direct narrow vs wide comparison: the texture scale must match on an 'I' and a 'W'.
-            var narrow = densities[0];
-            var wide = densities[1];
-            var narrowWideRatio = wide > 1e-9 ? narrow / wide : 0.0;
-            Program.Check(narrow > 0.0 && wide > 0.0 &&
-                          Math.Abs(narrowWideRatio - 1.0) <= 0.02 &&
-                          Math.Abs(densities[2] / Math.Max(1e-9, densities[3]) - 1.0) <= 0.02,
-                "Painted texture scale on narrow and wide letters matches: 'I' " + narrow.ToString("0.000", CultureInfo.InvariantCulture) +
-                " vs 'W' " + wide.ToString("0.000", CultureInfo.InvariantCulture) +
-                " tiles/m (ratio " + narrowWideRatio.ToString("0.000", CultureInfo.InvariantCulture) + "), 'i' vs 'M' " +
-                (densities[2] / Math.Max(1e-9, densities[3])).ToString("0.000", CultureInfo.InvariantCulture));
+            // Narrow and wide letters both fill the tile instead of sampling a narrow slice
+            // of the sheet drawn for the letter S.
+            double iMinU, iMaxU, iMinV, iMaxV, wMinU, wMaxU, wMinV, wMaxV;
+            int badI, badW;
+            var narrow = SignGeometry.Build(font, "I", 0, 1, SignStyle.Painted, 0.35, 1.15,
+                WordLodLevel.Close, false);
+            var wide = SignGeometry.Build(font, "W", 0, 1, SignStyle.Painted, 0.35, 1.15,
+                WordLodLevel.Close, false);
+            var narrowOk = MeasureUVSpan(narrow.Paint, out iMinU, out iMaxU, out iMinV, out iMaxV, out badI);
+            var wideOk = MeasureUVSpan(wide.Paint, out wMinU, out wMaxU, out wMinV, out wMaxV, out badW);
+            var iSpanU = iMaxU - iMinU;
+            var wSpanU = wMaxU - wMinU;
+            var iSpanV = iMaxV - iMinV;
+            var wSpanV = wMaxV - wMinV;
+            Program.Check(narrowOk && wideOk && badI == 0 && badW == 0 &&
+                          iSpanU > 0.95 && wSpanU > 0.95 && iSpanV > 0.95 && wSpanV > 0.95 &&
+                          Math.Abs(iSpanU - wSpanU) < 0.03 && Math.Abs(iSpanV - wSpanV) < 0.03,
+                "Painted texture fit on narrow and wide letters matches: 'I' spans " +
+                iSpanU.ToString("0.000", CultureInfo.InvariantCulture) + " x " +
+                iSpanV.ToString("0.000", CultureInfo.InvariantCulture) + " vs 'W' " +
+                wSpanU.ToString("0.000", CultureInfo.InvariantCulture) + " x " +
+                wSpanV.ToString("0.000", CultureInfo.InvariantCulture) + " tiles");
 
-            // All Close word sizes stay on the same texel density, regardless of letter count.
-            var minClose = double.MaxValue;
-            var maxClose = 0.0;
-            for (var i = 0; i < densities.Length; i++)
+            // The fitted UVs do not depend on the sign size, so the texture reads the same
+            // on a close sign and a far one.
+            double sMinU, sMaxU, sMinV, sMaxV;
+            int badS;
+            var fitOk = true;
+            var fitDetail = string.Empty;
+            double firstSpanU = -1.0;
+            double firstSpanV = -1.0;
+            foreach (var cap in new[] { 0.25, 0.35, 0.48 })
             {
-                if (densities[i] < minClose) minClose = densities[i];
-                if (densities[i] > maxClose) maxClose = densities[i];
+                var r = SignGeometry.Build(font, "S", 0, 1, SignStyle.Painted, cap, 1.15,
+                    WordLodLevel.Close, false);
+                if (!MeasureUVSpan(r.Paint, out sMinU, out sMaxU, out sMinV, out sMaxV, out badS) ||
+                    badS > 0)
+                {
+                    fitOk = false;
+                    fitDetail += "cap " + cap.ToString("0.00", CultureInfo.InvariantCulture) + " bad; ";
+                    continue;
+                }
+
+                var spanU = sMaxU - sMinU;
+                var spanV = sMaxV - sMinV;
+                if (firstSpanU < 0.0)
+                {
+                    firstSpanU = spanU;
+                    firstSpanV = spanV;
+                }
+
+                if (spanU < 0.95 || spanV < 0.95 ||
+                    Math.Abs(spanU - firstSpanU) > 0.02 || Math.Abs(spanV - firstSpanV) > 0.02)
+                {
+                    fitOk = false;
+                    fitDetail += "cap " + cap.ToString("0.00", CultureInfo.InvariantCulture) + " span " +
+                                 spanU.ToString("0.000", CultureInfo.InvariantCulture) + " x " +
+                                 spanV.ToString("0.000", CultureInfo.InvariantCulture) + "; ";
+                }
             }
 
-            Program.Check(minClose > 0.0 && Math.Abs(maxClose - minClose) <= target * 0.03,
-                "Painted Close words from one letter to 21 letters keep one steady texture scale: " +
-                minClose.ToString("0.000", CultureInfo.InvariantCulture) + " to " +
-                maxClose.ToString("0.000", CultureInfo.InvariantCulture) + " tiles/m");
+            Program.Check(fitOk,
+                "Painted 'S' keeps the same full-tile fit at 0.25, 0.35 and 0.48 m letter caps" +
+                (fitDetail.Length > 0 ? " (" + fitDetail + ")" : string.Empty));
         }
 
         private static void CheckWornBlueGrainIsotropy()
@@ -170,26 +183,35 @@ namespace LiftoffLyrics.Tests
         }
 
         /// <summary>
-        /// Return sqrt(total UV area / total world area) in UV tiles per metre, plus the min
-        /// and max per-triangle density and counts of degenerate or tiny triangles.
+        /// UV bounds of a mesh plus a count of triangles that have real world area but no
+        /// UV area (which would stretch a texel into a streak).
         /// </summary>
-        private static bool MeasureUV(SimpleMesh mesh, out double density, out double minDensity,
-            out double maxDensity, out int tiny, out int degenerate)
+        private static bool MeasureUVSpan(SimpleMesh mesh, out double minU, out double maxU,
+            out double minV, out double maxV, out int badUv)
         {
-            density = 0.0;
-            minDensity = double.MaxValue;
-            maxDensity = 0.0;
-            tiny = 0;
-            degenerate = 0;
-            if (mesh == null || mesh.Triangles.Count == 0)
+            minU = minV = double.MaxValue;
+            maxU = maxV = double.MinValue;
+            badUv = 0;
+            if (mesh == null || mesh.UVs.Count == 0 || mesh.Triangles.Count == 0)
             {
                 return false;
             }
 
-            double totalWorld = 0.0;
-            double totalUv = 0.0;
-            var count = 0;
-            var triangles = new System.Collections.Generic.List<double[]>();
+            for (var i = 0; i < mesh.UVs.Count; i++)
+            {
+                var uv = mesh.UVs[i];
+                if (double.IsNaN(uv.X) || double.IsNaN(uv.Y) ||
+                    double.IsInfinity(uv.X) || double.IsInfinity(uv.Y))
+                {
+                    return false;
+                }
+
+                if (uv.X < minU) minU = uv.X;
+                if (uv.X > maxU) maxU = uv.X;
+                if (uv.Y < minV) minV = uv.Y;
+                if (uv.Y > maxV) maxV = uv.Y;
+            }
+
             for (var t = 0; t + 2 < mesh.Triangles.Count; t += 3)
             {
                 var ia = mesh.Triangles[t];
@@ -206,7 +228,7 @@ namespace LiftoffLyrics.Tests
                 var b = mesh.Positions[ib];
                 var c = mesh.Positions[ic];
                 var worldArea = TriangleArea(a, b, c);
-                if (worldArea < 1e-12)
+                if (worldArea < 1e-10)
                 {
                     continue;
                 }
@@ -221,48 +243,11 @@ namespace LiftoffLyrics.Tests
                 var uvArea = 0.5 * Math.Abs(du1 * dv2 - dv1 * du2);
                 if (uvArea < 1e-14)
                 {
-                    degenerate++;
-                    continue;
-                }
-
-                var d = Math.Sqrt(uvArea / worldArea);
-                triangles.Add(new[] { d, worldArea });
-                totalWorld += worldArea;
-                totalUv += uvArea;
-                count++;
-            }
-
-            if (count == 0 || totalWorld <= 1e-15)
-            {
-                return false;
-            }
-
-            density = Math.Sqrt(totalUv / totalWorld);
-
-            // Area-weighted 5th..95th percentile range: triangles below or above the tails
-            // (tiny slivers at tight chamfer corners) do not count as smearing.
-            triangles.Sort((a, b) => a[0].CompareTo(b[0]));
-            double acc = 0.0;
-            minDensity = double.MaxValue;
-            maxDensity = 0.0;
-            for (var i = 0; i < triangles.Count; i++)
-            {
-                acc += triangles[i][1];
-                var frac = acc / totalWorld;
-                if (frac >= 0.05 && minDensity == double.MaxValue)
-                {
-                    minDensity = triangles[i][0];
-                }
-
-                if (frac <= 0.95 || maxDensity == 0.0)
-                {
-                    maxDensity = triangles[i][0];
+                    badUv++;
                 }
             }
 
-            if (minDensity == double.MaxValue) minDensity = triangles[0][0];
-            if (maxDensity == 0.0) maxDensity = triangles[triangles.Count - 1][0];
-            return true;
+            return maxU >= minU && maxV >= minV;
         }
 
         private static double TriangleArea(Point3D a, Point3D b, Point3D c)
