@@ -278,9 +278,8 @@ namespace LiftoffLyrics.Tests
                           doc.Contains("Keep your existing `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs` and `control`") &&
                           doc.Contains("protocol 2") &&
                           doc.Contains("VERSION MISMATCH") &&
-                          File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.156.39.md")) &&
-                          File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.161.1.md")),
-                "INSTALL_1.161.16.md gives exact paths, upgrade steps and the mixed version and old leftover rules, and keeps the 1.161.1 and 1.156.39 guides as history");
+                          !Directory.Exists(Path.Combine("docs", "install-history")),
+                "INSTALL_1.161.16.md gives exact paths, upgrade steps and the mixed version and old leftover rules, and old duplicate install notes are out of the tree");
         }
 
         private static string Sha256(string path)

@@ -787,7 +787,7 @@ namespace LiftoffLyrics.Tests
             Program.Check(Has(testingDoc, "# Liftoff Lyrics 1.161.16 - Windows test sheet",
                               "Expected offline result for 1.161.16", "6091 checks, 0 failed.", "4356 checks, 0 failed.",
                               "## Release check (1.161.16)",
-                              "## First test after the blind cloud rounds",
+                              "## First test after the offline rounds",
                               "## 50. Round 29 bug hunt 16 fixes (1.141.0)", "Round29Check",
                               "## 49. Round 28 bug hunt 15 fixes (1.140.0)", "Round28Check",
                               "## 48. Round 27 bug hunt 14 fixes (1.139.0)", "Round27Check",

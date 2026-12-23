@@ -264,7 +264,7 @@ Use these steps to make the release zip from a clean clone.
 - Full offline suite prints `5898 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.161.1.md` in the zip and `INSTALL_1.161.0.md` kept in the repository as history.
 
 ## What changed in 1.161.0
-- `Painted` now follows Thomas's Blender model for every letter. The painted metal shell is the letter shape offset outward by 0.045 of the letter height, extruded with a small chamfer and a raised flat rim. The clean off-white plastic face is the original letter, recessed below the rim, so the painted rim shows around every letter.
+- `Painted` now follows the Blender model for every letter. The painted metal shell is the letter shape offset outward by 0.045 of the letter height, extruded with a small chamfer and a raised flat rim. The clean off-white plastic face is the original letter, recessed below the rim, so the painted rim shows around every letter.
 - The outward offset works for every glyph in the font: straight, round and narrow letters, letters with holes and punctuation. The face keeps the original outline, holes stay open and nothing crosses itself or leaves the box.
 - Painted triangles: `HELLO WORLD` 3378 Close / 2700 Mid / 1248 Far; the long line 9078 Close / 4400 Mid / 3268 Far. Other styles and `Neon` are unchanged.
 - These changes are checked offline only. They were not viewed in the Unity game.
@@ -276,7 +276,7 @@ Lyrics are 3D signs fixed in the world around the player, in time with the song.
 
 ## What changed in 1.157.0
 - Four new physical sign styles join the current Neon look: `Rooftop` is a steel scaffold sign with lattice bracing, legs, feet, rails, letter boards and bolts; `Industrial` is a set of deep channel letters with side walls, a trim lip, backplate, standoffs and a lit tube inside; `Marquee` is a vintage bulb sign with a metal can, painted rim and three rows of bulbs; `Bracket` is a thick glossy glass tube on a wall arm with clips, a transformer box and a cable. Each is real geometry with real depth, thickness, gaps and bevels, and each uses textures generated in code at startup (no downloads).
-- Pick the style in the companion app beside `Word style` with the new `Sign style (default Neon):` list, or set the config key `Sign style (Neon, Rooftop, Industrial, Marquee or Bracket)` in section `4 - Look`, or use the control key `sign_style`. `Neon` stays the default and the current look does not change until Thomas approves. A bad or missing value falls back to `Neon`, and `F6` keeps the old look.
+- Pick the style in the companion app beside `Word style` with the new `Sign style (default Neon):` list, or set the config key `Sign style (Neon, Rooftop, Industrial, Marquee or Bracket)` in section `4 - Look`, or use the control key `sign_style`. `Neon` stays the default and the current look does not change until another style is chosen. A bad or missing value falls back to `Neon`, and `F6` keeps the old look.
 - Every style keeps the same placement box, timing, emphasis words, most recent colour and wrap. Emphasis and colour tint the letter faces or tubes as makes sense for that style.
 - These sign styles are built on top of the 1.156.4 fixes listed below. These new styles are checked offline only and were not viewed in the Unity game.
 - Full offline suite prints `5133 checks, 0 failed.` The zip has 29 entries (`RELEASE-FILES.txt`), with `INSTALL_1.157.1.md` in the zip.
@@ -321,7 +321,7 @@ Lyrics are 3D signs fixed in the world around the player, in time with the song.
 - Handover round only. No new feature, no look change and no change to what you see in the game.
 - Fresh-install proof: `RoundOneOneFiveSix42Check` unpacks the real 29-entry release zip into an empty game folder and runs the real startup pieces without Unity. The exact unpack has the six plugin files and one shipped sample lyric, with no Music, config, logs, control or report. A second run removes the sample lyric for the stated no-music, no-lyrics, no-config start. Both start cleanly, create the needed folders and files once and write one start log line. 20 s of empty idle frames (1200 frames at 60 fps) gives 10 report writes, 20 report refreshes, 40 control status builds, 1 log line, 1 music scan and 1 library refresh. Adding one song and one matching lyric file is picked up and plays through line 1 then line 2.
 - Flaky check hunt: the full offline suite ran three times in a row with the final zip present. All three runs passed with `5152 checks, 0 failed.` No check failed once and passed later, so no flaky check or intermittent bug was found.
-- `docs/TUESDAY-CHECK.md` is the short plain Tuesday handover sheet for Thomas: the zip, the exact folder, how to start, ten checks and what to send back. It is in the source tree, not the zip; the zip stays at 29 entries.
+- `docs/TUESDAY-CHECK.md` is the short plain handover sheet: the zip, the exact folder, how to start, ten checks and what to send back. It is in the source tree, not the zip; the zip stays at 29 entries.
 - Full offline suite prints `5152 checks, 0 failed.` The real Groq run passes. The zip has 29 entries (`RELEASE-FILES.txt`) with `INSTALL_1.156.42.md`; `INSTALL_1.156.41.md` stays as history.
 
 ## What changed in 1.156.41

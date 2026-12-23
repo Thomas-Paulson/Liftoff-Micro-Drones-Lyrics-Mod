@@ -141,7 +141,7 @@ namespace LiftoffLyrics.Tests
             }
 
             var releaseAt = testing.IndexOf("## Release check (1.161.16)", StringComparison.Ordinal);
-            var firstTestAt = testing.IndexOf("## First test after the blind cloud rounds", StringComparison.Ordinal);
+            var firstTestAt = testing.IndexOf("## First test after the offline rounds", StringComparison.Ordinal);
             var lastSectionAt = testing.IndexOf("## 29. Round 7 hardening (1.119.0)", StringComparison.Ordinal);
             var firstSection = testing.IndexOf("## 1. Song match", StringComparison.Ordinal);
             var lines = manifest.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);

@@ -73,37 +73,22 @@ namespace LiftoffLyrics.Tests
                           entries.Contains("BepInEx/plugins/LiftoffLyrics/lyrics/example.lrc"),
                 "RELEASE-FILES.txt lists 29 existing player-only entries with no dev, test or stale files");
 
-            // 2a. Release rule: only one INSTALL_*.md at the repo top; older notes live in docs/install-history.
+            // 2a. Release rule: one current install note at the repo top, with no old copies.
             var rootInstalls = Directory.GetFiles(".", "INSTALL_*.md", SearchOption.TopDirectoryOnly)
                 .Select(p => Path.GetFileName(p)).OrderBy(n => n, StringComparer.Ordinal).ToList();
-            var historyDir = Path.Combine("docs", "install-history");
-            var historyFiles = Directory.Exists(historyDir)
-                ? Directory.GetFiles(historyDir, "INSTALL_*.md").Select(p => Path.GetFileName(p)).ToList()
-                : new List<string>();
             Program.Check(rootInstalls.Count == 1 && rootInstalls[0] == "INSTALL_1.161.16.md" &&
                           !File.Exists("INSTALL_1.161.0.md") &&
-                          File.Exists(Path.Combine(historyDir, "INSTALL_1.161.3.md")) &&
-                          File.Exists(Path.Combine(historyDir, "INSTALL_1.161.2.md")) &&
-                          File.Exists(Path.Combine(historyDir, "INSTALL_1.161.1.md")) &&
-                          File.Exists(Path.Combine(historyDir, "INSTALL_1.161.0.md")) &&
-                          File.Exists(Path.Combine(historyDir, "INSTALL_1.156.45.md")) &&
-                          historyFiles.Count >= 141 && !historyFiles.Contains("INSTALL_1.161.16.md") &&
-                          Has(Read(Path.Combine(historyDir, "INSTALL_1.161.2.md")),
-                              "# Liftoff Lyrics 1.161.2 - install and quick try", "## What changed in 1.161.2") &&
-                          Has(Read(Path.Combine(historyDir, "INSTALL_1.161.1.md")),
-                              "# Liftoff Lyrics 1.161.1 - install and quick try", "## What changed in 1.161.1"),
-                "release rule: the repo top holds only the current INSTALL_1.161.16.md, older install notes are in docs/install-history, and more than one INSTALL_*.md at the repo top fails this check");
+                          !Directory.Exists(Path.Combine("docs", "install-history")) &&
+                          Directory.GetFiles("docs", "INSTALL_*.md", SearchOption.AllDirectories).Length == 0,
+                "release rule: the repo holds only the current INSTALL_1.161.16.md and no duplicate old install notes");
 
-            var historyReadme = Read("docs", "install-history", "README.md");
-            var history44 = Read("docs", "install-history", "INSTALL_1.156.44.md");
-            var history51 = Read("docs", "install-history", "INSTALL_1.51.0.md");
-            var historyNewestAt = historyReadme.IndexOf("INSTALL_1.156.44.md", StringComparison.Ordinal);
-            var historyOldestAt = historyReadme.IndexOf("INSTALL_1.51.0.md", StringComparison.Ordinal);
-            Program.Check(Has(historyReadme, "past install notes, newest first", "INSTALL_1.161.16.md", "INSTALL_1.161.3.md", "INSTALL_1.161.2.md", "INSTALL_1.161.1.md", "INSTALL_1.161.0.md", "INSTALL_1.156.45.md", "INSTALL_1.156.44.md") &&
-                          historyNewestAt >= 0 && historyOldestAt > historyNewestAt &&
-                          Has(history44, "# Liftoff Lyrics 1.156.44 - install and quick try", "## What changed in 1.156.44") &&
-                          history51.Contains("Liftoff Lyrics 1.51.0"),
-                "docs/install-history/README.md says these are past install notes, newest first, points to the current INSTALL_1.161.16.md, and the moved notes keep their names and content");
+            var publicGone = !Directory.Exists(Path.Combine("docs", "renders")) &&
+                             !File.Exists(Path.Combine("docs", "QUALITY.md")) &&
+                             !File.Exists(Path.Combine("docs", "INTRO-SYNC-DESIGN.md")) &&
+                             !File.Exists(Path.Combine("docs", "emphasis-design.md")) &&
+                             !Read("docs", "SIGN-STYLES.md").Contains("docs/renders/");
+            Program.Check(publicGone,
+                "public cleanup: generated render images and internal design or report notes are out of the tree");
 
             // 2b. The release zip matches the manifest exactly and has no dev note.
             // The zip is built on Windows only; when it is not present here the check skips.
@@ -733,7 +718,7 @@ namespace LiftoffLyrics.Tests
                           Has(testing, "# Liftoff Lyrics 1.161.16 - Windows test sheet",
                               "Expected offline result for 1.161.16", "6091 checks, 0 failed.", "4356 checks, 0 failed.",
                               "## Release check (1.161.16)", "1d. Fresh install and handoff", "1e. Messy music library", "1f. Companion app and bridge", "1g. Docs layout rule", "RoundOneOneFiveSix42Check", "RoundOneOneFiveSix43Check", "RoundOneOneFiveSix44Check",
-                              "## First test after the blind cloud rounds",
+                              "## First test after the offline rounds",
                               "## 50. Round 29 bug hunt 16 fixes (1.141.0)", "Round29Check",
                               "## 49. Round 28 bug hunt 15 fixes (1.140.0)", "Round28Check",
                               "## 48. Round 27 bug hunt 14 fixes (1.139.0)", "Round27Check",
@@ -924,35 +909,16 @@ namespace LiftoffLyrics.Tests
                                 Has(controls, "The current release is 1.161.16.", "Unzip `LiftoffLyrics-1.161.16.zip`") &&
                                 Has(troubleshooting, "installed plugin and control app are 1.161.16", "installed plugin is 1.161.16") &&
                                 Has(installDoc, "# Liftoff Lyrics 1.161.16 - install and quick try", "LiftoffLyrics-1.161.16.zip") &&
-                                File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.156.24.md")) &&
-                                Has(Read("docs", "install-history", "INSTALL_1.156.24.md"), "# Liftoff Lyrics 1.156.24 - install and quick try", "LiftoffLyrics-1.156.24.zip") &&
                                 Has(settings, "Settings and files") && extra.Length > 0 &&
-                                File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.156.6.md")) &&
-                                Has(Read("docs", "install-history", "INSTALL_1.156.6.md"), "# Liftoff Lyrics 1.156.6 - install and quick try", "LiftoffLyrics-1.156.6.zip") &&
-                                File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.156.4.md")) &&
-                                Has(Read("docs", "install-history", "INSTALL_1.156.4.md"), "# Liftoff Lyrics 1.156.4 - install and quick try", "LiftoffLyrics-1.156.4.zip") &&
-                                File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.156.3.md")) &&
-                                Has(Read("docs", "install-history", "INSTALL_1.156.3.md"), "# Liftoff Lyrics 1.156.3 - install and quick try", "LiftoffLyrics-1.156.3.zip") &&
-                                File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.156.2.md")) &&
-                                Has(Read("docs", "install-history", "INSTALL_1.156.2.md"), "# Liftoff Lyrics 1.156.2 - install and quick try", "LiftoffLyrics-1.156.2.zip") &&
-                                File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.156.1.md")) &&
-                                Has(Read("docs", "install-history", "INSTALL_1.156.1.md"), "# Liftoff Lyrics 1.156.1 - install and quick try", "LiftoffLyrics-1.156.1.zip") &&
-                                File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.148.0.md")) &&
-                                Has(Read("docs", "install-history", "INSTALL_1.148.0.md"), "# Liftoff Lyrics 1.148.0 - install and quick try", "LiftoffLyrics-1.148.0.zip") &&
-                                File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.155.0.md")) &&
-                                Has(Read("docs", "install-history", "INSTALL_1.155.0.md"), "# Liftoff Lyrics 1.155.0 - install and quick try", "LiftoffLyrics-1.155.0.zip") &&
-                                File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.154.0.md")) &&
-                                Has(Read("docs", "install-history", "INSTALL_1.154.0.md"), "# Liftoff Lyrics 1.154.0 - install and quick try", "LiftoffLyrics-1.154.0.zip") &&
+                                !Directory.Exists(Path.Combine("docs", "install-history")) &&
                                 Has(changelog, "## 1.154.0 - 2026-12-19") &&
-                                File.Exists(Path.Combine("docs", "install-history", "INSTALL_1.153.0.md")) &&
-                                Has(Read("docs", "install-history", "INSTALL_1.153.0.md"), "# Liftoff Lyrics 1.153.0 - install and quick try", "LiftoffLyrics-1.153.0.zip") &&
                                 Has(changelog, "## 1.153.0 - 2026-12-19") &&
                                 Has(changelog, "## 1.148.0 - 2026-12-19") &&
                                 !changelog.Contains("## 1.149.0") && !changelog.Contains("## 1.150.0") &&
                                 !changelog.Contains("## 1.151.0") && !changelog.Contains("## 1.152.0") &&
                                 !releaseDocs.Any(d => stale.Any(s => d.Contains(s)));
             Program.Check(versionDocsOk,
-                "all release docs name 1.161.16, old 1.156.24, 1.156.18, 1.156.10, 1.156.6, 1.156.4, 1.156.3, 1.156.2, 1.156.1, 1.155.0, 1.154.0 and 1.153.0 docs stay as history and no old version appears where the current one belongs");
+                "all release docs name 1.161.16, the changelog keeps the old version history, no old version appears where the current one belongs, and no duplicate old install notes remain in the tree");
         }
 
         private static bool Has(string text, params string[] parts)

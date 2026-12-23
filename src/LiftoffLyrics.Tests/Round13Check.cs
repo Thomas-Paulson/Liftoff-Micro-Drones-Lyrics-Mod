@@ -343,14 +343,10 @@ namespace LiftoffLyrics.Tests
 
         private static void CheckIntroDesignFormula()
         {
-            var design = Read("docs", "INTRO-SYNC-DESIGN.md");
             var manifest = Read("RELEASE-FILES.txt");
-            Program.Check(design.Contains("offset = raw playback position - first sung line time in the lyric file") &&
-                          design.Contains("LyricClock.Time = Position - AppliedShift") &&
-                          !design.Contains("Position + AppliedShift") &&
-                          !design.Contains("first sung line time in the lyric file - raw playback position") &&
+            Program.Check(!File.Exists(Path.Combine("docs", "INTRO-SYNC-DESIGN.md")) &&
                           !manifest.Contains("INTRO-SYNC-DESIGN.md"),
-                "the internal intro-sync design note shows the corrected offset and clock formulas and stays out of the release package");
+                "the internal intro-sync design note is out of the public repo and the release package");
         }
 
         private static string Groups(CueSheet sheet)
