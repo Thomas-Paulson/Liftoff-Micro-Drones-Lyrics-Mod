@@ -252,6 +252,81 @@ namespace LiftoffLyrics.Tests
             Program.Check(uprightSameAsToday && invertedFlipped,
                 "billboard facing follows view roll: an upright view builds the same world-up pose as today, and an inverted view builds the flipped upside-down pose");
 
+            var wallAway = new Vec3(0.0, 0.0, 1.0);
+            var downForward = new Vec3(0.0, -1.0, 0.0);
+            var upForward = new Vec3(0.0, 1.0, 0.0);
+            var nearDownForward = Vec3.Normalize(new Vec3(0.0, -0.9999985, 0.0017453));
+            var nearUpForward = Vec3.Normalize(new Vec3(0.0, 0.9999985, 0.0017453));
+            var uprightRight = new Vec3(1.0, 0.0, 0.0);
+            var straightDown = PlacementMath.Billboard(wallAway, downForward, uprightRight);
+            var straightUp = PlacementMath.Billboard(wallAway, upForward, uprightRight);
+            var nearDown = PlacementMath.Billboard(wallAway, nearDownForward, uprightRight);
+            var nearUp = PlacementMath.Billboard(wallAway, nearUpForward, uprightRight);
+            var uprightPitchEdgeOk =
+                Vec3.Dot(straightDown.Up, Vec3.Up) > 0.999 &&
+                Vec3.Dot(straightUp.Up, Vec3.Up) > 0.999 &&
+                Vec3.Dot(nearDown.Up, Vec3.Up) > 0.999 &&
+                Vec3.Dot(nearUp.Up, Vec3.Up) > 0.999 &&
+                Vec3.Dot(straightDown.Right, uprightRight) > 0.999 &&
+                Vec3.Dot(straightUp.Right, uprightRight) > 0.999 &&
+                Vec3.Dot(straightDown.Away, wallAway) > 0.999 &&
+                Vec3.Dot(straightUp.Away, wallAway) > 0.999;
+            Program.Check(uprightPitchEdgeOk,
+                "billboard facing stays upright at pitch 90 degrees straight down and straight up, and near 90 degrees, with no sudden flip");
+
+            var invertedRight = new Vec3(-1.0, 0.0, 0.0);
+            var downInverted = PlacementMath.Billboard(wallAway, downForward, invertedRight);
+            var upInverted = PlacementMath.Billboard(wallAway, upForward, invertedRight);
+            var pitchInvertedOk =
+                Vec3.Dot(downInverted.Up, new Vec3(0.0, -1.0, 0.0)) > 0.999 &&
+                Vec3.Dot(upInverted.Up, new Vec3(0.0, -1.0, 0.0)) > 0.999 &&
+                Vec3.Dot(downInverted.Right, invertedRight) > 0.999 &&
+                Vec3.Dot(upInverted.Right, invertedRight) > 0.999 &&
+                Vec3.Dot(downInverted.Away, wallAway) > 0.999 &&
+                Vec3.Dot(upInverted.Away, wallAway) > 0.999;
+            Program.Check(pitchInvertedOk,
+                "billboard facing at roll 180 degrees is flipped once at straight-down and straight-up pitch: up is down and right is left, away stays the same");
+
+            var rollStepsOk = true;
+            Vec3 lastRollUp = Vec3.Zero;
+            Vec3 lastRollRight = Vec3.Zero;
+            for (var step = 0; step <= 6; step++)
+            {
+                var roll = step * 30.0 * Math.PI / 180.0;
+                var rolledRight = new Vec3(Math.Cos(roll), -Math.Sin(roll), 0.0);
+                var rolledFrame = PlacementMath.Billboard(wallAway, wallAway, rolledRight);
+                var expectedUp = new Vec3(Math.Sin(roll), Math.Cos(roll), 0.0);
+                if (Vec3.Dot(rolledFrame.Up, expectedUp) < 0.999 ||
+                    Vec3.Dot(rolledFrame.Right, rolledRight) < 0.999)
+                {
+                    rollStepsOk = false;
+                }
+
+                if (step > 0 &&
+                    (LineSpotRules.AngleBetweenDegrees(rolledFrame.Up, lastRollUp) > 31.0 ||
+                     LineSpotRules.AngleBetweenDegrees(rolledFrame.Right, lastRollRight) > 31.0))
+                {
+                    rollStepsOk = false;
+                }
+
+                lastRollUp = rolledFrame.Up;
+                lastRollRight = rolledFrame.Right;
+            }
+
+            Program.Check(rollStepsOk,
+                "a roll turn from upright to 180 degrees turns the billboard continuously in steps with no spin or double flip");
+
+            var savedAway = Vec3.Normalize(new Vec3(0.35, 0.0, 1.0));
+            var savedRight = Vec3.Normalize(Vec3.Cross(Vec3.Up, savedAway));
+            var savedUpright = PlacementMath.Billboard(savedAway, new Vec3(0.0, 0.0, 1.0), uprightRight);
+            var savedSame = Vec3.Dot(savedUpright.Away, savedAway) > 0.999 &&
+                            Vec3.Dot(savedUpright.Up, Vec3.Up) > 0.999 &&
+                            Vec3.Dot(savedUpright.Right, savedRight) > 0.999 &&
+                            billboard.Contains("var away = patch.Position - camPos;") &&
+                            billboard.Contains("patch.FacePlayer(target)");
+            Program.Check(savedSame,
+                "pre-change saved spots keep their world position and upright world-up right and up axes, so their words stay where they used to");
+
             var settings = Norm(Read("src", "LiftoffLyrics", "Settings.cs"));
             Program.Check(settings.Contains("GhostLineOn = config.Bind(general, \"Ghost line\", false,") &&
                           settings.Contains("SurfaceFacesPlayer = config.Bind(paint, \"Surface text faces the player\", false,"),

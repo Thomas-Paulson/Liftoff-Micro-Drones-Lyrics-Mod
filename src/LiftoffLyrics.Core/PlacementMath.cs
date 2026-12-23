@@ -150,13 +150,37 @@ namespace LiftoffLyrics.Core
 
         /// <summary>
         /// 1.161.16: turn a world word to face the viewer with the viewer's roll. The
-        /// heading stays flat and horizontal as before, and the up axis uses the same
-        /// view-up rule as Frame, so an upright view matches the old world-up pose and an
-        /// inverted view flips the word upside down with the view.
+        /// heading stays flat and horizontal as before. The right axis comes from the
+        /// camera's right vector projected onto the vertical sign plane, so pitch does not
+        /// tilt or flip the sign (straight down and straight up keep world up) while roll
+        /// turns it continuously and an inverted view flips it once.
         /// </summary>
         public static SurfaceFrame Billboard(Vec3 flatAway, Vec3 camForward, Vec3 camRight)
         {
-            return Frame(flatAway * -1.0, camForward, camRight);
+            var away = Vec3.Normalize(flatAway);
+            if (away.SqrLength < 0.5)
+            {
+                return Frame(flatAway * -1.0, camForward, camRight);
+            }
+
+            var frame = new SurfaceFrame();
+            frame.Away = away;
+            var right = Vec3.ProjectOnPlane(camRight, away);
+            if (right.SqrLength < 1e-8)
+            {
+                // Sign edge-on: keep the old upright pose instead of dividing by zero.
+                right = Vec3.Cross(Vec3.Up, away);
+            }
+
+            frame.Right = Vec3.Normalize(right);
+            frame.Up = Vec3.Normalize(Vec3.Cross(away, frame.Right));
+            if (frame.Right.SqrLength < 0.5)
+            {
+                frame.Right = Vec3.Normalize(Vec3.Cross(Vec3.Up, away));
+                frame.Up = Vec3.Up;
+            }
+
+            return frame;
         }
 
         /// <summary>Half-extent of a box along a direction (how much of it the surface shows).</summary>
