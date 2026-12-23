@@ -249,6 +249,9 @@ namespace LiftoffLyrics.Core
             get { return _paused; }
         }
 
+        /// <summary>True when the last Poll paused after the song place moved, so old words must clear.</summary>
+        public bool PauseMoved { get; private set; }
+
         /// <summary>1.96.0: true while the track ended and the last line is finishing its hold.</summary>
         public bool Finishing
         {
@@ -330,6 +333,7 @@ namespace LiftoffLyrics.Core
             // them a second time here. A caller that does not tick still gets the old step.
             var ticked = _ticked;
             _ticked = false;
+            PauseMoved = false;
             UpdateCleanNames(snapshot);
 
             if (string.IsNullOrEmpty(snapshot.Title))
@@ -593,6 +597,20 @@ namespace LiftoffLyrics.Core
                     // position from the player.
                     _paused = true;
                     _usingMediaPosition = false;
+                    var pauseGap = hasPosition ? reported - _clock.Position : 0.0;
+                    if (hasPosition && (pauseGap > LyricClock.SnapSeconds ||
+                                        pauseGap < -LyricClock.BackSnapSeconds))
+                    {
+                        // A reload or restart that pauses before the next report moves
+                        // the words like a seek: clear the old line and word queue.
+                        _clock.Seek(reported);
+                        _clock.Stop();
+                        _clock.ResyncAt(gameNow);
+                        RestartFromClock();
+                        PauseMoved = true;
+                        return ConductorEvent.Pause;
+                    }
+
                     if (hasPosition && (reported > _clock.Position ||
                                         _clock.Position - reported > PausedSeekSeconds))
                     {
@@ -1229,6 +1247,15 @@ namespace LiftoffLyrics.Core
 
             // Words of the new line may already be waiting (lookahead paint). Keep them,
             // so a word is never painted twice on two different walls.
+            var lookahead = Math.Max(1, LookaheadLines);
+            if (_queue.Remaining > 0 && _queue.CurrentLine > index)
+            {
+                // A backwards line move without RestartFromClock (for example the first
+                // pause report after a restart) must not keep the later line's window.
+                _queue.Reset(_track.BuildWindow(index, lookahead));
+                return;
+            }
+
             if (_queue.Remaining > 0 && _queue.CurrentLine >= index)
             {
                 _queue.SkipTo(index);
@@ -1238,7 +1265,6 @@ namespace LiftoffLyrics.Core
                 }
             }
 
-            var lookahead = Math.Max(1, LookaheadLines);
             _queue.Reset(_track.BuildWindow(index, lookahead));
         }
 

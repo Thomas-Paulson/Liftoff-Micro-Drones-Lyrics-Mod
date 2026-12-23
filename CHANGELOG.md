@@ -11,6 +11,10 @@ Post-release fixes on `main` (2026-12-22):
 - Painted sign style letters are bigger: letter share 0.70 to 0.76, centred in the word box so ascenders and descenders lean slightly past it like the outline word styles. Narrow punctuation keeps its painted rim inside its own advance cell. The shared placement box width and the fit rules stay the same.
 - Every word style works with every sign-object style. A finished sign object now uses its own lighting, materials and shadows whatever word style is picked; `Off` still hides words and `Neon` sign style is unchanged.
 - Companion app Look tab has a masked `Groq API key (AI emphasis)` field and `Save key` button. The key is saved only on this PC in `%APPDATA%\LiftoffLyrics\groq.key` (outside the repo), an empty save removes it, and it is never logged. `*.key` and `groq.key` stay in `.gitignore`.
+- Remembered line spots placed after a spot nudge or reset now save on song change, scene change and plugin shutdown. Before, the first-save-per-song guard also blocked those later saves, so the newest spots were lost when the game or song changed.
+- Very long lyric file names now get a shorter, unique emphasis sidecar name, so `.emph.json` and `.emph.txt` write and load on Windows instead of failing on the 255-character name limit.
+- When a same-song reload while playing reports paused at a different place, the held words now clear and the due line's word queue is rebuilt, like a seek. A small backwards pause report also rebuilds the window for the earlier line instead of keeping the later line's words.
+- Cache files written by online lookup now carry a completion end tag. A half-written cache file is rejected instead of shown as partial lyrics and is replaced by a fresh set; older cache files still load.
 
 ## 1.161.15 - 2026-12-22
 - Feature round, off by default, no release or tag cut: quiet while paused or in a menu. New Look tab check `Quiet while paused or in a menu (default off)` next to the other new switches. Off: exact 1.161.14 behaviour, including lines staying up while paused.

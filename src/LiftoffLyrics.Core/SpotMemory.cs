@@ -969,7 +969,7 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
-            Save();
+            SaveNow();
             ClearCurrent();
             _savedForSong = false;
         }
@@ -994,7 +994,7 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
-            Save();
+            SaveNow();
         }
 
         private void ClearCurrent()

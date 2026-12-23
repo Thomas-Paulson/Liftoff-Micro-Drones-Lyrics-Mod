@@ -10036,7 +10036,8 @@ namespace LiftoffLyrics
                 // Normal mode pause holds the current words; finish any half-written base word first.
                 // 1.149.0: Tricks words are fixed and solid, so a pause clears them and their
                 // collision boxes instead of leaving them stuck in the air or on a wall.
-                if (_settings != null && TextModes.IsTricks(_settings.TextMode.Value))
+                if (_conductor.PauseMoved ||
+                    (_settings != null && TextModes.IsTricks(_settings.TextMode.Value)))
                 {
                     ClearWordsForChange();
                 }

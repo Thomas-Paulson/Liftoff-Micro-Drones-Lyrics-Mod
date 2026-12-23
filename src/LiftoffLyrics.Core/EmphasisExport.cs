@@ -14,6 +14,7 @@ namespace LiftoffLyrics.Core
     public static class EmphasisExport
     {
         public const int FileVersion = 1;
+        private const int MaxSidecarNameLength = 200;
 
         public static string JsonPathFor(string lyricPath)
         {
@@ -59,6 +60,23 @@ namespace LiftoffLyrics.Core
             }
 
             var result = safeStem + suffix;
+            if (result.Length > MaxSidecarNameLength)
+            {
+                var hash = "_" + ShortHash(name);
+                var room = MaxSidecarNameLength - suffix.Length - hash.Length;
+                if (room < 1)
+                {
+                    room = 1;
+                }
+
+                if (safeStem.Length > room)
+                {
+                    safeStem = safeStem.Substring(0, room);
+                }
+
+                result = safeStem + hash + suffix;
+            }
+
             return string.IsNullOrEmpty(folder) ? result : Path.Combine(folder, result);
         }
 

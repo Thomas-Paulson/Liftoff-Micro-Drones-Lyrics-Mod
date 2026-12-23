@@ -483,6 +483,11 @@ namespace LiftoffLyrics.Core
         /// <summary>Header tag that says whether the word timing of this set was checked.</summary>
         public const string WordTag = "ll-word";
 
+        /// <summary>Tag of a complete cache file written in the current format.</summary>
+        public const string CacheTag = "ll-cache";
+        public const string EndTag = "ll-end";
+        public const string CacheVersion = "2";
+
         /// <summary>True when the lyric text has enhanced LRC word tags such as &lt;00:12.34&gt;.</summary>
         public static bool HasWordTiming(string text)
         {
@@ -642,8 +647,16 @@ namespace LiftoffLyrics.Core
             var mark = wordChecked || timing == "word"
                 ? "[" + WordTag + ":" + timing + "]\n"
                 : string.Empty;
+            var body = candidate.Text;
+            if (!body.EndsWith("\n", StringComparison.Ordinal))
+            {
+                body += "\n";
+            }
+
             return WriteFile(path,
-                LyricPick.Header(candidate, trackDuration) + mark + candidate.Text);
+                LyricPick.Header(candidate, trackDuration) + mark +
+                "[" + CacheTag + ":" + CacheVersion + "]\n" + body +
+                "[" + EndTag + ":" + CacheVersion + "]\n");
         }
 
         /// <summary>
@@ -731,8 +744,30 @@ namespace LiftoffLyrics.Core
                 return false;
             }
 
+            if (IsIncompleteCache(read.Text))
+            {
+                return false;
+            }
+
             text = read.Text;
             return true;
+        }
+
+        /// <summary>
+        /// True when a cache file has the current-format tag but lost its end tag,
+        /// so it was cut short while being written. Older files have no tag and still load.
+        /// </summary>
+        private static bool IsIncompleteCache(string text)
+        {
+            if (string.IsNullOrEmpty(text) ||
+                HeaderValue(text, CacheTag, string.Empty).Length == 0)
+            {
+                return false;
+            }
+
+            var trimmed = text.TrimEnd();
+            var end = "[" + EndTag + ":" + CacheVersion + "]";
+            return !trimmed.EndsWith(end, StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool HasLyricContent(string text, string path)
