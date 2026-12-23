@@ -173,6 +173,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--databackup") >= 0)
+            {
+                DataBackupSafetyCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--round16116") >= 0)
             {
                 RoundOneOneSixOneSixteenCheck.Run();
@@ -488,6 +496,7 @@ namespace LiftoffLyrics.Tests
             RoundFourCheck.Run();
             LedFollowUpCheck.Run();
             LedBloomSoakCheck.Run();
+            DataBackupSafetyCheck.Run();
             FramePacingCheck.Run();
 
             WriteProofs();

@@ -539,7 +539,7 @@ namespace LiftoffLyrics.Desktop
                 Size = new Size(728, 112)
             };
             page.Controls.Add(data);
-            MakeLabel(data, "Save and restore LineSpots.txt and SongLooks.txt together. Works with the game closed.",
+            MakeLabel(data, "Save and restore your data files, folders and settings together. Works with the game closed.",
                 16, 22, 696, 20, false);
             AddLocalButton(data, "Export data", 16, 48, 140, 32, RunExportData);
             AddLocalButton(data, "Import data", 166, 48, 140, 32, RunImportData);
@@ -970,6 +970,24 @@ namespace LiftoffLyrics.Desktop
             }
 
             var result = SongDataTransfer.Import(_pluginFolder, path, DateTime.UtcNow);
+            if (result.NeedsNewerConfirmation)
+            {
+                var listed = result.NewerPaths.Length > 5
+                    ? string.Join("\n", result.NewerPaths, 0, 5) + "\n..."
+                    : string.Join("\n", result.NewerPaths);
+                var answer = MessageBox.Show(this,
+                    SongDataTransfer.NewerLocalQuestion + "\n\n" + listed,
+                    SongDataTransfer.ImportTitle, MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+                if (answer != DialogResult.Yes)
+                {
+                    _lblDataStatus.Text = "Import cancelled. The newer files were not changed.";
+                    return;
+                }
+
+                result = SongDataTransfer.Import(_pluginFolder, path, DateTime.UtcNow, true);
+            }
+
             _lblDataStatus.Text = ControlAppText.OneLine(result.Message);
             RefreshStoredSongs();
         }
