@@ -298,59 +298,50 @@ namespace LiftoffLyrics.Core
 
         private static bool SaveText(string path, string text, out string error)
         {
-            error = string.Empty;
-            try
-            {
-                var folder = Path.GetDirectoryName(path);
-                if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
-                {
-                    Directory.CreateDirectory(folder);
-                }
-
-                var temp = path + ".tmp";
-                File.WriteAllText(temp, text, new UTF8Encoding(false));
-                if (File.Exists(path))
-                {
-                    File.Delete(path);
-                }
-
-                File.Move(temp, path);
-                return true;
-            }
-            catch (Exception exception)
-            {
-                error = exception.Message;
-                return false;
-            }
+            return FileResilience.WriteAtomicShared(path, text, out error);
         }
 
         /// <summary>Load the cache file. Never throws; a missing or bad file gives an empty cache.</summary>
         public static SpotCache Load(string path)
         {
-            var cache = new SpotCache();
-            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+            SpotCache cache;
+            bool retry;
+            TryLoad(path, out cache, out retry);
+            return cache ?? new SpotCache();
+        }
+
+        /// <summary>
+        /// 1.161.16: load and say when the file is only busy or cut short, so the live
+        /// memory can keep the last good spots and try again instead of starting empty.
+        /// </summary>
+        public static bool TryLoad(string path, out SpotCache cache, out bool retry)
+        {
+            cache = new SpotCache();
+            retry = false;
+            if (string.IsNullOrEmpty(path))
             {
-                return cache;
+                return false;
             }
 
-            string[] lines;
-            try
+            var read = FileResilience.ReadText(path);
+            if (read.State == SafeFileState.Busy || read.State == SafeFileState.Unreadable)
             {
-                lines = File.ReadAllLines(path);
-            }
-            catch (Exception)
-            {
-                return cache;
+                retry = true;
+                return false;
             }
 
-            if (lines == null || lines.Length == 0)
+            if (read.State != SafeFileState.Ok)
             {
-                return cache;
+                return false;
             }
 
+            var text = read.Text;
+            var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
             var headerOk = false;
             SongSpots current = null;
             var songs = new List<SongSpots>();
+            var lastLineValid = true;
+            var sawLine = false;
             for (var i = 0; i < lines.Length; i++)
             {
                 var raw = lines[i];
@@ -377,12 +368,14 @@ namespace LiftoffLyrics.Core
 
                 if (!headerOk)
                 {
-                    return new SpotCache();
+                    return false;
                 }
 
+                sawLine = true;
                 var parts = raw.Split('\t');
                 if (parts.Length == 0)
                 {
+                    lastLineValid = false;
                     continue;
                 }
 
@@ -391,6 +384,7 @@ namespace LiftoffLyrics.Core
                     if (parts.Length < 4)
                     {
                         current = null;
+                        lastLineValid = false;
                         continue;
                     }
 
@@ -401,22 +395,26 @@ namespace LiftoffLyrics.Core
                     if (key.Length == 0 || map.Length == 0 || declared <= 0)
                     {
                         current = null;
+                        lastLineValid = false;
                         continue;
                     }
 
                     var song = new SongSpots { Key = key, Map = map };
                     current = song;
                     songs.Add(song);
+                    lastLineValid = true;
                     continue;
                 }
 
                 if (!string.Equals(parts[0], "spot", StringComparison.Ordinal) || current == null)
                 {
+                    lastLineValid = false;
                     continue;
                 }
 
                 SavedLineSpot line;
-                if (TryLine(parts, out line) && current.Lines.Count < MaxSpotsPerSong)
+                lastLineValid = TryLine(parts, out line);
+                if (lastLineValid && current.Lines.Count < MaxSpotsPerSong)
                 {
                     current.Lines.Add(line);
                 }
@@ -431,7 +429,14 @@ namespace LiftoffLyrics.Core
                 }
             }
 
-            return cache;
+            if (headerOk && sawLine && !lastLineValid &&
+                !text.EndsWith("\n", StringComparison.Ordinal) && !text.EndsWith("\r", StringComparison.Ordinal))
+            {
+                retry = true;
+                return false;
+            }
+
+            return true;
         }
 
         private static bool TryLine(string[] p, out SavedLineSpot line)
@@ -631,6 +636,7 @@ namespace LiftoffLyrics.Core
         private string _title = string.Empty;
         private string _artist = string.Empty;
         private int _loadedLines;
+        private bool _loadRetryLogged;
 
         public SpotMemory(string folder, Action<string> log)
             : this(folder, log, null, null)
@@ -642,7 +648,7 @@ namespace LiftoffLyrics.Core
         {
             _filePath = SpotCache.FilePath(folder);
             _log = log;
-            _load = load ?? SpotCache.Load;
+            _load = load;
             _save = save ?? delegate(string path, SpotCache snapshot)
             {
                 SpotCache.SaveBackground(path, snapshot);
@@ -696,13 +702,35 @@ namespace LiftoffLyrics.Core
 
             if (!_active)
             {
-                try
+                if (_load == null)
                 {
-                    _cache = _load(_filePath) ?? new SpotCache();
+                    SpotCache loaded;
+                    bool retry;
+                    SpotCache.TryLoad(_filePath, out loaded, out retry);
+                    if (retry)
+                    {
+                        if (!_loadRetryLogged)
+                        {
+                            _loadRetryLogged = true;
+                            Log("Spot cache: LineSpots.txt is busy or incomplete; saved spots are kept and loading will retry.");
+                        }
+
+                        return;
+                    }
+
+                    _cache = loaded ?? new SpotCache();
+                    _loadRetryLogged = false;
                 }
-                catch (Exception)
+                else
                 {
-                    _cache = new SpotCache();
+                    try
+                    {
+                        _cache = _load(_filePath) ?? new SpotCache();
+                    }
+                    catch (Exception)
+                    {
+                        _cache = new SpotCache();
+                    }
                 }
 
                 _active = true;

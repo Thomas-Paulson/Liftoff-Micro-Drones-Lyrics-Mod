@@ -474,17 +474,9 @@ namespace LiftoffLyrics.Core
         private static FileText ReadText(string path)
         {
             var file = new FileText();
-            byte[] bytes;
-            try
-            {
-                if (!File.Exists(path) || new FileInfo(path).Length > MaxFileBytes)
-                {
-                    return file;
-                }
-
-                bytes = File.ReadAllBytes(path);
-            }
-            catch (Exception)
+            string error;
+            var bytes = FileResilience.ReadBytesShared(path, MaxFileBytes, out error);
+            if (bytes == null)
             {
                 return file;
             }
@@ -628,10 +620,19 @@ namespace LiftoffLyrics.Core
             try
             {
                 var spotsBackup = UniqueBackupPath(spotsPath, stamp);
-                File.Copy(spotsPath, spotsBackup, false);
+                string copyError;
+                if (!FileResilience.CopyShared(spotsPath, spotsBackup, out copyError))
+                {
+                    throw new IOException(copyError);
+                }
+
                 backups.Add(spotsBackup);
                 var looksBackup = UniqueBackupPath(looksPath, stamp);
-                File.Copy(looksPath, looksBackup, false);
+                if (!FileResilience.CopyShared(looksPath, looksBackup, out copyError))
+                {
+                    throw new IOException(copyError);
+                }
+
                 backups.Add(looksBackup);
                 var names = new string[backups.Count];
                 for (var i = 0; i < backups.Count; i++)
@@ -691,17 +692,24 @@ namespace LiftoffLyrics.Core
             {
                 if (backups != null && backups.Length >= 1 && File.Exists(backups[0]))
                 {
-                    File.Copy(backups[0], spotsPath, true);
+                    RestoreFileAtomic(spotsPath, backups[0]);
                 }
 
                 if (backups != null && backups.Length >= 2 && File.Exists(backups[1]))
                 {
-                    File.Copy(backups[1], looksPath, true);
+                    RestoreFileAtomic(looksPath, backups[1]);
                 }
             }
             catch (Exception)
             {
             }
+        }
+
+        private static void RestoreFileAtomic(string path, string backup)
+        {
+            var bytes = File.ReadAllBytes(backup);
+            string error;
+            FileResilience.WriteAtomicSharedBytes(path, bytes, out error);
         }
 
         private static void WriteFileText(string path, FileText original, string text)
@@ -717,24 +725,10 @@ namespace LiftoffLyrics.Core
                 Buffer.BlockCopy(body, 0, bytes, 3, body.Length);
             }
 
-            var temp = path + ".clear-" + Guid.NewGuid().ToString("N") + ".tmp";
-            try
+            string error;
+            if (!FileResilience.WriteAtomicSharedBytes(path, bytes, out error))
             {
-                File.WriteAllBytes(temp, bytes);
-                File.Copy(temp, path, true);
-            }
-            finally
-            {
-                try
-                {
-                    if (File.Exists(temp))
-                    {
-                        File.Delete(temp);
-                    }
-                }
-                catch (Exception)
-                {
-                }
+                throw new IOException(string.IsNullOrEmpty(error) ? "the file could not be written" : error);
             }
         }
     }

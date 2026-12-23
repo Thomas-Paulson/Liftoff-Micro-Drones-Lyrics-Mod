@@ -181,6 +181,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--shared-folder") >= 0)
+            {
+                SharedFolderSafetyCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--databackup") >= 0)
             {
                 DataBackupSafetyCheck.Run();
@@ -506,6 +514,7 @@ namespace LiftoffLyrics.Tests
             LedBloomSoakCheck.Run();
             DataBackupSafetyCheck.Run();
             UpgradeDataSafetyCheck.Run();
+            SharedFolderSafetyCheck.Run();
             FramePacingCheck.Run();
 
             WriteProofs();

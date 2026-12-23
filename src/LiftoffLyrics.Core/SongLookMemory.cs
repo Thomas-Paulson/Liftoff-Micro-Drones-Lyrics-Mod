@@ -283,57 +283,48 @@ namespace LiftoffLyrics.Core
 
         private static bool SaveText(string path, string text, out string error)
         {
-            error = string.Empty;
-            try
-            {
-                var folder = Path.GetDirectoryName(path);
-                if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
-                {
-                    Directory.CreateDirectory(folder);
-                }
-
-                var temp = path + ".tmp";
-                File.WriteAllText(temp, text, new UTF8Encoding(false));
-                if (File.Exists(path))
-                {
-                    File.Delete(path);
-                }
-
-                File.Move(temp, path);
-                return true;
-            }
-            catch (Exception exception)
-            {
-                error = exception.Message;
-                return false;
-            }
+            return FileResilience.WriteAtomicShared(path, text, out error);
         }
 
         /// <summary>Load the look file. Never throws; a missing or bad file gives an empty cache.</summary>
         public static SongLookStore Load(string path)
         {
-            var store = new SongLookStore();
-            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+            SongLookStore store;
+            bool retry;
+            TryLoad(path, out store, out retry);
+            return store ?? new SongLookStore();
+        }
+
+        /// <summary>
+        /// 1.161.16: load and say when the file is only busy or cut short, so the live
+        /// memory can keep the last good look and try again instead of starting empty.
+        /// </summary>
+        public static bool TryLoad(string path, out SongLookStore store, out bool retry)
+        {
+            store = new SongLookStore();
+            retry = false;
+            if (string.IsNullOrEmpty(path))
             {
-                return store;
+                return false;
             }
 
-            string[] lines;
-            try
+            var read = FileResilience.ReadText(path);
+            if (read.State == SafeFileState.Busy || read.State == SafeFileState.Unreadable)
             {
-                lines = File.ReadAllLines(path);
-            }
-            catch (Exception)
-            {
-                return store;
+                retry = true;
+                return false;
             }
 
-            if (lines == null || lines.Length == 0)
+            if (read.State != SafeFileState.Ok)
             {
-                return store;
+                return false;
             }
 
+            var text = read.Text;
+            var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
             var headerOk = false;
+            var lastLineValid = true;
+            var sawLine = false;
             for (var i = 0; i < lines.Length; i++)
             {
                 var raw = lines[i];
@@ -360,17 +351,26 @@ namespace LiftoffLyrics.Core
 
                 if (!headerOk)
                 {
-                    return new SongLookStore();
+                    return false;
                 }
 
+                sawLine = true;
                 SongLookRecord record;
-                if (TryLine(raw, out record) && store.Count < MaxSongs)
+                lastLineValid = TryLine(raw, out record);
+                if (lastLineValid && store.Count < MaxSongs)
                 {
                     store.Put(record);
                 }
             }
 
-            return store;
+            if (headerOk && sawLine && !lastLineValid &&
+                !text.EndsWith("\n", StringComparison.Ordinal) && !text.EndsWith("\r", StringComparison.Ordinal))
+            {
+                retry = true;
+                return false;
+            }
+
+            return true;
         }
 
         private static bool TryLine(string raw, out SongLookRecord record)
@@ -539,6 +539,7 @@ namespace LiftoffLyrics.Core
         private string _rawTitle = string.Empty;
         private string _rawArtist = string.Empty;
         private bool _active;
+        private bool _loadRetryLogged;
 
         public SongLookMemory(string folder, Action<string> log)
             : this(folder, log, null, null)
@@ -550,7 +551,7 @@ namespace LiftoffLyrics.Core
         {
             _filePath = SongLookStore.FilePath(folder);
             _log = log;
-            _load = load ?? SongLookStore.Load;
+            _load = load;
             _save = save ?? delegate(string path, SongLookStore snapshot)
             {
                 SongLookStore.SaveBackground(path, snapshot);
@@ -607,14 +608,36 @@ namespace LiftoffLyrics.Core
 
             if (!_active)
             {
-                try
+                if (_load == null)
                 {
-                    LoadCount++;
-                    _store = _load(_filePath) ?? new SongLookStore();
+                    SongLookStore loaded;
+                    bool retry;
+                    SongLookStore.TryLoad(_filePath, out loaded, out retry);
+                    if (retry)
+                    {
+                        if (!_loadRetryLogged)
+                        {
+                            _loadRetryLogged = true;
+                            Log("Song look cache: SongLooks.txt is busy or incomplete; saved looks are kept and loading will retry.");
+                        }
+
+                        return;
+                    }
+
+                    _store = loaded ?? new SongLookStore();
+                    _loadRetryLogged = false;
                 }
-                catch (Exception)
+                else
                 {
-                    _store = new SongLookStore();
+                    try
+                    {
+                        LoadCount++;
+                        _store = _load(_filePath) ?? new SongLookStore();
+                    }
+                    catch (Exception)
+                    {
+                        _store = new SongLookStore();
+                    }
                 }
 
                 _active = true;

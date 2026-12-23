@@ -137,6 +137,8 @@ namespace LiftoffLyrics.Core
         private readonly Action<string> _log;
         private bool _saveWarned;
         private bool _capNoted;
+        private bool _hasGoodLoad;
+        private bool _reloadWarned;
         private bool _hasSignature;
         private bool _signatureExists;
         private DateTime _signatureWriteUtc;
@@ -181,16 +183,30 @@ namespace LiftoffLyrics.Core
         /// <summary>Read the file, if there is one. A broken line is skipped, not fatal.</summary>
         public int Load()
         {
+            return LoadInternal(false);
+        }
+
+        private int LoadInternal(bool reload)
+        {
+            var keepLastGood = reload && _hasGoodLoad;
+            var oldValues = keepLastGood ? new Dictionary<string, double>(_values) : null;
+            var oldUnsaved = keepLastGood ? new HashSet<string>(_unsaved) : null;
+            var oldUsedDefault = UsedDefault;
+            var oldLastMessage = LastMessage;
+            var oldLegacy = LegacyFormatNotice;
+            var oldCapNoted = _capNoted;
             _values.Clear();
             _unsaved.Clear();
             _capNoted = false;
             LastMessage = string.Empty;
             UsedDefault = false;
             LegacyFormatNotice = false;
+            var retry = false;
             try
             {
                 if (string.IsNullOrEmpty(_path))
                 {
+                    _hasGoodLoad = false;
                     Note("Timing: LyricOffsets.txt path is empty; offsets default to 0.0 s.");
                     UsedDefault = true;
                     return 0;
@@ -199,19 +215,61 @@ namespace LiftoffLyrics.Core
                 var read = FileResilience.ReadText(_path);
                 if (read.State == SafeFileState.Missing)
                 {
+                    _hasGoodLoad = false;
                     Note("Timing: LyricOffsets.txt not found; offsets default to 0.0 s.");
                     UsedDefault = true;
                     return 0;
                 }
 
+                if (read.State == SafeFileState.Busy || read.State == SafeFileState.Unreadable)
+                {
+                    retry = true;
+                    if (keepLastGood)
+                    {
+                        RestoreOld(oldValues, oldUnsaved, oldUsedDefault, oldLastMessage, oldLegacy, oldCapNoted);
+                        return KeepLastGood("Timing: LyricOffsets.txt is busy or locked; saved offsets are kept and loading will retry.");
+                    }
+
+                    _hasGoodLoad = false;
+                    UsedDefault = true;
+                    if (!_reloadWarned)
+                    {
+                        _reloadWarned = true;
+                        Note("Timing: LyricOffsets.txt could not be read (" + read.Message +
+                             "); offsets default to 0.0 s. Loading will retry.");
+                    }
+                    else
+                    {
+                        LastMessage = "Timing: LyricOffsets.txt could not be read; offsets default to 0.0 s. Loading will retry.";
+                    }
+
+                    return 0;
+                }
+
                 if (read.State == SafeFileState.Empty)
                 {
+                    if (keepLastGood)
+                    {
+                        retry = true;
+                        RestoreOld(oldValues, oldUnsaved, oldUsedDefault, oldLastMessage, oldLegacy, oldCapNoted);
+                        return KeepLastGood("Timing: LyricOffsets.txt is being written; saved offsets are kept and loading will retry.");
+                    }
+
+                    _hasGoodLoad = false;
                     Quarantine("Timing: LyricOffsets.txt is empty; offsets default to 0.0 s.");
                     return 0;
                 }
 
                 if (read.State != SafeFileState.Ok)
                 {
+                    if (keepLastGood)
+                    {
+                        retry = true;
+                        RestoreOld(oldValues, oldUnsaved, oldUsedDefault, oldLastMessage, oldLegacy, oldCapNoted);
+                        return KeepLastGood("Timing: LyricOffsets.txt is being written; saved offsets are kept and loading will retry.");
+                    }
+
+                    _hasGoodLoad = false;
                     Quarantine("Timing: LyricOffsets.txt is corrupt (" + read.Message +
                                "); offsets default to 0.0 s.");
                     return 0;
@@ -299,6 +357,15 @@ namespace LiftoffLyrics.Core
                     validLines++;
                 }
 
+                var cutShort = !read.Text.EndsWith("\n", StringComparison.Ordinal) &&
+                               !read.Text.EndsWith("\r", StringComparison.Ordinal);
+                if (keepLastGood && badLines > 0 && (validLines > 0 || cutShort))
+                {
+                    retry = true;
+                    RestoreOld(oldValues, oldUnsaved, oldUsedDefault, oldLastMessage, oldLegacy, oldCapNoted);
+                    return KeepLastGood("Timing: LyricOffsets.txt is incomplete; saved offsets are kept and loading will retry.");
+                }
+
                 if (badLines > 0)
                 {
                     var backup = FileResilience.BackupBad(_path);
@@ -311,6 +378,7 @@ namespace LiftoffLyrics.Core
                         Note("Timing: LyricOffsets.txt has bad data (" + firstBad +
                              "); offsets default to 0.0 s. " + kept + ".");
                         UsedDefault = true;
+                        _hasGoodLoad = false;
                     }
                     else
                     {
@@ -327,16 +395,71 @@ namespace LiftoffLyrics.Core
                 }
 
                 LegacyFormatNotice = !hasMarker && _values.Count > 0;
+                _hasGoodLoad = true;
+                _reloadWarned = false;
             }
             catch (Exception exception)
             {
+                if (keepLastGood)
+                {
+                    retry = true;
+                    RestoreOld(oldValues, oldUnsaved, oldUsedDefault, oldLastMessage, oldLegacy, oldCapNoted);
+                    return KeepLastGood("Timing: LyricOffsets.txt could not be read; saved offsets are kept and loading will retry.");
+                }
+
+                _hasGoodLoad = false;
                 Note("Timing: LyricOffsets.txt could not be read (" + exception.Message +
                      "); offsets default to 0.0 s.");
                 UsedDefault = true;
             }
             finally
             {
-                RememberSignature();
+                if (!retry)
+                {
+                    RememberSignature();
+                }
+            }
+
+            return _values.Count;
+        }
+
+        private void RestoreOld(Dictionary<string, double> oldValues, HashSet<string> oldUnsaved,
+            bool oldUsedDefault, string oldLastMessage, bool oldLegacy, bool oldCapNoted)
+        {
+            _values.Clear();
+            if (oldValues != null)
+            {
+                foreach (var pair in oldValues)
+                {
+                    _values[pair.Key] = pair.Value;
+                }
+            }
+
+            _unsaved.Clear();
+            if (oldUnsaved != null)
+            {
+                foreach (var key in oldUnsaved)
+                {
+                    _unsaved.Add(key);
+                }
+            }
+
+            UsedDefault = oldUsedDefault;
+            LastMessage = oldLastMessage;
+            LegacyFormatNotice = oldLegacy;
+            _capNoted = oldCapNoted;
+        }
+
+        private int KeepLastGood(string message)
+        {
+            if (!_reloadWarned)
+            {
+                _reloadWarned = true;
+                Note(message);
+            }
+            else
+            {
+                LastMessage = message;
             }
 
             return _values.Count;
@@ -367,7 +490,7 @@ namespace LiftoffLyrics.Core
                 return false;
             }
 
-            Load();
+            LoadInternal(true);
             return true;
         }
 
@@ -763,9 +886,11 @@ namespace LiftoffLyrics.Core
                 }
 
                 string error;
-                if (FileResilience.WriteAtomic(_path, sb.ToString(), out error))
+                if (FileResilience.WriteAtomicShared(_path, sb.ToString(), out error))
                 {
                     _saveWarned = false;
+                    _hasGoodLoad = true;
+                    _reloadWarned = false;
                     LastSaveOk = true;
                     _unsaved.Clear();
                     LegacyFormatNotice = false;

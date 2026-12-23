@@ -55,11 +55,13 @@ namespace LiftoffLyrics.Tests
 
             Volatile.Write(ref stop, true);
             reader.Join(2000);
-            var atomicBlock = Slice(Read("src", "LiftoffLyrics.Core", "FileResilience.cs"),
-                "public static bool WriteAtomic", "catch (Exception exception)");
+            var librarySource = Read("src", "LiftoffLyrics.Core", "FileResilience.cs");
+            var atomicBlock = Slice(librarySource,
+                "public static bool WriteAtomicSharedBytes", "catch (Exception exception)");
             var atomicOk = atomicBlock.Length > 0 &&
                            atomicBlock.Contains("stream.Flush(true)") &&
-                           atomicBlock.Contains("File.Replace(temp, path, null)") &&
+                           atomicBlock.Contains("ReplaceWholeFile(temp, path)") &&
+                           librarySource.Contains("MoveFileExW(temp, path, MoveFileReplaceExisting | MoveFileWriteThrough)") &&
                            !atomicBlock.Contains("File.Delete(path)") &&
                            badReads == 0 &&
                            !File.Exists(atomicPath + ".tmp") &&

@@ -387,7 +387,12 @@ namespace LiftoffLyrics.Core
                     }
 
                     action.BackupPath = UniqueBackupPath(action.TargetPath, stamp);
-                    File.Copy(action.TargetPath, action.BackupPath, false);
+                    string copyError;
+                    if (!FileResilience.CopyShared(action.TargetPath, action.BackupPath, out copyError))
+                    {
+                        throw new IOException(copyError);
+                    }
+
                     var suffix = action.BackupPath.Substring(action.TargetPath.Length);
                     var backupDisplay = action.DisplayPath + suffix;
                     backups.Add(backupDisplay);
@@ -464,21 +469,28 @@ namespace LiftoffLyrics.Core
 
         private static byte[] ReadOptional(string path, out bool present)
         {
-            if (!File.Exists(path))
+            string error;
+            var bytes = FileResilience.ReadBytesShared(path, MaxDataBytes, out error);
+            if (bytes == null)
             {
-                present = false;
-                return new byte[0];
-            }
+                if (!File.Exists(path))
+                {
+                    present = false;
+                    return new byte[0];
+                }
 
-            var info = new FileInfo(path);
-            if (info.Length > MaxDataBytes)
-            {
+                if (error == "file is too large")
+                {
+                    present = false;
+                    return null;
+                }
+
                 present = false;
                 return null;
             }
 
             present = true;
-            return File.ReadAllBytes(path);
+            return bytes;
         }
 
         private static bool TryParse(string text, out ParsedExport parsed, out string message)
@@ -901,7 +913,8 @@ namespace LiftoffLyrics.Core
             {
                 if (existed && !string.IsNullOrEmpty(backupPath) && File.Exists(backupPath))
                 {
-                    File.Copy(backupPath, path, true);
+                    string error;
+                    FileResilience.WriteAtomicSharedBytes(path, File.ReadAllBytes(backupPath), out error);
                 }
                 else if (!existed && File.Exists(path))
                 {
@@ -921,24 +934,10 @@ namespace LiftoffLyrics.Core
                 Directory.CreateDirectory(folder);
             }
 
-            var temp = path + ".tmp-" + Guid.NewGuid().ToString("N");
-            try
+            string error;
+            if (!FileResilience.WriteAtomicSharedBytes(path, bytes, out error))
             {
-                File.WriteAllBytes(temp, bytes);
-                File.Copy(temp, path, true);
-            }
-            finally
-            {
-                try
-                {
-                    if (File.Exists(temp))
-                    {
-                        File.Delete(temp);
-                    }
-                }
-                catch (Exception)
-                {
-                }
+                throw new IOException(string.IsNullOrEmpty(error) ? "the file could not be written" : error);
             }
         }
     }

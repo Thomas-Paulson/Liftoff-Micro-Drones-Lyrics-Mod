@@ -990,7 +990,7 @@ namespace LiftoffLyrics.Core
                 }
 
                 string error;
-                if (FileResilience.WriteAtomic(_path, sb.ToString(), out error))
+                if (FileResilience.WriteAtomicShared(_path, sb.ToString(), out error))
                 {
                     _saveWarned = false;
                     LegacyFormatNotice = false;

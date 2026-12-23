@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
@@ -34,6 +35,32 @@ namespace LiftoffLyrics.Core
         public const string BadTag = ".bad-";
         public const int DefaultMaxBytes = 4 * 1024 * 1024;
         private const int SharedWriteAttempts = 6;
+        private const int MoveFileReplaceExisting = 0x1;
+        private const int MoveFileWriteThrough = 0x8;
+        private static readonly bool IsWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool MoveFileExW(string existingFileName, string newFileName, int flags);
+
+        // 1.161.16: Render a new file under the target name with no moment where the name
+        // is missing. File.Replace on Windows can remove the old name first, which makes a
+        // reader that checks File.Exists see a missing file during another save.
+        private static void ReplaceWholeFile(string temp, string path)
+        {
+            if (IsWindows)
+            {
+                if (!MoveFileExW(temp, path, MoveFileReplaceExisting | MoveFileWriteThrough))
+                {
+                    var code = Marshal.GetLastWin32Error();
+                    throw new IOException("the file could not be replaced (error " +
+                                          code.ToString(CultureInfo.InvariantCulture) + ")");
+                }
+
+                return;
+            }
+
+            File.Replace(temp, path, null);
+        }
 
         /// <summary>Read a text file as strict UTF-8. Never throws.</summary>
         public static SafeFileReadResult ReadText(string path, int maxBytes = DefaultMaxBytes)
@@ -510,11 +537,11 @@ namespace LiftoffLyrics.Core
 
                 try
                 {
-                    File.Replace(temp, path, null);
+                    ReplaceWholeFile(temp, path);
                 }
                 catch (Exception)
                 {
-                    // Some file systems do not support File.Replace. Copy over the old
+                    // Some file systems do not support replacing the file. Copy over the old
                     // file instead of deleting it first, so a full file is always there.
                     File.Copy(temp, path, true);
                     try
@@ -550,10 +577,150 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
+        /// 1.161.16: read all bytes with read/write/delete sharing and retry, so a companion
+        /// read does not fail or block a game save that replaces the same file.
+        /// </summary>
+        public static byte[] ReadBytesShared(string path, int maxBytes, out string error)
+        {
+            error = null;
+            for (var attempt = 0; attempt < SharedWriteAttempts; attempt++)
+            {
+                try
+                {
+                    using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
+                               FileShare.ReadWrite | FileShare.Delete))
+                    {
+                        if (maxBytes > 0 && stream.Length > maxBytes)
+                        {
+                            error = "file is too large";
+                            return null;
+                        }
+
+                        var length = (int)stream.Length;
+                        var bytes = new byte[length];
+                        var read = 0;
+                        while (read < length)
+                        {
+                            var got = stream.Read(bytes, read, length - read);
+                            if (got <= 0)
+                            {
+                                break;
+                            }
+
+                            read += got;
+                        }
+
+                        if (read != length)
+                        {
+                            Array.Resize(ref bytes, read);
+                        }
+
+                        return bytes;
+                    }
+                }
+                catch (FileNotFoundException exception)
+                {
+                    error = "file not found: " + exception.Message;
+                    return null;
+                }
+                catch (DirectoryNotFoundException exception)
+                {
+                    error = "file not found: " + exception.Message;
+                    return null;
+                }
+                catch (Exception exception)
+                {
+                    if (!(exception is IOException) && !(exception is UnauthorizedAccessException))
+                    {
+                        error = exception.Message;
+                        return null;
+                    }
+
+                    if (attempt == SharedWriteAttempts - 1)
+                    {
+                        error = exception.Message;
+                        return null;
+                    }
+
+                    Thread.Sleep(1 + attempt * 2);
+                }
+            }
+
+            error = "the file is busy";
+            return null;
+        }
+
+        /// <summary>
+        /// 1.161.16: copy a file while the game may be saving it. The source is opened with
+        /// read/write/delete sharing and the copy is retried when another writer swaps the
+        /// file at that moment. Used for backup copies before clear and import.
+        /// </summary>
+        public static bool CopyShared(string source, string destination, out string error)
+        {
+            error = null;
+            for (var attempt = 0; attempt < SharedWriteAttempts; attempt++)
+            {
+                var partial = false;
+                try
+                {
+                    using (var input = new FileStream(source, FileMode.Open, FileAccess.Read,
+                               FileShare.ReadWrite | FileShare.Delete))
+                    using (var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    {
+                        partial = true;
+                        input.CopyTo(output);
+                        output.Flush(true);
+                    }
+
+                    return true;
+                }
+                catch (Exception exception)
+                {
+                    if (!(exception is IOException) && !(exception is UnauthorizedAccessException))
+                    {
+                        error = exception.Message;
+                        return false;
+                    }
+
+                    if (partial)
+                    {
+                        try
+                        {
+                            File.Delete(destination);
+                        }
+                        catch (Exception)
+                        {
+                        }
+                    }
+
+                    if (attempt == SharedWriteAttempts - 1)
+                    {
+                        error = exception.Message;
+                        return false;
+                    }
+
+                    Thread.Sleep(1 + attempt * 2);
+                }
+            }
+
+            error = "the file is busy";
+            return false;
+        }
+
+        /// <summary>
         /// 1.156.19: the same atomic save with a unique temp name. Two writers on one path
         /// never share a temp file, so the last complete write wins and no reader sees a half file.
         /// </summary>
         public static bool WriteAtomicShared(string path, string text, out string error)
+        {
+            return WriteAtomicSharedBytes(path, new UTF8Encoding(false).GetBytes(text ?? string.Empty), out error);
+        }
+
+        /// <summary>
+        /// 1.161.16: the same shared atomic save for bytes, so files that keep a BOM or
+        /// other exact bytes (data backup, clear and restore) never expose a half file.
+        /// </summary>
+        public static bool WriteAtomicSharedBytes(string path, byte[] bytes, out string error)
         {
             error = null;
             var temp = string.Empty;
@@ -611,7 +778,11 @@ namespace LiftoffLyrics.Core
                 }
 
                 temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                var bytes = new UTF8Encoding(false).GetBytes(text ?? string.Empty);
+                if (bytes == null)
+                {
+                    bytes = new byte[0];
+                }
+
                 using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     stream.Write(bytes, 0, bytes.Length);
@@ -655,7 +826,7 @@ namespace LiftoffLyrics.Core
                 {
                     try
                     {
-                        File.Replace(temp, path, null);
+                        ReplaceWholeFile(temp, path);
                         replaced = true;
                         break;
                     }
