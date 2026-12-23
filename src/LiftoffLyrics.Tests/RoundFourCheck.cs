@@ -16,6 +16,7 @@ namespace LiftoffLyrics.Tests
         {
             Program.Section("round 4 checks: LED dot grid and HUD newest-word colour");
             LedDotGridCheck();
+            LedOutlineQualityCheck();
             HudNewestColourCheck();
         }
 
@@ -130,6 +131,230 @@ namespace LiftoffLyrics.Tests
             Program.Check(fullLookOk,
                 "LED full words keep their existing look and triangle count" +
                 (fullLookOk ? string.Empty : " (" + fullLookDetail + ")"));
+        }
+
+        private static void LedOutlineQualityCheck()
+        {
+            var fontPath = Path.Combine("tools", "fonts", "ArchivoBlack-Regular.ttf");
+            if (!File.Exists(fontPath))
+            {
+                Program.Check(false, "LED outline quality check font missing: " + fontPath);
+                return;
+            }
+
+            var font = TrueTypeFont.Load(fontPath);
+            FontWordBuilder.ClearCache();
+            var phrases = new[]
+            {
+                "Q8 6 9",
+                "believe what you tell me 8 Q 6 9",
+                "I never believe what you tell me 8"
+            };
+            var caps = new[] { 0.35, 1.0 };
+            var levels = new[] { WordLodLevel.Close, WordLodLevel.Mid, WordLodLevel.Far };
+            var prefixes = new[] { 1, 8 };
+            var ok = true;
+            var detail = string.Empty;
+            foreach (var cap in caps)
+            {
+                var dots = new Dictionary<char, int>();
+                var points = new Dictionary<char, int>();
+                foreach (var phrase in phrases)
+                {
+                    for (var i = 0; i < phrase.Length; i++)
+                    {
+                        var ch = phrase[i];
+                        if (ch == ' ' || dots.ContainsKey(ch))
+                        {
+                            continue;
+                        }
+
+                        var single = FontWordBuilder.Build(font, ch.ToString(), WorldStyle.Led, cap,
+                            WordLodLevel.Close);
+                        dots[ch] = single.Triangles / 10;
+                        points[ch] = single.OutlinePoints;
+                    }
+                }
+
+                foreach (var level in levels)
+                {
+                    foreach (var phrase in phrases)
+                    {
+                        var built = FontWordBuilder.Build(font, phrase, WorldStyle.Led, cap, level);
+                        if (ok && built.Triangles >= FontWordBuilder.MaxTriangles)
+                        {
+                            ok = false;
+                            detail = "phrase over budget, not a quality test: " + phrase;
+                            break;
+                        }
+
+                        if (ok && Math.Abs(built.OutlineFlatness - FontWordBuilder.OutlineFlatness) > 1e-9)
+                        {
+                            ok = false;
+                            detail = "LED outline quality stepped by phrase length: '" + phrase +
+                                     "' flatness=" + built.OutlineFlatness.ToString("0.00") +
+                                     " want=" + FontWordBuilder.OutlineFlatness.ToString("0.00");
+                            break;
+                        }
+
+                        var wantedPoints = 0;
+                        for (var i = 0; i < phrase.Length; i++)
+                        {
+                            if (phrase[i] != ' ')
+                            {
+                                wantedPoints += points[phrase[i]];
+                            }
+                        }
+
+                        if (ok && built.OutlinePoints != wantedPoints)
+                        {
+                            ok = false;
+                            detail = "LED outline points dropped by phrase length: '" + phrase +
+                                     "' points=" + built.OutlinePoints + " want=" + wantedPoints;
+                            break;
+                        }
+
+                        var index = 0;
+                        for (var i = 0; i < phrase.Length; i++)
+                        {
+                            var ch = phrase[i];
+                            if (ch == ' ')
+                            {
+                                continue;
+                            }
+
+                            if (index >= built.Letters.Count || built.Letters[index].Character != ch)
+                            {
+                                ok = false;
+                                detail = "LED letter order at " + ch + " in '" + phrase + "'";
+                                break;
+                            }
+
+                            var triangles = built.Letters[index].Triangles;
+                            var got = triangles / 10;
+                            if (triangles % 10 != 0 || got != dots[ch])
+                            {
+                                ok = false;
+                                detail = "LED letter lost dots by phrase length: '" + phrase + "' letter " + ch +
+                                         " dots=" + got + " want=" + dots[ch];
+                                break;
+                            }
+
+                            index++;
+                        }
+
+                        if (!ok || !AllDotsDrawn(built))
+                        {
+                            ok = false;
+                            detail = detail.Length > 0 ? detail : "LED dots not drawn in '" + phrase + "'";
+                            break;
+                        }
+
+                        foreach (var visible in prefixes)
+                        {
+                            if (visible >= phrase.Length)
+                            {
+                                continue;
+                            }
+
+                            var lit = FontWordBuilder.BuildVisible(font, phrase, visible, WorldStyle.Led, cap,
+                                FontWordBuilder.DefaultLineSpacing, level);
+                            if (Math.Abs(lit.OutlineFlatness - FontWordBuilder.OutlineFlatness) > 1e-9)
+                            {
+                                ok = false;
+                                detail = "LED bright prefix outline differs: '" + phrase + "' visible=" + visible +
+                                         " flatness=" + lit.OutlineFlatness.ToString("0.00");
+                                break;
+                            }
+
+                            var litIndex = 0;
+                            for (var i = 0; i < visible; i++)
+                            {
+                                var ch = phrase[i];
+                                if (ch == ' ')
+                                {
+                                    continue;
+                                }
+
+                                var got = litIndex < lit.Letters.Count ? lit.Letters[litIndex].Triangles / 10 : -1;
+                                if (got != dots[ch])
+                                {
+                                    ok = false;
+                                    detail = "LED bright prefix lost dots: '" + phrase + "' visible=" + visible +
+                                             " letter " + ch + " dots=" + got + " want=" + dots[ch];
+                                    break;
+                                }
+
+                                litIndex++;
+                            }
+
+                            if (!ok)
+                            {
+                                break;
+                            }
+                        }
+
+                        if (!ok)
+                        {
+                            break;
+                        }
+                    }
+
+                    if (!ok)
+                    {
+                        break;
+                    }
+                }
+
+                if (!ok)
+                {
+                    break;
+                }
+            }
+
+            Program.Check(ok,
+                "LED keeps one full outline for every word length, bright prefix and distance, so every glyph keeps every dot at the same place" +
+                (ok ? string.Empty : " (" + detail + ")"));
+        }
+
+        private static bool AllDotsDrawn(WordBuildResult built)
+        {
+            var mesh = built.Mesh;
+            if (mesh == null || mesh.Positions.Count == 0 || mesh.Triangles.Count == 0)
+            {
+                return false;
+            }
+
+            var used = new bool[mesh.Positions.Count];
+            for (var i = 0; i < mesh.Triangles.Count; i += 3)
+            {
+                for (var k = 0; k < 3; k++)
+                {
+                    var index = mesh.Triangles[i + k];
+                    if (index < 0 || index >= used.Length)
+                    {
+                        return false;
+                    }
+
+                    used[index] = true;
+                }
+            }
+
+            var front = 0;
+            for (var i = 0; i < used.Length; i++)
+            {
+                if (!used[i])
+                {
+                    return false;
+                }
+
+                if (mesh.Normals[i].Z > 0.5)
+                {
+                    front++;
+                }
+            }
+
+            return front * 10 == built.Triangles * 4;
         }
 
         private static void HudNewestColourCheck()

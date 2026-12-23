@@ -731,7 +731,14 @@ namespace LiftoffLyrics.Core
             string key = FontKey(font) + "|" + (int)style + "|" + capHeight.ToString("0.000") + "|" +
                          lineSpacing.ToString("0.000") + "|" + fromChar + "-" + visibleChars + "|" +
                          (style == WorldStyle.Neon ? look.Key : "old") + "|" + text;
-            if (!WordQualities.TryGetValue(key, out quality))
+            if (style == WorldStyle.Led)
+            {
+                // LED dots sample the glyph fill at cell centres. A coarser outline moves
+                // those centres off the curves and drops corner dots, so every LED word and
+                // bright prefix uses the same full outline, whatever its length or level.
+                quality = 0;
+            }
+            else if (!WordQualities.TryGetValue(key, out quality))
             {
                 // 1.143.0: choose the quality from the outline point count instead of
                 // building whole probe words. A cold word is now built once, not up to five
@@ -752,14 +759,6 @@ namespace LiftoffLyrics.Core
                 {
                     WordQualities.Remove(QualityOrder.Dequeue());
                 }
-            }
-
-            // LED dot grids use one full outline for every word length. The coarser
-            // quality outlines simplify contours and move dot centres outside letters.
-            if (style == WorldStyle.Led && quality > 1)
-            {
-                quality = 1;
-                WordQualities[key] = quality;
             }
 
             var result = BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing,
