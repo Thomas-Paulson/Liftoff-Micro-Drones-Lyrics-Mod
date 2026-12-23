@@ -147,12 +147,21 @@ namespace LiftoffLyrics.Core
         {
             get
             {
-                if (Fx != EmphasisFx.None)
+                if (!IsEmphasised)
                 {
-                    return EmphasisEffect.FxBloom(Fx);
+                    return 0.0;
                 }
 
-                return IsEmphasised ? EmphasisEffect.MarkBloom : 0.0;
+                if (Fx != EmphasisFx.None)
+                {
+                    var share = EmphasisEffect.FxBloom(Fx);
+                    if (share > 0.0)
+                    {
+                        return share;
+                    }
+                }
+
+                return EmphasisEffect.MarkBloom;
             }
         }
     }
@@ -913,17 +922,24 @@ namespace LiftoffLyrics.Core
             return fx == EmphasisFx.Outline ? clamp01(level) : 0.0;
         }
 
-        /// <summary>Persistent halo and bloom share for a named effect. 0 for no effect.</summary>
+        /// <summary>Persistent halo and bloom share for a named effect. 0 for no effect or an unknown value.</summary>
         public static double FxBloom(EmphasisFx fx)
         {
             switch (fx)
             {
+                case EmphasisFx.Accent:
+                case EmphasisFx.Strong:
+                case EmphasisFx.Colour:
+                case EmphasisFx.Pulse:
+                case EmphasisFx.Flicker:
+                case EmphasisFx.SizeSwell:
+                    return MarkBloom;
                 case EmphasisFx.Glow: return GlowBloom;
                 case EmphasisFx.Outline: return OutlineBloom;
                 case EmphasisFx.BrightTube: return BrightTubeBloom;
                 case EmphasisFx.Dim: return DimBloom;
                 case EmphasisFx.None: return 0.0;
-                default: return MarkBloom;
+                default: return 0.0;
             }
         }
 

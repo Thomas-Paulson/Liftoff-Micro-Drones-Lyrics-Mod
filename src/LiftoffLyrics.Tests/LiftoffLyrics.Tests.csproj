@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\LiftoffLyrics.Core\LiftoffLyrics.Core.csproj" />
     <Compile Include="..\LiftoffLyrics\ControlBridge.cs" Link="ControlBridge.cs" />
+    <Compile Include="..\LiftoffLyrics\EmphasisPalette.cs" Link="EmphasisPalette.cs" />
     <Compile Include="..\LiftoffLyrics\ReportWriter.cs" Link="ReportWriter.cs" />
   </ItemGroup>
   <!-- Real plugin settings checks need BepInEx 5; skip them when the offline reference DLL is absent. -->

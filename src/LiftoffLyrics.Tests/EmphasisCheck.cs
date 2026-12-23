@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using LiftoffLyrics.Core;
+using UnityEngine;
 
 namespace LiftoffLyrics.Tests
 {
@@ -32,6 +33,7 @@ namespace LiftoffLyrics.Tests
             CheckSongCap();
             CheckMultiTimeLrcAndPlainText();
             CheckEffects();
+            CheckBloomLifecycle();
             CheckColoursAndConfig();
             CheckControlProtocol();
             CheckWiring(report);
@@ -421,6 +423,58 @@ namespace LiftoffLyrics.Tests
                           EmphasisEffect.FxBloom(EmphasisFx.Strong) == EmphasisEffect.MarkBloom &&
                           EmphasisEffect.BloomCoreLift > 0.1 && EmphasisEffect.BloomHaloSize > 0.2,
                 "every emphasis word gets a persistent bloom; named effects differ, dim stays quiet and no mark gets none");
+
+            // Every named effect has its own persistent halo and bloom share; an unknown or
+            // missing effect falls back safely instead of giving a normal word bloom.
+            var effectShares = new Dictionary<EmphasisFx, double>();
+            effectShares[EmphasisFx.Accent] = EmphasisEffect.MarkBloom;
+            effectShares[EmphasisFx.Strong] = EmphasisEffect.MarkBloom;
+            effectShares[EmphasisFx.Colour] = EmphasisEffect.MarkBloom;
+            effectShares[EmphasisFx.Pulse] = EmphasisEffect.MarkBloom;
+            effectShares[EmphasisFx.Flicker] = EmphasisEffect.MarkBloom;
+            effectShares[EmphasisFx.SizeSwell] = EmphasisEffect.MarkBloom;
+            effectShares[EmphasisFx.Glow] = EmphasisEffect.GlowBloom;
+            effectShares[EmphasisFx.Dim] = EmphasisEffect.DimBloom;
+            effectShares[EmphasisFx.BrightTube] = EmphasisEffect.BrightTubeBloom;
+            effectShares[EmphasisFx.Outline] = EmphasisEffect.OutlineBloom;
+            var everyNamedEffectHasShare = EmphasisEffects.Names.Length == effectShares.Count;
+            for (var i = 0; i < EmphasisEffects.Names.Length; i++)
+            {
+                EmphasisFx parsed;
+                var parsedOk = EmphasisEffects.TryParse(EmphasisEffects.Names[i], out parsed);
+                double expected;
+                var hasExpected = effectShares.TryGetValue(parsed, out expected);
+                var share = EmphasisEffect.FxBloom(parsed);
+                var marked = new EmphasisMark { Tier = EmphasisTier.Accent, Fx = parsed };
+                everyNamedEffectHasShare &= parsedOk && hasExpected &&
+                                             Math.Abs(share - expected) < 1e-9 &&
+                                             share > 0.0 && share <= 1.0 &&
+                                             Math.Abs(marked.BloomGain - share) < 1e-9;
+            }
+
+            Program.Check(everyNamedEffectHasShare &&
+                          EmphasisEffect.GlowBloom > EmphasisEffect.OutlineBloom &&
+                          EmphasisEffect.OutlineBloom > EmphasisEffect.BrightTubeBloom &&
+                          EmphasisEffect.BrightTubeBloom > EmphasisEffect.MarkBloom &&
+                          EmphasisEffect.MarkBloom > EmphasisEffect.DimBloom &&
+                          EmphasisEffect.DimBloom > 0.0 &&
+                          Math.Abs(EmphasisEffect.DimBloom - 0.45) < 1e-9,
+                "each of the 10 named effects gives its own halo and bloom share: glow 1.0, outline 0.85, bright tube 0.75, standard 0.65 and dim 0.45");
+
+            EmphasisFx unknownName;
+            var badFx = (EmphasisFx)999;
+            var badUnmarked = new EmphasisMark { Fx = badFx };
+            var badMarked = new EmphasisMark { Tier = EmphasisTier.Accent, Fx = badFx };
+            var namedUnmarked = new EmphasisMark { Fx = EmphasisFx.Glow };
+            Program.Check(!EmphasisEffects.TryParse("shake", out unknownName) && unknownName == EmphasisFx.None &&
+                          !EmphasisEffects.TryParse(string.Empty, out unknownName) &&
+                          !EmphasisEffects.TryParse(null, out unknownName) &&
+                          EmphasisEffect.FxBloom(unknownName) == 0.0 &&
+                          EmphasisEffect.FxBloom(badFx) == 0.0 &&
+                          badUnmarked.BloomGain == 0.0 && namedUnmarked.BloomGain == 0.0 &&
+                          Math.Abs(badMarked.BloomGain - EmphasisEffect.MarkBloom) < 1e-9,
+                "a missing or unknown effect name is rejected, an unknown effect value gives no bloom, and an emphasised mark with an unknown effect still gets the standard bloom");
+
             Program.Check(PaletteCheck.NearEmphasisGold(0xf2, 0xcc, 0x60) &&
                           PaletteCheck.NearEmphasisGold(0xff, 0xd2, 0x3a) &&
                           !PaletteCheck.NearEmphasisGold(0xff, 0x8a, 0x3d) &&
@@ -429,6 +483,136 @@ namespace LiftoffLyrics.Tests
                           !PaletteCheck.NearEmphasisGold(0xff, 0x7b, 0x72) &&
                           !PaletteCheck.NearEmphasisGold(0xe6, 0xa0, 0xff),
                 "the default palette gold f2cc60 is skipped for normal words when emphasis is on; the other palette colours and emphasis gold stay distinct");
+
+            var entries = PaletteCheck.DefaultPalette.Split(',');
+            var paletteColours = new Color[entries.Length];
+            for (var i = 0; i < entries.Length; i++)
+            {
+                paletteColours[i] = FromHex(entries[i]);
+            }
+
+            var defaultAvoidsGold = true;
+            var seenColours = new HashSet<int>();
+            var goldSeen = false;
+            for (var i = 0; i < 60; i++)
+            {
+                var picked = EmphasisPalette.Pick(paletteColours, i, true);
+                if (EmphasisPalette.IsGoldLike(picked))
+                {
+                    goldSeen = true;
+                }
+
+                defaultAvoidsGold &= !EmphasisPalette.IsGoldLike(picked);
+                seenColours.Add(PackRgb(picked));
+            }
+
+            var offGold = EmphasisPalette.Pick(paletteColours, 4, false);
+            Program.Check(defaultAvoidsGold && !goldSeen && seenColours.Count == 5 &&
+                          SameRgb(offGold, 0xf2, 0xcc, 0x60) &&
+                          SameRgb(EmphasisPalette.Pick(paletteColours, 4, true), 0xe6, 0xa0, 0xff),
+                "with the default palette and emphasis on, normal words cycle the 5 non-gold colours and never show f2cc60; emphasis off keeps the chosen palette order");
+
+            var goldOnly = new[] { FromHex("f2cc60") };
+            var allGold = new[] { FromHex("ffd23a"), FromHex("f2cc60") };
+            var singleSafe = new[] { FromHex("7ee787") };
+            var goldOnlyOff = EmphasisPalette.Pick(goldOnly, 0, true);
+            var allGoldOff = EmphasisPalette.Pick(allGold, 5, true);
+            var safeSingle = EmphasisPalette.Pick(singleSafe, 0, true);
+            var goldWhenOff = EmphasisPalette.Pick(goldOnly, 0, false);
+            Program.Check(!EmphasisPalette.IsGoldLike(goldOnlyOff) &&
+                          !EmphasisPalette.IsGoldLike(allGoldOff) &&
+                          SameRgb(safeSingle, 0x7e, 0xe7, 0x87) &&
+                          SameRgb(goldWhenOff, 0xf2, 0xcc, 0x60) &&
+                          EmphasisPalette.IsGoldLike(goldOnly[0]),
+                "a single-colour or all-gold palette never puts f2cc60 on a normal word while emphasis is on; emphasis off keeps the chosen colour and a single safe colour stays unchanged");
+        }
+
+        private static void CheckBloomLifecycle()
+        {
+            var patch = Read("src", "LiftoffLyrics", "PaintPatch.cs");
+            var neon = Read("src", "LiftoffLyrics", "NeonSign.cs");
+            var painter = Read("src", "LiftoffLyrics", "SurfacePainter.cs");
+
+            var place = Between(patch, "public void Place(", "private void Store(");
+            var release = Between(patch, "public void Release()", "public void SetInView(");
+            var clear = Between(patch, "public void ClearEmphasis()", "public void RestoreEmphasis(");
+            var restore = Between(patch, "public void RestoreEmphasis(", "public void UpdateEmphasis(");
+            var update = Between(patch, "public void UpdateEmphasis(", "/// <summary>Make the word flat");
+            var guardAt = update.IndexOf("var start = Phrase != null", StringComparison.Ordinal);
+            var guard = guardAt > 0 ? update.Substring(0, guardAt) : string.Empty;
+
+            var showReset = Between(neon, "if (firstShow)", "_led = mesh.Led;");
+            var hide = Between(neon, "public void Hide()", "private void SetVisible(");
+            var setEmphasis = Between(neon, "public void SetEmphasis(", "public void SetEmphasisFx(");
+            var setFx = Between(neon, "public void SetEmphasisFx(", "public void SetViewDistance(");
+            var colours = Between(neon, "private void ApplyColours()", "UpdateVisibility(alpha > 0.01f);");
+            var retire = Between(painter, "private void Retire(int index)", "private void ClearEmptyState()");
+            var fadeOut = Between(painter, "public void FadeOut(", "/// <param name=\"now\">Game clock");
+
+            var resetFields = new[]
+            {
+                "_emphasisWhite = 0f;", "_emphasisSwell = 0f;", "_emphasisGain = 0f;",
+                "_emphasisDim = 0f;", "_emphasisGlow = 0f;", "_emphasisOutline = 0f;",
+                "_emphasisColourMix = 0f;", "_emphasisColour = Color.white;"
+            };
+            var showResetsAll = true;
+            var hideResetsAll = true;
+            for (var i = 0; i < resetFields.Length; i++)
+            {
+                showResetsAll &= showReset.Contains(resetFields[i]);
+                hideResetsAll &= hide.Contains(resetFields[i]);
+            }
+            var noMovement = !update.Contains("Position") && !update.Contains("Rotation") &&
+                             !update.Contains("transform") && !update.Contains("localScale") &&
+                             !update.Contains("Rebuild") && !update.Contains("new Mesh") &&
+                             !update.Contains("SetVertices") && !update.Contains("SetTriangles") &&
+                             !clear.Contains("Position") && !clear.Contains("Rotation") &&
+                             !clear.Contains("transform") && !clear.Contains("localScale") &&
+                             !clear.Contains("Rebuild") && !clear.Contains("new Mesh") &&
+                             !restore.Contains("Position") && !restore.Contains("Rotation") &&
+                             !restore.Contains("transform") && !restore.Contains("localScale") &&
+                             !restore.Contains("Rebuild") && !restore.Contains("new Mesh");
+            var noNeonMesh = !setFx.Contains("transform") && !setFx.Contains("new Material") &&
+                             !setFx.Contains("new Texture") && !setFx.Contains("SetVertices") &&
+                             !setFx.Contains("SetTriangles") && !setFx.Contains("new Mesh") &&
+                             !setFx.Contains("Rebuild") && !colours.Contains("_root.transform") &&
+                             !colours.Contains("_coreFilter.sharedMesh") &&
+                             !colours.Contains("_glassFilter.sharedMesh") &&
+                             !colours.Contains("SetVertices") && !colours.Contains("SetTriangles") &&
+                             !colours.Contains("new Mesh") && !colours.Contains("Rebuild");
+
+            Program.Check(place.Contains("_emphasisShown = 0f;") &&
+                          place.Contains("_emphasisBloomShown = 0f;") &&
+                          release.Contains("_emphasisShown = 0f;") &&
+                          release.Contains("_emphasisBloomShown = 0f;") &&
+                          release.Contains("Hide();") && release.Contains("_root.SetActive(false);") &&
+                          retire.Contains("patch.Release();") &&
+                          fadeOut.Contains("patch.FadeOutByGame = true;") &&
+                          guard.Contains("if (!Active || !_emphasis.IsEmphasised || FadingGhost)") &&
+                          guard.Contains("_emphasisShown > 0f || _emphasisBloomShown > 0f") &&
+                          guard.Contains("_emphasisShown = 0f;") &&
+                          guard.Contains("_emphasisBloomShown = 0f;") &&
+                          guard.Contains("_sign.SetEmphasis(0f, 0f, 0f);") &&
+                          guard.Contains("_brightSign.SetEmphasis(0f, 0f, 0f);") &&
+                          clear.Contains("_emphasisShown = 0f;") &&
+                          clear.Contains("_emphasisBloomShown = 0f;") &&
+                          clear.Contains("_sign.SetEmphasis(0f, 0f, 0f);") &&
+                          clear.Contains("_brightSign.SetEmphasis(0f, 0f, 0f);") &&
+                          restore.Contains("_emphasisShown = 0f;") &&
+                          restore.Contains("_emphasisBloomShown = 0f;"),
+                "the halo and bloom start at zero on a fresh word, clear on both signs when emphasis is off or the word stops, and reset when a song ends, a line changes or a piece is released");
+
+            Program.Check(showResetsAll && hideResetsAll,
+                "a hidden or freshly shown sign clears every emphasis value, including the bloom glow");
+
+            Program.Check(setEmphasis.Contains("SetEmphasisFx(whiteMix, swell, gain, 0f, bloom, 0f, 0f, Color.white, true);") &&
+                          setFx.Contains("ApplyColours();") &&
+                          setFx.Contains("_emphasisGlow = glow;") &&
+                          colours.Contains("core *= 1f + (float)EmphasisEffect.BloomCoreLift * _emphasisGlow;") &&
+                          colours.Contains("baseHalo.a * (1f + 1.35f * _emphasisGlow)") &&
+                          colours.Contains("BloomHaloSize * _emphasisGlow") &&
+                          noMovement && noNeonMesh,
+                "emphasis bloom changes only halo alpha, halo size and tube light on existing materials; it never moves or rebuilds a word mesh");
         }
 
         private struct ColorHex
@@ -610,15 +794,28 @@ namespace LiftoffLyrics.Tests
 
             var osdSource = Read("src", "LiftoffLyrics", "OsdView.cs");
             var midairSource = Read("src", "LiftoffLyrics", "MidairView.cs");
-            Program.Check(painter.Contains("EmphasisPalette.Pick(palette, colourIndex,") &&
-                          osdSource.Contains("EmphasisPalette.Pick(palette, lineIndex,") &&
-                          midairSource.Contains("EmphasisPalette.Pick(palette, lineIndex,") &&
-                          settings.Contains("class EmphasisPalette") &&
+            var paletteSource = Read("src", "LiftoffLyrics", "EmphasisPalette.cs");
+            var wallColour = Between(painter, "private Color ColourFor(", "/// <summary>The split count");
+            var midairColour = Between(midairSource, "private Color ColourFor(", "private GatePanel Rent()");
+            var osdColour = Between(osdSource, "private Color LineColour(", "private float BaseAlpha");
+            Program.Check(wallColour.Contains("EmphasisPalette.Pick(palette, colourIndex,") &&
+                          wallColour.Contains("_settings != null && _settings.ActiveEmphasis") &&
+                          midairColour.Contains("EmphasisPalette.Pick(palette, lineIndex,") &&
+                          midairColour.Contains("_settings != null && _settings.ActiveEmphasis") &&
+                          osdColour.Contains("EmphasisPalette.Pick(palette, lineIndex,") &&
+                          osdColour.Contains("_settings != null && _settings.ActiveEmphasis") &&
+                          !wallColour.Contains("palette[") && !midairColour.Contains("palette[") &&
+                          !osdColour.Contains("palette[") &&
+                          painter.Contains("var splitColour = ColourFor(_colourSerial++, hit.Normal);") &&
+                          painter.Contains("fixedColour.HasValue ? fixedColour.Value : ColourFor(_colourSerial++, hit.Normal)") &&
+                          paletteSource.Contains("class EmphasisPalette") &&
+                          paletteSource.Contains("PaletteCheck.NearEmphasisGold") &&
+                          paletteSource.Contains("return Color.white;") &&
                           neon.Contains("EmphasisEffect.BloomCoreLift") &&
                           neon.Contains("EmphasisEffect.BloomHaloSize") &&
                           neon.Contains("1f + 1.35f * _emphasisGlow") &&
                           neon.Contains("float bloom = 0f"),
-                "normal words skip palette colours close to emphasis gold, and every emphasis word boosts the halo and tube bloom on existing signs");
+                "wall words, split words, mid-air words and the on-screen line all pick normal colours through the gold-avoiding palette; every emphasis word boosts the halo and tube bloom on existing signs");
 
             var setStart = neon.IndexOf("public void SetEmphasis(", StringComparison.Ordinal);
             var setEnd = neon.IndexOf("public void SetViewDistance(", setStart, StringComparison.Ordinal);
@@ -668,6 +865,41 @@ namespace LiftoffLyrics.Tests
         {
             var path = Path.Combine(parts);
             return File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+        }
+
+        private static string Between(string text, string start, string end)
+        {
+            var at = text.IndexOf(start, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                return string.Empty;
+            }
+
+            var stop = text.IndexOf(end, at + start.Length, StringComparison.Ordinal);
+            return stop > at ? text.Substring(at, stop - at) : string.Empty;
+        }
+
+        private static Color FromHex(string hex)
+        {
+            var r = int.Parse(hex.Substring(0, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            var g = int.Parse(hex.Substring(2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            var b = int.Parse(hex.Substring(4, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            return new Color(r / 255f, g / 255f, b / 255f, 1f);
+        }
+
+        private static bool SameRgb(Color colour, int r, int g, int b)
+        {
+            return (byte)Mathf.Clamp(Mathf.RoundToInt(colour.r * 255f), 0, 255) == r &&
+                   (byte)Mathf.Clamp(Mathf.RoundToInt(colour.g * 255f), 0, 255) == g &&
+                   (byte)Mathf.Clamp(Mathf.RoundToInt(colour.b * 255f), 0, 255) == b;
+        }
+
+        private static int PackRgb(Color colour)
+        {
+            var r = (byte)Mathf.Clamp(Mathf.RoundToInt(colour.r * 255f), 0, 255);
+            var g = (byte)Mathf.Clamp(Mathf.RoundToInt(colour.g * 255f), 0, 255);
+            var b = (byte)Mathf.Clamp(Mathf.RoundToInt(colour.b * 255f), 0, 255);
+            return (r << 16) | (g << 8) | b;
         }
     }
 }

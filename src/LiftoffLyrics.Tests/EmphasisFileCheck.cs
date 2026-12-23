@@ -203,18 +203,21 @@ namespace LiftoffLyrics.Tests
                        "    {\"line\": 4, \"word\": 0, \"time\": 999.0, \"text\": \"Every\", \"effect\": \"glow\", \"reason\": \"bad time\", \"hue\": 0},\n" +
                        "    {\"line\": 5, \"word\": 1, \"time\": 0.0, \"text\": \"her\", \"effect\": \"glow\", \"reason\": \"bad hue\", \"hue\": 999},\n" +
                        "    {\"line\": 6, \"word\": 1, \"time\": 0.0, \"text\": \"distant\", \"effect\": \"glow\", \"reason\": \"first on line 6\", \"hue\": 0},\n" +
-                       "    {\"line\": 6, \"word\": 0, \"time\": 0.0, \"text\": \"To\", \"effect\": \"pulse\", \"reason\": \"second on same line\", \"hue\": 0}\n" +
+                       "    {\"line\": 6, \"word\": 0, \"time\": 0.0, \"text\": \"To\", \"effect\": \"pulse\", \"reason\": \"second on same line\", \"hue\": 0},\n" +
+                       "    {\"line\": 7, \"word\": 0, \"time\": 0.0, \"text\": \"x\", \"reason\": \"missing effect\", \"hue\": 0}\n" +
                        "  ]\n}\n";
             File.WriteAllText(EmphasisFile.JsonPathFor(lyricPath), json);
             var read = EmphasisFile.LoadForTrack(track, lyricPath);
             var plan = track.Emphasis;
-            Program.Check(read.Found && read.Valid && read.Rejected == 7 && read.Entries.Count == 2 &&
+            Program.Check(read.Found && read.Valid && read.Rejected == 8 && read.Entries.Count == 2 &&
                           plan.At(0, 2).Fx == EmphasisFx.Glow && plan.At(6, 1).Fx == EmphasisFx.Glow &&
                           plan.At(6, 0).Fx == EmphasisFx.None &&
                           plan.At(2, 0).Fx == rules.At(2, 0).Fx &&
                           plan.At(2, 0).Tier == rules.At(2, 0).Tier &&
+                          plan.At(7, 0).Fx == rules.At(7, 0).Fx &&
+                          plan.At(7, 0).Tier == rules.At(7, 0).Tier &&
                           read.Message.Contains("bad entries skipped"),
-                "a file with 6 bad entries skips them, keeps the valid entries and leaves rule-based marks at the bad words");
+                "a file with an unknown effect name and an entry with no effect name skips both safely, keeps the valid entries and leaves rule-based marks at the bad words");
             report.AppendLine("Bad - Entries file plan with fallback:");
             report.Append(EmphasisFile.DescribePlan(track, plan));
             foreach (var line in EmphasisFile.DescribePlan(track, plan).Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries))
@@ -302,6 +305,12 @@ namespace LiftoffLyrics.Tests
             var noMarks = EmphasisAi.ValidateMarks(source, "{\"marks\": []}", out entries, out rejected, out problem);
             Program.Check(!noMarks && entries.Count == 0 && problem.Contains("rule-based emphasis is used"),
                 "an empty AI reply fails with one plain fallback line");
+            var missingEffect = EmphasisAi.ValidateMarks(source,
+                "{\"marks\":[{\"line\":0,\"word\":2,\"time\":1.20,\"reason\":\"missing effect\",\"hue\":0}]}",
+                out entries, out rejected, out problem);
+            Program.Check(!missingEffect && entries.Count == 0 && rejected == 1 &&
+                          problem.Contains("rule-based emphasis is used"),
+                "an AI mark with no effect name is rejected and rule-based emphasis is used");
             var badJson = EmphasisAi.ValidateMarks(source, "not json", out entries, out rejected, out problem);
             Program.Check(!badJson && problem.Contains("not valid JSON"),
                 "a broken AI reply fails safely with one plain line");

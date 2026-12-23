@@ -33,6 +33,11 @@ namespace UnityEngine
             this.b = b;
             this.a = 1f;
         }
+
+        public static Color white
+        {
+            get { return new Color(1f, 1f, 1f, 1f); }
+        }
     }
 
     public static class Mathf
@@ -40,6 +45,11 @@ namespace UnityEngine
         public static float Max(float a, float b)
         {
             return a > b ? a : b;
+        }
+
+        public static int Abs(int value)
+        {
+            return value < 0 ? -value : value;
         }
 
         public static int RoundToInt(float f)
