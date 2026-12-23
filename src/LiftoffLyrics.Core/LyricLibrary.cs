@@ -697,6 +697,7 @@ namespace LiftoffLyrics.Core
             _scanListing.AddRange(listing);
             _files.Clear();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var liveLrc = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (var f = 0; f < _folders.Count; f++)
             {
                 try
@@ -723,6 +724,7 @@ namespace LiftoffLyrics.Core
                         var extension = (Path.GetExtension(paths[i]) ?? string.Empty).ToLowerInvariant();
                         if (extension == ".lrc")
                         {
+                            liveLrc.Add(paths[i]);
                             var fileStamp = string.Empty;
                             try
                             {
@@ -778,6 +780,25 @@ namespace LiftoffLyrics.Core
                     NoteOnce("folder|" + _folders[f],
                         "Lyrics: folder could not be read: " + exception.Message +
                         "; no lyric files from it yet.");
+                }
+            }
+
+            // Drop stamp entries for .lrc paths that left the folders, so a long session
+            // with files added and removed keeps this cache bounded by the live files.
+            if (_missStamps.Count > 0)
+            {
+                var stale = new List<string>();
+                foreach (var key in _missStamps.Keys)
+                {
+                    if (!liveLrc.Contains(key))
+                    {
+                        stale.Add(key);
+                    }
+                }
+
+                for (var i = 0; i < stale.Count; i++)
+                {
+                    _missStamps.Remove(stale[i]);
                 }
             }
 
