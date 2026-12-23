@@ -31,8 +31,7 @@ setting and data file.
 
 - [Controls](docs/CONTROLS.md)
 - [Settings](SETTINGS.md)
-- [Build from source](BUILD.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
-- [Testing](docs/TESTING.md)
-- [Handover](docs/HANDOVER.md)
 - [Changelog](CHANGELOG.md)
+
+Build and test notes for developers are in the source repository: `BUILD.md`, `docs/TESTING.md` and `docs/HANDOVER.md`.

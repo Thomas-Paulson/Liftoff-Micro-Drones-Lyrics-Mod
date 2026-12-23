@@ -13,6 +13,7 @@
     <RootNamespace>LiftoffLyrics.Desktop</RootNamespace>
     <Version>1.161.16</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../..'))=/_/</PathMap>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(TargetFramework)' == 'net472'">

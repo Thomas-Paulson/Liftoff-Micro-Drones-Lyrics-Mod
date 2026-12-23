@@ -18,6 +18,7 @@
     <RootNamespace>LiftoffLyrics.SourceCheck</RootNamespace>
     <Version>1.161.16</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../..'))=/_/</PathMap>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <NoWarn>$(NoWarn);CS0649;CS0169;CS0618</NoWarn>

@@ -89,6 +89,10 @@ namespace LiftoffLyrics.Tests
             var emptyPlugin = string.Empty;
             var exactUnpackOk = false;
             var emptyUnpackOk = false;
+            var spaceUnpackOk = false;
+            var spaceFound = false;
+            var space = new FreshRun();
+            var spacePlugin = string.Empty;
 
             if (zipExists)
             {
@@ -139,6 +143,48 @@ namespace LiftoffLyrics.Tests
                                 !Directory.Exists(Path.Combine(emptyPlugin, "control")) &&
                                 !File.Exists(Path.Combine(emptyPlugin, "report.txt"));
                 empty = RunStartup(emptyRoot, emptyPlugin, true);
+
+                // 1.161.16 fresh-install check: a game folder and plugin folder with spaces,
+                // and no Music, lyrics or config before the first run. The user folders and
+                // config guard must work in a path with spaces, and the plugin folder must
+                // still be found from beside the app and from the plugins folder.
+                var spaceRoot = Path.Combine(root, "game folder with spaces", "Liftoff Lyrics 1.161.16");
+                ZipFile.ExtractToDirectory(zipPath, spaceRoot);
+                spacePlugin = Path.Combine(spaceRoot, "BepInEx", "plugins", "LiftoffLyrics");
+                var spaceSample = Path.Combine(spacePlugin, "lyrics", "example.lrc");
+                if (File.Exists(spaceSample))
+                {
+                    File.Delete(spaceSample);
+                }
+
+                if (Directory.Exists(Path.Combine(spacePlugin, "lyrics")))
+                {
+                    Directory.Delete(Path.Combine(spacePlugin, "lyrics"), true);
+                }
+
+                var spaceSixThere = true;
+                for (var i = 0; i < required.Length; i++)
+                {
+                    if (!File.Exists(Path.Combine(spacePlugin, required[i])))
+                    {
+                        spaceSixThere = false;
+                    }
+                }
+
+                var foundBeside = ControlAppPaths.FindPluginFolder(spacePlugin, null);
+                var foundFromPlugins = ControlAppPaths.FindPluginFolder(Path.Combine(spaceRoot, "BepInEx", "plugins"), null);
+                spaceFound = foundBeside != null && foundBeside.Found &&
+                             FolderRules.Same(foundBeside.PluginFolder, spacePlugin) &&
+                             foundFromPlugins != null && foundFromPlugins.Found &&
+                             FolderRules.Same(foundFromPlugins.PluginFolder, spacePlugin);
+                spaceUnpackOk = spacePlugin.IndexOf(' ') >= 0 && spaceSixThere &&
+                                !Directory.Exists(Path.Combine(spacePlugin, "lyrics")) &&
+                                !Directory.Exists(Path.Combine(spacePlugin, "Music")) &&
+                                !Directory.Exists(Path.Combine(spaceRoot, "BepInEx", "config")) &&
+                                !Directory.Exists(Path.Combine(spacePlugin, "logs")) &&
+                                !Directory.Exists(Path.Combine(spacePlugin, "control")) &&
+                                !File.Exists(Path.Combine(spacePlugin, "report.txt"));
+                space = RunStartup(spaceRoot, spacePlugin, true);
             }
 
             // Add one song and one lyric file the way a user does, then play through the
@@ -216,6 +262,7 @@ namespace LiftoffLyrics.Tests
                 : "FAIL"));
             report.AppendLine("Exact fresh start: " + Summary(exact));
             report.AppendLine("Empty fresh start (sample lyric removed): " + Summary(empty));
+            report.AppendLine("Fresh start in a path with spaces (sample lyric removed): " + Summary(space));
             report.AppendLine("Added one song and one lyric: " + (playOk ? "PASS " : "FAIL ") + playDetail);
 
             // Source proof for the parts that the headless runner cannot create: BepInEx config
@@ -334,6 +381,31 @@ namespace LiftoffLyrics.Tests
             Program.Check(zipExists && playOk,
                 "1.161.16: adding one song and one matching lyric file is picked up by the real scan and library and plays through line 1 then line 2 (" +
                 playDetail + ")");
+            var spaceMusic = FolderRules.Resolve(spacePlugin, "Music", FolderRules.DefaultSongFolder);
+            var spaceLyrics = FolderRules.Resolve(spacePlugin, "lyrics", FolderRules.DefaultLyricsFolder);
+            var spaceFoldersOk = FolderRules.Same(spaceMusic, Path.Combine(spacePlugin, "Music")) &&
+                                 FolderRules.Same(spaceLyrics, Path.Combine(spacePlugin, "lyrics")) &&
+                                 FolderRules.Same(FolderRules.ResolveCache(spacePlugin, "lyrics", spaceLyrics), spaceLyrics);
+            var mediaSource = Norm(Read("src", "LiftoffLyrics", "MediaSource.cs"));
+            var localMusic = Norm(Read("src", "LiftoffLyrics", "LocalMusic.cs"));
+            var watcherQuoted = mediaSource.Contains("-File \\\"") &&
+                                mediaSource.Contains("script + \"\\\" -OutFile \\\"") &&
+                                mediaSource.Contains("DataFile + \"\\\"\"");
+            var spaceSafe = spaceUnpackOk && spaceFound && spaceFoldersOk &&
+                            space.BeforeConfigAbsent && space.BeforeMusicAbsent && space.BeforeLyricsAbsent &&
+                            space.BeforeLogsAbsent && space.BeforeControlAbsent && space.BeforeReportAbsent &&
+                            space.ConfigGuardMissing && space.CacheMatchesLyrics &&
+                            space.LogQueued == 1 && space.LogFileLines == 1 && space.LogFlushed && space.LogStopped &&
+                            space.LogText.Contains("Liftoff Lyrics 1.161.16 loaded") && space.LogText.Contains(spacePlugin) &&
+                            space.MusicCreated && space.LyricsCreated && space.LibraryFiles == 0 && space.PlaylistSongs == 0 &&
+                            space.ReportExists && space.ControlReady && space.StatusFileExists && space.StatusParsed &&
+                            space.StatusCommands == 0 && space.StatusNotes == 0 && space.Problem.Length == 0 &&
+                            space.FirstRunState == "Loaded: LED style; songs: 0; lyric files: 0; next: put songs in Music and .lrc files in lyrics." &&
+                            watcherQuoted && localMusic.Contains("new Uri(path).AbsoluteUri");
+            Program.Check(zipExists && spaceSafe,
+                "1.161.16: the release zip in a folder path with spaces finds the plugin folder and its files, makes empty Music and lyrics folders on first run, writes the log, report and control files there, and quotes the watcher path for spaces" +
+                (zipExists ? (spaceSafe ? string.Empty : " (problem: " + space.Problem + ", unpack " + spaceUnpackOk +
+                    ", found " + spaceFound + ", folders " + spaceFoldersOk + ", watcher quoted " + watcherQuoted + ")") : " (zip missing)"));
             Program.Check(sourceOk,
                 "1.161.16: source proof shows startup saves the config once, allows only the start log line in normal play, creates the folders under one-time guards and schedules report/control work on timers, not every frame");
             Program.Check(docOk,
