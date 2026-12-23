@@ -304,7 +304,7 @@ namespace LiftoffLyrics.Core
             }
 
             double pitch = Math.Max(0.001, capUnits) *
-                (detail >= 2 ? 0.12 : (detail == 1 ? 0.18 : 0.30));
+                (detail >= 2 ? 0.12 : (detail == 1 ? 0.18 : 0.42));
             int cols = Math.Max(1, (int)Math.Round((maxX - minX) / pitch));
             int rows = Math.Max(1, (int)Math.Round((maxY - minY) / pitch));
             double cellW = (maxX - minX) / cols;

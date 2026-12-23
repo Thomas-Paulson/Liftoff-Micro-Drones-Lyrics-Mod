@@ -5952,11 +5952,13 @@ namespace LiftoffLyrics
             // spot to the HUD slot. The first UpdateDock call next frame moves it a step.
             // 1.109.0: a word behind the camera or too close starts from a visible screen
             // edge with the HUD scale, so the whole flight is seen.
-            patch.PrepareHudMesh();
             if (ReferenceEquals(_mostRecentPatch, patch))
             {
+                patch.SetMostRecent(false, Color.white);
                 _mostRecentPatch = null;
             }
+
+            patch.PrepareHudMesh();
 
             Vector3 startPosition;
             Quaternion startRotation;

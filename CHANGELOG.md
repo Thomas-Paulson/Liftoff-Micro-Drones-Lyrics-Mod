@@ -15,6 +15,8 @@ Post-release fixes on `main` (2026-12-22):
 - Very long lyric file names now get a shorter, unique emphasis sidecar name, so `.emph.json` and `.emph.txt` write and load on Windows instead of failing on the 255-character name limit.
 - When a same-song reload while playing reports paused at a different place, the held words now clear and the due line's word queue is rebuilt, like a seek. A small backwards pause report also rebuilds the window for the earlier line instead of keeping the later line's words.
 - Cache files written by online lookup now carry a completion end tag. A half-written cache file is rejected instead of shown as partial lyrics and is replaced by a fresh set; older cache files still load.
+- LED words keep every dot at every distance and word length. Long words and phrases no longer use simplified outlines that dropped whole chunks of dots inside letters; short full words keep the same dot grid and look.
+- A word that docks into the HUD drops the newest-word accent colour before its HUD mesh is built. The HUD word uses the normal colour, and only the actual newest word stays in the accent colour.
 
 ## 1.161.15 - 2026-12-22
 - Feature round, off by default, no release or tag cut: quiet while paused or in a menu. New Look tab check `Quiet while paused or in a menu (default off)` next to the other new switches. Off: exact 1.161.14 behaviour, including lines staying up while paused.

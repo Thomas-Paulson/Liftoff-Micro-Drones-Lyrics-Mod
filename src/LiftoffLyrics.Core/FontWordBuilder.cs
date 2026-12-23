@@ -754,12 +754,20 @@ namespace LiftoffLyrics.Core
                 }
             }
 
+            // LED dot grids use one full outline for every word length. The coarser
+            // quality outlines simplify contours and move dot centres outside letters.
+            if (style == WorldStyle.Led && quality > 1)
+            {
+                quality = 1;
+                WordQualities[key] = quality;
+            }
+
             var result = BuildOnce(font, text, fromChar, visibleChars, style, capHeight, lineSpacing,
                 quality, level, look);
             // 1.143.1: the estimate is conservative, but if a word still lands over the
             // budget, step down the outline quality instead of cutting the last letters off
             // the mesh. Trimming is only the final hard cap for a pathological word.
-            if (result.Triangles > MaxTriangles && quality < 3)
+            if (style != WorldStyle.Led && result.Triangles > MaxTriangles && quality < 3)
             {
                 for (int q = quality + 1; q <= 3; q++)
                 {
@@ -1327,7 +1335,7 @@ namespace LiftoffLyrics.Core
                 : (level == WordLodLevel.Close ? 5 : 3);
             var glyph = font.GetGlyph(character);
             var flat = glyph.FlattenedContours(flatness);
-            if (quality >= 2 && style != WorldStyle.Neon)
+            if (quality >= 2 && style != WorldStyle.Neon && style != WorldStyle.Led)
             {
                 // Very long lines use the coarsest outline quality. Drop nearly straight
                 // points too, so every one of the 187 letters fits the triangle cap whole.
