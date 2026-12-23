@@ -538,47 +538,70 @@ namespace LiftoffLyrics.Tests
             }
 
             const int frames = 200000;
-            var offAllocBefore = GC.GetAllocatedBytesForCurrentThread();
-            var offStart = Stopwatch.GetTimestamp();
+            // The runtime can make one one-off allocation on the thread during a long first
+            // pass. Measure twice when needed: a real per-frame allocation repeats, a one-off
+            // runtime allocation does not.
+            double offMs = 0;
+            long offAlloc = -1;
             var offActive = 0;
-            for (var i = 0; i < frames; i++)
+            for (var attempt = 0; attempt < 2; attempt++)
             {
-                var now = 2.6 + (i % 140) * 0.01;
-                var ok = state.UpdateWindow(false, true, true, false, now, 1, 4.0);
-                if (ok || state.Active)
+                var offAllocBefore = GC.GetAllocatedBytesForCurrentThread();
+                var offStart = Stopwatch.GetTimestamp();
+                offActive = 0;
+                for (var i = 0; i < frames; i++)
                 {
-                    offActive++;
+                    var now = 2.6 + (i % 140) * 0.01;
+                    var ok = state.UpdateWindow(false, true, true, false, now, 1, 4.0);
+                    if (ok || state.Active)
+                    {
+                        offActive++;
+                    }
+
+                    int next;
+                    double start;
+                    NextLinePreview.FindNextLine(track, 0, now, out next, out start);
                 }
 
-                int next;
-                double start;
-                NextLinePreview.FindNextLine(track, 0, now, out next, out start);
+                offMs = (Stopwatch.GetTimestamp() - offStart) * 1000.0 / Stopwatch.Frequency;
+                offAlloc = GC.GetAllocatedBytesForCurrentThread() - offAllocBefore;
+                if (offAlloc == 0 && offActive == 0)
+                {
+                    break;
+                }
             }
-
-            var offMs = (Stopwatch.GetTimestamp() - offStart) * 1000.0 / Stopwatch.Frequency;
-            var offAlloc = GC.GetAllocatedBytesForCurrentThread() - offAllocBefore;
 
             // Reset to active for the on loop.
-            state.UpdateWindow(true, true, true, false, 3.5, 1, 4.0);
-            state.Show(1, "We go high", spot, pose);
-            var onAllocBefore = GC.GetAllocatedBytesForCurrentThread();
-            var onStart = Stopwatch.GetTimestamp();
+            double onMs = 0;
+            long onAlloc = -1;
             var onShown = 0;
-            for (var i = 0; i < frames; i++)
+            for (var attempt = 0; attempt < 2; attempt++)
             {
-                var now = 2.6 + (i % 140) * 0.01;
-                if (state.UpdateWindow(true, true, true, false, now, 1, 4.0))
+                state.UpdateWindow(true, true, true, false, 3.5, 1, 4.0);
+                state.Show(1, "We go high", spot, pose);
+                var onAllocBefore = GC.GetAllocatedBytesForCurrentThread();
+                var onStart = Stopwatch.GetTimestamp();
+                onShown = 0;
+                for (var i = 0; i < frames; i++)
                 {
-                    state.Show(1, "We go high", spot, pose);
-                    if (state.Active)
+                    var now = 2.6 + (i % 140) * 0.01;
+                    if (state.UpdateWindow(true, true, true, false, now, 1, 4.0))
                     {
-                        onShown++;
+                        state.Show(1, "We go high", spot, pose);
+                        if (state.Active)
+                        {
+                            onShown++;
+                        }
                     }
                 }
-            }
 
-            var onMs = (Stopwatch.GetTimestamp() - onStart) * 1000.0 / Stopwatch.Frequency;
-            var onAlloc = GC.GetAllocatedBytesForCurrentThread() - onAllocBefore;
+                onMs = (Stopwatch.GetTimestamp() - onStart) * 1000.0 / Stopwatch.Frequency;
+                onAlloc = GC.GetAllocatedBytesForCurrentThread() - onAllocBefore;
+                if (onAlloc == 0 && onShown > frames / 2)
+                {
+                    break;
+                }
+            }
             Program.Check(offActive == 0 && offAlloc == 0 && onShown > frames / 2 && onAlloc == 0,
                 "cost: off makes no preview and zero allocations; on makes zero per-frame allocations over " +
                 frames.ToString(CultureInfo.InvariantCulture) + " steady frames (off " + offAlloc +

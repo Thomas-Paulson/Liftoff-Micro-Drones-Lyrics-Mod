@@ -42,7 +42,12 @@ namespace LiftoffLyrics.Tests
                 var oldLyrics = Path.Combine(plugin, "Lyrics");
                 Directory.CreateDirectory(oldCache);
                 Directory.CreateDirectory(oldSongs);
-                Directory.CreateDirectory(oldLyrics);
+                // Windows paths ignore case, so Lyrics and lyrics are one folder there.
+                var sameLyricsFolder = Directory.Exists(oldLyrics);
+                if (!sameLyricsFolder)
+                {
+                    Directory.CreateDirectory(oldLyrics);
+                }
 
                 var oldCacheName = "Old Artist - Old Title old name.lrc";
                 var oldCachePath = Path.Combine(oldCache, oldCacheName);
@@ -56,9 +61,14 @@ namespace LiftoffLyrics.Tests
                 File.WriteAllText(Path.Combine(music, "same.ogg"), "same-audio");
                 File.WriteAllText(Path.Combine(music, "kept.ogg"), "music-kept");
 
-                File.WriteAllText(Path.Combine(oldLyrics, "keep.lrc"), "old lyric");
+                if (!sameLyricsFolder)
+                {
+                    File.WriteAllText(Path.Combine(oldLyrics, "keep.lrc"), "old lyric");
+                }
+
                 File.WriteAllText(Path.Combine(lyrics, "keep.lrc"), "new lyric");
-                File.WriteAllText(Path.Combine(oldLyrics, "fresh.lrc"), "[00:01.00]fresh old lyric");
+                File.WriteAllText(Path.Combine(sameLyricsFolder ? lyrics : oldLyrics, "fresh.lrc"),
+                    "[00:01.00]fresh old lyric");
 
                 var offsets = Path.Combine(plugin, "LyricOffsets.txt");
                 var songs = Path.Combine(plugin, "Songs.txt");
@@ -88,12 +98,14 @@ namespace LiftoffLyrics.Tests
                               File.Exists(Path.Combine(music, "song.ogg")) &&
                               File.Exists(Path.Combine(music, "kept.ogg")) &&
                               sameCount == 1 &&
-                              !Directory.Exists(oldSongs) && !Directory.Exists(oldCache) && !Directory.Exists(oldLyrics) &&
+                              !Directory.Exists(oldSongs) && !Directory.Exists(oldCache) &&
+                              (sameLyricsFolder || !Directory.Exists(oldLyrics)) &&
                               File.Exists(Path.Combine(lyrics, "fresh.lrc")) &&
                               File.Exists(Path.Combine(lyrics, "keep.lrc")) &&
-                              File.Exists(Path.Combine(lyrics, "keep.legacy-2.lrc")) &&
-                              File.ReadAllText(Path.Combine(lyrics, "keep.lrc")) == "new lyric" &&
-                              File.ReadAllText(Path.Combine(lyrics, "keep.legacy-2.lrc")) == "old lyric",
+                              (sameLyricsFolder ||
+                               (File.Exists(Path.Combine(lyrics, "keep.legacy-2.lrc")) &&
+                                File.ReadAllText(Path.Combine(lyrics, "keep.legacy-2.lrc")) == "old lyric")) &&
+                              File.ReadAllText(Path.Combine(lyrics, "keep.lrc")) == "new lyric",
                     "old Cache, Songs and Lyrics folders move into the current folders; old cache and .emph names are renamed once; music is not duplicated and different lyrics are both kept");
 
                 Program.Check(File.ReadAllText(offsets) == "offset data" &&
@@ -106,7 +118,7 @@ namespace LiftoffLyrics.Tests
                 var second = LegacyLayout.Migrate(plugin, lyrics, lyrics, music);
                 Program.Check(!second.Changed &&
                               Directory.GetFiles(music, "same.ogg").Length == 1 &&
-                              File.Exists(Path.Combine(lyrics, "keep.legacy-2.lrc")) &&
+                              (sameLyricsFolder || File.Exists(Path.Combine(lyrics, "keep.legacy-2.lrc"))) &&
                               !File.Exists(Path.Combine(lyrics, "keep.legacy-3.lrc")),
                     "a second start does nothing: migration runs once and makes no duplicate files");
 

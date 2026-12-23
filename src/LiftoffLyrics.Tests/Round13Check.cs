@@ -298,8 +298,9 @@ namespace LiftoffLyrics.Tests
 
         private static void CheckControlsAlignFormula()
         {
-            var controls = Read("docs", "CONTROLS.md");
-            var extra = Read("docs", "EXTRA-BEGINNING-SYNC.md");
+            // A Windows checkout can keep CRLF; the formula is about the words, not the newline.
+            var controls = Read("docs", "CONTROLS.md").Replace("\r\n", "\n");
+            var extra = Read("docs", "EXTRA-BEGINNING-SYNC.md").Replace("\r\n", "\n");
             Program.Check(controls.Contains("offset = current playback position -\nfirst line start") &&
                           !controls.Contains("offset = first line start") &&
                           extra.Contains("offset = Position - FirstLineStart"),

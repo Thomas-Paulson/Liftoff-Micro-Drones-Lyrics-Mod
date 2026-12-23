@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Threading;
 
 namespace LiftoffLyrics.Core
 {
@@ -32,6 +33,7 @@ namespace LiftoffLyrics.Core
     {
         public const string BadTag = ".bad-";
         public const int DefaultMaxBytes = 4 * 1024 * 1024;
+        private const int SharedWriteAttempts = 6;
 
         /// <summary>Read a text file as strict UTF-8. Never throws.</summary>
         public static SafeFileReadResult ReadText(string path, int maxBytes = DefaultMaxBytes)
@@ -577,14 +579,27 @@ namespace LiftoffLyrics.Core
                         return false;
                     }
 
-                    var old = ReadText(path);
-                    if (old.State == SafeFileState.Busy || old.State == SafeFileState.Unreadable)
+                    // Another writer's replace can hold the file for a moment. Retry the
+                    // check instead of dropping this save on a transient busy result.
+                    SafeFileReadResult old = null;
+                    for (var attempt = 0; attempt < SharedWriteAttempts; attempt++)
                     {
-                        error = "file is busy or locked: " + old.Message;
-                        return false;
+                        old = ReadText(path);
+                        if (old.State != SafeFileState.Busy && old.State != SafeFileState.Unreadable)
+                        {
+                            break;
+                        }
+
+                        if (attempt == SharedWriteAttempts - 1)
+                        {
+                            error = "file is busy or locked: " + old.Message;
+                            return false;
+                        }
+
+                        Thread.Sleep(1 + attempt * 2);
                     }
 
-                    if (old.State == SafeFileState.Corrupt || old.State == SafeFileState.Empty)
+                    if (old != null && (old.State == SafeFileState.Corrupt || old.State == SafeFileState.Empty))
                     {
                         var backup = BackupBad(path);
                         if (string.IsNullOrEmpty(backup))
@@ -605,31 +620,92 @@ namespace LiftoffLyrics.Core
 
                 if (!File.Exists(path))
                 {
-                    try
+                    for (var attempt = 0; attempt < SharedWriteAttempts; attempt++)
                     {
-                        File.Move(temp, path);
-                        return true;
-                    }
-                    catch (IOException)
-                    {
-                        // Another writer made the file after the check; replace it below.
+                        try
+                        {
+                            File.Move(temp, path);
+                            return true;
+                        }
+                        catch (IOException)
+                        {
+                            if (File.Exists(path))
+                            {
+                                // Another writer made the file after the check; replace it below.
+                                break;
+                            }
+
+                            if (attempt == SharedWriteAttempts - 1)
+                            {
+                                throw;
+                            }
+
+                            Thread.Sleep(1 + attempt * 2);
+                        }
                     }
                 }
 
-                try
+                // Two writers can reach the replace at the same moment. Windows then throws a
+                // sharing violation instead of replacing; retry a few times so both saves
+                // complete whole and the last one wins. Copy is used only where atomic
+                // replace is not supported at all.
+                var replaced = false;
+                var copyFallback = false;
+                for (var attempt = 0; attempt < SharedWriteAttempts; attempt++)
                 {
-                    File.Replace(temp, path, null);
-                }
-                catch (Exception)
-                {
-                    File.Copy(temp, path, true);
                     try
                     {
-                        File.Delete(temp);
+                        File.Replace(temp, path, null);
+                        replaced = true;
+                        break;
                     }
-                    catch (Exception)
+                    catch (PlatformNotSupportedException)
                     {
-                        // A leftover temp file is harmless and can be removed later.
+                        copyFallback = true;
+                        break;
+                    }
+                    catch (NotSupportedException)
+                    {
+                        copyFallback = true;
+                        break;
+                    }
+                    catch (Exception exception)
+                    {
+                        if (!(exception is IOException) && !(exception is UnauthorizedAccessException))
+                        {
+                            throw;
+                        }
+
+                        if (attempt == SharedWriteAttempts - 1)
+                        {
+                            throw;
+                        }
+
+                        Thread.Sleep(1 + attempt * 2);
+                    }
+                }
+
+                if (!replaced && copyFallback)
+                {
+                    File.Copy(temp, path, true);
+                    for (var attempt = 0; attempt < SharedWriteAttempts; attempt++)
+                    {
+                        try
+                        {
+                            File.Delete(temp);
+                            break;
+                        }
+                        catch (Exception)
+                        {
+                            if (attempt == SharedWriteAttempts - 1)
+                            {
+                                // A leftover temp file is harmless and can be removed later.
+                            }
+                            else
+                            {
+                                Thread.Sleep(1 + attempt * 2);
+                            }
+                        }
                     }
                 }
 

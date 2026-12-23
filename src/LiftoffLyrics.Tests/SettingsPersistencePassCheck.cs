@@ -339,6 +339,7 @@ namespace LiftoffLyrics.Tests
                 FileResilience.WriteAtomicShared(path, "|start\n", out error);
                 var stop = 0;
                 var badReads = 0;
+                var writeFailures = 0;
                 var reader = new Thread(delegate()
                 {
                     while (Volatile.Read(ref stop) == 0)
@@ -361,7 +362,10 @@ namespace LiftoffLyrics.Tests
                         for (var i = 0; i < 40; i++)
                         {
                             string writeError;
-                            FileResilience.WriteAtomicShared(path, "|" + tag + i.ToString() + "\n", out writeError);
+                            if (!FileResilience.WriteAtomicShared(path, "|" + tag + i.ToString() + "\n", out writeError))
+                            {
+                                Interlocked.Increment(ref writeFailures);
+                            }
                         }
                     });
                     writers.Add(thread);
@@ -378,7 +382,7 @@ namespace LiftoffLyrics.Tests
                 var final = FileResilience.ReadText(path);
                 var leftovers = Directory.GetFiles(folder, "LiftoffLyrics.cfg.*.tmp");
                 var form = Norm(Read("app", "LiftoffLyricsControl", "MainForm.cs"));
-                Program.Check(final.State == SafeFileState.Ok && badReads == 0 &&
+                Program.Check(final.State == SafeFileState.Ok && badReads == 0 && writeFailures == 0 &&
                               (final.Text == "|A39\n" || final.Text == "|B39\n") &&
                               leftovers.Length == 0 &&
                               form.Contains("File.Move(temp, final)") &&

@@ -468,6 +468,7 @@ namespace LiftoffLyrics.Core
         private readonly List<string> _folders = new List<string>(2);
         private readonly HashSet<string> _noted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly List<long> _folderStamps = new List<long>();
+        private readonly List<string> _scanListing = new List<string>();
         private readonly Dictionary<string, string> _missStamps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private bool _scanned;
         private Action<string> _log;
@@ -639,28 +640,44 @@ namespace LiftoffLyrics.Core
             // 1.156.38: a folder stamp cache skips the full folder scan when nothing changed.
             // A changed folder is rescanned, and a .lrc file is reread only when its own
             // stamp changed, so song start no longer reads every lyric file again.
+            // Windows can keep the same folder time for a delete and a new file inside one
+            // clock tick, so the cached file names are checked too before skipping the scan.
             var stamps = new List<long>(_folders.Count);
+            var listing = new List<string>(_folders.Count);
             for (var s = 0; s < _folders.Count; s++)
             {
                 var stampFolder = _folders[s];
+                var entry = stampFolder + "|<missing>";
                 try
                 {
-                    stamps.Add(!string.IsNullOrEmpty(stampFolder) && Directory.Exists(stampFolder)
-                        ? Directory.GetLastWriteTimeUtc(stampFolder).Ticks
-                        : long.MinValue);
+                    if (!string.IsNullOrEmpty(stampFolder) && Directory.Exists(stampFolder))
+                    {
+                        stamps.Add(Directory.GetLastWriteTimeUtc(stampFolder).Ticks);
+                        var raw = Directory.GetFiles(stampFolder);
+                        Array.Sort(raw, StringComparer.OrdinalIgnoreCase);
+                        entry = stampFolder + "|" + string.Join("\n", raw);
+                    }
+                    else
+                    {
+                        stamps.Add(long.MinValue);
+                    }
                 }
                 catch (Exception)
                 {
                     stamps.Add(0L);
+                    entry = stampFolder + "|<error>";
                 }
+
+                listing.Add(entry);
             }
 
-            if (_scanned && stamps.Count == _folderStamps.Count)
+            if (_scanned && stamps.Count == _folderStamps.Count && listing.Count == _scanListing.Count)
             {
                 var same = true;
                 for (var s = 0; s < stamps.Count; s++)
                 {
-                    if (stamps[s] != _folderStamps[s])
+                    if (stamps[s] != _folderStamps[s] ||
+                        !string.Equals(listing[s], _scanListing[s], StringComparison.Ordinal))
                     {
                         same = false;
                         break;
@@ -676,6 +693,8 @@ namespace LiftoffLyrics.Core
             _scanned = true;
             _folderStamps.Clear();
             _folderStamps.AddRange(stamps);
+            _scanListing.Clear();
+            _scanListing.AddRange(listing);
             _files.Clear();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (var f = 0; f < _folders.Count; f++)
