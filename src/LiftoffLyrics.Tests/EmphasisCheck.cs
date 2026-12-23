@@ -410,6 +410,25 @@ namespace LiftoffLyrics.Tests
             Program.Check(Math.Abs(EmphasisEffect.HeightScale(EmphasisKind.RepeatedHook, EmphasisTier.Strong) - 1.0) < 1e-9 &&
                           Math.Abs(EmphasisEffect.HeightScale(EmphasisKind.RepeatedLine, EmphasisTier.Strong) - 1.0) < 1e-9,
                 "repeated hooks and repeated lines never get taller letters, so no unused Strong hook scale path remains");
+
+            var glowMark = new EmphasisMark { Tier = EmphasisTier.Accent, Fx = EmphasisFx.Glow };
+            var dimMark = new EmphasisMark { Tier = EmphasisTier.Accent, Fx = EmphasisFx.Dim };
+            var accentMark = new EmphasisMark { Tier = EmphasisTier.Accent, Kind = EmphasisKind.Caps };
+            Program.Check(glowMark.BloomGain > 0.9 && dimMark.BloomGain > 0.0 &&
+                          dimMark.BloomGain < glowMark.BloomGain &&
+                          accentMark.BloomGain > 0.5 && new EmphasisMark().BloomGain == 0.0 &&
+                          EmphasisEffect.FxBloom(EmphasisFx.None) == 0.0 &&
+                          EmphasisEffect.FxBloom(EmphasisFx.Strong) == EmphasisEffect.MarkBloom &&
+                          EmphasisEffect.BloomCoreLift > 0.1 && EmphasisEffect.BloomHaloSize > 0.2,
+                "every emphasis word gets a persistent bloom; named effects differ, dim stays quiet and no mark gets none");
+            Program.Check(PaletteCheck.NearEmphasisGold(0xf2, 0xcc, 0x60) &&
+                          PaletteCheck.NearEmphasisGold(0xff, 0xd2, 0x3a) &&
+                          !PaletteCheck.NearEmphasisGold(0xff, 0x8a, 0x3d) &&
+                          !PaletteCheck.NearEmphasisGold(0x7e, 0xe7, 0x87) &&
+                          !PaletteCheck.NearEmphasisGold(0x79, 0xc0, 0xff) &&
+                          !PaletteCheck.NearEmphasisGold(0xff, 0x7b, 0x72) &&
+                          !PaletteCheck.NearEmphasisGold(0xe6, 0xa0, 0xff),
+                "the default palette gold f2cc60 is skipped for normal words when emphasis is on; the other palette colours and emphasis gold stay distinct");
         }
 
         private struct ColorHex
@@ -542,10 +561,12 @@ namespace LiftoffLyrics.Tests
                 : string.Empty;
             Program.Check(update.Contains("SmoothFrameClock.StepFade(_emphasisShown, target, hitch, frameSeconds") &&
                           update.Contains("EmphasisEffect.SwellAt(_emphasis.Kind") &&
-                          update.Contains("_sign.SetEmphasis(white, _emphasisShown, gain)") &&
+                          update.Contains("_sign.SetEmphasis(white, _emphasisShown, gain, markBloom)") &&
+                          update.Contains("_emphasis.BloomGain") &&
                           !update.Contains("Position =") && !update.Contains("Rotation =") &&
                           !update.Contains("RootScale =") && !update.Contains("localScale =") &&
                           clear.Contains("_sign.SetEmphasis(0f, 0f, 0f)") &&
+                          clear.Contains("_emphasisBloomShown = 0f;") &&
                           clear.Contains("_baseColour = _hudColour") &&
                           clear.Contains("_colour = _hudColour") &&
                           !update.Contains("|| Docked") &&
@@ -586,6 +607,18 @@ namespace LiftoffLyrics.Tests
                           emphasisSource.Contains("Repeated hooks and lines never set this.") &&
                           !File.Exists(Path.Combine("docs", "emphasis-design.md")),
                 "the code keeps repeated hooks and lines Accent only with no unused StrongHookScale path, and the internal emphasis design note is out of the public repo");
+
+            var osdSource = Read("src", "LiftoffLyrics", "OsdView.cs");
+            var midairSource = Read("src", "LiftoffLyrics", "MidairView.cs");
+            Program.Check(painter.Contains("EmphasisPalette.Pick(palette, colourIndex,") &&
+                          osdSource.Contains("EmphasisPalette.Pick(palette, lineIndex,") &&
+                          midairSource.Contains("EmphasisPalette.Pick(palette, lineIndex,") &&
+                          settings.Contains("class EmphasisPalette") &&
+                          neon.Contains("EmphasisEffect.BloomCoreLift") &&
+                          neon.Contains("EmphasisEffect.BloomHaloSize") &&
+                          neon.Contains("1f + 1.35f * _emphasisGlow") &&
+                          neon.Contains("float bloom = 0f"),
+                "normal words skip palette colours close to emphasis gold, and every emphasis word boosts the halo and tube bloom on existing signs");
 
             var setStart = neon.IndexOf("public void SetEmphasis(", StringComparison.Ordinal);
             var setEnd = neon.IndexOf("public void SetViewDistance(", setStart, StringComparison.Ordinal);

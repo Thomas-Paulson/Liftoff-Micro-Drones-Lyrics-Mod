@@ -112,7 +112,7 @@ namespace LiftoffLyrics.Tests
             Program.Check(paint.Contains("_emphasis.Fx != EmphasisFx.None") &&
                           paint.Contains("SetEmphasisFx(fxWhite, _emphasisShown, fxGain, fxDim, fxGlow, fxOutline,") &&
                           paint.Contains("EmphasisEffect.SwellAt(_emphasis.Kind") &&
-                          paint.Contains("_sign.SetEmphasis(white, _emphasisShown, gain)"),
+                          paint.Contains("_sign.SetEmphasis(white, _emphasisShown, gain, markBloom)"),
                 "PaintPatch keeps the old accent/strong path and adds the named effect path through the same signs");
             Program.Check(neon.Contains("_emphasisDim") && neon.Contains("_emphasisGlow") &&
                           neon.Contains("_emphasisOutline") && neon.Contains("_emphasisColourMix") &&

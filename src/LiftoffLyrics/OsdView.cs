@@ -250,7 +250,8 @@ namespace LiftoffLyrics
             var palette = _settings.ActivePaletteColors;
             var colour = SongColour.HasValue
                 ? SongColour.Value
-                : palette[Mathf.Abs(lineIndex) % palette.Length];
+                : EmphasisPalette.Pick(palette, lineIndex,
+                    _settings != null && _settings.ActiveEmphasis);
             colour.a = 1f;
             return colour;
         }

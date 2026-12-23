@@ -138,6 +138,23 @@ namespace LiftoffLyrics.Core
                 return EmphasisEffect.GasWhiteMix(Kind, Tier);
             }
         }
+
+        /// <summary>
+        /// Persistent halo and bloom boost, 0..1. Every emphasised word gets a clear halo
+        /// so it stands apart from normal words; each named effect adds its own share.
+        /// </summary>
+        public double BloomGain
+        {
+            get
+            {
+                if (Fx != EmphasisFx.None)
+                {
+                    return EmphasisEffect.FxBloom(Fx);
+                }
+
+                return IsEmphasised ? EmphasisEffect.MarkBloom : 0.0;
+            }
+        }
     }
 
     /// <summary>The emphasis result of one song, indexed by line and word in line.</summary>
@@ -783,6 +800,17 @@ namespace LiftoffLyrics.Core
         public const double PulseRate = 1.7;
         public const double FlickerStepSeconds = 0.075;
 
+        /// <summary>Persistent halo and bloom boost for every emphasised word.</summary>
+        public const double MarkBloom = 0.65;
+        public const double GlowBloom = 1.0;
+        public const double OutlineBloom = 0.85;
+        public const double BrightTubeBloom = 0.75;
+        public const double DimBloom = 0.45;
+
+        /// <summary>Extra tube light and halo size at full bloom, for the stronger game bloom.</summary>
+        public const double BloomCoreLift = 0.22;
+        public const double BloomHaloSize = 0.35;
+
         /// <summary>Hue to a readable RGB hex for the colour effect.</summary>
         public static string HueHex(int hue)
         {
@@ -883,6 +911,20 @@ namespace LiftoffLyrics.Core
         public static double FxOutline(EmphasisFx fx, double level)
         {
             return fx == EmphasisFx.Outline ? clamp01(level) : 0.0;
+        }
+
+        /// <summary>Persistent halo and bloom share for a named effect. 0 for no effect.</summary>
+        public static double FxBloom(EmphasisFx fx)
+        {
+            switch (fx)
+            {
+                case EmphasisFx.Glow: return GlowBloom;
+                case EmphasisFx.Outline: return OutlineBloom;
+                case EmphasisFx.BrightTube: return BrightTubeBloom;
+                case EmphasisFx.Dim: return DimBloom;
+                case EmphasisFx.None: return 0.0;
+                default: return MarkBloom;
+            }
         }
 
         public static double FxColourMix(EmphasisFx fx, double level)

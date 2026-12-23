@@ -523,9 +523,9 @@ namespace LiftoffLyrics
         /// Emphasis look on the existing gas and halo materials. whiteMix blends the tube
         /// toward white, swell is 0..1 and gain is the swell brightness share.
         /// </summary>
-        public void SetEmphasis(float whiteMix, float swell, float gain)
+        public void SetEmphasis(float whiteMix, float swell, float gain, float bloom = 0f)
         {
-            SetEmphasisFx(whiteMix, swell, gain, 0f, 0f, 0f, 0f, Color.white, true);
+            SetEmphasisFx(whiteMix, swell, gain, 0f, bloom, 0f, 0f, Color.white, true);
         }
 
         /// <summary>
@@ -817,6 +817,12 @@ namespace LiftoffLyrics
                 core *= 1f + _emphasisGain * _emphasisSwell;
             }
 
+            if (_emphasisGlow > 0f)
+            {
+                // More tube light gives the game's bloom a stronger halo around the word.
+                core *= 1f + (float)EmphasisEffect.BloomCoreLift * _emphasisGlow;
+            }
+
             if (_emphasisDim > 0f)
             {
                 core *= 1f - 0.45f * _emphasisDim;
@@ -865,7 +871,7 @@ namespace LiftoffLyrics
 
             if (_emphasisGlow > 0f)
             {
-                baseHalo.a = Mathf.Min(1f, baseHalo.a * (1f + 0.85f * _emphasisGlow));
+                baseHalo.a = Mathf.Min(1f, baseHalo.a * (1f + 1.35f * _emphasisGlow));
             }
 
             if (_emphasisOutline > 0f)
@@ -923,9 +929,12 @@ namespace LiftoffLyrics
             // Font mode bakes each letter's glow around that letter. Scaling the whole halo
             // object about the word centre would slide a second, bigger copy of the word in
             // front of the tubes; keep the baked glow exactly on the letters instead.
+            var bloomScale = _fontMode
+                ? 1f
+                : 1f + (float)EmphasisEffect.BloomHaloSize * _emphasisGlow;
             _haloObject.transform.localScale = _fontMode
                 ? Vector3.one
-                : Vector3.one * ((float)values.HaloScale * _distanceGrow * layerScale);
+                : Vector3.one * ((float)values.HaloScale * _distanceGrow * layerScale * bloomScale);
 
             if (_textureMaterial != null)
             {

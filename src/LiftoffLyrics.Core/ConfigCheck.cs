@@ -291,6 +291,21 @@ namespace LiftoffLyrics.Core
         /// <summary>The one chosen colour for the optional most-recent-word colour mode.</summary>
         public const string MostRecentColour = "fff1d0";
 
+        /// <summary>
+        /// Normal words skip palette colours this close to the emphasis gold, so only
+        /// emphasis words look gold. Distance is in 0..1 RGB units.
+        /// </summary>
+        public const double EmphasisGoldAvoid = 0.24;
+
+        /// <summary>True when a colour is close enough to emphasis gold to hide it.</summary>
+        public static bool NearEmphasisGold(byte r, byte g, byte b)
+        {
+            var dr = (r - 0xff) / 255.0;
+            var dg = (g - 0xd2) / 255.0;
+            var db = (b - 0x3a) / 255.0;
+            return dr * dr + dg * dg + db * db < EmphasisGoldAvoid * EmphasisGoldAvoid;
+        }
+
         public const int MaxColours = 8;
 
         /// <summary>True when this entry is a colour the palette parser can read.</summary>
