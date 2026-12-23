@@ -39,7 +39,7 @@ namespace LiftoffLyrics.Tests
             "believe what you really want to tell me quiet good paper Q869"
         };
 
-        private sealed class GlyphRef
+        internal sealed class GlyphRef
         {
             public int Dots;
             public int Points;
@@ -334,7 +334,7 @@ namespace LiftoffLyrics.Tests
             return inside;
         }
 
-        private static GlyphRef BuildReference(TrueTypeFont font, char ch, double cap)
+        internal static GlyphRef BuildReference(TrueTypeFont font, char ch, double cap)
         {
             var single = FontWordBuilder.Build(font, ch.ToString(), WorldStyle.Led, cap, WordLodLevel.Close);
             var reference = new GlyphRef
@@ -346,7 +346,7 @@ namespace LiftoffLyrics.Tests
             return reference;
         }
 
-        private static int FullDots(string phrase, Dictionary<char, GlyphRef> refs)
+        internal static int FullDots(string phrase, Dictionary<char, GlyphRef> refs)
         {
             var total = 0;
             for (var i = 0; i < phrase.Length; i++)
@@ -361,7 +361,7 @@ namespace LiftoffLyrics.Tests
             return total;
         }
 
-        private static bool CheckBuild(WordBuildResult built, string phrase, int fromChar, int toChar,
+        internal static bool CheckBuild(WordBuildResult built, string phrase, int fromChar, int toChar,
             Dictionary<char, GlyphRef> refs, double cap, string label, out string detail)
         {
             detail = string.Empty;
