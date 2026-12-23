@@ -57,6 +57,11 @@ nonsense, out of range, or not a number falls back to the shipped default. The c
 said once in the log. The game never stops because of a setting. Key bindings are in
 section `9 - Keys` and are listed in the Keys table above.
 
+An older config keeps its known values and gets the new defaults. A config from a newer
+version is left unchanged, with one plain line in the log, and defaults are used for that
+session. A broken config is copied aside and defaults are used; the rest of your saved data
+stays as it is.
+
 ## Settings
 
 Every setting and its default is in this one table.

@@ -9,7 +9,8 @@ namespace LiftoffLyrics.Core
         Missing,
         Current,
         Corrupt,
-        OldVersion
+        OldVersion,
+        NewerVersion
     }
 
     public sealed class SettingsFileResult
@@ -104,6 +105,32 @@ namespace LiftoffLyrics.Core
                         VersionText = version.ToString(CultureInfo.InvariantCulture),
                         Message = "settings version " + version.ToString(CultureInfo.InvariantCulture) + " is current"
                     };
+                }
+
+                // A file from a newer build is left exactly as it is. Defaults run for
+                // this session so the newer build keeps its settings when it comes back.
+                if (state == SettingsFileState.OldVersion && version > CurrentVersion)
+                {
+                    var newer = new SettingsFileResult
+                    {
+                        State = SettingsFileState.NewerVersion,
+                        NeedsDefaults = true,
+                        VersionSeen = version,
+                        VersionText = version.ToString(CultureInfo.InvariantCulture),
+                        Message = reason + " The file was left unchanged; defaults are used for this session."
+                    };
+                    if (log != null)
+                    {
+                        try
+                        {
+                            log(newer.Message);
+                        }
+                        catch (Exception)
+                        {
+                        }
+                    }
+
+                    return newer;
                 }
 
                 // 1.156.19: an older file is upgraded in place: its known values are kept,

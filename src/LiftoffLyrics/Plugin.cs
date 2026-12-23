@@ -131,10 +131,16 @@ namespace LiftoffLyrics
                 configPath = string.Empty;
             }
 
+            var newerConfig = false;
             try
             {
                 var prepared = SettingsFileGuard.Prepare(configPath, null);
-                if (prepared.State == SettingsFileState.Missing)
+                if (prepared.State == SettingsFileState.NewerVersion)
+                {
+                    newerConfig = true;
+                    SettingsLoadNote = "Settings: " + prepared.Message;
+                }
+                else if (prepared.State == SettingsFileState.Missing)
                 {
                     SettingsLoadNote = "Settings: no settings file yet; defaults are used.";
                 }
@@ -177,24 +183,33 @@ namespace LiftoffLyrics
             try
             {
                 Settings settings;
-                try
+                if (newerConfig)
                 {
-                    settings = new Settings(Config, PluginFolder);
+                    // Keep the newer build's file untouched: bind defaults in a separate
+                    // session file, so an automatic save never rewrites that config.
+                    settings = LoadSessionDefaults();
                 }
-                catch (Exception exception)
+                else
                 {
-                    var recovered = SettingsFileGuard.RecoverAfterFailure(configPath, exception.Message);
-                    SettingsLoadNote = "Settings: " + recovered.Message;
                     try
                     {
-                        Config.Clear();
+                        settings = new Settings(Config, PluginFolder);
                     }
-                    catch (Exception)
+                    catch (Exception exception)
                     {
-                        // Clear is best effort; the second load still binds defaults on empty entries.
-                    }
+                        var recovered = SettingsFileGuard.RecoverAfterFailure(configPath, exception.Message);
+                        SettingsLoadNote = "Settings: " + recovered.Message;
+                        try
+                        {
+                            Config.Clear();
+                        }
+                        catch (Exception)
+                        {
+                            // Clear is best effort; the second load still binds defaults on empty entries.
+                        }
 
-                    settings = new Settings(Config, PluginFolder);
+                        settings = new Settings(Config, PluginFolder);
+                    }
                 }
 
                 string saveError;
@@ -240,6 +255,26 @@ namespace LiftoffLyrics
                                        "; " + secondException.Message + ").";
                     return settings;
                 }
+            }
+        }
+
+        /// <summary>Defaults for this session, kept in a separate file so a newer config stays untouched.</summary>
+        private Settings LoadSessionDefaults()
+        {
+            try
+            {
+                var fallbackPath = Path.Combine(Path.GetTempPath(),
+                    "LiftoffLyrics-session-" + Guid.NewGuid().ToString("N") + ".cfg");
+                var fallback = new BepInEx.Configuration.ConfigFile(fallbackPath, true);
+                SettingsStore.PrepareInMemory(fallback);
+                return new Settings(fallback, PluginFolder);
+            }
+            catch (Exception)
+            {
+                var safePath = Path.Combine(PluginFolder, "settings-session-defaults.cfg");
+                var safe = new BepInEx.Configuration.ConfigFile(safePath, true);
+                SettingsStore.PrepareInMemory(safe);
+                return new Settings(safe, PluginFolder);
             }
         }
 

@@ -173,6 +173,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--upgradesafe") >= 0)
+            {
+                UpgradeDataSafetyCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--databackup") >= 0)
             {
                 DataBackupSafetyCheck.Run();
@@ -497,6 +505,7 @@ namespace LiftoffLyrics.Tests
             LedFollowUpCheck.Run();
             LedBloomSoakCheck.Run();
             DataBackupSafetyCheck.Run();
+            UpgradeDataSafetyCheck.Run();
             FramePacingCheck.Run();
 
             WriteProofs();
