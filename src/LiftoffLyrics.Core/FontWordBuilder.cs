@@ -290,11 +290,28 @@ namespace LiftoffLyrics.Core
                         lineSpacing, level, look, out quality);
                 }
 
+                // LED: keep the full dot grid at every distance. Stepping the grid down at
+                // Mid or Far (or on a long line) drops dots off thin strokes, which reads as
+                // missing parts. Only a word over the triangle cap steps the whole grid down,
+                // so every letter stays whole and the grid stays even across the word.
+                if (style == WorldStyle.Led)
+                {
+                    for (int d = 1; d >= 0 && result.Triangles > MaxTriangles; d--)
+                    {
+                        var coarse = BuildOnce(font, text, fromChar, visibleChars, style, capHeight,
+                            lineSpacing, quality, level, look, d);
+                        if (coarse.Triangles > 0 && coarse.Triangles < result.Triangles)
+                        {
+                            result = coarse;
+                        }
+                    }
+                }
+
                 // 1.143.2: long phrases often pass the triangle target at the Close level, and
                 // trimming the mesh drops the last letters of the line. Retry the same letters
                 // with a coarser level first (fewer tube sides, or a flat return for the box
                 // styles), so every letter stays until the trim is really needed.
-                if (result.Triangles > MaxTriangles && level != WordLodLevel.Far)
+                if (style != WorldStyle.Led && result.Triangles > MaxTriangles && level != WordLodLevel.Far)
                 {
                     var retryLevels = level == WordLodLevel.Close
                         ? new[] { WordLodLevel.Mid, WordLodLevel.Far }
@@ -852,7 +869,7 @@ namespace LiftoffLyrics.Core
 
         private static WordBuildResult BuildOnce(TrueTypeFont font, string text, int fromChar, int visibleChars,
             WorldStyle style, double capHeight, double lineSpacing, int quality, WordLodLevel level,
-            NeonLookSettings look)
+            NeonLookSettings look, int ledDetail = -1)
         {
             var result = new WordBuildResult();
             double capUnits = Math.Max(1.0, font.CapHeightUnits);
@@ -926,7 +943,7 @@ namespace LiftoffLyrics.Core
                         continue;
                     }
 
-                    var parts = GetGlyph(font, c, style, level, quality, look);
+                    var parts = GetGlyph(font, c, style, level, quality, look, ledDetail);
                     if (parts.Glass != null && parts.Gas != null)
                     {
                         glassVertices += parts.Glass.Positions.Count;
@@ -993,7 +1010,7 @@ namespace LiftoffLyrics.Core
 
                 if (i >= fromChar && i < visibleChars)
                 {
-                    var parts = GetGlyph(font, c, style, level, quality, look);
+                    var parts = GetGlyph(font, c, style, level, quality, look, ledDetail);
                     outlineFlatness = parts.OutlineFlatness;
                     outlinePoints += parts.OutlinePoints;
                     double x = xCursor - glyph.XMin * scale;
@@ -1287,11 +1304,13 @@ namespace LiftoffLyrics.Core
         }
 
         private static GlyphParts GetGlyph(TrueTypeFont font, char character, WorldStyle style,
-            WordLodLevel level, int quality, NeonLookSettings look)
+            WordLodLevel level, int quality, NeonLookSettings look, int ledDetail = -1)
         {
             string lookKey = style == WorldStyle.Neon ? look.Key : "old";
+            var keyLevel = style == WorldStyle.Led ? WordLodLevel.Close : level;
             string key = FontKey(font) + "|" + (int)style + "|" + (int)character + "|" +
-                         (int)level + "|" + quality + "|" + lookKey;
+                         (int)keyLevel + "|" + quality + "|" + lookKey + "|" +
+                         (style == WorldStyle.Led ? ledDetail : 0);
             GlyphParts parts;
             if (Glyphs.TryGetValue(key, out parts))
             {
@@ -1379,16 +1398,10 @@ namespace LiftoffLyrics.Core
                     break;
                 case WorldStyle.Led:
                 {
-                    // Coarse outlines on a very long line also step the dot grid down, so
-                    // every letter stays in the mesh instead of trimming the last ones off.
-                    var dotDetail = level == WordLodLevel.Close
-                        ? 2
-                        : (level == WordLodLevel.Mid ? 1 : 0);
-                    if (quality >= 2)
-                    {
-                        dotDetail = 0;
-                    }
-
+                    // The full dot grid at every distance and outline quality. A coarser grid
+                    // skips thin strokes and makes letters look like they lost parts; the
+                    // word-level fallback only lowers this when the triangle cap needs it.
+                    var dotDetail = ledDetail >= 0 ? ledDetail : 2;
                     parts.Core = FontMeshBuilder.BuildLed(flat, 0.03 * capUnits, segments, capUnits,
                         dotDetail);
                     break;

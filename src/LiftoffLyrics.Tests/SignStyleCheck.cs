@@ -340,13 +340,21 @@ namespace LiftoffLyrics.Tests
                         Program.Check(result.Letters == letters && result.Lit.Positions.Count > 0,
                             label + ": geometry built for every letter: letters=" + result.Letters + "/" + letters +
                             ", triangles=" + result.Triangles);
+                        // Painted letters are larger and centred in the box, so their ascenders
+                        // and descenders lean a little past it, like the outline word styles.
+                        var painted = style == SignStyle.Painted;
+                        var yLow = painted ? -cap * 0.07 : 0.0;
+                        var yHigh = painted ? cap * 1.06 : cap;
+                        var yBoxOk = painted
+                            ? result.MinY >= yLow - 1e-6 && result.MinY <= 1e-6 &&
+                              result.MaxY >= cap - 1e-6 && result.MaxY <= yHigh + 1e-6
+                            : Math.Abs(result.MinY) < 1e-6 && Math.Abs(result.MaxY - cap) < 1e-6;
                         Program.Check(Math.Abs(result.Width - width) < 1e-6 && Math.Abs(result.MaxX - width) < 1e-6 &&
-                                      Math.Abs(result.MinX) < 1e-6 && Math.Abs(result.MinY) < 1e-6 &&
-                                      Math.Abs(result.MaxY - cap) < 1e-6,
+                                      Math.Abs(result.MinX) < 1e-6 && yBoxOk,
                             label + ": the sign box matches the old layout width " + width.ToString("0.00", CultureInfo.InvariantCulture) +
                             " m and height " + cap.ToString("0.00", CultureInfo.InvariantCulture) + " m");
                         Program.Check(result.MinX >= -1e-6 && result.MaxX <= width + 1e-6 &&
-                                      result.MinY >= -1e-6 && result.MaxY <= cap + 1e-6 &&
+                                      result.MinY >= yLow - 1e-6 && result.MaxY <= yHigh + 1e-6 &&
                                       result.MinZ >= -1e-9 && result.MaxZ <= cap * 0.40 && result.MaxZ >= cap * 0.04,
                             label + ": every vertex fits the placement box: X[" +
                             result.MinX.ToString("0.000", CultureInfo.InvariantCulture) + "," +
@@ -367,7 +375,7 @@ namespace LiftoffLyrics.Tests
                             label + ": triangles " + result.Triangles + " are inside the budget " + budget);
                         Program.Check(lit.Triangles > 0 && lit.Triangles < result.Triangles &&
                                       lit.MinX >= -1e-6 && lit.MaxX <= width + 1e-6 &&
-                                      lit.MinY >= -1e-6 && lit.MaxY <= cap + 1e-6 &&
+                                      lit.MinY >= yLow - 1e-6 && lit.MaxY <= yHigh + 1e-6 &&
                                       lit.Letters == letters,
                             label + ": the bright layer has only the lit letters, lined up in the same box: " +
                             lit.Triangles + " triangles");
@@ -431,9 +439,11 @@ namespace LiftoffLyrics.Tests
                 var one = SignGeometry.Build(font, "HELLO WORLD", 0, 11, style, cap, spacing, WordLodLevel.Mid, false);
                 var two = SignGeometry.Build(font, "AB\nCDEF", 0, 7, style, cap, spacing, WordLodLevel.Mid, false);
                 var minY = -cap * spacing;
+                var wrapLow = style == SignStyle.Painted ? minY - cap * 0.07 : minY;
+                var wrapHigh = style == SignStyle.Painted ? cap * 1.06 : cap;
                 Program.Check(Math.Abs(one.Width - FontWordBuilder.Measure(font, "HELLO WORLD", cap)) < 1e-6 &&
                               Math.Abs(two.Width - FontWordBuilder.Measure(font, "CDEF", cap)) < 1e-6 &&
-                              two.MinY >= minY - 1e-6 && two.MaxY <= cap + 1e-6 && two.Letters == 6 &&
+                              two.MinY >= wrapLow - 1e-6 && two.MaxY <= wrapHigh + 1e-6 && two.Letters == 6 &&
                               two.MinY < -1e-6,
                     StyleName(style) + ": a wrapped line uses the old row step " + spacing + " and keeps the old width: height=" +
                     two.Height.ToString("0.000", CultureInfo.InvariantCulture) + " m");

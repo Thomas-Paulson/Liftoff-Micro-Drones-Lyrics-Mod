@@ -115,7 +115,14 @@ namespace LiftoffLyrics.Core
         public const double IndustrialLetterShare = 0.62;
         public const double MarqueeLetterShare = 0.60;
         public const double BracketLetterShare = 0.59;
-        public const double PaintedLetterShare = 0.70;
+        public const double PaintedLetterShare = 0.76;
+
+        // Painted: Archivo Black's tallest ascender and deepest descender, as shares of its
+        // cap height. The painted letters are centred with these so the ascenders and
+        // descenders lean past the word box by the same kind of amount as the outline word
+        // styles, instead of shrinking the whole letter to keep the rim inside the box.
+        public const double PaintedAscender = 1.0712;
+        public const double PaintedDescender = 0.3052;
 
         // Whole-word triangle budgets per LOD, as base + per letter. The outline flattening
         // coarsens until the word fits, the same way the old neon look does, so a long line
@@ -270,6 +277,8 @@ namespace LiftoffLyrics.Core
                     return capHeight * room * 0.86;
                 case SignStyle.Bracket:
                     return capHeight * 0.32;
+                case SignStyle.Painted:
+                    return capHeight * (0.5 + (PaintedDescender - PaintedAscender) * share * 0.5);
                 default:
                     return capHeight * room * 0.80;
             }
@@ -777,7 +786,7 @@ namespace LiftoffLyrics.Core
                     BuildBracketGlyph(parts, mapped, glyphWidth, capHeight, level);
                     break;
                 case SignStyle.Painted:
-                    BuildPaintedGlyph(parts, mapped, glyphWidth, capHeight, level);
+                    BuildPaintedGlyph(parts, mapped, glyphWidth, capHeight, level, advance);
                     break;
             }
 
@@ -1476,7 +1485,7 @@ namespace LiftoffLyrics.Core
         /// face recess 0.054, chamfer 0.014.
         /// </summary>
         private static void BuildPaintedGlyph(GlyphParts parts, List<List<PointD>> contours, double glyphWidth,
-            double h, WordLodLevel level)
+            double h, WordLodLevel level, double advance)
         {
             var lh = h * PaintedLetterShare;
             var zBack = PaintedBackZ * lh;
@@ -1485,51 +1494,57 @@ namespace LiftoffLyrics.Core
             var zFace = PaintedFaceZ * lh;
             var offset = PaintedRimOffsetShare * lh;
             var chamfer = PaintedChamferInset * lh;
-
-            // 1.161.0: the painted shell is the glyph grown outward and the plastic face is the
-            // original glyph, the same way the reference model offsets the curve, extrudes the
-            // offset shape to the full height and extrudes the original letter a little less.
-            // Keep the grown shell inside the shared placement box vertically: tall ascenders
-            // and descenders have less room above and below the letter, so their rim steps down.
-            var baseline = BaselineOffset(SignStyle.Painted, h);
-            var room = Math.Min(h - (baseline + parts.YMax), baseline + parts.YMin);
+            // Keep the rim inside the letter's own advance cell on the sides. Small
+            // punctuation has narrow side margins and sharp corners grow further than the
+            // offset itself, so shrink the offset until the real shell fits the cell.
+            var leftRoom = parts.LeftInCell;
+            var rightRoom = advance - parts.LeftInCell - glyphWidth;
             var shell = OffsetContoursOutward(contours, offset);
-            for (var attempt = 0; attempt < 4 && shell != null; attempt++)
+            for (var attempt = 0; attempt < 4 && shell != null && shell.Count == contours.Count &&
+                                offset > 1e-9; attempt++)
             {
-                var lo = double.MaxValue;
-                var hi = double.MinValue;
+                var loX = double.MaxValue;
+                var hiX = double.MinValue;
                 for (var c = 0; c < shell.Count; c++)
                 {
-                    var sc = shell[c];
-                    if (sc == null)
+                    var contour = shell[c];
+                    if (contour == null)
                     {
                         continue;
                     }
 
-                    for (var i = 0; i < sc.Count; i++)
+                    for (var i = 0; i < contour.Count; i++)
                     {
-                        if (sc[i].Y < lo) lo = sc[i].Y;
-                        if (sc[i].Y > hi) hi = sc[i].Y;
+                        if (contour[i].X < loX) loX = contour[i].X;
+                        if (contour[i].X > hiX) hiX = contour[i].X;
                     }
                 }
 
-                var overshoot = Math.Max(hi - parts.YMax, parts.YMin - lo);
-                if (overshoot <= room + 1e-9 || overshoot <= 1e-9)
+                if (loX >= -leftRoom - 1e-9 && hiX <= glyphWidth + rightRoom + 1e-9)
                 {
                     break;
                 }
 
-                if (room <= 1e-6)
+                var scale = 1.0;
+                if (loX < -leftRoom)
                 {
-                    offset = 0.0;
-                    shell = OffsetContoursOutward(contours, 0.0);
-                    break;
+                    scale = Math.Min(scale, leftRoom / Math.Max(1e-12, -loX));
                 }
 
-                offset *= (room / overshoot) * 0.97;
+                if (hiX > glyphWidth + rightRoom)
+                {
+                    scale = Math.Min(scale, rightRoom / Math.Max(1e-12, hiX - glyphWidth));
+                }
+
+                offset *= Math.Max(0.0, Math.Min(1.0, scale * 0.96));
                 shell = OffsetContoursOutward(contours, offset);
             }
 
+            // 1.161.0: the painted shell is the glyph grown outward and the plastic face is the
+            // original glyph, the same way the reference model offsets the curve, extrudes the
+            // offset shape to the full height and extrudes the original letter a little less.
+            // The rim keeps its full width on every letter: ascenders and descenders sit past
+            // the word box (the letters are centred in it), as they do in the outline styles.
             if (shell == null || shell.Count != contours.Count)
             {
                 return;

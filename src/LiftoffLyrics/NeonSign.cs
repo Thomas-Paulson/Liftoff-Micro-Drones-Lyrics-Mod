@@ -369,6 +369,15 @@ namespace LiftoffLyrics
                 return;
             }
 
+            // A sign-object style builds its own finished sign with its own paint, metal,
+            // faces and glow. The word style only picks whether words show at all; it must
+            // not change the sign object's materials, lighting or shadows, so every word
+            // style works with every sign style and looks the same.
+            if (SignStyles.IsSignObject(mesh.SignStyle))
+            {
+                style = WorldStyle.Neon;
+            }
+
             ApplyShadowMode(style, wallSign);
             var firstShow = !_shown;
             if (firstShow)
@@ -568,7 +577,7 @@ namespace LiftoffLyrics
             }
 
             _distanceGrow = grow;
-            if (_shown && _haloObject != null)
+            if (_shown && _haloObject != null && !_fontMode)
             {
                 var values = SignLighting.For(Mathf.Clamp01(_light.Night));
                 var layerScale = _layer && _shadowStyle == WorldStyle.Neon ? 1.10f : 1f;
@@ -911,8 +920,12 @@ namespace LiftoffLyrics
             NeonMaterials.ApplyColour(_plateMaterial, glass);
 
             var layerScale = neonStyle && _layer ? 1.10f : 1f;
-            _haloObject.transform.localScale = Vector3.one *
-                ((float)values.HaloScale * _distanceGrow * layerScale);
+            // Font mode bakes each letter's glow around that letter. Scaling the whole halo
+            // object about the word centre would slide a second, bigger copy of the word in
+            // front of the tubes; keep the baked glow exactly on the letters instead.
+            _haloObject.transform.localScale = _fontMode
+                ? Vector3.one
+                : Vector3.one * ((float)values.HaloScale * _distanceGrow * layerScale);
 
             if (_textureMaterial != null)
             {

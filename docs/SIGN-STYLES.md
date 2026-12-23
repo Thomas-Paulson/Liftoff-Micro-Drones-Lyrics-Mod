@@ -47,7 +47,14 @@ player. The text is never mirrored. Nothing moves.
 Every sign is built inside the same layout box as the neon word: same width, same
 cap height, same letter cells, same baseline. Placement, timing, emphasis words,
 most recent colour, wrap and F6 therefore work unchanged. Emphasis and colour tint
-the letter faces or tubes of the active style.
+the letter faces or tubes of the active style. The bigger `Painted` letters (0.76 of
+the box height) are centred in the box, so their ascenders and descenders lean a
+little past it, the same way the outline word styles do.
+
+A sign-object style renders the same finished object with every word style: the
+word style only chooses whether words show (`Off` hides them). `Neon` sign style is
+the unchanged font look and still uses the word style for its tube, box and metal
+shapes.
 
 | Style | Parts (z stack as a share of letter height h) | Textures |
 | --- | --- | --- |
@@ -86,7 +93,7 @@ Target: several lyric words on screen at once.
     Industrial 11370 Close / 8055 Mid / 1806 Far; Marquee 17093 Close / 5891 Mid /
     2342 Far; Bracket 14876 Close / 11408 Mid / 8036 Far.
   - Painted: `HELLO WORLD` (10 letters) 3378 Close / 2700 Mid / 1248 Far;
-    `Flying through the night` (21 letters) 9078 Close / 4400 Mid / 3268 Far.
+    `Flying through the night` (21 letters) 8946 Close / 4364 Mid / 3232 Far.
   - Fifteen Mid signs (three of each physical style, `HELLO WORLD`) use 56 256
     triangles, under the 80 000 target. The longest test line at Close stays under
     20 000 triangles in every style.
@@ -122,7 +129,12 @@ The Marquee Close budget is a little higher (1600 + 780 per letter) because of
 the bulb cups; half of that is the base. The Mid and Far budgets are unchanged.
 `SignStyleDetailCheck` proves the detail counts, the Far drop and the budgets.
 
-## Painted letter (1.159.0, outward rim 1.161.0)
+## Painted letter (1.159.0, outward rim 1.161.0, larger letters 2026-12-22)
+
+Letter size is 0.76 of the word box height (was 0.70), centred with the font's
+ascender and descender so those edges lean slightly past the box like the outline
+styles. The painted rim keeps its full width except on narrow punctuation, where
+it shrinks only enough to stay inside the glyph's own advance cell.
 
 Built with Thomas's method from the Blender reference `text prev.obj` (letter S,
 height 0.770, painted shell width 0.456, white face width 0.386, depth 0.139 =
@@ -132,8 +144,8 @@ extrude the original letter a little less and give the inner face its second
 material. One thick extruded letter per glyph:
 
 - Painted shell (`Paint` mesh, `WornBlue` texture): closed back face at 0.010 h,
-  the glyph contour offset outward by 0.045 h (clamped down only when the
-  shared placement box or a tight gap needs it), vertical outer side walls to
+  the glyph contour offset outward by 0.045 h (shrunk only to keep narrow
+  punctuation inside its advance cell), vertical outer side walls to
   0.156 h, a small chamfer of 0.014 h up to the raised flat rim at 0.180 h, the
   flat rim from the offset outline inward to the original letter, then the inner
   rim wall that drops down to the face at 0.126 h. All walls are real ring
@@ -162,8 +174,9 @@ WornBlue texture content, the budgets and the style switch isolation.
 
 - names, strict parse and fallback to `Neon`; default unchanged; F6 unchanged;
 - geometry builds for one letter and for long words at Close, Mid and Far;
-- every part stays inside the placement box; base and bright layers do not
-  overlap the next word or each other's cells;
+- every part stays inside the placement box (Painted ascenders and descenders
+  may lean up to 7% of the cap height past it, centred); base and bright layers
+  do not overlap the next word or each other's cells;
 - no degenerate triangles, unit normals, finite UVs, every triangle faces out and
   flat glow and shadow faces point straight at the player;
 - triangle counts stay within budget;
@@ -192,7 +205,7 @@ The offline numbers below come from `SignStyleDistanceCheck` and `testout/sign-s
   (counters zero), the frame or shell spans at least 95 % of the word width, and the lit
   front area per letter stays above the threshold in the check. Far triangle counts did
   not grow: Rooftop 1484, Industrial 768, Marquee 1317, Bracket 3293, Painted 1248 for
-  `HELLO WORLD`; long line 2270, 1806, 2342, 8036, 3268.
+  `HELLO WORLD`; long line 2270, 1806, 2342, 8036, 3232.
 - No pop: Close, Mid and Far give the same width, box and letter cells for every style
   and test letter. The largest visible depth change between levels is 0.7 % of the cap
   height (Industrial); the other styles change by 0.9 % or less.

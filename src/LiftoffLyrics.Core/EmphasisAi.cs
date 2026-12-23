@@ -118,6 +118,74 @@ namespace LiftoffLyrics.Core
             return string.Empty;
         }
 
+        /// <summary>The saved key file path: %APPDATA%\LiftoffLyrics\groq.key. Never logs the key.</summary>
+        public static string KeyPath()
+        {
+            var folder = Environment.GetEnvironmentVariable("APPDATA");
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                folder = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            }
+
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                return string.Empty;
+            }
+
+            return Path.Combine(Path.Combine(folder, KeyFolderName), KeyFileName);
+        }
+
+        /// <summary>
+        /// Save the Groq API key to %APPDATA%\LiftoffLyrics\groq.key, outside the repo.
+        /// An empty key removes the saved file. The key is never logged or put in an error.
+        /// </summary>
+        public static bool SaveKey(string key, out string error)
+        {
+            error = null;
+            var path = KeyPath();
+            if (path.Length == 0)
+            {
+                error = "no AppData folder was found";
+                return false;
+            }
+
+            var clean = (key ?? string.Empty).Trim();
+            try
+            {
+                if (clean.Length == 0)
+                {
+                    if (File.Exists(path))
+                    {
+                        File.Delete(path);
+                    }
+
+                    return true;
+                }
+
+                var folder = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(folder))
+                {
+                    Directory.CreateDirectory(folder);
+                }
+
+                var temp = path + ".tmp";
+                File.WriteAllText(temp, clean + "\n", new UTF8Encoding(false));
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+
+                File.Move(temp, path);
+                return true;
+            }
+            catch (Exception exception)
+            {
+                // Never include the key text or the full path in the error line.
+                error = "the key file could not be saved (" + exception.GetType().Name + ")";
+                return false;
+            }
+        }
+
         /// <summary>Build the numbered word list sent to the model.</summary>
         public static string BuildWordList(EmphasisSource source)
         {

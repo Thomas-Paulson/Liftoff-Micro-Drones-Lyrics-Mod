@@ -79,6 +79,8 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkQuietWhilePaused;
         private CheckBox _chkHoldFinishedLines;
         private Label _lblAiStatus;
+        private TextBox _txtGroqKey;
+        private Label _lblGroqStatus;
         private Label _lblDataStatus;
         private DataGridView _gridStoredSongs;
         private Button _btnClearAllStored;
@@ -473,10 +475,53 @@ namespace LiftoffLyrics.Desktop
                 16, 378, 696, 20, false);
             _lblLookInfo.AutoEllipsis = true;
 
+            var groq = new GroupBox
+            {
+                Text = "Groq API key (AI emphasis)",
+                Location = new Point(10, 428),
+                Size = new Size(728, 92)
+            };
+            page.Controls.Add(groq);
+            MakeLabel(groq,
+                "API key (saved only on this PC in %APPDATA%\\LiftoffLyrics\\groq.key, never in the repo):",
+                16, 22, 696, 20, false);
+            _txtGroqKey = new TextBox
+            {
+                Location = new Point(16, 46),
+                Size = new Size(480, 24),
+                UseSystemPasswordChar = true,
+                MaxLength = 256
+            };
+            try
+            {
+                _txtGroqKey.Text = EmphasisAi.ResolveKey();
+            }
+            catch
+            {
+                _txtGroqKey.Text = string.Empty;
+            }
+            groq.Controls.Add(_txtGroqKey);
+            AddLocalButton(groq, "Save key", 506, 44, 96, 28, SaveGroqKey);
+            var hasKey = false;
+            try
+            {
+                hasKey = EmphasisAi.ResolveKey().Length > 0;
+            }
+            catch
+            {
+                hasKey = false;
+            }
+            _lblGroqStatus = MakeLabel(groq,
+                hasKey
+                    ? "Groq key saved on this PC (outside the repo). Leave it empty and save to remove it."
+                    : "No Groq key saved yet. Paste your key and press Save key.",
+                16, 72, 696, 18, false);
+            _lblGroqStatus.AutoEllipsis = true;
+
             var size = new GroupBox
             {
                 Text = "Word size",
-                Location = new Point(10, 428),
+                Location = new Point(10, 530),
                 Size = new Size(728, 112)
             };
             page.Controls.Add(size);
@@ -490,7 +535,7 @@ namespace LiftoffLyrics.Desktop
             var data = new GroupBox
             {
                 Text = "Data backup",
-                Location = new Point(10, 548),
+                Location = new Point(10, 650),
                 Size = new Size(728, 112)
             };
             page.Controls.Add(data);
@@ -504,7 +549,7 @@ namespace LiftoffLyrics.Desktop
             var remembered = new GroupBox
             {
                 Text = "Remembered song data",
-                Location = new Point(10, 668),
+                Location = new Point(10, 770),
                 Size = new Size(728, 268)
             };
             page.Controls.Add(remembered);
@@ -806,6 +851,35 @@ namespace LiftoffLyrics.Desktop
                 () => SendAction(ControlProtocol.ResetSongSpots));
             MakeLabel(nudge, "Keys: [ and ] slide, ; and ' turn, Backspace resets this line, Ctrl+Backspace resets the song.",
                 322, 78, 392, 20, false).AutoEllipsis = true;
+        }
+
+        private void SaveGroqKey()
+        {
+            var key = _txtGroqKey != null ? (_txtGroqKey.Text ?? string.Empty) : string.Empty;
+            string error;
+            var ok = EmphasisAi.SaveKey(key, out error);
+            if (!ok)
+            {
+                _lblGroqStatus.Text = "Groq key not saved: " + ControlAppText.OneLine(error);
+                return;
+            }
+
+            if (key.Trim().Length == 0)
+            {
+                _lblGroqStatus.Text = "Groq key removed from this PC.";
+            }
+            else
+            {
+                _lblGroqStatus.Text =
+                    "Groq key saved on this PC (outside the repo). Leave it empty and save to remove it.";
+                try
+                {
+                    _txtGroqKey.Text = EmphasisAi.ResolveKey();
+                }
+                catch
+                {
+                }
+            }
         }
 
         private void RunMakeAiMarks()

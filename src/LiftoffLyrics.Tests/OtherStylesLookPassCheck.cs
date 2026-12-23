@@ -219,7 +219,10 @@ namespace LiftoffLyrics.Tests
                 var close = word[s, 0];
                 var mid = word[s, 1];
                 var far = word[s, 2];
-                if (!(close.Triangles > mid.Triangles && mid.Triangles > far.Triangles) ||
+                var detailDrops = style == WorldStyle.Led
+                    ? close.Triangles == mid.Triangles && mid.Triangles == far.Triangles && close.Triangles > 0
+                    : close.Triangles > mid.Triangles && mid.Triangles > far.Triangles;
+                if (!detailDrops ||
                     Math.Abs(close.Width - mid.Width) > 1e-6 || Math.Abs(close.Width - far.Width) > 1e-6 ||
                     Math.Abs(close.Height - mid.Height) > 1e-6 || Math.Abs(close.Height - far.Height) > 1e-6 ||
                     close.Letters.Count != far.Letters.Count ||
@@ -242,7 +245,7 @@ namespace LiftoffLyrics.Tests
             }
 
             Program.Check(distanceOk,
-                "1.156.25: Close, Mid and Far keep each style's width, height, outline and face colour; detail drops with distance" +
+                "1.156.25: Close, Mid and Far keep each style's width, height, outline and face colour; LED keeps the full dot grid at every distance and the other styles drop detail with distance" +
                 (distanceOk ? string.Empty : " (" + distanceFail + ")"));
 
             // 6. Colours: palette, accent and recent colour reach every style; current word brighter.
@@ -252,8 +255,9 @@ namespace LiftoffLyrics.Tests
                            sign.Contains("var metalTint = baseCore;") &&
                            sign.Contains("NeonMaterials.ApplyColour(_coreMaterial, baseCore)") &&
                            sign.Contains("NeonMaterials.ApplyColour(_haloMaterial, baseHalo)") &&
-                           wordBuilder.Contains("var dotDetail = level == WordLodLevel.Close") &&
-                           wordBuilder.Contains("if (quality >= 2)");
+                           wordBuilder.Contains("var dotDetail = ledDetail >= 0 ? ledDetail : 2") &&
+                           wordBuilder.Contains("var coarse = BuildOnce(font, text, fromChar, visibleChars, style, capHeight,") &&
+                           wordBuilder.Contains("if (coarse.Triangles > 0 && coarse.Triangles < result.Triangles)");
             var prefixOk = true;
             for (var s = 0; s < Styles.Length; s++)
             {
@@ -297,7 +301,10 @@ namespace LiftoffLyrics.Tests
                 var close = word[s, 0].Triangles;
                 var mid = word[s, 1].Triangles;
                 var far = word[s, 2].Triangles;
-                if (!(close > mid && mid > far && far > 0))
+                var ordered = Styles[s] == WorldStyle.Led
+                    ? close > 0 && close == mid && mid == far
+                    : close > mid && mid > far && far > 0;
+                if (!ordered)
                 {
                     tableOk = false;
                 }

@@ -354,14 +354,20 @@ namespace LiftoffLyrics.Tests
                 "the Groq request uses openai/gpt-oss-20b with a strict JSON schema");
             var ai = Read("src", "LiftoffLyrics.Core", "EmphasisAi.cs");
             var form = Read("app", "LiftoffLyricsControl", "MainForm.cs");
+            var saveAt = ai.IndexOf("public static bool SaveKey(string key, out string error)", StringComparison.Ordinal);
+            var writeAt = ai.IndexOf("File.WriteAllText", StringComparison.Ordinal);
+            var writeCount = writeAt < 0 ? 0 : ai.Split(new[] { "File.WriteAllText" }, StringSplitOptions.None).Length - 1;
             Program.Check(ai.Contains("Environment.GetEnvironmentVariable(\"APPDATA\")") &&
                           ai.Contains("KeyFolderName = \"LiftoffLyrics\"") &&
                           ai.Contains("KeyFileName = \"groq.key\"") &&
                           !ai.Contains("EnvironmentKeyName") && !ai.Contains("Groq_Key") &&
-                          !ai.Contains("ApiKey =") && !ai.Contains("File.WriteAllText") &&
+                          !ai.Contains("ApiKey =") &&
+                          saveAt >= 0 && writeAt > saveAt && writeCount == 1 &&
+                          ai.Contains("File.WriteAllText(temp, clean + \"\\n\", new UTF8Encoding(false));") &&
                           !ai.Contains("Log(") &&
-                          form.Contains("EmphasisAi.MakeMarksFromFile(_lastStatus.LyricPath, out message)"),
-                "key lookup reads only %APPDATA%\\LiftoffLyrics\\groq.key, and no key is written or logged");
+                          form.Contains("EmphasisAi.MakeMarksFromFile(_lastStatus.LyricPath, out message)") &&
+                          form.Contains("EmphasisAi.SaveKey(key, out error)"),
+                "key lookup reads only %APPDATA%\\LiftoffLyrics\\groq.key, and the app saves a key only to that file (never in the repo or a log)");
             // No cache file may hold a key; cache is the per-song .emph.json itself.
             Program.Check(ai.Contains("IsCachedAiFile(jsonPath)") && ai.Contains("no new call") &&
                           ai.Contains("EmphasisExport.BuildJson") &&
@@ -781,6 +787,23 @@ namespace LiftoffLyrics.Tests
                 var withKey = EmphasisAi.ResolveKey();
                 Program.Check(noKey.Length == 0 && withKey == "test-key-123",
                     "ResolveKey reads only %APPDATA%\\LiftoffLyrics\\groq.key: no key file gives empty, even when another variable is set");
+
+                // The companion app saves the key to the same AppData file, and an empty
+                // save removes it. Nothing is written under the game or repo folders.
+                Environment.SetEnvironmentVariable("APPDATA", emptyDir);
+                string keyError;
+                var savedKey = EmphasisAi.SaveKey("  test-saved-key  ", out keyError);
+                Environment.SetEnvironmentVariable("APPDATA", emptyDir);
+                var savedPath = Path.Combine(emptyDir, "LiftoffLyrics", "groq.key");
+                var savedRead = EmphasisAi.ResolveKey();
+                var savedExists = File.Exists(savedPath);
+                var savedText = savedExists ? File.ReadAllText(savedPath) : string.Empty;
+                var clearedKey = EmphasisAi.SaveKey(string.Empty, out keyError);
+                Program.Check(savedKey && keyError == null && savedExists &&
+                              savedRead == "test-saved-key" &&
+                              savedText == "test-saved-key\n" &&
+                              clearedKey && !File.Exists(savedPath) && EmphasisAi.ResolveKey().Length == 0,
+                    "SaveKey writes the trimmed key only to %APPDATA%\\LiftoffLyrics\\groq.key and an empty save removes it");
 
                 Environment.SetEnvironmentVariable("APPDATA", emptyDir);
                 var missingPath = Path.Combine(root, "AiNoKey - Song.lrc");

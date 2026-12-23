@@ -289,7 +289,10 @@ namespace LiftoffLyrics.Tests
                         why += level + ":no-rim ";
                     }
 
-                    if (r.MinX < -1e-6 || r.MaxX > advance + 1e-6 || r.MinY < -1e-6 || r.MaxY > Cap + 1e-6)
+                    // The larger centred letters lean a little past the word box at tall
+                    // ascenders and deep descenders, like the outline word styles do.
+                    if (r.MinX < -1e-6 || r.MaxX > advance + 1e-6 ||
+                        r.MinY < -Cap * 0.07 - 1e-6 || r.MaxY > Cap * 1.06 + 1e-6)
                     {
                         ok = false;
                         why += level + ":box ";
@@ -665,14 +668,22 @@ namespace LiftoffLyrics.Tests
                     WordLodLevel.Close, false);
                 var ok = true;
                 var detail = string.Empty;
+                SignBuildResult first = null;
                 foreach (var level in new[] { WordLodLevel.Close, WordLodLevel.Mid, WordLodLevel.Far })
                 {
                     var b = SignGeometry.Build(font, word, 0, word.Length, SignStyle.Painted, Cap, Spacing, level, false);
                     var budget = SignGeometry.WordBudget(SignStyle.Painted, level, CountLetters(word));
                     var lit = SignGeometry.Build(font, word, 0, word.Length, SignStyle.Painted, Cap, Spacing, level, true);
+                    // The larger Painted letters share the width and placement box of every
+                    // style; only their ascenders and descenders lean past the box vertically.
                     if (Math.Abs(b.Width - reference.Width) > 1e-9 || Math.Abs(b.Height - reference.Height) > 1e-9 ||
                         Math.Abs(b.MinX - reference.MinX) > 1e-9 || Math.Abs(b.MaxX - reference.MaxX) > 1e-9 ||
-                        Math.Abs(b.MinY - reference.MinY) > 1e-9 || Math.Abs(b.MaxY - reference.MaxY) > 1e-9 ||
+                        b.MinY < reference.MinY - Cap * 0.07 - 1e-6 ||
+                        b.MinY > reference.MinY + 1e-6 ||
+                        b.MaxY > reference.MaxY + Cap * 0.07 + 1e-6 ||
+                        b.MaxY < reference.MaxY - 1e-9 ||
+                        (first != null &&
+                         (Math.Abs(b.MinY - first.MinY) > 5e-4 || Math.Abs(b.MaxY - first.MaxY) > 5e-4)) ||
                         b.Letters != reference.Letters || b.MinZ < -1e-9 || b.MaxZ > Cap * 0.40 || b.MaxZ < Cap * 0.04 ||
                         b.Triangles > Math.Min(20000, budget * 1.25 + 300) ||
                         lit.Triangles <= 0 || lit.Triangles >= b.Triangles || lit.Letters != b.Letters)
@@ -680,6 +691,11 @@ namespace LiftoffLyrics.Tests
                         ok = false;
                         detail += level + " tris=" + b.Triangles + "/" + budget + " Z=" +
                                   b.MaxZ.ToString("0.000", CultureInfo.InvariantCulture) + " ";
+                    }
+
+                    if (first == null)
+                    {
+                        first = b;
                     }
                 }
 

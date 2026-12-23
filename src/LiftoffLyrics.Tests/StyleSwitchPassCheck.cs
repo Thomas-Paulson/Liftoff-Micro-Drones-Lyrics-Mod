@@ -318,7 +318,11 @@ namespace LiftoffLyrics.Tests
                                Math.Abs(close.MaxY - far.MaxY) <= 1e-9 &&
                                close.OutlinePoints == mid.OutlinePoints &&
                                close.OutlinePoints == far.OutlinePoints;
-                if (!sameSize || mid.Triangles > close.Triangles || far.Triangles >= mid.Triangles)
+                // LED keeps the full dot grid at every distance, so its triangle count is flat.
+                var lodHeavier = style == WorldStyle.Led
+                    ? mid.Triangles != close.Triangles || far.Triangles != mid.Triangles
+                    : mid.Triangles > close.Triangles || far.Triangles >= mid.Triangles;
+                if (!sameSize || lodHeavier)
                 {
                     lodOk = false;
                     lodDetail = style + " close=" + close.Triangles + " mid=" + mid.Triangles + " far=" + far.Triangles;

@@ -306,7 +306,7 @@ namespace LiftoffLyrics.Tests
                              lit.Triangles > 0 && lit.Triangles < painted.Triangles &&
                              Math.Abs(painted.Width - reference.Width) < 1e-9 &&
                              painted.MinX >= reference.MinX - 1e-9 && painted.MaxX <= reference.MaxX + 1e-9 &&
-                             painted.MinY >= reference.MinY - 1e-9 && painted.MaxY <= reference.MaxY + 1e-9 &&
+                             painted.MinY >= -cap * 0.07 - 1e-6 && painted.MaxY <= cap * 1.06 + 1e-6 &&
                              Finite(painted.MinZ) && Finite(painted.MaxZ) &&
                              painted.MinZ >= -1e-9 && painted.MaxZ <= cap * 0.40;
                     if (!ok)
@@ -354,7 +354,8 @@ namespace LiftoffLyrics.Tests
                              Finite(built.MinZ) && Finite(built.MaxZ) &&
                              built.MinZ >= -1e-9 && built.MaxZ <= cap * 0.40 &&
                              built.MinX >= -1e-6 && built.MaxX <= built.Width + 1e-6 &&
-                             built.MinY >= -1e-6 && built.MaxY <= built.Height + cap * 0.05;
+                             built.MinY >= (styles[si] == SignStyle.Painted ? -cap * 0.07 : 0.0) - 1e-6 &&
+                             built.MaxY <= built.Height + cap * (styles[si] == SignStyle.Painted ? 0.07 : 0.05) + 1e-6;
                     if (!ok)
                     {
                         mixedOk = false;

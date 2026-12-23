@@ -147,9 +147,13 @@ namespace LiftoffLyrics.Tests
                               close.MaterialCount == 1 && mid.MaterialCount == 1 && far.MaterialCount == 1,
                     style + ": same outline and layout at every level: points=" + close.OutlinePoints +
                     ", flatness=" + close.OutlineFlatness.ToString("0.00"));
-                Program.Check(mid.Triangles <= close.Triangles && far.Triangles < mid.Triangles,
-                    style + ": far uses fewer triangles: close=" + close.Triangles +
-                    ", mid=" + mid.Triangles + ", far=" + far.Triangles);
+                // LED keeps the full dot grid at every distance so no dots go missing.
+                bool lodDrop = style == WorldStyle.Led
+                    ? mid.Triangles == close.Triangles && far.Triangles == mid.Triangles && close.Triangles > 0
+                    : mid.Triangles <= close.Triangles && far.Triangles < mid.Triangles;
+                Program.Check(lodDrop,
+                    style + (style == WorldStyle.Led ? ": full dot grid at every level: close=" : ": far uses fewer triangles: close=") +
+                    close.Triangles + ", mid=" + mid.Triangles + ", far=" + far.Triangles);
                 Console.WriteLine("  word LOD " + style + ": close=" + close.Triangles +
                                   " tris, mid=" + mid.Triangles + " tris, far=" + far.Triangles + " tris");
             }

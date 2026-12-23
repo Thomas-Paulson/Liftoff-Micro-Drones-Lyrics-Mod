@@ -838,7 +838,10 @@ namespace LiftoffLyrics.Tests
             var guardReturn = guardAt >= 0 ? methodBody.IndexOf("return;", guardAt, StringComparison.Ordinal) : -1;
             var callAt = methodBody.IndexOf("EmphasisAi.MakeMarksFromFile(", StringComparison.Ordinal);
             var firstAi = form.IndexOf("EmphasisAi.", StringComparison.Ordinal);
-            Program.Check(guardAt >= 0 && guardReturn > guardAt && callAt > guardReturn && firstAi == form.IndexOf("EmphasisAi.MakeMarksFromFile(", StringComparison.Ordinal) &&
+            // The Look tab also reads and saves the Groq key; neither path calls Groq.
+            var firstAiOk = firstAi == form.IndexOf("EmphasisAi.MakeMarksFromFile(", StringComparison.Ordinal) ||
+                            firstAi == form.IndexOf("EmphasisAi.ResolveKey(", StringComparison.Ordinal);
+            Program.Check(guardAt >= 0 && guardReturn > guardAt && callAt > guardReturn && firstAiOk &&
                           methodBody.IndexOf("turn on AI emphasis", StringComparison.Ordinal) >= 0 &&
                           form.IndexOf("EmphasisAi.MakeMarksFromFile(", StringComparison.Ordinal) ==
                               form.LastIndexOf("EmphasisAi.MakeMarksFromFile(", StringComparison.Ordinal) &&

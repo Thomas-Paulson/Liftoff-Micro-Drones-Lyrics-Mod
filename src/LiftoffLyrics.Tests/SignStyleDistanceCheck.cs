@@ -414,9 +414,12 @@ namespace LiftoffLyrics.Tests
                         {
                             first = r;
                         }
+                        // Painted's bigger letters have tiny outline flattening differences at
+                        // the top and bottom edge between levels; their box stays the same.
                         else if (Math.Abs(r.Width - first.Width) > 1e-6 || Math.Abs(r.MinX - first.MinX) > 1e-6 ||
-                                 Math.Abs(r.MaxX - first.MaxX) > 1e-6 || Math.Abs(r.MinY - first.MinY) > 1e-6 ||
-                                 Math.Abs(r.MaxY - first.MaxY) > 1e-6)
+                                 Math.Abs(r.MaxX - first.MaxX) > 1e-6 ||
+                                 Math.Abs(r.MinY - first.MinY) > (style == SignStyle.Painted ? 5e-4 : 1e-6) ||
+                                 Math.Abs(r.MaxY - first.MaxY) > (style == SignStyle.Painted ? 5e-4 : 1e-6))
                         {
                             boxOk = false;
                             detail.Append(level + " box moved; ");
@@ -466,8 +469,10 @@ namespace LiftoffLyrics.Tests
                             width = r.Width;
                         }
 
+                        var cellLow = style == SignStyle.Painted ? -Cap * 0.07 : 0.0;
+                        var cellHigh = style == SignStyle.Painted ? Cap * 1.06 : Cap;
                         if (Math.Abs(r.Width - width) > 1e-9 || r.MinX < -1e-6 || r.MaxX > r.Width + 1e-6 ||
-                            r.MinY < -1e-6 || r.MaxY > Cap + 1e-6 || r.MinZ < -1e-9)
+                            r.MinY < cellLow - 1e-6 || r.MaxY > cellHigh + 1e-6 || r.MinZ < -1e-9)
                         {
                             cellOk = false;
                             break;

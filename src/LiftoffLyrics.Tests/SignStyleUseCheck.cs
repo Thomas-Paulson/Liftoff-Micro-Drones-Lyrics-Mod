@@ -163,6 +163,7 @@ namespace LiftoffLyrics.Tests
                     WordLodLevel.Close, false);
                 var ok = true;
                 var detail = string.Empty;
+                SignBuildResult paintedFirst = null;
                 for (var s = 0; s < AllStyles.Length; s++)
                 {
                     var style = AllStyles[s];
@@ -174,10 +175,41 @@ namespace LiftoffLyrics.Tests
                     foreach (var level in new[] { WordLodLevel.Close, WordLodLevel.Mid, WordLodLevel.Far })
                     {
                         var b = SignGeometry.Build(font, word, 0, word.Length, style, cap, spacing, level, false);
-                        if (Math.Abs(b.Width - refBox.Width) > 1e-9 || Math.Abs(b.Height - refBox.Height) > 1e-9 ||
-                            Math.Abs(b.MinX - refBox.MinX) > 1e-9 || Math.Abs(b.MaxX - refBox.MaxX) > 1e-9 ||
-                            Math.Abs(b.MinY - refBox.MinY) > 1e-9 || Math.Abs(b.MaxY - refBox.MaxY) > 1e-9 ||
-                            b.Letters != refBox.Letters)
+                        bool boundsOk;
+                        if (style == SignStyle.Painted)
+                        {
+                            // Painted letters are bigger and centred in the box; the ascenders
+                            // and descenders lean a little past it, like the outline word styles.
+                            // The width and the shared placement box stay the same.
+                            boundsOk = Math.Abs(b.Width - refBox.Width) <= 1e-9 &&
+                                       Math.Abs(b.Height - refBox.Height) <= 1e-9 &&
+                                       Math.Abs(b.MinX - refBox.MinX) <= 1e-9 &&
+                                       Math.Abs(b.MaxX - refBox.MaxX) <= 1e-9 &&
+                                       b.MinY >= refBox.MinY - cap * 0.07 - 1e-6 &&
+                                       b.MinY <= refBox.MinY + 1e-6 &&
+                                       b.MaxY <= refBox.MaxY + cap * 0.07 + 1e-6 &&
+                                       b.MaxY >= refBox.MaxY - 1e-9 &&
+                                       (paintedFirst == null ||
+                                        (Math.Abs(b.MinY - paintedFirst.MinY) <= 5e-4 &&
+                                         Math.Abs(b.MaxY - paintedFirst.MaxY) <= 5e-4)) &&
+                                       b.Letters == refBox.Letters;
+                            if (paintedFirst == null)
+                            {
+                                paintedFirst = b;
+                            }
+                        }
+                        else
+                        {
+                            boundsOk = Math.Abs(b.Width - refBox.Width) <= 1e-9 &&
+                                       Math.Abs(b.Height - refBox.Height) <= 1e-9 &&
+                                       Math.Abs(b.MinX - refBox.MinX) <= 1e-9 &&
+                                       Math.Abs(b.MaxX - refBox.MaxX) <= 1e-9 &&
+                                       Math.Abs(b.MinY - refBox.MinY) <= 1e-9 &&
+                                       Math.Abs(b.MaxY - refBox.MaxY) <= 1e-9 &&
+                                       b.Letters == refBox.Letters;
+                        }
+
+                        if (!boundsOk)
                         {
                             ok = false;
                             detail += SignStyles.Name(style) + "/" + level + " ";

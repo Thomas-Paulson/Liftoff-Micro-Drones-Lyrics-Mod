@@ -1081,8 +1081,10 @@ namespace LiftoffLyrics.Tests
                                 nfcLoad.Emphasis.Source == "file" && nfdLoad.Emphasis.Source == "file";
 
                 // 3. Two different names whose cleaned stem is the same must not share a cache.
-                var qPath = NewLyric(temp, "same", "Artist - Song A?.lrc");
-                var starPath = NewLyric(temp, "same", "Artist - Song A*.lrc");
+                // Surrogate pairs are dropped by the stem cleaner on every OS, and unlike ? and *
+                // they are valid in a Windows file name, so the files can be created here.
+                var qPath = NewLyric(temp, "same", "Artist - Song A\uD83D\uDE00.lrc");
+                var starPath = NewLyric(temp, "same", "Artist - Song A\uD83D\uDE01.lrc");
                 var qJson = EmphasisExport.JsonPathFor(qPath);
                 var starJson = EmphasisExport.JsonPathFor(starPath);
                 string qMsg;
