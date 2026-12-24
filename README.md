@@ -2,6 +2,8 @@
 
 Lyrics as 3D neon signs in the world around you, in time with the song, for Liftoff: Micro Drones.
 
+First check for today's changes (in the source repository): [CHECKS_TODAY.md](https://github.com/Thomas-Paulson/Liftoff-Micro-Drones-Lyrics-Mod/blob/main/CHECKS_TODAY.md).
+
 ## Quick start
 
 1. Install BepInEx 5.4 in the game folder.

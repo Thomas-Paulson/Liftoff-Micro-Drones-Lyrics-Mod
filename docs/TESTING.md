@@ -1,5 +1,7 @@
 ﻿# Liftoff Lyrics 1.161.16 - Windows test sheet
 
+First check for today's changes: [CHECKS_TODAY.md](../CHECKS_TODAY.md).
+
 Run this checklist once on Windows against `LiftoffLyrics-1.161.16.zip`. Start with the **Release check** list below. It takes about 20 minutes on the real game. The numbered sections after it keep the older detailed checks and history.
 
 **Expected offline result for 1.161.16:** the offline suite prints `6091 checks, 0 failed.`
