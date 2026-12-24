@@ -5,8 +5,11 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 using LiftoffLyrics.Core;
+using Microsoft.Win32;
+using Timer = System.Windows.Forms.Timer;
 
 namespace LiftoffLyrics.Desktop
 {
@@ -72,6 +75,7 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkRecent;
         private CheckBox _chkEmphasisRecent;
         private CheckBox _chkAiEmphasis;
+        private CheckBox _chkAiAuto;
         private CheckBox _chkRememberSpots;
         private CheckBox _chkNextLinePreview;
         private CheckBox _chkRememberSongLook;
@@ -100,6 +104,14 @@ namespace LiftoffLyrics.Desktop
         private Label _lblDwell;
         private Label _lblReport;
         private TextBox _txtReport;
+        private readonly AutoAiGate _autoAiGate = new AutoAiGate();
+        private bool _autoAiBusy;
+        private bool _autoMode;
+        private bool? _autoStartApplied;
+        private bool _startHidden;
+        private bool _exiting;
+        private NotifyIcon _trayIcon;
+        private ContextMenuStrip _trayMenu;
 
         public MainForm() : this(ControlAppPaths.FindPluginFolder(
             AppDomain.CurrentDomain.BaseDirectory, null))
@@ -175,16 +187,31 @@ namespace LiftoffLyrics.Desktop
                     }
 
                     _timer.Start();
+                    if (_startHidden)
+                    {
+                        ShowInTray();
+                    }
                 }
                 catch (Exception exception)
                 {
                     ShowErrorLine("Startup error: " + ControlAppText.OneLine(exception.Message));
                 }
             };
+            FormClosing += (sender, args) =>
+            {
+                // 1.161.16: with automatic AI on, the X keeps the app in the tray so
+                // the next song still gets its marks and refreshes without opening it.
+                if (!_exiting && _autoMode)
+                {
+                    args.Cancel = true;
+                    ShowInTray();
+                }
+            };
             FormClosed += (sender, args) =>
             {
                 _timer.Stop();
                 _presence.Close();
+                DisposeTray();
             };
         }
 
@@ -503,7 +530,7 @@ namespace LiftoffLyrics.Desktop
             {
                 Text = "Groq API key (AI emphasis)",
                 Location = new Point(10, 428),
-                Size = new Size(728, 92)
+                Size = new Size(728, 118)
             };
             page.Controls.Add(groq);
             MakeLabel(groq,
@@ -526,6 +553,21 @@ namespace LiftoffLyrics.Desktop
             }
             groq.Controls.Add(_txtGroqKey);
             AddLocalButton(groq, "Save key", 506, 44, 96, 28, SaveGroqKey);
+            _chkAiAuto = MakeCheck(groq, "Add AI emphasis automatically (default off)",
+                16, 70, 696, 22, ControlSettings.AiEmphasisAutoKey);
+            _chkAiAuto.Checked = ControlSettings.AiEmphasisAutoDefault;
+            _chkAiAuto.CheckedChanged += (sender, args) =>
+            {
+                if (_updating)
+                {
+                    return;
+                }
+
+                if (!_chkAiAuto.Checked)
+                {
+                    _autoAiGate.ObserveOff();
+                }
+            };
             var hasKey = false;
             try
             {
@@ -539,13 +581,13 @@ namespace LiftoffLyrics.Desktop
                 hasKey
                     ? "Groq key saved on this PC (outside the repo). Leave it empty and save to remove it."
                     : "No Groq key saved yet. Paste your key and press Save key.",
-                16, 72, 696, 18, false);
+                16, 96, 696, 18, false);
             _lblGroqStatus.AutoEllipsis = true;
 
             var size = new GroupBox
             {
                 Text = "Word size",
-                Location = new Point(10, 530),
+                Location = new Point(10, 556),
                 Size = new Size(728, 112)
             };
             page.Controls.Add(size);
@@ -559,7 +601,7 @@ namespace LiftoffLyrics.Desktop
             var data = new GroupBox
             {
                 Text = "Data backup",
-                Location = new Point(10, 650),
+                Location = new Point(10, 676),
                 Size = new Size(728, 112)
             };
             page.Controls.Add(data);
@@ -573,7 +615,7 @@ namespace LiftoffLyrics.Desktop
             var remembered = new GroupBox
             {
                 Text = "Remembered song data",
-                Location = new Point(10, 770),
+                Location = new Point(10, 796),
                 Size = new Size(728, 268)
             };
             page.Controls.Add(remembered);
@@ -920,17 +962,237 @@ namespace LiftoffLyrics.Desktop
                 return;
             }
 
+            RunAiMarks(_lastStatus.LyricPath, false);
+        }
+
+        /// <summary>
+        /// 1.161.16: one try per song state for the auto option. Off does nothing. On
+        /// runs the Groq request on a background thread so the game is never blocked.
+        /// </summary>
+        private void StepAutoAi()
+        {
+            if (_lastStatus == null || _autoAiBusy)
+            {
+                return;
+            }
+
+            if (!_lastStatus.AiEmphasis || !_lastStatus.AiEmphasisAuto)
+            {
+                _autoAiGate.ObserveOff();
+                return;
+            }
+
+            var lyricPath = _lastStatus.LyricPath ?? string.Empty;
+            var stamp = AutoRefreshFiles.Stamp(lyricPath);
+            var saved = EmphasisAi.HasSavedMarks(lyricPath);
+            if (!_autoAiGate.ShouldRun(lyricPath, stamp, _lastStatus.AiEmphasis,
+                    _lastStatus.AiEmphasisAuto, saved))
+            {
+                return;
+            }
+
+            _autoAiBusy = true;
+            var worker = new Thread(delegate()
+            {
+                RunAiMarks(lyricPath, true);
+            });
+            worker.IsBackground = true;
+            worker.Name = "LiftoffLyricsControl auto AI";
+            worker.Start();
+        }
+
+        private void RunAiMarks(string lyricPath, bool automatic)
+        {
             string message;
             try
             {
-                EmphasisAi.MakeMarksFromFile(_lastStatus.LyricPath, out message);
+                EmphasisAi.MakeMarksFromFile(lyricPath, out message);
             }
             catch (Exception)
             {
                 message = "Make AI marks failed; rule-based emphasis is used.";
             }
 
-            _lblAiStatus.Text = (message ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ');
+            var text = ControlAppText.OneLine(message ?? string.Empty);
+            var logLine = automatic ? AutoAiPlan.LogLine(text) : string.Empty;
+            Action show = delegate
+            {
+                _lblAiStatus.Text = text;
+                if (automatic)
+                {
+                    _autoAiBusy = false;
+                    SendNote(logLine);
+                }
+            };
+            if (automatic)
+            {
+                if (IsHandleCreated && !IsDisposed)
+                {
+                    try
+                    {
+                        BeginInvoke(show);
+                        return;
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+
+                _autoAiBusy = false;
+                return;
+            }
+
+            show();
+        }
+
+        /// <summary>
+        /// 1.161.16: on keeps the app in the tray and registers one Windows start entry;
+        /// off returns to the normal window. A missing registry never stops the app.
+        /// </summary>
+        private void SyncAutoMode(ControlStatus status)
+        {
+            var next = status != null && status.AiEmphasis && status.AiEmphasisAuto;
+            _autoMode = next;
+            ApplyAutoStart(next);
+            if (!next)
+            {
+                _autoAiGate.ObserveOff();
+            }
+
+            UpdateTrayForAutoMode();
+        }
+
+        private void ApplyAutoStart(bool on)
+        {
+            if (_autoStartApplied.HasValue && _autoStartApplied.Value == on)
+            {
+                return;
+            }
+
+            _autoStartApplied = on;
+            try
+            {
+                using (var key = Registry.CurrentUser.CreateSubKey(AutoAiPlan.RunKeyPath))
+                {
+                    if (key == null)
+                    {
+                        return;
+                    }
+
+                    if (on)
+                    {
+                        var command = AutoAiPlan.BuildStartCommand(Application.ExecutablePath);
+                        if (command.Length > 0)
+                        {
+                            key.SetValue(AutoAiPlan.RunValueName, command);
+                        }
+                    }
+                    else
+                    {
+                        key.DeleteValue(AutoAiPlan.RunValueName, false);
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        public void StartHiddenMode()
+        {
+            _startHidden = true;
+        }
+
+        private void EnsureTray()
+        {
+            if (_trayIcon != null)
+            {
+                return;
+            }
+
+            _trayMenu = new ContextMenuStrip();
+            _trayMenu.Items.Add("Open", null, (sender, args) => RestoreFromTray());
+            _trayMenu.Items.Add("Exit", null, (sender, args) => ExitFromTray());
+            _trayIcon = new NotifyIcon();
+            _trayIcon.Icon = SystemIcons.Application;
+            _trayIcon.Text = "Liftoff Lyrics Control " + ControlProtocol.AppVersion;
+            _trayIcon.ContextMenuStrip = _trayMenu;
+            _trayIcon.DoubleClick += (sender, args) => RestoreFromTray();
+        }
+
+        private void UpdateTrayForAutoMode()
+        {
+            try
+            {
+                if (_autoMode || _startHidden)
+                {
+                    EnsureTray();
+                    _trayIcon.Visible = true;
+                }
+                else if (_trayIcon != null)
+                {
+                    _trayIcon.Visible = false;
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private void ShowInTray()
+        {
+            try
+            {
+                EnsureTray();
+                _trayIcon.Visible = true;
+                ShowInTaskbar = false;
+                Hide();
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private void RestoreFromTray()
+        {
+            try
+            {
+                ShowInTaskbar = true;
+                Show();
+                WindowState = FormWindowState.Normal;
+                Activate();
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private void ExitFromTray()
+        {
+            _exiting = true;
+            Close();
+        }
+
+        private void DisposeTray()
+        {
+            try
+            {
+                if (_trayIcon != null)
+                {
+                    _trayIcon.Visible = false;
+                    _trayIcon.Dispose();
+                    _trayIcon = null;
+                }
+
+                if (_trayMenu != null)
+                {
+                    _trayMenu.Dispose();
+                    _trayMenu = null;
+                }
+            }
+            catch (Exception)
+            {
+            }
         }
 
         private void RunExportData()
@@ -1717,6 +1979,7 @@ namespace LiftoffLyrics.Desktop
                 _chkEmphasisRecent.Checked = ControlSettings.PairOn(status.EmphasisColour,
                     status.MostRecentColour);
                 _chkAiEmphasis.Checked = status.AiEmphasis;
+                _chkAiAuto.Checked = status.AiEmphasisAuto;
                 _chkRememberSpots.Checked = status.RememberSpots;
                 _chkNextLinePreview.Checked = status.NextLinePreview;
                 _chkRememberSongLook.Checked = status.RememberSongLook;
@@ -1746,6 +2009,9 @@ namespace LiftoffLyrics.Desktop
             {
                 _updating = false;
             }
+
+            SyncAutoMode(status);
+            StepAutoAi();
         }
 
         private static string ValueOrDash(string value)
@@ -1908,6 +2174,17 @@ namespace LiftoffLyrics.Desktop
         private void SendSet(string key, string value)
         {
             Send(new ControlCommand { Action = ControlProtocol.Set, Key = key, Value = value });
+        }
+
+        private void SendNote(string line)
+        {
+            var clean = ControlAppText.OneLine(line ?? string.Empty);
+            if (clean.Length == 0)
+            {
+                return;
+            }
+
+            Send(new ControlCommand { Action = ControlProtocol.Note, Value = clean });
         }
 
         private void Send(ControlCommand command)

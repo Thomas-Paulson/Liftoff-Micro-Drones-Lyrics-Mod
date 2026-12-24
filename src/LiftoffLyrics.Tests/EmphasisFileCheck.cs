@@ -374,7 +374,7 @@ namespace LiftoffLyrics.Tests
                           saveAt >= 0 && writeAt > saveAt && writeCount == 1 &&
                           ai.Contains("File.WriteAllText(temp, clean + \"\\n\", new UTF8Encoding(false));") &&
                           !ai.Contains("Log(") &&
-                          form.Contains("EmphasisAi.MakeMarksFromFile(_lastStatus.LyricPath, out message)") &&
+                          form.Contains("EmphasisAi.MakeMarksFromFile(lyricPath, out message)") &&
                           form.Contains("EmphasisAi.SaveKey(key, out error)"),
                 "key lookup reads only %APPDATA%\\LiftoffLyrics\\groq.key, and the app saves a key only to that file (never in the repo or a log)");
             // No cache file may hold a key; cache is the per-song .emph.json itself.

@@ -42,6 +42,7 @@
     <Compile Include="..\..\src\LiftoffLyrics.Core\EmphasisEffects.cs" Link="EmphasisEffects.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\EmphasisExport.cs" Link="EmphasisExport.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\EmphasisAi.cs" Link="EmphasisAi.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\AutoAiPlan.cs" Link="AutoAiPlan.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlProtocol.cs" Link="ControlProtocol.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\SignStyle.cs" Link="SignStyle.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppPaths.cs" Link="ControlAppPaths.cs" />

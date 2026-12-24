@@ -726,7 +726,7 @@ namespace LiftoffLyrics.Tests
                 var form = Read("app", "LiftoffLyricsControl", "MainForm.cs");
                 Program.Check(protocol.Contains("AppVersion = \"" + ControlProtocol.AppVersion + "\"") &&
                               plugin.Contains("PluginVersion = \"") &&
-                              form.Contains("EmphasisAi.MakeMarksFromFile(_lastStatus.LyricPath, out message)"),
+                              form.Contains("EmphasisAi.MakeMarksFromFile(lyricPath, out message)"),
                     "companion app and plugin report one current version and the app uses the lyric path from the latest status for Make AI marks");
             }
             finally

@@ -530,6 +530,38 @@ namespace LiftoffLyrics
             }
         }
 
+        /// <summary>
+        /// 1.161.16: load the current song file again from disk, for a replaced audio
+        /// file. The song name and the playlist place stay the same, so the saved spots,
+        /// looks and offsets for this song stay in force.
+        /// </summary>
+        public bool ReloadCurrent(bool play)
+        {
+            var path = _currentPath;
+            if (string.IsNullOrEmpty(path))
+            {
+                return false;
+            }
+
+            try
+            {
+                if (!File.Exists(path))
+                {
+                    Problem = Path.GetFileName(path) + " not found";
+                    return false;
+                }
+
+                _wantPlay = play;
+                LoadPath(path, play);
+                return true;
+            }
+            catch (Exception exception)
+            {
+                Problem = "could not reload " + Path.GetFileName(path) + ": " + exception.Message;
+                return false;
+            }
+        }
+
         private void Load(int index, bool play)
         {
             var playlist = Current;

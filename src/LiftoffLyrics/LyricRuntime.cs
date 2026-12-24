@@ -91,6 +91,7 @@ namespace LiftoffLyrics
         private Action _stepDrawCount;
         private Action _stepNotices;
         private Action _stepControl;
+        private AutoRefreshWatcher _autoRefresh;
         private Action _stepSongClock;
         private Action _stepMediaPoll;
         private Action<string> _controlNote;
@@ -370,6 +371,19 @@ namespace LiftoffLyrics
             {
                 _controlBridge = null;
                 SafeLogWarning("Control bridge could not start: " + OneLine(exception.Message));
+            }
+
+            try
+            {
+                // 1.161.16: one background worker watches the current song's files.
+                // No file work runs on the game frame.
+                _autoRefresh = new AutoRefreshWatcher();
+                _autoRefresh.Start();
+            }
+            catch (Exception exception)
+            {
+                _autoRefresh = null;
+                SafeLogWarning("Auto refresh could not start: " + OneLine(exception.Message));
             }
 
             _stepScene = StepScene;
@@ -1255,6 +1269,19 @@ namespace LiftoffLyrics
             }
 
             _ready = false;
+            try
+            {
+                if (_autoRefresh != null)
+                {
+                    _autoRefresh.Dispose();
+                    _autoRefresh = null;
+                }
+            }
+            catch (Exception exception)
+            {
+                SafeLogWarning("Shutdown: auto refresh: " + exception.Message);
+            }
+
             try
             {
                 if (_controlBridge != null)
@@ -8878,6 +8905,7 @@ namespace LiftoffLyrics
             status.EmphasisColour = _settings.EmphasisColour.Value;
             status.MostRecentColour = _settings.MostRecentColour.Value;
             status.AiEmphasis = _settings.AiEmphasis.Value;
+            status.AiEmphasisAuto = _settings.AiEmphasisAuto.Value;
             status.RememberSpots = _settings.RememberSpots.Value;
             status.NextLinePreview = _settings.NextLinePreview.Value;
             status.RememberSongLook = _settings.RememberSongLook.Value;
@@ -8968,6 +8996,10 @@ namespace LiftoffLyrics
 
             switch (command.Action)
             {
+                case ControlProtocol.Note:
+                    // 1.161.16: one plain log line from the companion app (auto AI result).
+                    SafeLogInfo(OneLine(command.Value, 180));
+                    return true;
                 case ControlProtocol.PreviousSong:
                     PreviousSong();
                     return true;
@@ -9281,6 +9313,12 @@ namespace LiftoffLyrics
                     _settings.AiEmphasis.Value = setting.BoolValue;
                     Changed("AI emphasis " + (setting.BoolValue ? "on" : "off"));
                     SafeLogInfo("Control: AI emphasis " +
+                                (setting.BoolValue ? "on" : "off") + ".");
+                    return true;
+                case ControlSettings.AiEmphasisAutoKey:
+                    _settings.AiEmphasisAuto.Value = setting.BoolValue;
+                    Changed("AI emphasis automatic " + (setting.BoolValue ? "on" : "off"));
+                    SafeLogInfo("Control: AI emphasis automatic " +
                                 (setting.BoolValue ? "on" : "off") + ".");
                     return true;
                 case ControlSettings.RememberSpotsKey:
@@ -10104,6 +10142,97 @@ namespace LiftoffLyrics
                 _lyricPath = _conductor.Track.SourcePath;
                 _log.Info("Lyrics: " + Path.GetFileName(_lyricPath) + ", " +
                              _conductor.Track.Count + " lines.");
+            }
+
+            StepAutoRefresh(now, useLocal);
+        }
+
+        /// <summary>
+        /// 1.161.16: take a finished auto refresh at the slow song poll only. The
+        /// background watcher did every file read and parse. When a lyric, emphasis or
+        /// audio file changed, the new data is applied here without clearing the saved
+        /// spots, the song look or any other saved data.
+        /// </summary>
+        private void StepAutoRefresh(double now, bool useLocal)
+        {
+            if (_autoRefresh == null || _conductor == null)
+            {
+                return;
+            }
+
+            var songKey = _conductor.SongKey ?? string.Empty;
+            var audioPath = useLocal && _music != null ? (_music.CurrentPath ?? string.Empty) : string.Empty;
+            _autoRefresh.SetTarget(songKey, songKey.Length > 0 ? _lyricPath : string.Empty, audioPath,
+                _settings != null ? _settings.PlainLineSeconds.Value : 3.4);
+            AutoRefreshResult result;
+            if (!_autoRefresh.TryTake(out result) || result == null)
+            {
+                return;
+            }
+
+            if (!string.Equals(result.SongKey, songKey, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if ((result.Kind & (AutoRefreshKind.Lyric | AutoRefreshKind.Emphasis)) != AutoRefreshKind.None)
+            {
+                if (!string.Equals(result.LyricPath, _lyricPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                if (result.Track == null)
+                {
+                    SafeLogInfo(string.IsNullOrEmpty(result.LogLine)
+                        ? "Auto refresh: the lyric file could not be read; the old words stay."
+                        : result.LogLine);
+                }
+                else if (_conductor.Deliver(_conductor.Artist, _conductor.Title, result.Track))
+                {
+                    if (_manualTrack != null)
+                    {
+                        _manualTrack = result.Track;
+                    }
+
+                    for (var i = 0; i < _lyricChoices.Count; i++)
+                    {
+                        if (_lyricChoices[i] != null && _lyricChoices[i].Track != null &&
+                            string.Equals(_lyricChoices[i].Track.SourcePath, result.LyricPath,
+                                StringComparison.OrdinalIgnoreCase))
+                        {
+                            _lyricChoices[i].Track = result.Track;
+                        }
+                    }
+
+                    // A clean cut like a seek: the due line is placed again with the new
+                    // words and emphasis. Spots, looks, offsets and saved data stay.
+                    ClearWordsForChange();
+                    _lastQuietLyricWhy = null;
+                    SafeLogInfo(result.LogLine);
+                }
+                else
+                {
+                    SafeLogInfo("Auto refresh: the lyric file changed, but the current song did not change; the next play uses it.");
+                }
+            }
+
+            if ((result.Kind & AutoRefreshKind.Audio) != AutoRefreshKind.None && _music != null &&
+                !string.IsNullOrEmpty(result.AudioPath) &&
+                string.Equals(result.AudioPath, _music.CurrentPath, StringComparison.OrdinalIgnoreCase))
+            {
+                var wasPlaying = _music.IsPlaying;
+                if (_music.ReloadCurrent(wasPlaying))
+                {
+                    SafeLogInfo(string.IsNullOrEmpty(result.LogLine)
+                        ? "Auto refresh: audio file changed; the song file is loaded again."
+                        : result.LogLine);
+                }
+                else
+                {
+                    SafeLogInfo("Auto refresh: the audio file could not be loaded (" +
+                                Path.GetFileName(result.AudioPath) + "); the old song stays.");
+                }
             }
         }
 

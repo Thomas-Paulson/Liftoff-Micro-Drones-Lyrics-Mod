@@ -205,6 +205,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--auto-ai") >= 0)
+            {
+                AutoAiRefreshCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--log-safety") >= 0)
             {
                 LogSafetyCheck.Run();
@@ -542,6 +550,7 @@ namespace LiftoffLyrics.Tests
             SharedFolderSafetyCheck.Run();
             LogSafetyCheck.Run();
             WallObjectPlacementCheck.Run();
+            AutoAiRefreshCheck.Run();
             FramePacingCheck.Run();
 
             WriteProofs();

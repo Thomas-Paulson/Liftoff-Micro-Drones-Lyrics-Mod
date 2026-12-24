@@ -72,6 +72,8 @@ namespace LiftoffLyrics.Core
         public string SignStyle = string.Empty;
         // 1.156.39 AI emphasis setting and the current lyric file path for the app action.
         public bool AiEmphasis = ControlSettings.AiEmphasisDefault;
+        // 1.161.16 auto AI emphasis: add AI marks for each song without pressing a button.
+        public bool AiEmphasisAuto = ControlSettings.AiEmphasisAutoDefault;
         public string LyricPath = string.Empty;
         // 1.161.16 remember lyric spots setting: additive optional field, default off.
         public bool RememberSpots = ControlSettings.RememberSpotsDefault;
@@ -150,13 +152,15 @@ namespace LiftoffLyrics.Core
         public const string NudgeLineTurnRight = "nudge_line_turn_right";
         public const string ResetLineSpot = "reset_line_spot";
         public const string ResetSongSpots = "reset_song_spots";
+        // 1.161.16: one plain log line from the companion app for an automatic AI result.
+        public const string Note = "note";
 
         private static readonly string[] Actions =
         {
             PreviousSong, NextSong, PlayPause, NextPlaylist, StartListening, StopListening,
             Nudge, SaveOffset, ResetOffset, AlignHere, NextColour, Preset, SelfTest, TapBeat,
             OpenSongList, Set, ResetSettings, NudgeLineLeft, NudgeLineRight, NudgeLineTurnLeft,
-            NudgeLineTurnRight, ResetLineSpot, ResetSongSpots
+            NudgeLineTurnRight, ResetLineSpot, ResetSongSpots, Note
         };
 
         /// <summary>
@@ -297,7 +301,8 @@ namespace LiftoffLyrics.Core
             }
 
             if ((string.Equals(action, Nudge, StringComparison.Ordinal) ||
-                 string.Equals(action, Preset, StringComparison.Ordinal)) &&
+                 string.Equals(action, Preset, StringComparison.Ordinal) ||
+                 string.Equals(action, Note, StringComparison.Ordinal)) &&
                 parsed.Value.Length == 0)
             {
                 problem = action + " needs a value";
@@ -436,6 +441,12 @@ namespace LiftoffLyrics.Core
             if (status.AiEmphasis)
             {
                 Line(sb, "ai_emphasis", "on");
+            }
+
+            // 1.161.16 auto AI emphasis is off by default too: emit only when on.
+            if (status.AiEmphasisAuto)
+            {
+                Line(sb, "ai_emphasis_auto", "on");
             }
 
             // Remember lyric spots is off by default too: emit only when on.
@@ -633,6 +644,7 @@ namespace LiftoffLyrics.Core
             // 1.157.0: absent or bad falls back to the current look, Neon.
             parsed.SignStyle = SignStyles.Name(SignStyles.ParseOrDefault(Value(map, "sign_style")));
             parsed.AiEmphasis = BoolOr(map, "ai_emphasis", ControlSettings.AiEmphasisDefault);
+            parsed.AiEmphasisAuto = BoolOr(map, "ai_emphasis_auto", ControlSettings.AiEmphasisAutoDefault);
             parsed.RememberSpots = BoolOr(map, "remember_spots", ControlSettings.RememberSpotsDefault);
             parsed.NextLinePreview = BoolOr(map, "next_line_preview", ControlSettings.NextLinePreviewDefault);
             parsed.RememberSongLook = BoolOr(map, "remember_song_look", ControlSettings.RememberSongLookDefault);
@@ -908,6 +920,7 @@ namespace LiftoffLyrics.Core
         public const string MostRecentColourKey = "most_recent_colour";
         public const string SignStyleKey = "sign_style";
         public const string AiEmphasisKey = "ai_emphasis";
+        public const string AiEmphasisAutoKey = "ai_emphasis_auto";
         public const string RememberSpotsKey = "remember_spots";
         public const string NextLinePreviewKey = "next_line_preview";
         public const string RememberSongLookKey = "remember_song_look";
@@ -964,6 +977,7 @@ namespace LiftoffLyrics.Core
             return !PairOn(emphasisColour, mostRecentColour);
         }
         public const bool AiEmphasisDefault = false;
+        public const bool AiEmphasisAutoDefault = false;
         public const bool RememberSpotsDefault = false;
         public const bool NextLinePreviewDefault = false;
         public const bool RememberSongLookDefault = false;
@@ -1411,6 +1425,7 @@ namespace LiftoffLyrics.Core
                    string.Equals(key, EmphasisColourKey, StringComparison.Ordinal) ||
                    string.Equals(key, MostRecentColourKey, StringComparison.Ordinal) ||
                    string.Equals(key, AiEmphasisKey, StringComparison.Ordinal) ||
+                   string.Equals(key, AiEmphasisAutoKey, StringComparison.Ordinal) ||
                    string.Equals(key, RememberSpotsKey, StringComparison.Ordinal) ||
                    string.Equals(key, NextLinePreviewKey, StringComparison.Ordinal) ||
                    string.Equals(key, RememberSongLookKey, StringComparison.Ordinal) ||

@@ -426,6 +426,24 @@ namespace LiftoffLyrics.Core
             return true;
         }
 
+        /// <summary>True when this lyric file already has a saved AI emphasis file. No network use.</summary>
+        public static bool HasSavedMarks(string lyricPath)
+        {
+            if (string.IsNullOrWhiteSpace(lyricPath))
+            {
+                return false;
+            }
+
+            try
+            {
+                return IsCachedAiFile(EmphasisExport.JsonPathFor(lyricPath));
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
         /// <summary>Build marks for a lyric file from the app, with no key or network use.</summary>
         public static bool MakeMarksFromFile(string lyricPath, out string message)
         {

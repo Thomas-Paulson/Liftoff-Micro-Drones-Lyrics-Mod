@@ -17,6 +17,7 @@ namespace LiftoffLyrics.Desktop
         private static int Main(string[] args)
         {
             var selfTest = false;
+            var background = false;
             var pluginArgument = string.Empty;
             if (args != null)
             {
@@ -26,6 +27,10 @@ namespace LiftoffLyrics.Desktop
                     if (string.Equals(arg, "--selftest", StringComparison.OrdinalIgnoreCase))
                     {
                         selfTest = true;
+                    }
+                    else if (string.Equals(arg, "--background", StringComparison.OrdinalIgnoreCase))
+                    {
+                        background = true;
                     }
                     else if (string.Equals(arg, "--plugin", StringComparison.OrdinalIgnoreCase) &&
                              i + 1 < args.Length)
@@ -93,6 +98,11 @@ namespace LiftoffLyrics.Desktop
                     }
 
                     form = new MainForm(location);
+                    if (background)
+                    {
+                        form.StartHiddenMode();
+                    }
+
                     Application.Run(form);
                     return 0;
                 }
