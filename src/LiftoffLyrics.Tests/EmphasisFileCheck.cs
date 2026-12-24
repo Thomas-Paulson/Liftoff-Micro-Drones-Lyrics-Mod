@@ -559,9 +559,14 @@ namespace LiftoffLyrics.Tests
                          !update.Contains("localScale") && !update.Contains("localPosition") &&
                          !update.Contains("transform") && !update.Contains("SetPose") &&
                          !update.Contains("CapHeight") && !update.Contains("Rebuild") &&
-                         update.Contains("SetEmphasisFx(");
+                         !update.Contains("new Mesh") && !update.Contains("new Material") &&
+                         !update.Contains("RootScale =") &&
+                         update.Contains("SetEmphasisFx(") &&
+                         update.Contains("_sign.SetEmphasisGhost(_emphasisGhostShown);") &&
+                         update.Contains("_sign.SetEmphasisPose(bulge);") &&
+                         update.Contains("_brightSign.SetEmphasisPose(bulge);");
             Program.Check(noMove,
-                "the per-frame effect path changes colour and alpha only; it never touches position, rotation, scale, size or mesh");
+                "the per-frame effect path changes colour, alpha, ghost visibility and only the small centred 1.161.16 bulge on the existing signs; it never moves the word anchor, changes its placed size or rebuilds a mesh");
 
             Program.Check(paint.Contains("_textCentre = anchor;") &&
                           paint.Contains("_fullSignMinY = 0f;") &&

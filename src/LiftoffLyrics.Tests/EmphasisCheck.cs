@@ -777,7 +777,8 @@ namespace LiftoffLyrics.Tests
                           restore.Contains("_emphasisLocalWord = localWord;") &&
                           restore.Contains("_baseColour = Settings.ParseColour(emphasis.ColourHex) ?? _hudColour;") &&
                           restore.Contains("_colour = _baseColour;") &&
-                          restore.Contains("_brightColour = _mostRecent ? _recentColour : _colour;") &&
+                          restore.Contains("_brightColour = _colour;") &&
+                          restore.Contains("_mostRecent = false;") &&
                           restore.Contains("_sign.SetColour(_colour);") &&
                           restore.Contains("_brightSign.SetColour(_brightColour);") &&
                           !restore.Contains("Position =") && !restore.Contains("localScale =") &&

@@ -307,13 +307,17 @@ namespace LiftoffLyrics
             }
 
             var colour = normal;
+            var emphasised = false;
             if (_settings != null && _settings.ActiveEmphasis && _phrase.Marks != null &&
                 word < _phrase.Marks.Length && _phrase.Marks[word].IsEmphasised)
             {
                 colour = Settings.ParseColour(_phrase.Marks[word].ColourHex) ?? normal;
+                emphasised = true;
             }
 
-            if (_settings != null && _settings.ActiveRecent)
+            // 1.161.16: an emphasised word keeps the emphasis colour; the most-recent
+            // colour never takes it over on the on-screen line either.
+            if (!emphasised && _settings != null && _settings.ActiveRecent)
             {
                 colour = Settings.ParseColour(PaletteCheck.MostRecentColour) ?? colour;
             }

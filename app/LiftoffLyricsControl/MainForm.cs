@@ -70,6 +70,7 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkOcclusion;
         private CheckBox _chkEmphasis;
         private CheckBox _chkRecent;
+        private CheckBox _chkEmphasisRecent;
         private CheckBox _chkAiEmphasis;
         private CheckBox _chkRememberSpots;
         private CheckBox _chkNextLinePreview;
@@ -438,9 +439,32 @@ namespace LiftoffLyrics.Desktop
             _chkEmphasis = MakeCheck(look, "Emphasis colour, gold (default on)", 16, 200, 250, 24,
                 ControlSettings.EmphasisColourKey);
             _chkEmphasis.Checked = ControlSettings.EmphasisColourDefault;
-            _chkRecent = MakeCheck(look, "Most recent word colour (default off)", 270, 200, 330, 24,
+            _chkRecent = MakeCheck(look, "Most recent word colour (default off)", 270, 200, 250, 24,
                 ControlSettings.MostRecentColourKey);
             _chkRecent.Checked = ControlSettings.MostRecentColourDefault;
+            // 1.161.16: one click turns both colour switches on or off and shows their state.
+            _chkEmphasisRecent = new CheckBox
+            {
+                Text = "Both colours on",
+                Location = new Point(526, 200),
+                Size = new Size(200, 24),
+                UseVisualStyleBackColor = true
+            };
+            _chkEmphasisRecent.CheckedChanged += (sender, args) =>
+            {
+                if (_updating || !_connected)
+                {
+                    return;
+                }
+
+                var next = ControlSettings.PairNext(_chkEmphasis.Checked, _chkRecent.Checked);
+                SendSet(ControlSettings.EmphasisColourKey, next ? "on" : "off");
+                SendSet(ControlSettings.MostRecentColourKey, next ? "on" : "off");
+                _chkEmphasisRecent.Checked = next;
+            };
+            Register(look, _chkEmphasisRecent);
+            _chkEmphasisRecent.Checked = ControlSettings.PairOn(
+                ControlSettings.EmphasisColourDefault, ControlSettings.MostRecentColourDefault);
             _chkAiEmphasis = MakeCheck(look, "AI emphasis (uses Groq) (default off)", 16, 232, 300, 24,
                 ControlSettings.AiEmphasisKey);
             _chkAiEmphasis.Checked = ControlSettings.AiEmphasisDefault;
@@ -1690,6 +1714,8 @@ namespace LiftoffLyrics.Desktop
                 _chkShadow.Checked = status.Shadow;
                 _chkEmphasis.Checked = status.EmphasisColour;
                 _chkRecent.Checked = status.MostRecentColour;
+                _chkEmphasisRecent.Checked = ControlSettings.PairOn(status.EmphasisColour,
+                    status.MostRecentColour);
                 _chkAiEmphasis.Checked = status.AiEmphasis;
                 _chkRememberSpots.Checked = status.RememberSpots;
                 _chkNextLinePreview.Checked = status.NextLinePreview;

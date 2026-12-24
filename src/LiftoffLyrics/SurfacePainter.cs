@@ -1223,9 +1223,21 @@ namespace LiftoffLyrics
             _window.SetLimit(limit);
             _window.Update(songTime);
             RevealPatches(songTime);
-            for (var i = 0; i < _patches.Count; i++)
+            if (playing)
             {
-                _patches[i].UpdateEmphasis(songTime, _hitchFrame, _frameSeconds);
+                for (var i = 0; i < _patches.Count; i++)
+                {
+                    _patches[i].UpdateEmphasis(songTime, _hitchFrame, _frameSeconds);
+                }
+            }
+            else
+            {
+                // 1.161.16: a paused song sends every emphasis effect back to rest, so
+                // no swell, bulge or ghost copy can stay stuck on screen.
+                for (var i = 0; i < _patches.Count; i++)
+                {
+                    _patches[i].SettleEmphasis();
+                }
             }
 
             _dockTrack = track;
@@ -4741,7 +4753,8 @@ namespace LiftoffLyrics
                                  patch.BrightStart == brightStart && patch.BrightCount == brightCount;
                 // Only the single latest word takes the recent colour, and only on the bright
                 // layer. Older words and the base phrase keep their normal colour.
-                patch.SetMostRecent(isLatestPatch && rangeReady && latestWord >= 0,
+                patch.SetMostRecent(isLatestPatch && rangeReady && latestWord >= 0 &&
+                    !patch.EmphasisMarkInUse.IsEmphasised,
                     _recentColour);
             }
 

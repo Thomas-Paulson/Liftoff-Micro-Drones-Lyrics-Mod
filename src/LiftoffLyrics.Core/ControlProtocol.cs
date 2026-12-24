@@ -951,6 +951,18 @@ namespace LiftoffLyrics.Core
         public const string ModeDefault = "Normal";
         public const bool EmphasisColourDefault = true;
         public const bool MostRecentColourDefault = false;
+
+        /// <summary>1.161.16: the companion one-click pair switch reads on only when both colour switches are on.</summary>
+        public static bool PairOn(bool emphasisColour, bool mostRecentColour)
+        {
+            return emphasisColour && mostRecentColour;
+        }
+
+        /// <summary>The state both colour switches get on the next click of the pair switch.</summary>
+        public static bool PairNext(bool emphasisColour, bool mostRecentColour)
+        {
+            return !PairOn(emphasisColour, mostRecentColour);
+        }
         public const bool AiEmphasisDefault = false;
         public const bool RememberSpotsDefault = false;
         public const bool NextLinePreviewDefault = false;

@@ -931,15 +931,18 @@ namespace LiftoffLyrics.Core
             {
                 var halfWanted = Math.Min(capacity.Width, maxWidth) * 0.5;
                 bool hitEdge;
-                var halfFlat = FlatHalfWidth(world, rayHit.Point, normal, xform.Right, xform.Up, halfWanted,
-                    maxDistance, out hitEdge);
-                if (!CurveFit.Room(halfFlat))
+                var halfFlat = FlatHalfWidth(world, rayHit.Id, rayHit.Point, normal, xform.Right,
+                    xform.Up, halfWanted, maxDistance, out hitEdge);
+                var narrowed = halfFlat < halfWanted - 0.01;
+                // Only a real curve may shrink the piece. A small flat wall object keeps the
+                // capacity its own bounds gave it, and the free-space check limits the word.
+                if (narrowed && !CurveFit.Room(halfFlat))
                 {
                     c.TooSmall++;
                     return;
                 }
 
-                if (halfFlat < halfWanted - 0.01)
+                if (narrowed)
                 {
                     capacity.Width = halfFlat * 2.0;
                     c.Curved++;
@@ -1664,8 +1667,8 @@ namespace LiftoffLyrics.Core
         /// far the surface is from the flat plane there. The rule in <see cref="CurveFit"/> turns
         /// the gaps into the widest piece that still touches, so a curved wall carries words.
         /// </summary>
-        private double FlatHalfWidth(IRayWorld world, Vec3 point, Vec3 normal, Vec3 right, Vec3 up,
-            double halfWidth, double maxDistance, out bool hitEdge)
+        private double FlatHalfWidth(IRayWorld world, int colliderId, Vec3 point, Vec3 normal, Vec3 right,
+            Vec3 up, double halfWidth, double maxDistance, out bool hitEdge)
         {
             hitEdge = false;
             if (halfWidth <= 0.001)
@@ -1696,6 +1699,15 @@ namespace LiftoffLyrics.Core
                         worst = 99.0;
                         hitEdge = true;
                         break;
+                    }
+
+                    if (back.Id != colliderId)
+                    {
+                        // Another collider behind the object (a wall behind a wall board, or the
+                        // object in front of a wall) is an edge of this surface, not a curve.
+                        // Only a probe on this same collider can show that it bends away.
+                        hitEdge = true;
+                        continue;
                     }
 
                     var gap = Math.Abs(back.Distance - 0.5);

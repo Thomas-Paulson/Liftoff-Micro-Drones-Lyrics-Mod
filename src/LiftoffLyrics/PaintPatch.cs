@@ -53,6 +53,7 @@ namespace LiftoffLyrics
         private int _emphasisLocalWord = -1;
         private float _emphasisShown;
         private float _emphasisBloomShown;
+        private float _emphasisGhostShown;
         private Quaternion _rotation = Quaternion.identity;
         private Vector3 _textCentre;
         private float _scale = 1f;
@@ -404,6 +405,7 @@ namespace LiftoffLyrics
             _emphasisLocalWord = emphasisLocalWord;
             _emphasisShown = 0f;
             _emphasisBloomShown = 0f;
+            _emphasisGhostShown = 0f;
             _mostRecent = false;
             _recentColour = Color.white;
             _hudColour = hudColour ?? colour;
@@ -1115,7 +1117,9 @@ namespace LiftoffLyrics
         /// </summary>
         public void SetMostRecent(bool on, Color recentColour)
         {
-            if (FadingGhost)
+            // 1.161.16: an emphasised word always keeps the emphasis colour, so the
+            // most-recent colour never overrides it.
+            if (!EmphasisEffect.MostRecentAllowed(_emphasis.IsEmphasised, FadingGhost))
             {
                 on = false;
             }
@@ -1149,22 +1153,27 @@ namespace LiftoffLyrics
         /// </summary>
         public void ClearEmphasis()
         {
-            if (_emphasis.IsEmphasised || _emphasisShown > 0f || _emphasisBloomShown > 0f)
+            if (_emphasis.IsEmphasised || _emphasisShown > 0f || _emphasisBloomShown > 0f ||
+                _emphasisGhostShown > 0f)
             {
                 _emphasis = default(EmphasisMark);
                 _emphasisFxColour = Color.white;
                 _emphasisLocalWord = -1;
                 _emphasisShown = 0f;
                 _emphasisBloomShown = 0f;
+                _emphasisGhostShown = 0f;
                 _baseColour = _hudColour;
                 if (_sign != null)
                 {
                     _sign.SetEmphasis(0f, 0f, 0f);
+                    _sign.SetEmphasisGhost(0f);
+                    _sign.SetEmphasisPose(1f);
                 }
 
                 if (_brightSign != null)
                 {
                     _brightSign.SetEmphasis(0f, 0f, 0f);
+                    _brightSign.SetEmphasisPose(1f);
                 }
             }
 
@@ -1206,9 +1215,12 @@ namespace LiftoffLyrics
             _emphasisLocalWord = localWord;
             _emphasisShown = 0f;
             _emphasisBloomShown = 0f;
+            _emphasisGhostShown = 0f;
             _baseColour = Settings.ParseColour(emphasis.ColourHex) ?? _hudColour;
             _colour = _baseColour;
-            _brightColour = _mostRecent ? _recentColour : _colour;
+            // 1.161.16: emphasis colour always wins over the most-recent colour.
+            _mostRecent = false;
+            _brightColour = _colour;
 
             if (_sign != null && _sign.IsShown)
             {
@@ -1229,18 +1241,22 @@ namespace LiftoffLyrics
         {
             if (!Active || !_emphasis.IsEmphasised || FadingGhost)
             {
-                if (_emphasisShown > 0f || _emphasisBloomShown > 0f)
+                if (_emphasisShown > 0f || _emphasisBloomShown > 0f || _emphasisGhostShown > 0f)
                 {
                     _emphasisShown = 0f;
                     _emphasisBloomShown = 0f;
+                    _emphasisGhostShown = 0f;
                     if (_sign != null)
                     {
                         _sign.SetEmphasis(0f, 0f, 0f);
+                        _sign.SetEmphasisGhost(0f);
+                        _sign.SetEmphasisPose(1f);
                     }
 
                     if (_brightSign != null)
                     {
                         _brightSign.SetEmphasis(0f, 0f, 0f);
+                        _brightSign.SetEmphasisPose(1f);
                     }
                 }
 
@@ -1257,6 +1273,24 @@ namespace LiftoffLyrics
             var bloomTarget = elapsed >= 0.0 ? 1.0 : 0.0;
             _emphasisBloomShown = (float)SmoothFrameClock.StepFade(_emphasisBloomShown, bloomTarget, hitch,
                 frameSeconds, EmphasisEffect.LandRiseSeconds);
+            // 1.161.16: the extra emphasis look. Ghost copies fade in with the word and
+            // fade out when it stops; the sign gets a small centred bulge. Both are
+            // cheap material values and a small centred scale on the existing pooled signs.
+            var ghostTarget = elapsed >= 0.0 ? 1.0 : 0.0;
+            _emphasisGhostShown = (float)SmoothFrameClock.StepFade(_emphasisGhostShown, ghostTarget, hitch,
+                frameSeconds, EmphasisEffect.LandRiseSeconds);
+            var bulge = (float)EmphasisEffect.Bulge(_emphasisBloomShown);
+            if (_sign != null)
+            {
+                _sign.SetEmphasisGhost(_emphasisGhostShown);
+                _sign.SetEmphasisPose(bulge);
+            }
+
+            if (_brightSign != null)
+            {
+                _brightSign.SetEmphasisPose(bulge);
+            }
+
             var bloom = _emphasis.BloomGain * _emphasisBloomShown;
             if (_emphasis.Fx != EmphasisFx.None)
             {
@@ -1304,6 +1338,37 @@ namespace LiftoffLyrics
             if (_brightSign != null)
             {
                 _brightSign.SetEmphasis(white, _emphasisShown, gain, markBloom);
+            }
+        }
+
+        /// <summary>
+        /// 1.161.16: send every emphasis effect back to rest when the song pauses. The word
+        /// keeps its emphasis colour; the swell, bloom, bulge and ghost copies go away
+        /// cleanly and never stay stuck mid-effect.
+        /// </summary>
+        public void SettleEmphasis()
+        {
+            if (_emphasisShown <= 0f && _emphasisBloomShown <= 0f && _emphasisGhostShown <= 0f)
+            {
+                return;
+            }
+
+            _emphasisShown = 0f;
+            _emphasisBloomShown = 0f;
+            _emphasisGhostShown = 0f;
+            if (_sign != null)
+            {
+                _sign.SetEmphasis(0f, 0f, 0f);
+                _sign.SetEmphasisFx(0f, 0f, 0f, 0f, 0f, 0f, 0f, Color.white);
+                _sign.SetEmphasisGhost(0f);
+                _sign.SetEmphasisPose(1f);
+            }
+
+            if (_brightSign != null)
+            {
+                _brightSign.SetEmphasis(0f, 0f, 0f);
+                _brightSign.SetEmphasisFx(0f, 0f, 0f, 0f, 0f, 0f, 0f, Color.white);
+                _brightSign.SetEmphasisPose(1f);
             }
         }
 
@@ -1554,6 +1619,7 @@ namespace LiftoffLyrics
             _emphasisLocalWord = -1;
             _emphasisShown = 0f;
             _emphasisBloomShown = 0f;
+            _emphasisGhostShown = 0f;
             _mostRecent = false;
             _recentColour = Color.white;
             _brightColour = Color.white;

@@ -1078,6 +1078,66 @@ namespace LiftoffLyrics.Core
             return SwellGain * clamp01(swell);
         }
 
+        /// <summary>
+        /// 1.161.16: emphasis extra look. Every emphasised word is a little larger
+        /// (bulging) and carries ghost copies above and below it, each smaller and
+        /// fainter than the one before, until they vanish.
+        /// </summary>
+        public const int GhostCopiesPerSide = 3;
+        public const double BulgeShare = 0.03;
+        private static readonly double[] GhostScales = { 0.66, 0.46, 0.30 };
+        private static readonly double[] GhostOpacities = { 0.46, 0.26, 0.10 };
+        private static readonly double[] GhostOffsets = { 0.98, 1.66, 2.20 };
+
+        /// <summary>Total ghost copies for one emphasised word: three above, three below.</summary>
+        public static int GhostCount
+        {
+            get { return GhostCopiesPerSide * 2; }
+        }
+
+        /// <summary>Scale of ghost copy 0..5 (0..2 above, 3..5 below). Always below 1.</summary>
+        public static double GhostCopyScale(int index)
+        {
+            var step = GhostStep(index);
+            return step < 0 ? 0.0 : GhostScales[step];
+        }
+
+        /// <summary>Opacity of ghost copy 0..5, lower for each copy farther out.</summary>
+        public static double GhostCopyOpacity(int index)
+        {
+            var step = GhostStep(index);
+            return step < 0 ? 0.0 : GhostOpacities[step];
+        }
+
+        /// <summary>Distance of ghost copy 0..5 from the word centre, in word heights. Positive is up.</summary>
+        public static double GhostCopyOffset(int index)
+        {
+            if (index < 0 || index >= GhostCount)
+            {
+                return 0.0;
+            }
+
+            var step = index % GhostCopiesPerSide;
+            return index < GhostCopiesPerSide ? GhostOffsets[step] : -GhostOffsets[step];
+        }
+
+        /// <summary>Small size boost for an emphasised word: 1.0 at rest, up to 1.06 when shown.</summary>
+        public static double Bulge(double shown)
+        {
+            return 1.0 + BulgeShare * 2.0 * clamp01(shown);
+        }
+
+        /// <summary>Most-recent colour never overrides an emphasised word or a fading one.</summary>
+        public static bool MostRecentAllowed(bool emphasised, bool fadingGhost)
+        {
+            return !emphasised && !fadingGhost;
+        }
+
+        private static int GhostStep(int index)
+        {
+            return index < 0 || index >= GhostCopiesPerSide * 2 ? -1 : index % GhostCopiesPerSide;
+        }
+
         private static double Smooth(double t)
         {
             t = clamp01(t);

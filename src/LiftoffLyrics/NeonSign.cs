@@ -88,6 +88,12 @@ namespace LiftoffLyrics
         private float _emphasisOutline;
         private float _emphasisColourMix;
         private Color _emphasisColour = Color.white;
+        private float _emphasisGhost;
+        private float _emphasisPose = 1f;
+        private Vector3 _baseLocalPosition;
+        private MeshFilter[] _ghostFilters;
+        private MeshRenderer[] _ghostRenderers;
+        private Material[] _ghostMaterials;
         private bool _disposed;
         private static int _refreshCounter;
         private readonly double _refreshPhase;
@@ -310,6 +316,17 @@ namespace LiftoffLyrics
                     count++;
                 }
 
+                if (_ghostRenderers != null)
+                {
+                    for (var i = 0; i < _ghostRenderers.Length; i++)
+                    {
+                        if (_ghostRenderers[i] != null && _ghostRenderers[i].enabled)
+                        {
+                            count++;
+                        }
+                    }
+                }
+
                 return count;
             }
         }
@@ -392,6 +409,8 @@ namespace LiftoffLyrics
                 _emphasisOutline = 0f;
                 _emphasisColourMix = 0f;
                 _emphasisColour = Color.white;
+                _emphasisGhost = 0f;
+                _emphasisPose = 1f;
                 _nextLight = 0.0;
                 _nextReflection = 0.0;
                 _reflectionNight = -1f;
@@ -471,6 +490,14 @@ namespace LiftoffLyrics
 
             _root.transform.position = position;
             _root.transform.rotation = rotation;
+            // 1.161.16: sign layers scale about the word centre from here, so the bright
+            // layer stays exactly over the base letters.
+            _baseLocalPosition = _root.transform.localPosition;
+            ApplyEmphasisPose();
+            if (_ghostFilters != null)
+            {
+                ApplyGhostMesh(mesh);
+            }
 
             _colour = colour;
             _shown = true;
@@ -498,6 +525,8 @@ namespace LiftoffLyrics
 
             _root.transform.position = position;
             _root.transform.rotation = rotation;
+            _baseLocalPosition = _root.transform.localPosition;
+            ApplyEmphasisPose();
         }
 
         public void SetDim(float dim)
@@ -583,6 +612,157 @@ namespace LiftoffLyrics
                 var layerScale = _layer && _shadowStyle == WorldStyle.Neon ? 1.10f : 1f;
                 _haloObject.transform.localScale = Vector3.one *
                     ((float)values.HaloScale * _distanceGrow * layerScale);
+            }
+        }
+
+        /// <summary>
+        /// 1.161.16: ghost copies of an emphasised word above and below it, each smaller
+        /// and fainter. Built once, on first use only, as children of this sign so they
+        /// move, turn and fade with the main text. They share the word mesh: no mesh is
+        /// copied and no per-frame work is added.
+        /// </summary>
+        public void SetEmphasisGhost(float amount)
+        {
+            amount = Mathf.Clamp01(amount);
+            if (Mathf.Abs(amount - _emphasisGhost) < 0.002f)
+            {
+                return;
+            }
+
+            _emphasisGhost = amount;
+            if (amount <= 0.002f)
+            {
+                _emphasisGhost = 0f;
+                if (_shown)
+                {
+                    ApplyColours();
+                }
+                else
+                {
+                    DisableGhosts();
+                }
+
+                return;
+            }
+
+            EnsureGhosts();
+            if (_shown)
+            {
+                ApplyColours();
+            }
+        }
+
+        /// <summary>
+        /// 1.161.16: small centred scale for an emphasised word (1 is normal). The sign
+        /// root scales about its parent origin, which is the word centre, so every letter
+        /// stays in place relative to the word and the base and bright layers match.
+        /// </summary>
+        public void SetEmphasisPose(float scale)
+        {
+            scale = Mathf.Clamp(scale, 0.5f, 1.5f);
+            if (Mathf.Abs(scale - _emphasisPose) < 0.0005f)
+            {
+                return;
+            }
+
+            _emphasisPose = scale;
+            ApplyEmphasisPose();
+        }
+
+        private void ApplyEmphasisPose()
+        {
+            if (_root == null)
+            {
+                return;
+            }
+
+            _root.transform.localScale = Vector3.one * _emphasisPose;
+            _root.transform.localPosition = _baseLocalPosition * _emphasisPose;
+        }
+
+        private void EnsureGhosts()
+        {
+            if (_ghostRenderers != null || _root == null)
+            {
+                return;
+            }
+
+            var shader = _shaders != null ? _shaders.Core : null;
+            if (shader == null && _coreMaterial != null)
+            {
+                shader = _coreMaterial.shader;
+            }
+
+            if (shader == null)
+            {
+                return;
+            }
+
+            var count = EmphasisEffect.GhostCount;
+            _ghostFilters = new MeshFilter[count];
+            _ghostRenderers = new MeshRenderer[count];
+            _ghostMaterials = new Material[count];
+            for (var i = 0; i < count; i++)
+            {
+                _ghostMaterials[i] = NeonMaterials.Glow(shader, _root.name + ".ghost" + i);
+                _ghostFilters[i] = AddPart(_root.transform, "ghost" + i, out _ghostRenderers[i]);
+                _ghostRenderers[i].sharedMaterial = _ghostMaterials[i];
+                _ghostRenderers[i].shadowCastingMode = ShadowCastingMode.Off;
+                _ghostRenderers[i].receiveShadows = false;
+                _ghostRenderers[i].enabled = false;
+            }
+
+            if (_shownMesh != null)
+            {
+                ApplyGhostMesh(_shownMesh);
+            }
+        }
+
+        private void ApplyGhostMesh(NeonSignMesh mesh)
+        {
+            if (_ghostFilters == null)
+            {
+                return;
+            }
+
+            var core = mesh != null ? mesh.Core : null;
+            if (core == null)
+            {
+                for (var i = 0; i < _ghostFilters.Length; i++)
+                {
+                    _ghostFilters[i].sharedMesh = null;
+                }
+
+                DisableGhosts();
+                return;
+            }
+
+            var bounds = core.bounds;
+            var height = Mathf.Max(0.05f, bounds.size.y);
+            for (var i = 0; i < _ghostFilters.Length; i++)
+            {
+                _ghostFilters[i].sharedMesh = core;
+                var step = (float)EmphasisEffect.GhostCopyOffset(i);
+                _ghostRenderers[i].transform.localPosition = new Vector3(
+                    bounds.center.x, bounds.center.y + step * height, 0.002f);
+                _ghostRenderers[i].transform.localScale =
+                    Vector3.one * (float)EmphasisEffect.GhostCopyScale(i);
+            }
+        }
+
+        private void DisableGhosts()
+        {
+            if (_ghostRenderers == null)
+            {
+                return;
+            }
+
+            for (var i = 0; i < _ghostRenderers.Length; i++)
+            {
+                if (_ghostRenderers[i] != null)
+                {
+                    _ghostRenderers[i].enabled = false;
+                }
             }
         }
 
@@ -978,6 +1158,23 @@ namespace LiftoffLyrics
                 NeonMaterials.ApplyColour(_extraGlowMaterials[i], tint);
             }
 
+            // 1.161.16: ghost copies copy the emphasis colour, each fainter than the one
+            // before, and follow the main sign alpha so they fade out with the word.
+            if (_ghostMaterials != null)
+            {
+                for (var i = 0; i < _ghostMaterials.Length; i++)
+                {
+                    if (_ghostRenderers[i] == null || _ghostFilters[i].sharedMesh == null)
+                    {
+                        continue;
+                    }
+
+                    var ghost = core;
+                    ghost.a = alpha * _emphasisGhost * (float)EmphasisEffect.GhostCopyOpacity(i);
+                    NeonMaterials.ApplyColour(_ghostMaterials[i], ghost);
+                }
+            }
+
             UpdateVisibility(alpha > 0.01f);
         }
 
@@ -994,6 +1191,15 @@ namespace LiftoffLyrics
             for (var i = 0; i < _extraGlowRenderers.Length; i++)
             {
                 _extraGlowRenderers[i].enabled = visible && !_led && _extraGlowFilters[i].sharedMesh != null;
+            }
+
+            if (_ghostRenderers != null)
+            {
+                for (var i = 0; i < _ghostRenderers.Length; i++)
+                {
+                    _ghostRenderers[i].enabled = visible && _emphasisGhost > 0.002f &&
+                                                 _ghostFilters[i].sharedMesh != null;
+                }
             }
 
             if (_textureRenderer != null)
@@ -1040,6 +1246,8 @@ namespace LiftoffLyrics
             _emphasisOutline = 0f;
             _emphasisColourMix = 0f;
             _emphasisColour = Color.white;
+            _emphasisGhost = 0f;
+            _emphasisPose = 1f;
             SetVisible(false);
             if (_reflection != null)
             {
@@ -1092,6 +1300,19 @@ namespace LiftoffLyrics
                 {
                     UnityEngine.Object.Destroy(_extraGlowMaterials[i]);
                 }
+            }
+
+            if (_ghostMaterials != null)
+            {
+                for (var i = 0; i < _ghostMaterials.Length; i++)
+                {
+                    if (_ghostMaterials[i] != null)
+                    {
+                        UnityEngine.Object.Destroy(_ghostMaterials[i]);
+                    }
+                }
+
+                _ghostMaterials = null;
             }
 
             if (_textureMaterial != null)

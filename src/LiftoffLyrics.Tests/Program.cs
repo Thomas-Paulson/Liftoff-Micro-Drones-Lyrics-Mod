@@ -189,6 +189,22 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--wall-object") >= 0)
+            {
+                WallObjectPlacementCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
+            if (args != null && Array.IndexOf(args, "--emphasis-ghost") >= 0)
+            {
+                EmphasisGhostCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--log-safety") >= 0)
             {
                 LogSafetyCheck.Run();
@@ -461,6 +477,7 @@ namespace LiftoffLyrics.Tests
             QualityCheck.Run(AppContext.BaseDirectory);
             BadInputCheck.Run();
             EmphasisCheck.Run();
+            EmphasisGhostCheck.Run();
             EmphasisFileCheck.Run();
             SignStyleCheck.Run();
             SignStyleUseCheck.Run();
@@ -524,6 +541,7 @@ namespace LiftoffLyrics.Tests
             UpgradeDataSafetyCheck.Run();
             SharedFolderSafetyCheck.Run();
             LogSafetyCheck.Run();
+            WallObjectPlacementCheck.Run();
             FramePacingCheck.Run();
 
             WriteProofs();
