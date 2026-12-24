@@ -1,10 +1,11 @@
-﻿# Liftoff Lyrics 1.161.23 - install and quick try
+﻿# Liftoff Lyrics 1.161.24 - install and quick try
 
 Old install notes and internal notes named in the older history below are not kept in the public repository. They remain in git history.
 
-## What changed in 1.161.23
-- Fault review round on 2026-12-24 (patch version 1.161.23): fixed one fault proved from the code. The on-screen line built its word tokens with the two-argument `WordToken` constructor, which stores `WordInLine = 0`, so every word of the line got the time of word 0. `CurrentWordAt` then jumped to the last word of the line as soon as the line started: the last (older) word kept the most-recent colour and the newest word never got it. `OsdView.BuildLine` now passes each word's place in the line, so every word gets its own time and only the newest word takes the most-recent colour. New two-check `OsdRecentWordCheck` proves that each word is the current word at its own time and that an older word stops being the current word when the next word arrives; both checks fail before the fix and pass after it. No new switches, no new UI text, no look or layout change, and flat-screen play is unchanged. Version 1.161.23 and the 29-entry release list move to `INSTALL_1.161.23.md` and `LiftoffLyrics-1.161.23.zip`.
-- Fault review round earlier on 2026-12-24 (patch version 1.161.22): fixed the proven on-screen readout and F7 report faults. Readout lines now shrink to their box and trim with an ellipsis only at the smallest size, so a long song title, word or frame cost is never cut by the fixed panel, status card, F9 overlay, proof line, hint line or big line. Very large frame times use a short scientific millisecond form in the panel, report and profilers, and a very long on-screen word shrinks below the old floor so it still fits the safe area and clears the HUD. The open panel, F9 overlay and problem line now rebuild at most four times a second instead of every frame. The F7 run report, bug report and state file use the active local song, a paused media session no longer reports a live player position, the HUD line says on only when the on-screen line is really showing, and the live paint key updates the saved switch the report reads. New seven-check `OsdReportCheck` covers each fix. No new switches, no new UI text, and flat-screen play is unchanged. Version 1.161.23 and the 29-entry release list move to `INSTALL_1.161.23.md` and `LiftoffLyrics-1.161.23.zip`.
+## What changed in 1.161.24
+- Fault review round on 2026-12-24 (patch version 1.161.24): fixed one fault proved from the code. `CueTiming.Syllables` gave 0 syllables to a word with no letter, such as `...` or `,` in the line `oh ... yeah, come on!`. `CueTiming.WordTime` spreads a line-timed line by syllable weight, so the punctuation word and the next word got the same start time (both 10.477 s in the check). The on-screen line's `CurrentWordAt` then never picked the punctuation word and moved its bright range and most-recent colour straight to the next word too early. `CueTiming.Syllables` now counts one syllable for a word with no letter, so every word of the line has its own later start time. New two-check `OsdPunctuationWordCheck` proves that every word starts later than the word before it and that each word, the punctuation word too, is the current bright range at its own time; both checks fail before the fix and pass after it. No new switches, no new UI text, no look or layout change, and flat-screen play is unchanged. Version 1.161.24 and the 29-entry release list move to `INSTALL_1.161.24.md` and `LiftoffLyrics-1.161.24.zip`.
+- Fault review round on 2026-12-24 (patch version 1.161.24): fixed one fault proved from the code. The on-screen line built its word tokens with the two-argument `WordToken` constructor, which stores `WordInLine = 0`, so every word of the line got the time of word 0. `CurrentWordAt` then jumped to the last word of the line as soon as the line started: the last (older) word kept the most-recent colour and the newest word never got it. `OsdView.BuildLine` now passes each word's place in the line, so every word gets its own time and only the newest word takes the most-recent colour. New two-check `OsdRecentWordCheck` proves that each word is the current word at its own time and that an older word stops being the current word when the next word arrives; both checks fail before the fix and pass after it. No new switches, no new UI text, no look or layout change, and flat-screen play is unchanged. Version 1.161.24 and the 29-entry release list move to `INSTALL_1.161.24.md` and `LiftoffLyrics-1.161.24.zip`.
+- Fault review round earlier on 2026-12-24 (patch version 1.161.22): fixed the proven on-screen readout and F7 report faults. Readout lines now shrink to their box and trim with an ellipsis only at the smallest size, so a long song title, word or frame cost is never cut by the fixed panel, status card, F9 overlay, proof line, hint line or big line. Very large frame times use a short scientific millisecond form in the panel, report and profilers, and a very long on-screen word shrinks below the old floor so it still fits the safe area and clears the HUD. The open panel, F9 overlay and problem line now rebuild at most four times a second instead of every frame. The F7 run report, bug report and state file use the active local song, a paused media session no longer reports a live player position, the HUD line says on only when the on-screen line is really showing, and the live paint key updates the saved switch the report reads. New seven-check `OsdReportCheck` covers each fix. No new switches, no new UI text, and flat-screen play is unchanged. Version 1.161.24 and the 29-entry release list move to `INSTALL_1.161.24.md` and `LiftoffLyrics-1.161.24.zip`.
 
 ## What changed in 1.161.16
 - Release 1.161.16, feature round, off by default: hold finished lines a little longer. New Look tab check `Hold finished lines a little longer (default off)` next to the other new switches. Off: exact 1.161.15 timing.
@@ -24,7 +25,7 @@ installer keeps your music and lyrics and makes a backup before it replaces any 
 - BepInEx 5.4.23.3 in the game folder. If `winhttp.dll` or the folder `BepInEx\core` is
   missing, get BepInEx 5.4.23.3 from https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.3
   and unzip its whole contents into the game folder first.
-- The release zip `LiftoffLyrics-1.161.23.zip`.
+- The release zip `LiftoffLyrics-1.161.24.zip`.
 
 ## Find the exact game folder
 
@@ -44,8 +45,8 @@ In Steam you can also right-click Liftoff Micro Drones, choose Manage, Browse lo
 1. Close Liftoff Micro Drones and close `LiftoffLyricsControl.exe` if it is open.
 2. Make sure BepInEx 5.4.23.3 is in the game folder: check that `winhttp.dll` and
    `BepInEx\core` exist there. If not, install BepInEx first as written above.
-3. Unzip the whole `LiftoffLyrics-1.161.23.zip` into one new empty folder, for example
-   `C:\Games\LiftoffLyrics-1.161.23`. Keep all files together. Do not
+3. Unzip the whole `LiftoffLyrics-1.161.24.zip` into one new empty folder, for example
+   `C:\Games\LiftoffLyrics-1.161.24`. Keep all files together. Do not
    copy a single file out of the zip.
 4. In that unzipped folder, double-click `INSTALL.bat`. If Windows asks, choose Yes.
    If the installer cannot find the game, drag the game folder onto `INSTALL.bat`, or run
@@ -86,7 +87,7 @@ emphasis; the mod works without it.
 1. Close Liftoff Micro Drones and `LiftoffLyricsControl.exe`.
 2. Keep your existing `Music`, `lyrics`, `LyricOffsets.txt`, `Songs.txt`, `logs` and `control`
    files and `BepInEx\config` where they are. You do not need to delete or copy them by hand.
-3. Unzip the new `LiftoffLyrics-1.161.23.zip` into a new folder and double-click
+3. Unzip the new `LiftoffLyrics-1.161.24.zip` into a new folder and double-click
    `INSTALL.bat`. The installer saves the old files first in
    `BepInEx\LiftoffLyrics-backup-yyyyMMdd-HHmmss\`. A second install on the same day gets
    `-2`, `-3` and so on and never overwrites the earlier backup. After a good verify the
@@ -117,7 +118,7 @@ Do these checks in order and keep the log files if you need help.
    5.4.23.3 again if they are missing, start the game once, close it, then run
    `INSTALL.bat`.
 4. Open `<game folder>\BepInEx\LogOutput.log` in Notepad. Search for `Liftoff Lyrics`.
-   A good start line says `Liftoff Lyrics 1.161.23 loaded`. Read the error line near it
+   A good start line says `Liftoff Lyrics 1.161.24 loaded`. Read the error line near it
    if there is one.
 5. Open `<game folder>\BepInEx\plugins\LiftoffLyrics\logs\LiftoffLyrics.log`. A good
    start has one plain line there too. A line about a locked or read-only file names the
@@ -162,13 +163,13 @@ Use these steps to make the release zip from a clean clone.
 5. Build the SourceCheck tool, then make the release zip:
    `scripts\build-sourcecheck.bat`
    `scripts\package.bat`
-   The zip is `dist\LiftoffLyrics-1.161.23.zip` with the 29 entries in `RELEASE-FILES.txt`.
+   The zip is `dist\LiftoffLyrics-1.161.24.zip` with the 29 entries in `RELEASE-FILES.txt`.
 6. Check the built files with the install checker. From the clone, install the built plugin and
    app into the game folder, then run the checker with the same game folder:
    `scripts\install.bat -GameDir "X:\SteamLibrary\steamapps\common\Liftoff Micro Drones"`
    `scripts\check.bat -GameDir "X:\SteamLibrary\steamapps\common\Liftoff Micro Drones"`
    Or unzip the release zip into a new folder, run `INSTALL.bat`, then run `Verify.bat`. Every
-   line must show PASS and the log must show `Liftoff Lyrics 1.161.23 loaded`.
+   line must show PASS and the log must show `Liftoff Lyrics 1.161.24 loaded`.
 
 ## Quick try
 
@@ -1967,4 +1968,4 @@ active: each cue is one whole phrase on one surface row or one air panel. Local
 placement from 1.81.0 is still active: the scan is limited to 15 m and 60
 degrees and picks the free spot nearest the centre of the view when starting
 fresh. Old install notes are not kept in the public repository; they stay in git
-history. This file matches the 1.161.23 zip.
+history. This file matches the 1.161.24 zip.
