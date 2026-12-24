@@ -440,6 +440,7 @@ namespace LiftoffLyrics.Tests
             TestFuzzyMatch();
             TestClockTick();
             FontOutlineCheck.Run();
+            WordMeshLeakCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();

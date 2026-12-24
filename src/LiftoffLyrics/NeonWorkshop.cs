@@ -2289,6 +2289,7 @@ namespace LiftoffLyrics
                     Triangles = built.Dots.TriangleCount,
                     Led = true,
                     Lit = built.Lit,
+                    Owned = true,
                     CoreWords = plan.DotWord.ToArray()
                 };
             }
@@ -2313,6 +2314,7 @@ namespace LiftoffLyrics
                 Width = geometry.Width,
                 Height = geometry.Height,
                 Triangles = geometry.TriangleCount,
+                Owned = true,
                 CoreWords = geometry.TubesWord,
                 HaloWords = geometry.HaloWord
             };
