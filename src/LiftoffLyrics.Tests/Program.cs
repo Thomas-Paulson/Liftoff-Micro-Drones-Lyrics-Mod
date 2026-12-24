@@ -253,6 +253,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--look-layout") >= 0)
+            {
+                LookLayoutCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--log-safety") >= 0)
             {
                 LogSafetyCheck.Run();
@@ -596,6 +604,7 @@ namespace LiftoffLyrics.Tests
             OptionParityCostCheck.Run();
             StandingWantsCheck.Run();
             ColourChoiceCheck.Run();
+            LookLayoutCheck.Run();
             FramePacingCheck.Run();
 
             WriteProofs();

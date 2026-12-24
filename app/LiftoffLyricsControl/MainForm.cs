@@ -576,7 +576,7 @@ namespace LiftoffLyrics.Desktop
             groq.Controls.Add(_txtGroqKey);
             AddLocalButton(groq, "Save key", 506, 44, 96, 28, SaveGroqKey);
             _chkAiAuto = MakeCheck(groq, "Add AI emphasis automatically (default off)",
-                16, 70, 696, 22, ControlSettings.AiEmphasisAutoKey);
+                16, 70, 480, 22, ControlSettings.AiEmphasisAutoKey);
             _chkAiAuto.Checked = ControlSettings.AiEmphasisAutoDefault;
             _chkAiAuto.CheckedChanged += (sender, args) =>
             {
@@ -609,7 +609,7 @@ namespace LiftoffLyrics.Desktop
             var size = new GroupBox
             {
                 Text = "Word size",
-                Location = new Point(10, 588),
+                Location = new Point(10, 614),
                 Size = new Size(728, 112)
             };
             page.Controls.Add(size);
@@ -623,7 +623,7 @@ namespace LiftoffLyrics.Desktop
             var data = new GroupBox
             {
                 Text = "Data backup",
-                Location = new Point(10, 708),
+                Location = new Point(10, 734),
                 Size = new Size(728, 112)
             };
             page.Controls.Add(data);
@@ -637,7 +637,7 @@ namespace LiftoffLyrics.Desktop
             var remembered = new GroupBox
             {
                 Text = "Remembered song data",
-                Location = new Point(10, 828),
+                Location = new Point(10, 854),
                 Size = new Size(728, 268)
             };
             page.Controls.Add(remembered);
