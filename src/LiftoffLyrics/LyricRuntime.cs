@@ -2700,9 +2700,17 @@ namespace LiftoffLyrics
                 return;
             }
 
+            // 1.161.22: the conductor's line index runs up to LeadSeconds early for the
+            // wall lookahead, so the on-screen line picks the line at the song time itself.
+            var lineNow = -1;
+            if (_conductor != null && _conductor.Track != null)
+            {
+                lineNow = _conductor.Track.IndexAtStartOfGroup(_conductor.Time);
+            }
+
             _osd.Enabled = true;
             _osd.Update(_now, _conductor != null ? _conductor.Track : null,
-                _conductor != null ? _conductor.LineIndex : -1,
+                lineNow,
                 _conductor != null ? _conductor.Time : 0.0, _cam, _holdFinishedLinesOn);
         }
 
@@ -3256,7 +3264,7 @@ namespace LiftoffLyrics
 
             // A problem that appears later (no player after 10 s) opens the panel once.
             // A changed problem may open it again; a resolved one lets the panel fade.
-            // 1.161.21: check at most four times a second so a persistent problem line
+            // 1.161.22: check at most four times a second so a persistent problem line
             // is not rebuilt as a new string every frame.
             if (_now >= _nextProblemAt)
             {
@@ -6116,7 +6124,7 @@ namespace LiftoffLyrics
                 _paintOn = !_paintOn;
                 if (_settings != null)
                 {
-                    // 1.161.21: the report settings dump and the run report read this
+                    // 1.161.22: the report settings dump and the run report read this
                     // value, so the live key keeps them in step with the switch.
                     _settings.PaintOnStart.Value = _paintOn;
                     SaveConfig();

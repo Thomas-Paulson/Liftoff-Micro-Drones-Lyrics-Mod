@@ -499,21 +499,21 @@ namespace LiftoffLyrics.Tests
             var settingsDoc = Norm(Read("SETTINGS.md"));
             var plugin = Norm(Read("src", "LiftoffLyrics", "Plugin.cs"));
             var protocol = Norm(Read("src", "LiftoffLyrics.Core", "ControlProtocol.cs"));
-            var ok = plugin.Contains("PluginVersion = ") && plugin.Contains("1.161.21") &&
-                     protocol.Contains("AppVersion = ") && protocol.Contains("1.161.21") &&
+            var ok = plugin.Contains("PluginVersion = ") && plugin.Contains("1.161.22") &&
+                     protocol.Contains("AppVersion = ") && protocol.Contains("1.161.22") &&
                      controls.Contains("`Steep wall words in tight areas (default off)`") &&
                      controls.Contains("three short probes") &&
                      controls.Contains("foreshortened") &&
                      controls.Contains("never per frame") &&
                      testing.Contains("**1u. Steep wall words in tight areas (1.161.16).**") &&
                      testing.Contains("`TightAreaCheck`") &&
-                     testing.Contains("**Expected offline result for 1.161.21:** the offline suite prints `6091 checks, 0 failed.`") &&
+                     testing.Contains("**Expected offline result for 1.161.22:** the offline suite prints `6091 checks, 0 failed.`") &&
                      changelog.Contains("TightAreaCheck") &&
                      changelog.Contains("steep wall words") &&
                      changelog.StartsWith("## 1.161.16 - 2026-12-22") &&
                      settingsDoc.Contains("| Steep wall words in tight areas | 4 - Look |");
             Program.Check(ok,
-                "docs and version: version is 1.161.21, docs/CONTROLS.md documents the Look tab switch and what it does, docs/TESTING.md has Windows check 1u using TightAreaCheck, SETTINGS.md lists the key, and the changelog post-release note names TightAreaCheck while the released 1.161.16 header and 6091 count stay unchanged");
+                "docs and version: version is 1.161.22, docs/CONTROLS.md documents the Look tab switch and what it does, docs/TESTING.md has Windows check 1u using TightAreaCheck, SETTINGS.md lists the key, and the changelog post-release note names TightAreaCheck while the released 1.161.16 header and 6091 count stay unchanged");
         }
 
         // ------------------------------------------------------------ helpers
