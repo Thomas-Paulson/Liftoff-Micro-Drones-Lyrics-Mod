@@ -1334,7 +1334,7 @@ namespace LiftoffLyrics.Core
             {
                 request = (HttpWebRequest)WebRequest.Create(url);
                 request.Method = "GET";
-                request.UserAgent = "LiftoffLyrics/1.161.22";
+                request.UserAgent = "LiftoffLyrics/1.161.23";
                 request.Accept = "application/json";
                 request.Timeout = timeoutMs;
                 request.ReadWriteTimeout = timeoutMs;

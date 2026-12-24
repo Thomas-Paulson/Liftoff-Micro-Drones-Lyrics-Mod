@@ -200,7 +200,9 @@ namespace LiftoffLyrics
             var words = new System.Collections.Generic.List<WordToken>(line.Words.Length);
             for (var i = 0; i < line.Words.Length; i++)
             {
-                words.Add(new WordToken(line.Words[i], line.Index));
+                // 1.161.23: each word needs its own place in the line, so it gets its
+                // own word time and only the newest word carries the most-recent colour.
+                words.Add(new WordToken(line.Words[i], line.Index, i));
             }
 
             var capacity = new SurfaceCapacity(_width, _rowHeight * 4f, _rowHeight, 4);
