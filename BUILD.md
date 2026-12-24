@@ -52,7 +52,7 @@ scripts\build-sourcecheck.bat
 scripts\package.bat
 ```
 
-The zip is `dist\LiftoffLyrics-1.161.18.zip` and follows `RELEASE-FILES.txt`.
+The zip is `dist\LiftoffLyrics-1.161.19.zip` and follows `RELEASE-FILES.txt`.
 
 7. Run the offline checks from the built test assembly:
 

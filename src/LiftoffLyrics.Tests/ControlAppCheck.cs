@@ -65,6 +65,20 @@ namespace LiftoffLyrics.Tests
                           form.Contains("catch (Exception exception)") &&
                           form.Contains("Status read failed: "),
                 "status reads handle missing, busy, half-written, stale and bad files without crashing");
+            var busyStart = form.IndexOf("case ControlStatusReadState.Busy:", StringComparison.Ordinal);
+            var busyEnd = busyStart >= 0 ? form.IndexOf("case ControlStatusReadState.Invalid:", busyStart, StringComparison.Ordinal) : -1;
+            var busyBody = busyStart >= 0 && busyEnd > busyStart ? form.Substring(busyStart, busyEnd - busyStart) : string.Empty;
+            var showNotConnectedStart = form.IndexOf("private void ShowNotConnected(bool gameRunning)", StringComparison.Ordinal);
+            var showNotConnectedEnd = showNotConnectedStart >= 0
+                ? form.IndexOf("private void ShowPluginFolderMissing()", showNotConnectedStart, StringComparison.Ordinal)
+                : -1;
+            var showNotConnectedBody = showNotConnectedStart >= 0 && showNotConnectedEnd > showNotConnectedStart
+                ? form.Substring(showNotConnectedStart, showNotConnectedEnd - showNotConnectedStart)
+                : string.Empty;
+            Program.Check(busyBody.Contains("ShowStatusError(ControlAppText.OneLine(result.Message));") &&
+                          Read("app/LiftoffLyricsControl/HeadlessProgram.cs").Contains("showStatusError(ControlAppText.OneLine(result.Message));") &&
+                          showNotConnectedBody.Contains("_lblFirstRun.Text = \"First run: -\";"),
+                "a locked status file shows a plain error line, and a closed game or missing status clears the first-run line too");
             Program.Check(form.Contains("public void ShowErrorLine(string message)") &&
                           form.Contains("ShowErrorLine(\"Command failed: \" + exception.Message)") &&
                           form.Contains("ShowErrorLine(\"Status apply failed: \" + ControlAppText.OneLine(exception.Message))") &&
@@ -111,7 +125,7 @@ namespace LiftoffLyrics.Tests
             Program.Check(project.Contains("ControlAppPaths.cs") &&
                           project.Contains("ControlAppSelfCheck.cs") &&
                           project.Contains("SteamGameFinder.cs") &&
-                          project.Contains("<Version>1.161.18</Version>") &&
+                          project.Contains("<Version>1.161.19</Version>") &&
                           project.Contains("<ApplicationManifest>app.manifest</ApplicationManifest>") &&
                           !project.Contains("SelfContained") &&
                           !project.Contains("PublishSingleFile") &&

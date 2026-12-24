@@ -382,10 +382,12 @@ namespace LiftoffLyrics.Tests
                 var final = FileResilience.ReadText(path);
                 var leftovers = Directory.GetFiles(folder, "LiftoffLyrics.cfg.*.tmp");
                 var form = Norm(Read("app", "LiftoffLyricsControl", "MainForm.cs"));
+                var session = Norm(Read("src", "LiftoffLyrics.Core", "ControlAppSession.cs"));
                 Program.Check(final.State == SafeFileState.Ok && badReads == 0 && writeFailures == 0 &&
                               (final.Text == "|A39\n" || final.Text == "|B39\n") &&
                               leftovers.Length == 0 &&
-                              form.Contains("File.Move(temp, final)") &&
+                              form.Contains("ControlCommandWriter.Write(") &&
+                              session.Contains("File.Move(temp, final)") &&
                               !form.Contains("File.Delete(final)"),
                     "two writers on one config leave one whole file, last write wins, no half read, no half file and no crash");
             }

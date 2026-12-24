@@ -267,11 +267,8 @@ namespace LiftoffLyrics.Tests
             var nameOk = a != b && a != c && b != c &&
                          a.StartsWith("cmd-" + stamp + "-", StringComparison.Ordinal) &&
                          a.Length < 80 && a.IndexOfAny(new[] { '/', '\\', ':', '*', '?', '"', '<', '>', '|', ' ' }) < 0 &&
-                         form.Contains("ControlProtocol.CommandBaseName(") &&
-                         form.Contains("Process.GetCurrentProcess().Id") &&
-                         form.Contains("Guid.NewGuid().ToString(\"N\")") &&
-                         form.Contains("baseName + \".tmp\"") &&
-                         form.Contains("File.Move(temp, final)");
+                         form.Contains("ControlCommandWriter.Write(_commandsFolder, command, Process.GetCurrentProcess().Id,") &&
+                         form.Contains("ref _commandCounter)");
             Program.Check(nameOk,
                 "two app copies and fast clicks write different command file names");
 

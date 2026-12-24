@@ -231,6 +231,7 @@ namespace LiftoffLyrics.Desktop
                                 showNotConnected(true);
                             }
 
+                            showStatusError(ControlAppText.OneLine(result.Message));
                             break;
                         case ControlStatusReadState.Invalid:
                             if (!gameRunning)

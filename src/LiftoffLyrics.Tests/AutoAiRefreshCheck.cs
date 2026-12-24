@@ -740,6 +740,21 @@ namespace LiftoffLyrics.Tests
                           form.Contains("private void SaveGroqKey()") &&
                           form.Contains("SendNote(logLine);"),
                 "every auto case gives one plain log line (no break, short cap), the note action round-trips, and the manual Make AI marks button and key save still work");
+
+            var runAiStart = form.IndexOf("private void RunAiMarks(string lyricPath, bool automatic)", StringComparison.Ordinal);
+            var runAiEnd = runAiStart >= 0 ? form.IndexOf("private void SyncAutoMode(", runAiStart, StringComparison.Ordinal) : -1;
+            var runAiBody = runAiStart >= 0 && runAiEnd > runAiStart
+                ? form.Substring(runAiStart, runAiEnd - runAiStart)
+                : string.Empty;
+            var threadAt = runAiBody.IndexOf("new Thread(delegate()", StringComparison.Ordinal);
+            var callAt = runAiBody.IndexOf("EmphasisAi.MakeMarksFromFile(", StringComparison.Ordinal);
+            Program.Check(manualBody.Contains("if (_autoAiBusy)") &&
+                          manualBody.Contains("_autoAiBusy = true;") &&
+                          manualBody.IndexOf("EmphasisAi.MakeMarksFromFile(", StringComparison.Ordinal) < 0 &&
+                          threadAt >= 0 && callAt > threadAt &&
+                          runAiBody.Contains("BeginInvoke(show)") &&
+                          runAiBody.Contains("_autoAiBusy = false;"),
+                "manual Make AI marks runs on a background thread with a busy guard, so a slow reply never freezes the window or starts a second request");
         }
 
         // ------------------------------------------------------------ helpers

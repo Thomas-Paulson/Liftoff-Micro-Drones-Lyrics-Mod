@@ -984,6 +984,12 @@ namespace LiftoffLyrics.Desktop
                 return;
             }
 
+            if (_autoAiBusy)
+            {
+                return;
+            }
+
+            _autoAiBusy = true;
             RunAiMarks(_lastStatus.LyricPath, false);
         }
 
@@ -1014,40 +1020,34 @@ namespace LiftoffLyrics.Desktop
             }
 
             _autoAiBusy = true;
-            var worker = new Thread(delegate()
-            {
-                RunAiMarks(lyricPath, true);
-            });
-            worker.IsBackground = true;
-            worker.Name = "LiftoffLyricsControl auto AI";
-            worker.Start();
+            RunAiMarks(lyricPath, true);
         }
 
         private void RunAiMarks(string lyricPath, bool automatic)
         {
-            string message;
-            try
+            var worker = new Thread(delegate()
             {
-                EmphasisAi.MakeMarksFromFile(lyricPath, out message);
-            }
-            catch (Exception)
-            {
-                message = "Make AI marks failed; rule-based emphasis is used.";
-            }
-
-            var text = ControlAppText.OneLine(message ?? string.Empty);
-            var logLine = automatic ? AutoAiPlan.LogLine(text) : string.Empty;
-            Action show = delegate
-            {
-                _lblAiStatus.Text = text;
-                if (automatic)
+                string message;
+                try
                 {
-                    _autoAiBusy = false;
-                    SendNote(logLine);
+                    EmphasisAi.MakeMarksFromFile(lyricPath, out message);
                 }
-            };
-            if (automatic)
-            {
+                catch (Exception)
+                {
+                    message = "Make AI marks failed; rule-based emphasis is used.";
+                }
+
+                var text = ControlAppText.OneLine(message ?? string.Empty);
+                var logLine = automatic ? AutoAiPlan.LogLine(text) : string.Empty;
+                Action show = delegate
+                {
+                    _lblAiStatus.Text = text;
+                    _autoAiBusy = false;
+                    if (automatic)
+                    {
+                        SendNote(logLine);
+                    }
+                };
                 if (IsHandleCreated && !IsDisposed)
                 {
                     try
@@ -1061,10 +1061,10 @@ namespace LiftoffLyrics.Desktop
                 }
 
                 _autoAiBusy = false;
-                return;
-            }
-
-            show();
+            });
+            worker.IsBackground = true;
+            worker.Name = automatic ? "LiftoffLyricsControl auto AI" : "LiftoffLyricsControl AI marks";
+            worker.Start();
         }
 
         /// <summary>
@@ -1792,6 +1792,7 @@ namespace LiftoffLyrics.Desktop
                         return;
                     case ControlStatusReadState.Busy:
                         KeepCurrentOrStale(now);
+                        ShowStatusError(ControlAppText.OneLine(result.Message));
                         return;
                     case ControlStatusReadState.Invalid:
                         KeepCurrentOrStale(now);
@@ -1915,6 +1916,7 @@ namespace LiftoffLyrics.Desktop
             _lblWatcher.Text = "Watcher: stopped   Listening: off";
             _lblLyric.Text = "Lyric line: -";
             _lblTiming.Text = "Timing: -";
+            if (_lblFirstRun != null) { _lblFirstRun.Text = "First run: -"; }
             _lblColour.Text = "Current colour: -";
             _lblOffset.Text = "Offset: 0.0 s";
             _lblOffsetStatus.Text = "Positive = words later. No song yet.";
@@ -2339,16 +2341,8 @@ namespace LiftoffLyrics.Desktop
 
             try
             {
-                Directory.CreateDirectory(_commandsFolder);
-                _commandCounter++;
-                var stamp = DateTime.UtcNow.Ticks.ToString("D19", _inv);
-                var baseName = ControlProtocol.CommandBaseName(stamp,
-                    Process.GetCurrentProcess().Id, _commandCounter, Guid.NewGuid().ToString("N"));
-                var temp = Path.Combine(_commandsFolder, baseName + ".tmp");
-                var final = Path.Combine(_commandsFolder, baseName + ControlProtocol.CommandExtension);
-                command.AppVersion = ControlProtocol.AppVersion;
-                File.WriteAllText(temp, ControlProtocol.FormatCommand(command), new UTF8Encoding(false));
-                File.Move(temp, final);
+                ControlCommandWriter.Write(_commandsFolder, command, Process.GetCurrentProcess().Id,
+                    ref _commandCounter);
                 if (_statusErrorText.Length == 0)
                 {
                     _lblFooter.Text = string.Empty;
