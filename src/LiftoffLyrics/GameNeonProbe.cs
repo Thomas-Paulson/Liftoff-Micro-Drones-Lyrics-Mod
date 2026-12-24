@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Reflection;
 using System.Text;
 using System.Threading;
@@ -14,8 +13,10 @@ namespace LiftoffLyrics
     /// 1.161.16: one-time search of the game for its own neon sign material.
     /// The main-thread part looks at loaded scene materials (name, shader, emission
     /// colour and intensity). One background worker reads the loaded assemblies by
-    /// reflection and scans the game's asset files by name for "neon" strings, then
-    /// stops. The report reads cached strings; nothing here runs on a game frame.
+    /// reflection, then stops. It runs only when the game neon material switch is on.
+    /// The costly asset-file name scan was dropped: it read up to 24 files of 24 MB
+    /// each (about 3.3 s CPU and 262 MB of allocations in the worst case).
+    /// The report reads cached strings; nothing here runs on a game frame.
     /// </summary>
     internal static class GameNeonProbe
     {
@@ -25,7 +26,6 @@ namespace LiftoffLyrics
         private static Material _bestMaterial;
         private static string _materialLine = "not checked yet";
         private static string _reflectionLine = "not checked yet";
-        private static string _assetLine = "not checked yet";
 
         public static Material BestMaterial
         {
@@ -43,15 +43,13 @@ namespace LiftoffLyrics
             {
                 string materials;
                 string reflection;
-                string assets;
                 lock (Gate)
                 {
                     materials = _materialLine;
                     reflection = _reflectionLine;
-                    assets = _assetLine;
                 }
 
-                return materials + " | " + reflection + " | " + assets;
+                return materials + " | " + reflection;
             }
         }
 
@@ -65,13 +63,8 @@ namespace LiftoffLyrics
             get { lock (Gate) { return _reflectionLine; } }
         }
 
-        public static string AssetLine
-        {
-            get { lock (Gate) { return _assetLine; } }
-        }
-
-        /// <summary>Start the one background worker; safe to call many times.</summary>
-        public static void StartOffline(string dataPath)
+        /// <summary>Start the one background reflection worker; safe to call many times.</summary>
+        public static void StartOffline()
         {
             lock (Gate)
             {
@@ -85,8 +78,7 @@ namespace LiftoffLyrics
 
             try
             {
-                var folder = dataPath ?? string.Empty;
-                ThreadPool.QueueUserWorkItem(state => ScanOffline(folder));
+                ThreadPool.QueueUserWorkItem(state => ScanOffline());
             }
             catch (Exception exception)
             {
@@ -94,7 +86,6 @@ namespace LiftoffLyrics
                 {
                     _reflectionLine = "assemblies: could not start reflection check: " +
                                       GameNeonPlan.Clip(exception.Message, 80);
-                    _assetLine = "asset names: not checked";
                 }
             }
         }
@@ -330,7 +321,7 @@ namespace LiftoffLyrics
 
         // ------------------------------------------------------------ background worker
 
-        private static void ScanOffline(string dataPath)
+        private static void ScanOffline()
         {
             try
             {
@@ -347,23 +338,6 @@ namespace LiftoffLyrics
                     _reflectionLine = "assemblies: check failed (" + GameNeonPlan.Clip(exception.Message, 80) + ")";
                 }
             }
-
-            try
-            {
-                var assets = ScanAssetFiles(dataPath);
-                lock (Gate)
-                {
-                    _assetLine = assets;
-                }
-            }
-            catch (Exception exception)
-            {
-                lock (Gate)
-                {
-                    _assetLine = "asset names: check failed (" + GameNeonPlan.Clip(exception.Message, 80) + ")";
-                }
-            }
-
         }
 
         private static string ScanAssemblies()
@@ -472,87 +446,5 @@ namespace LiftoffLyrics
             }
         }
 
-        private static string ScanAssetFiles(string dataPath)
-        {
-            var names = new List<string>(32);
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (string.IsNullOrEmpty(dataPath) || !Directory.Exists(dataPath))
-            {
-                return "asset names: game data folder not found";
-            }
-
-            var files = new List<string>(32);
-            try
-            {
-                var root = new DirectoryInfo(dataPath);
-                var all = root.GetFiles();
-                for (var i = 0; i < all.Length && files.Count < 24; i++)
-                {
-                    var file = all[i];
-                    var name = file.Name;
-                    if (name.EndsWith(".assets", StringComparison.OrdinalIgnoreCase) ||
-                        name.EndsWith(".bundle", StringComparison.OrdinalIgnoreCase) ||
-                        name.EndsWith(".unity3d", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(name, "globalgamemanagers", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(name, "globalgamemanagers.assets", StringComparison.OrdinalIgnoreCase) ||
-                        name.StartsWith("level", StringComparison.OrdinalIgnoreCase))
-                    {
-                        files.Add(file.FullName);
-                    }
-                }
-            }
-            catch
-            {
-                // Return what was found.
-            }
-
-            var scannedFiles = 0;
-            const int MaxBytesPerFile = 24 * 1024 * 1024;
-            for (var i = 0; i < files.Count; i++)
-            {
-                byte[] bytes;
-                try
-                {
-                    using (var stream = new FileStream(files[i], FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-                    {
-                        var length = (int)Math.Min(stream.Length, MaxBytesPerFile);
-                        bytes = new byte[length];
-                        var offset = 0;
-                        while (offset < length)
-                        {
-                            var read = stream.Read(bytes, offset, length - offset);
-                            if (read <= 0)
-                            {
-                                break;
-                            }
-
-                            offset += read;
-                        }
-
-                        if (offset < length)
-                        {
-                            Array.Resize(ref bytes, offset);
-                        }
-                    }
-                }
-                catch
-                {
-                    continue;
-                }
-
-                scannedFiles++;
-                var found = GameNeonPlan.ExtractNeonNames(bytes, 32);
-                for (var n = 0; n < found.Length && names.Count < 32; n++)
-                {
-                    if (seen.Add(found[n]))
-                    {
-                        names.Add(found[n]);
-                    }
-                }
-            }
-
-            names.Sort(StringComparer.OrdinalIgnoreCase);
-            return GameNeonPlan.FormatAssets(names, scannedFiles);
-        }
     }
 }

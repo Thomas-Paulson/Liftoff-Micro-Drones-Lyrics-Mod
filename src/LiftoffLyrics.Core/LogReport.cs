@@ -711,7 +711,7 @@ namespace LiftoffLyrics.Core
             @"(?:/Users/|/home/)[^\s""',;<>|]+", RegexOptions.Compiled);
 
         private static readonly Regex UnixAbsolutePath = new Regex(
-            @"(?<=^|[\s""'(=\[])/(?:[^\s""',;<>|]+/)+[^\s""',;<>|]+", RegexOptions.Compiled);
+            @"(?<=^|[\s""'(=\[])/(?:[^\s""',;<>|/]+(?:\s+[^\s""',;<>|/]+)*/)+[^\s""',;<>|]+", RegexOptions.Compiled);
 
         private static readonly Regex UsersFolder = new Regex(
             @"\b(?:users?|documents and settings)[\\/][^\\/\s""',;<>|]+",
@@ -784,8 +784,8 @@ namespace LiftoffLyrics.Core
             // Full paths become just the file name.
             value = WindowsFileWithExtension.Replace(value, FileNameOfPath);
             value = WindowsPath.Replace(value, FileNameOfPath);
-            value = UnixHomePath.Replace(value, FileNameOfPath);
             value = UnixAbsolutePath.Replace(value, FileNameOfPath);
+            value = UnixHomePath.Replace(value, FileNameOfPath);
             value = UsersFolder.Replace(value, "[user]");
 
             // The machine's own account name, wherever it appears as a word.

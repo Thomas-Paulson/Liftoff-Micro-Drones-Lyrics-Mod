@@ -1236,14 +1236,6 @@ namespace LiftoffLyrics
             _settings = settings;
             _log = log;
             _shaders = NeonShaders.Find();
-            try
-            {
-                GameNeonProbe.StartOffline(Application.dataPath);
-            }
-            catch
-            {
-                // The report will say the game data folder could not be checked.
-            }
 
             // The outline font is the one source of every sign style. 1.143.0: an imported
             // font file wins. It is the config setting when set, else the first .ttf in the
@@ -2368,28 +2360,44 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.16: run the one-time game material and bloom probes. Called on the
-        /// first sign and by the report; each probe caches its answer and does nothing
-        /// on later calls, so no game frame pays for it.
+        /// 1.161.16: run the one-time game material and bloom probes, only for switches
+        /// that are on. Called on the first sign, by the report and after a switch is
+        /// turned on; each probe caches its answer and does nothing on later calls, so
+        /// no game frame pays for it and an off switch starts no worker and no scan.
         /// </summary>
         public void ProbeOnce()
         {
-            try
+            if (_settings != null && _settings.UseGameNeonMaterial.Value)
             {
-                GameNeonProbe.ScanMain();
-            }
-            catch
-            {
-                // The report line names the failure.
+                try
+                {
+                    GameNeonProbe.ScanMain();
+                }
+                catch
+                {
+                    // The report line names the failure.
+                }
+
+                try
+                {
+                    GameNeonProbe.StartOffline();
+                }
+                catch
+                {
+                    // The report line names the failure.
+                }
             }
 
-            try
+            if (_settings != null && _settings.RealBloom.Value)
             {
-                RealBloomProbe.ScanMainOnce();
-            }
-            catch
-            {
-                // The report line names the failure.
+                try
+                {
+                    RealBloomProbe.ScanMainOnce();
+                }
+                catch
+                {
+                    // The report line names the failure.
+                }
             }
 
         }
@@ -2398,19 +2406,19 @@ namespace LiftoffLyrics
         {
             get
             {
+                if (_settings == null || !_settings.UseGameNeonMaterial.Value)
+                {
+                    return "option off: not checked; keeping our own material";
+                }
+
                 var line = GameNeonProbe.Line;
                 if (!GameNeonProbe.Usable)
                 {
                     return line + "; keeping our own material";
                 }
 
-                if (_settings != null && _settings.UseGameNeonMaterial.Value)
-                {
-                    return line + "; option on: using " +
-                           GameNeonPlan.Clip(GameNeonProbe.BestMaterial.name, 48);
-                }
-
-                return line + "; option off (Use game neon material uses it)";
+                return line + "; option on: using " +
+                       GameNeonPlan.Clip(GameNeonProbe.BestMaterial.name, 48);
             }
         }
 
@@ -2418,18 +2426,18 @@ namespace LiftoffLyrics
         {
             get
             {
-                var line = RealBloomProbe.Detail;
                 if (_settings == null || !_settings.RealBloom.Value)
                 {
-                    return line + "; option off: old look kept";
+                    return "option off: not checked; old look kept";
                 }
 
-                if (RealBloomProbe.Active)
+                var line = RealBloomProbe.Detail;
+                if (!RealBloomProbe.Active)
                 {
-                    return line + "; " + RealBloomPlan.Describe();
+                    return line + "; old painted halo kept";
                 }
 
-                return line + "; old painted halo kept";
+                return line + "; " + RealBloomPlan.Describe();
             }
         }
 

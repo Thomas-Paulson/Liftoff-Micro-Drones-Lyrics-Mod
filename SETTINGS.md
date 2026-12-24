@@ -128,8 +128,8 @@ Every setting and its default is in this one table.
 | Sign style (Neon, Rooftop, Industrial, Marquee or Bracket) | 4 - Look | Neon, Rooftop, Industrial, Marquee, Bracket, Painted | Neon (the current look; a bad value falls back to Neon) |
 | Emphasis colour | 4 - Look | on or off | true (on; gold ffd23a and warm white fff1d0, off gives the old look) |
 | Most recent word colour | 4 - Look | on or off | false (off; fff1d0 on the newest word only) |
-| Real bloom (HDR emissive) | 4 - Look | on or off | true (on; when a real game bloom pass is confirmed on an HDR camera, signs write HDR emission above white and the painted halo is not drawn; off keeps the exact old look) |
-| Use game neon material | 4 - Look | on or off | false (off; on uses a usable game neon sign material found at runtime, otherwise our own material stays and the report says why) |
+| Real bloom (HDR emissive) | 4 - Look | on or off | true (on; when a real game bloom pass is confirmed on an HDR camera, signs write HDR emission above white and the painted halo is not drawn; off keeps the exact old look and runs no probe; on checks once per map) |
+| Use game neon material | 4 - Look | on or off | false (off; on uses a usable game neon sign material found at runtime, otherwise our own material stays and the report says why; off runs no probe; the costly asset-file name scan is dropped) |
 | Steep wall words in tight areas | 4 - Look | on or off | false (off; on allows upright, flat, readable words within 4 m on steep wall angles when three short probes find a tight hallway, narrow gap or low ceiling; off or in an open room placement is exactly as before; probes run only when a placement is chosen) |
 | AI emphasis (uses Groq) | 4 - Look | on or off | false (off; the app action Make AI marks uses Groq and writes .emph.json/.emph.txt; the plugin only reads the files) |
 | Remember lyric spots | 4 - Look | on or off | false (off; on remembers the best line spot per song and map in LineSpots.txt next to Songs.txt and reuses it after a safety check; off makes no cache file access) |

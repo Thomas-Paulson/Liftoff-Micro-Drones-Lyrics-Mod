@@ -1,0 +1,149 @@
+Liftoff Lyrics 1.161.16 placement matrix: every new switch off (previous build parity fixture).
+Fixed 6 decimals. Real font ArchivoBlack-Regular.ttf. View 60 deg, 16:9.
+Scenarios: floor, wall object, air, near player, hallway, narrow gap, low ceiling.
+
+=== floor (word 'Testing') ===
+scan: rays=112 hits=97 results=1 candidates=7 lastReason=painted
+hit: name=floor kind=floor type=Floor id=1
+  point=(0.000000,0.040000,3.927852) surfacePoint=(0.000000,0.000000,3.927852) normal=(-0.000000,1.000000,-0.000000)
+  right=(1.000000,0.000000,0.000000) up=(-0.000000,0.000000,1.000000) away=(0.000000,-1.000000,0.000000)
+  width=2.184953 height=0.500000 capHeight=0.400000 rowHeight=0.460000 rows=1
+  distance=2.963860 along=2.963860 facing=0.573576 clear=1.000000 score=0.865049
+  freeWidth=3.350000 freeHeight=1.530000 freeMeasured=1 freeOffsetX=0.000000 freeOffsetY=0.000000
+  wordValid=1 wordSplit=0 wordScore=0.865049 wordClear=1.000000 wordSquareness=0.573576 wordEyeLevel=0.170000 wordOverlap=0.000000
+  wordBox=(0.305496,0.464985,0.694504,0.548498) clearLeft=0 clearRight=0 viewX=0.500000 viewY=0.509649
+  fallback=0 fallbackReason= rescue=0 tightSteep=0 anchorPreferred=0 anchorPriority=0
+candidate: valid=1 split=0 reason=ok type=Floor
+  width=2.184953 height=0.500000 capHeight=0.400000 rowHeight=0.460000 clear=1.000000 squareness=0.573576 eyeLevel=0.170000 overlap=0.000000 score=0.865049
+  box=(0.305496,0.464985,0.694504,0.548498) worstLetterIndex=6 worstLetterScore=0.865049 worstLetterReason=ok
+  letter 0: glyph='T' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=0.650000 flat=1.000000 other=1.000000 floor=1.000000 view=0.515308 score=0.865133 reason=ok
+  letter 1: glyph='e' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.540574 score=0.908115 reason=ok
+  letter 2: glyph='s' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.563413 score=0.912683 reason=ok
+  letter 3: glyph='t' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.566338 score=0.913268 reason=ok
+  letter 4: glyph='i' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.554125 score=0.910825 reason=ok
+  letter 5: glyph='n' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.538796 score=0.907759 reason=ok
+  letter 6: glyph='g' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=0.650000 flat=1.000000 other=1.000000 floor=1.000000 view=0.514868 score=0.865049 reason=ok
+
+=== wall object (word 'Testing') ===
+scan: rays=112 hits=110 results=1 candidates=11 lastReason=painted
+hit: name=wall board kind=wall type=Wall id=3
+  point=(0.000000,1.700000,9.559750) surfacePoint=(0.000000,1.700000,9.600000) normal=(-0.000000,-0.000000,-1.000000)
+  right=(1.000000,0.000000,-0.000000) up=(-0.000000,1.000000,-0.000000) away=(0.000000,0.000000,1.000000)
+  width=2.212265 height=0.506250 capHeight=0.405000 rowHeight=0.465750 rows=1
+  distance=8.100000 along=8.100000 facing=1.000000 clear=1.000000 score=0.943328
+  freeWidth=3.390000 freeHeight=1.547250 freeMeasured=1 freeOffsetX=0.000000 freeOffsetY=0.000000
+  wordValid=1 wordSplit=0 wordScore=0.943328 wordClear=1.000000 wordSquareness=1.000000 wordEyeLevel=1.000000 wordOverlap=0.000000
+  wordBox=(0.433144,0.472802,0.566856,0.527198) clearLeft=0 clearRight=0 viewX=0.500000 viewY=0.500000
+  fallback=0 fallbackReason= rescue=0 tightSteep=0 anchorPreferred=0 anchorPriority=0
+candidate: valid=1 split=0 reason=ok type=Wall
+  width=2.212265 height=0.506250 capHeight=0.405000 rowHeight=0.465750 clear=1.000000 squareness=1.000000 eyeLevel=1.000000 overlap=0.000000 score=0.943328
+  box=(0.433144,0.472802,0.566856,0.527198) worstLetterIndex=6 worstLetterScore=0.943328 worstLetterReason=ok
+  letter 0: glyph='T' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=0.650000 flat=1.000000 other=1.000000 floor=1.000000 view=0.978149 score=0.943359 reason=ok
+  letter 1: glyph='e' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.987509 score=0.997502 reason=ok
+  letter 2: glyph='s' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.995971 score=0.999194 reason=ok
+  letter 3: glyph='t' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.997055 score=0.999411 reason=ok
+  letter 4: glyph='i' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.992530 score=0.998506 reason=ok
+  letter 5: glyph='n' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.986851 score=0.997370 reason=ok
+  letter 6: glyph='g' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=0.650000 flat=1.000000 other=1.000000 floor=1.000000 view=0.977986 score=0.943328 reason=ok
+
+=== air (word 'Testing') ===
+hit: name=fallback near player kind=fallback type=Wall id=-900
+  point=(-6.322627,0.306735,7.980000) surfacePoint=(-6.322627,0.306735,8.000000) normal=(-0.000000,-0.000000,-1.000000)
+  right=(1.000000,0.000000,0.000000) up=(0.000000,1.000000,0.000000) away=(0.000000,0.000000,1.000000)
+  width=2.184953 height=0.500000 capHeight=0.400000 rowHeight=0.460000 rows=1
+  distance=8.000000 along=8.000000 facing=1.000000 clear=1.000000 score=0.000000
+  freeWidth=2.184953 freeHeight=0.500000 freeMeasured=0 freeOffsetX=0.000000 freeOffsetY=0.000000
+  wordValid=1 wordSplit=0 wordScore=0.000000 wordClear=1.000000 wordSquareness=1.000000 wordEyeLevel=1.000000 wordOverlap=0.000000
+  wordBox=(0.000000,0.000000,0.000000,0.000000) clearLeft=0 clearRight=0 viewX=0.500000 viewY=0.500000
+  fallback=1 fallbackReason=no good spot rescue=0 tightSteep=0 anchorPreferred=0 anchorPriority=0
+airBox=(0.047345,0.332518,0.180725,0.386780)
+fallback=1 valid=1 kind=fallback reason=no good spot
+
+=== near player (word 'Testing') ===
+scan: rays=112 hits=112 results=1 candidates=6 lastReason=painted
+hit: name=near wall kind=wall type=Wall id=2
+  point=(0.000000,1.600000,2.160000) surfacePoint=(0.000000,1.600000,2.200000) normal=(-0.000000,-0.000000,-1.000000)
+  right=(1.000000,0.000000,-0.000000) up=(-0.000000,1.000000,-0.000000) away=(0.000000,0.000000,1.000000)
+  width=2.184953 height=0.500000 capHeight=0.400000 rowHeight=0.460000 rows=1
+  distance=2.200000 along=2.200000 facing=1.000000 clear=1.000000 score=0.932330
+  freeWidth=3.350000 freeHeight=1.530000 freeMeasured=1 freeOffsetX=0.000000 freeOffsetY=0.000000
+  wordValid=1 wordSplit=0 wordScore=0.932330 wordClear=1.000000 wordSquareness=1.000000 wordEyeLevel=1.000000 wordOverlap=0.000000
+  wordBox=(0.253617,0.399766,0.746383,0.600234) clearLeft=0 clearRight=0 viewX=0.500000 viewY=0.500000
+  fallback=0 fallbackReason= rescue=0 tightSteep=0 anchorPreferred=0 anchorPriority=0
+candidate: valid=1 split=0 reason=ok type=Wall
+  width=2.184953 height=0.500000 capHeight=0.400000 rowHeight=0.460000 clear=1.000000 squareness=1.000000 eyeLevel=1.000000 overlap=0.000000 score=0.932330
+  box=(0.253617,0.399766,0.746383,0.600234) worstLetterIndex=6 worstLetterScore=0.932330 worstLetterReason=ok
+  letter 0: glyph='T' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=0.650000 flat=1.000000 other=1.000000 floor=1.000000 view=0.920541 score=0.932442 reason=ok
+  letter 1: glyph='e' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.954580 score=0.990916 reason=ok
+  letter 2: glyph='s' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.985349 score=0.997070 reason=ok
+  letter 3: glyph='t' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.989289 score=0.997858 reason=ok
+  letter 4: glyph='i' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.972836 score=0.994567 reason=ok
+  letter 5: glyph='n' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.952185 score=0.990437 reason=ok
+  letter 6: glyph='g' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=0.650000 flat=1.000000 other=1.000000 floor=1.000000 view=0.919948 score=0.932330 reason=ok
+
+=== hallway (word 'Testing') ===
+scan: rays=112 hits=72 results=1 candidates=24 lastReason=painted
+hit: name=hallway left wall kind=wall type=Wall id=1
+  point=(-1.747055,1.608073,13.054494) surfacePoint=(-1.800000,1.608073,13.054494) normal=(1.000000,-0.000000,-0.000000)
+  right=(0.000000,-0.000000,1.000000) up=(0.000000,1.000000,0.000000) away=(-1.000000,0.000000,0.000000)
+  width=3.599167 height=0.823625 capHeight=0.658900 rowHeight=0.757735 rows=1
+  distance=13.178007 along=13.054494 facing=0.224403 clear=1.000000 score=0.859759
+  freeWidth=2.395958 freeHeight=1.533671 freeMeasured=1 freeOffsetX=5.257837 freeOffsetY=-0.551463
+  wordValid=1 wordSplit=0 wordScore=0.859759 wordClear=1.000000 wordSquareness=0.136591 wordEyeLevel=0.995963 wordOverlap=0.000000
+  wordBox=(0.424383,0.468934,0.442705,0.532309) clearLeft=0 clearRight=0 viewX=0.434807 viewY=0.500536
+  fallback=0 fallbackReason= rescue=0 tightSteep=0 anchorPreferred=0 anchorPriority=0
+candidate: valid=1 split=0 reason=ok type=Wall
+  width=3.599167 height=0.823625 capHeight=0.658900 rowHeight=0.757735 clear=1.000000 squareness=0.136591 eyeLevel=0.995963 overlap=0.000000 score=0.859759
+  box=(0.424383,0.468934,0.442705,0.532309) worstLetterIndex=0 worstLetterScore=0.859759 worstLetterReason=ok
+  letter 0: glyph='T' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=0.650000 flat=1.000000 other=1.000000 floor=1.000000 view=0.536989 score=0.859759 reason=ok
+  letter 1: glyph='e' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.538560 score=0.907712 reason=ok
+  letter 2: glyph='s' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.539846 score=0.907969 reason=ok
+  letter 3: glyph='t' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.540823 score=0.908165 reason=ok
+  letter 4: glyph='i' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.541420 score=0.908284 reason=ok
+  letter 5: glyph='n' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.542132 score=0.908426 reason=ok
+  letter 6: glyph='g' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=0.650000 flat=1.000000 other=1.000000 floor=1.000000 view=0.543169 score=0.860931 reason=ok
+
+=== narrow gap (word 'Testing') ===
+scan: rays=112 hits=90 results=1 candidates=12 lastReason=painted
+hit: name=gap left wall kind=wall type=Wall id=1
+  point=(-1.054823,1.391939,10.008512) surfacePoint=(-1.100000,1.391939,10.008512) normal=(1.000000,-0.000000,-0.000000)
+  right=(0.000000,-0.000000,1.000000) up=(0.000000,1.000000,0.000000) away=(-1.000000,0.000000,0.000000)
+  width=2.750564 height=0.629433 capHeight=0.503546 rowHeight=0.579078 rows=1
+  distance=10.070928 along=10.008512 facing=0.224403 clear=1.000000 score=0.853496
+  freeWidth=3.350000 freeHeight=1.530000 freeMeasured=1 freeOffsetX=5.243888 freeOffsetY=-0.550000
+  wordValid=1 wordSplit=0 wordScore=0.853496 wordClear=1.000000 wordSquareness=0.109225 wordEyeLevel=0.895969 wordOverlap=0.000000
+  wordBox=(0.440480,0.447559,0.454862,0.510699) clearLeft=0 clearRight=0 viewX=0.448659 viewY=0.481997
+  fallback=0 fallbackReason= rescue=0 tightSteep=0 anchorPreferred=0 anchorPriority=0
+candidate: valid=1 split=0 reason=ok type=Wall
+  width=2.750564 height=0.629433 capHeight=0.503546 rowHeight=0.579078 clear=1.000000 squareness=0.109225 eyeLevel=0.895969 overlap=0.000000 score=0.853496
+  box=(0.440480,0.447559,0.454862,0.510699) worstLetterIndex=0 worstLetterScore=0.853496 worstLetterReason=ok
+  letter 0: glyph='T' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=0.650000 flat=1.000000 other=1.000000 floor=1.000000 view=0.503938 score=0.853496 reason=ok
+  letter 1: glyph='e' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.505212 score=0.901042 reason=ok
+  letter 2: glyph='s' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.506256 score=0.901251 reason=ok
+  letter 3: glyph='t' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.507049 score=0.901410 reason=ok
+  letter 4: glyph='i' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.507534 score=0.901507 reason=ok
+  letter 5: glyph='n' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.508113 score=0.901623 reason=ok
+  letter 6: glyph='g' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=0.650000 flat=1.000000 other=1.000000 floor=1.000000 view=0.508955 score=0.854447 reason=ok
+
+=== low ceiling (word 'Testing') ===
+scan: rays=112 hits=104 results=1 candidates=8 lastReason=painted
+hit: name=front wall kind=wall type=Wall id=3
+  point=(0.000000,1.600000,7.960000) surfacePoint=(0.000000,1.600000,8.000000) normal=(-0.000000,-0.000000,-1.000000)
+  right=(1.000000,0.000000,-0.000000) up=(-0.000000,1.000000,-0.000000) away=(0.000000,0.000000,1.000000)
+  width=2.184953 height=0.500000 capHeight=0.400000 rowHeight=0.460000 rows=1
+  distance=8.000000 along=8.000000 facing=1.000000 clear=1.000000 score=0.943328
+  freeWidth=3.350000 freeHeight=1.530000 freeMeasured=1 freeOffsetX=0.000000 freeOffsetY=0.000000
+  wordValid=1 wordSplit=0 wordScore=0.943328 wordClear=1.000000 wordSquareness=1.000000 wordEyeLevel=1.000000 wordOverlap=0.000000
+  wordBox=(0.433142,0.472801,0.566858,0.527199) clearLeft=0 clearRight=0 viewX=0.500000 viewY=0.500000
+  fallback=0 fallbackReason= rescue=0 tightSteep=0 anchorPreferred=0 anchorPriority=0
+candidate: valid=1 split=0 reason=ok type=Wall
+  width=2.184953 height=0.500000 capHeight=0.400000 rowHeight=0.460000 clear=1.000000 squareness=1.000000 eyeLevel=1.000000 overlap=0.000000 score=0.943328
+  box=(0.433142,0.472801,0.566858,0.527199) worstLetterIndex=6 worstLetterScore=0.943328 worstLetterReason=ok
+  letter 0: glyph='T' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=0.650000 flat=1.000000 other=1.000000 floor=1.000000 view=0.978149 score=0.943359 reason=ok
+  letter 1: glyph='e' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.987509 score=0.997502 reason=ok
+  letter 2: glyph='s' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.995971 score=0.999194 reason=ok
+  letter 3: glyph='t' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.997055 score=0.999411 reason=ok
+  letter 4: glyph='i' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.992530 score=0.998506 reason=ok
+  letter 5: glyph='n' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=1.000000 flat=1.000000 other=1.000000 floor=1.000000 view=0.986851 score=0.997370 reason=ok
+  letter 6: glyph='g' valid=1 visible=1 offScreen=0 insideWall=1 onFlat=1 clearOfOther=1 clearOfFloor=1 visibility=1.000000 edge=0.650000 flat=1.000000 other=1.000000 floor=1.000000 view=0.977986 score=0.943328 reason=ok
+

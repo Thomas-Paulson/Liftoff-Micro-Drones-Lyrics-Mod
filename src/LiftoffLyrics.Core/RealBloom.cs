@@ -136,8 +136,8 @@ namespace LiftoffLyrics.Core
 
     /// <summary>
     /// 1.161.16: pure rules for the game neon material probe. The plugin does the Unity
-    /// and reflection work; this class matches names, picks the best material, extracts
-    /// printable names from asset files and formats the plain report lines.
+    /// and reflection work; this class matches names, picks the best material and
+    /// formats the plain report lines.
     /// </summary>
     public static class GameNeonPlan
     {
@@ -311,36 +311,6 @@ namespace LiftoffLyrics.Core
             return sb.ToString();
         }
 
-        public static string FormatAssets(IList<string> names, int files)
-        {
-            var where = files.ToString(CultureInfo.InvariantCulture) + " asset file(s)";
-            if (names == null || names.Count == 0)
-            {
-                return "asset names: no neon name in " + where;
-            }
-
-            var sb = new StringBuilder();
-            sb.Append("asset names: ").Append(names.Count.ToString(CultureInfo.InvariantCulture))
-              .Append(" neon name(s) in ").Append(where).Append(": ");
-            var shown = Math.Min(names.Count, 8);
-            for (var i = 0; i < shown; i++)
-            {
-                if (i > 0)
-                {
-                    sb.Append(", ");
-                }
-
-                sb.Append(Clip(names[i], 40));
-            }
-
-            if (names.Count > shown)
-            {
-                sb.Append(" (+").Append((names.Count - shown).ToString(CultureInfo.InvariantCulture)).Append(" more)");
-            }
-
-            return sb.ToString();
-        }
-
         /// <summary>True when a type name looks like a post-processing bloom layer or effect.</summary>
         public static bool LooksLikeBloomType(string typeName)
         {
@@ -352,53 +322,6 @@ namespace LiftoffLyrics.Core
             return typeName.IndexOf("PostProcessLayer", StringComparison.OrdinalIgnoreCase) >= 0 ||
                    typeName.IndexOf("AmplifyBloom", StringComparison.OrdinalIgnoreCase) >= 0 ||
                    string.Equals(typeName, "Bloom", StringComparison.OrdinalIgnoreCase);
-        }
-
-        /// <summary>
-        /// Pull printable ASCII runs that contain "neon" out of an asset file. No Unity
-        /// call, no allocation per byte beyond the small runs, bounded by max names.
-        /// </summary>
-        public static string[] ExtractNeonNames(byte[] bytes, int max)
-        {
-            if (bytes == null || bytes.Length == 0 || max <= 0)
-            {
-                return new string[0];
-            }
-
-            var names = new List<string>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var run = new StringBuilder(64);
-            for (var i = 0; i <= bytes.Length; i++)
-            {
-                var b = i < bytes.Length ? bytes[i] : (byte)0;
-                if (b >= 0x20 && b <= 0x7E)
-                {
-                    if (run.Length < 96)
-                    {
-                        run.Append((char)b);
-                    }
-
-                    continue;
-                }
-
-                if (run.Length >= 4)
-                {
-                    var text = run.ToString();
-                    if (NameHasNeon(text) && seen.Add(text))
-                    {
-                        names.Add(text);
-                        if (names.Count >= max)
-                        {
-                            break;
-                        }
-                    }
-                }
-
-                run.Length = 0;
-            }
-
-            names.Sort(StringComparer.OrdinalIgnoreCase);
-            return names.ToArray();
         }
 
         public static string Clip(string text, int max)

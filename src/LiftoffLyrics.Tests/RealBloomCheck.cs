@@ -26,7 +26,7 @@ namespace LiftoffLyrics.Tests
             CheckZeroFrameCost();
             CheckProbeWiring();
             CheckGameNeonRules();
-            CheckAssetNames();
+            CheckAssetScanDropped();
             CheckControlAndAppWiring();
             CheckDocsAndVersion();
         }
@@ -212,7 +212,9 @@ namespace LiftoffLyrics.Tests
                      workshop.Contains("_settings.RealBloom.Value && RealBloomProbe.Active") &&
                      workshop.Contains("var realBloom = RealBloomActive;") == false &&
                      workshop.Contains("_settings == null || !_settings.RealBloom.Value") &&
-                     workshop.Contains("return line + \"; option off: old look kept\";") &&
+                     workshop.Contains("return \"option off: not checked; old look kept\";") &&
+                     workshop.Contains("_settings == null || !_settings.UseGameNeonMaterial.Value") &&
+                     workshop.Contains("return \"option off: not checked; keeping our own material\";") &&
                      sign.Contains("NeonMaterials.Glow(shaders.Core, name + \".glass\");") &&
                      sign.Contains("_realBloom = realBloom;") &&
                      sign.Contains("if (_realBloom)\n            {\n                var bloomMaterial = gameNeon != null") &&
@@ -313,7 +315,10 @@ namespace LiftoffLyrics.Tests
                      !visibility.Contains("ProbeOnce") && !visibility.Contains("ScanMain") &&
                      visibility.IndexOf("if (_realBloom)", StringComparison.Ordinal) >= 0 &&
                      create.Contains("ProbeOnce();") &&
+                     probeOnce.Contains("if (_settings != null && _settings.UseGameNeonMaterial.Value)") &&
                      probeOnce.Contains("GameNeonProbe.ScanMain();") &&
+                     probeOnce.Contains("GameNeonProbe.StartOffline();") &&
+                     probeOnce.Contains("if (_settings != null && _settings.RealBloom.Value)") &&
                      probeOnce.Contains("RealBloomProbe.ScanMainOnce();") &&
                      neonProbe.Contains("if (_mainScanned)") &&
                      neonProbe.Contains("_mainScanned = true;") &&
@@ -325,7 +330,7 @@ namespace LiftoffLyrics.Tests
                      runtime.Contains("_probeRequested = true;") &&
                      runtime.Contains("_workshop.ProbeOnce();");
             Program.Check(ok && bytes == 0,
-                "per-frame cost stays zero: the HDR math allocates 0 bytes over 100000 calls, ApplyColours/SetEmphasisFx/UpdateVisibility only run a cached bool check and a few colour writes with no probe, allocation or string work, the material probe scans the scene once, the bloom probe once, the offline worker once, and the runtime requests probes once per scene (measured " + bytes + " bytes)");
+                "per-frame cost stays zero: the HDR math allocates 0 bytes over 100000 calls, ApplyColours/SetEmphasisFx/UpdateVisibility only run a cached bool check and a few colour writes with no probe, allocation or string work, the material probe scans the scene once only when its switch is on, the bloom probe once only when its switch is on, the offline reflection worker starts once only when the game neon switch is on, and the runtime requests probes once per scene (measured " + bytes + " bytes)");
         }
 
         // ------------------------------------------------------------ probe wiring
@@ -336,6 +341,8 @@ namespace LiftoffLyrics.Tests
             var bloomProbe = Norm(Read("src", "LiftoffLyrics", "RealBloomProbe.cs"));
             var workshop = Norm(Read("src", "LiftoffLyrics", "NeonWorkshop.cs"));
             var runtime = Norm(Read("src", "LiftoffLyrics", "LyricRuntime.cs"));
+            var probeOnce = Between(workshop, "public void ProbeOnce()", "public string GameNeonReportLine");
+            var ctor = Between(workshop, "public NeonWorkshop(Settings settings, string pluginFolder, ManualLogSource log)", "// The outline font is the one source");
             var ok = neonProbe.Contains("Resources.FindObjectsOfTypeAll<Material>()") &&
                      neonProbe.Contains("UnityEngine.Object.FindObjectsOfType<Renderer>()") &&
                      neonProbe.Contains("material.HasProperty(property)") &&
@@ -346,8 +353,12 @@ namespace LiftoffLyrics.Tests
                      neonProbe.Contains("assembly.GetTypes()") &&
                      neonProbe.Contains("type.GetMembers(") &&
                      neonProbe.Contains("ThreadPool.QueueUserWorkItem") &&
-                     neonProbe.Contains("Directory.Exists(dataPath)") &&
-                     neonProbe.Contains("GameNeonPlan.ExtractNeonNames(bytes, 32)") &&
+                     neonProbe.Contains("public static void StartOffline()") &&
+                     !neonProbe.Contains("ScanAssetFiles") &&
+                     !neonProbe.Contains("Directory.Exists") &&
+                     !neonProbe.Contains("FileStream") &&
+                     !neonProbe.Contains("ExtractNeonNames") &&
+                     !neonProbe.Contains("_assetLine") &&
                      neonProbe.Contains("if ((material.hideFlags & HideFlags.HideAndDontSave) != 0)") &&
                      neonProbe.Contains("GameNeonPlan.Clip(") &&
                      neonProbe.Contains("public static void ResetScene()") &&
@@ -361,7 +372,12 @@ namespace LiftoffLyrics.Tests
                      bloomProbe.Contains("HasEnabledComponent(layerType)") &&
                      bloomProbe.Contains("public static void Reset()") &&
                      bloomProbe.Contains("public static bool Active") &&
-                     workshop.Contains("GameNeonProbe.StartOffline(Application.dataPath);") &&
+                     !ctor.Contains("StartOffline") &&
+                     probeOnce.Contains("if (_settings != null && _settings.UseGameNeonMaterial.Value)") &&
+                     probeOnce.Contains("GameNeonProbe.ScanMain();") &&
+                     probeOnce.Contains("GameNeonProbe.StartOffline();") &&
+                     probeOnce.Contains("if (_settings != null && _settings.RealBloom.Value)") &&
+                     probeOnce.Contains("RealBloomProbe.ScanMainOnce();") &&
                      workshop.Contains("GameNeonProbe.ResetScene();") &&
                      workshop.Contains("RealBloomProbe.Reset();") &&
                      workshop.Contains("public Material GameNeonSource") &&
@@ -373,7 +389,7 @@ namespace LiftoffLyrics.Tests
                      runtime.Contains("report.Waiting(\"Game neon material\", \"not checked yet\");") &&
                      runtime.Contains("_probeRequested = false;");
             Program.Check(ok,
-                "game probe wiring: materials and renderers are scanned on the main thread for name/shader/emission colour/intensity (skipping hidden mod materials), loaded assemblies are read by reflection and game asset files by name on one background worker, the bloom probe checks HDR game cameras, PostProcessLayer with a Bloom profile or AmplifyBloom, never throws, and all results are cached and reset only on a scene change");
+                "game probe wiring and gating: loaded materials and renderers are scanned on the main thread only when Use game neon material is on, the single background worker reads assemblies by reflection only and starts only then, the bloom probe checks HDR cameras and PostProcessLayer/AmplifyBloom only when Real bloom is on, the costly asset-file name scan is gone, and every result is cached and reset only on a scene change");
         }
 
         // ------------------------------------------------------------ pure probe rules
@@ -428,12 +444,8 @@ namespace LiftoffLyrics.Tests
                        good.Contains("intensity 2.50");
             var reflectionEmpty = GameNeonPlan.FormatReflection(new List<string>(), 5, 120);
             var reflectionSome = GameNeonPlan.FormatReflection(new List<string> { "Game.dll:NeonSign", "Game.dll:NeonLight" }, 5, 120);
-            var assetEmpty = GameNeonPlan.FormatAssets(new List<string>(), 3);
-            var assetSome = GameNeonPlan.FormatAssets(new List<string> { "NeonSign", "neon_tube" }, 3);
             var formats = reflectionEmpty.Contains("no type or member named neon") &&
                           reflectionSome.Contains("NeonSign") && reflectionSome.Contains("NeonLight") &&
-                          assetEmpty.Contains("no neon name") &&
-                          assetSome.Contains("NeonSign") && assetSome.Contains("neon_tube") &&
                           GameNeonPlan.LooksLikeBloomType("PostProcessLayer") &&
                           GameNeonPlan.LooksLikeBloomType("AmplifyBloom") &&
                           GameNeonPlan.LooksLikeBloomType("Bloom") &&
@@ -442,45 +454,23 @@ namespace LiftoffLyrics.Tests
                 "game neon rules: neon name matching is case-insensitive, a material needs a loaded shader and an emission property (clear reasons otherwise), the best pick prefers a neon-named material then a neon shader and skips unusable ones, and report lines name the material, shader, emission colour, intensity and every fallback reason");
         }
 
-        private static void CheckAssetNames()
+        private static void CheckAssetScanDropped()
         {
-            var text = Encoding.ASCII.GetBytes("header\u0001NeonSign\u0000neon_tube\u0002other\u0000NeonSign\u0000game_neon_mat\u0000");
-            var found = GameNeonPlan.ExtractNeonNames(text, 32);
-            var binary = new byte[256];
-            for (var i = 0; i < binary.Length; i++)
-            {
-                binary[i] = (byte)(i & 0xFF);
-            }
-
-            var binaryFound = GameNeonPlan.ExtractNeonNames(binary, 32);
-            var contains = false;
-            for (var i = 0; i < found.Length; i++)
-            {
-                if (found[i] == "NeonSign")
-                {
-                    contains = true;
-                }
-            }
-
-            var sorted = true;
-            for (var i = 1; i < found.Length; i++)
-            {
-                if (StringComparer.OrdinalIgnoreCase.Compare(found[i - 1], found[i]) > 0)
-                {
-                    sorted = false;
-                }
-            }
-
-            var capped = true;
-            var many = Encoding.ASCII.GetBytes("neon_a\u0000neon_b\u0000neon_c\u0000neon_d\u0000neon_e\u0000");
-            var few = GameNeonPlan.ExtractNeonNames(many, 2);
-            capped = few.Length == 2;
-            Program.Check(found.Length == 3 && contains && sorted && capped &&
-                          GameNeonPlan.ExtractNeonNames(text, 0).Length == 0 &&
-                          GameNeonPlan.ExtractNeonNames(null, 4).Length == 0 &&
-                          GameNeonPlan.ExtractNeonNames(new byte[0], 4).Length == 0 &&
-                          binaryFound.Length <= 32,
-                "asset name scan: printable ASCII runs holding neon are extracted, duplicates removed, case-insensitive sorted, capped at the given count, and empty or binary data yields no bogus names");
+            var core = Norm(Read("src", "LiftoffLyrics.Core", "RealBloom.cs"));
+            var neonProbe = Norm(Read("src", "LiftoffLyrics", "GameNeonProbe.cs"));
+            var workshop = Norm(Read("src", "LiftoffLyrics", "NeonWorkshop.cs"));
+            var ok = !core.Contains("ExtractNeonNames") &&
+                     !core.Contains("FormatAssets") &&
+                     !neonProbe.Contains("ScanAssetFiles") &&
+                     !neonProbe.Contains("Directory.Exists") &&
+                     !neonProbe.Contains("DirectoryInfo") &&
+                     !neonProbe.Contains("FileStream") &&
+                     !neonProbe.Contains("MaxBytesPerFile") &&
+                     !neonProbe.Contains("asset names") &&
+                     !neonProbe.Contains("applied asset") &&
+                     !workshop.Contains("StartOffline(Application.dataPath)");
+            Program.Check(ok,
+                "game neon asset-file scan is dropped: no asset folder listing, file read or neon string scan remains in the plugin or Core, the worker reads only loaded assemblies by reflection, and no asset scan starts when the switch is off");
         }
 
         // ------------------------------------------------------------ control + app
@@ -555,6 +545,8 @@ namespace LiftoffLyrics.Tests
                      controls.Contains("painted halo") &&
                      testing.Contains("**1t. Real bloom and game neon material (1.161.16).**") &&
                      testing.Contains("`RealBloomCheck`") &&
+                     testing.Contains("asset-file name scan is dropped") &&
+                     controls.Contains("asset-file name scan is dropped") &&
                      testing.Contains("**Expected offline result for 1.161.16:** the offline suite prints `6091 checks, 0 failed.`") &&
                      changelog.Contains("RealBloomCheck") &&
                      changelog.Contains("Post-release fixes on `main`") &&
