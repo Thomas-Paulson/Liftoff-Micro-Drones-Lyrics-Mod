@@ -515,6 +515,8 @@ namespace LiftoffLyrics.Tests
 
             var companionOk = form.Contains("MakeCheck(look, \"Emphasis colour, gold (default on)\", 16, 200, 250, 24,") &&
                               form.Contains("ControlSettings.EmphasisColourKey") &&
+                              form.Contains("MakeColourButton(look, \"Emphasis colour\", 16, 228, 250, 24,") &&
+                              form.Contains("ControlSettings.EmphasisColourHexKey") &&
                               mouse.Contains("\"Accent colour, gold: \" + OnOff(emphasisOn)") &&
                               mouse.Contains("_settings.EmphasisColour.Value = !_settings.EmphasisColour.Value;");
             var settingOk = ControlSettings.EmphasisColourDefault &&
@@ -536,10 +538,9 @@ namespace LiftoffLyrics.Tests
 
             var ok = goldOk && companionOk && settingOk && parseOk && roundTrip;
             return new Result(ok,
-                "companion Look tab has 'Emphasis colour, gold (default on)' wired to emphasis_colour; F2 has the same on/off button; " +
-                "config default on and bad value refused; accent gold " + PaletteCheck.EmphasisGold +
-                " and warm white " + PaletteCheck.EmphasisWarmWhite +
-                " (the companion changes on/off; the gold hex value itself is a fixed constant, not a colour picker)");
+                "companion Look tab has 'Emphasis colour, gold (default on)' wired to emphasis_colour and a colour picker for the accent hex; F2 has the same on/off button; " +
+                "config default on and bad value refused; default accent gold " + PaletteCheck.EmphasisGold +
+                " and warm white " + PaletteCheck.EmphasisWarmWhite + "; the chosen hex reaches the signs");
         }
 
         // ---------------------------------------------------------------- want 7
@@ -623,7 +624,8 @@ namespace LiftoffLyrics.Tests
                           !recent.Contains("_colour = target;") &&
                           !recent.Contains("_sign.SetColour(") &&
                           osd.Contains("if (!emphasised && _settings != null && _settings.ActiveRecent)") &&
-                          lit.Contains("Settings.ParseColour(PaletteCheck.MostRecentColour) ?? colour");
+                          lit.Contains("_settings.RecentColourHexNow") &&
+                          lit.Contains("Settings.ParseColour(recentHex) ?? colour");
             var fallbackOk = Between(painter, "private void MarkMostRecent(PaintPatch patch)", "private IWordMeasure MeasureFor(")
                 .Contains("patch.SetMostRecent(true, _recentColour);");
 

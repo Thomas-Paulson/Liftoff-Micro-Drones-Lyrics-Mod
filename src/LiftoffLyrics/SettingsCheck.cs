@@ -194,6 +194,34 @@ namespace LiftoffLyrics
                 settings.ShaderGradientColours.Value = gradient;
             }
 
+            // Chosen emphasis and most-recent colours: six lowercase hex digits. A bad
+            // value falls back to the shipped default and is reported once in the log.
+            var accentRaw = settings.EmphasisAccentColour.Value ?? string.Empty;
+            var accentHex = PaletteCheck.SafeColour(accentRaw, PaletteCheck.EmphasisGold);
+            if (!PaletteCheck.IsColour(accentRaw))
+            {
+                notes.Add("Emphasis accent colour: '" + accentRaw + "' is not a hex colour. " +
+                          PaletteCheck.EmphasisGold + " is used.");
+            }
+
+            if (!string.Equals(accentHex, accentRaw, StringComparison.Ordinal))
+            {
+                settings.EmphasisAccentColour.Value = accentHex;
+            }
+
+            var recentRaw = settings.MostRecentColourHex.Value ?? string.Empty;
+            var recentHex = PaletteCheck.SafeColour(recentRaw, PaletteCheck.MostRecentColour);
+            if (!PaletteCheck.IsColour(recentRaw))
+            {
+                notes.Add("Most recent word colour: '" + recentRaw + "' is not a hex colour. " +
+                          PaletteCheck.MostRecentColour + " is used.");
+            }
+
+            if (!string.Equals(recentHex, recentRaw, StringComparison.Ordinal))
+            {
+                settings.MostRecentColourHex.Value = recentHex;
+            }
+
             // The song picker memory: a bad song or scroll row falls back safely.
             var cleanSong = SongPickerPrefs.CleanSong(settings.RememberedSong.Value);
             if (!string.Equals(cleanSong, settings.RememberedSong.Value ?? string.Empty, StringComparison.Ordinal))

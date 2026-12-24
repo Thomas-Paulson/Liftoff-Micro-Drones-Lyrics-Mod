@@ -439,11 +439,11 @@ namespace LiftoffLyrics.Tests
                             runtime.Contains("Changed(\"Hold finished lines a little longer \" + (setting.BoolValue ? \"on\" : \"off\"));");
             var formOk = form.Contains("private CheckBox _chkHoldFinishedLines;") &&
                          form.Contains("\"Hold finished lines a little longer (default off)\"") &&
-                         form.Contains("16, 344, 480, 24, ControlSettings.HoldFinishedLinesKey") &&
+                         form.Contains("16, 376, 480, 24, ControlSettings.HoldFinishedLinesKey") &&
                          form.Contains("_chkHoldFinishedLines.Checked = ControlSettings.HoldFinishedLinesDefault;") &&
                          form.Contains("_chkHoldFinishedLines.Checked = status.HoldFinishedLines;") &&
-                         form.Contains("Size = new Size(728, 438)") &&
-                         form.Contains("Location = new Point(10, 456)");
+                         form.Contains("Size = new Size(728, 470)") &&
+                         form.Contains("Location = new Point(10, 488)");
             var painterOk = painter.Contains("_settings != null && _settings.HoldFinishedLines.Value") &&
                             painter.Contains("LineHold.ForLine(track, phrase.FirstLine, fade, true)");
             Program.Check(protocolOk && settingsOk && runtimeOk && formOk && painterOk,

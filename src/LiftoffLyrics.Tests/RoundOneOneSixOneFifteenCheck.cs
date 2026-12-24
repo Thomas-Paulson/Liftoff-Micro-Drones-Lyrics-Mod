@@ -320,10 +320,10 @@ namespace LiftoffLyrics.Tests
                             runtime.Contains("Changed(\"Quiet while paused or in a menu \" + (setting.BoolValue ? \"on\" : \"off\"));");
             var formOk = form.Contains("private CheckBox _chkQuietWhilePaused;") &&
                          form.Contains("\"Quiet while paused or in a menu (default off)\"") &&
-                         form.Contains("392, 316, 330, 24, ControlSettings.QuietWhilePausedKey") &&
+                         form.Contains("392, 348, 330, 24, ControlSettings.QuietWhilePausedKey") &&
                          form.Contains("_chkQuietWhilePaused.Checked = ControlSettings.QuietWhilePausedDefault;") &&
                          form.Contains("_chkQuietWhilePaused.Checked = status.QuietWhilePaused;") &&
-                         form.Contains("16, 316, 360, 24, ControlSettings.KeepCentreClearKey");
+                         form.Contains("16, 348, 360, 24, ControlSettings.KeepCentreClearKey");
             Program.Check(protocolOk && settingsOk && runtimeOk && formOk,
                 "control and protocol: plain label Quiet while paused or in a menu (default off) sits next to the other Look tab switches, defaults off, round-trips as optional quiet_while_paused=on, and the config and runtime live update paths are wired");
         }

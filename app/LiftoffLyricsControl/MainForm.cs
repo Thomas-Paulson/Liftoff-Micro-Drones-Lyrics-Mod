@@ -74,6 +74,8 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkEmphasis;
         private CheckBox _chkRecent;
         private CheckBox _chkEmphasisRecent;
+        private Button _btnEmphasisColour;
+        private Button _btnRecentColour;
         private CheckBox _chkAiEmphasis;
         private CheckBox _chkAiAuto;
         private CheckBox _chkRememberSpots;
@@ -387,7 +389,7 @@ namespace LiftoffLyrics.Desktop
             {
                 Text = "Word look",
                 Location = new Point(10, 10),
-                Size = new Size(728, 438)
+                Size = new Size(728, 470)
             };
             page.Controls.Add(look);
 
@@ -495,56 +497,61 @@ namespace LiftoffLyrics.Desktop
             Register(look, _chkEmphasisRecent);
             _chkEmphasisRecent.Checked = ControlSettings.PairOn(
                 ControlSettings.EmphasisColourDefault, ControlSettings.MostRecentColourDefault);
-            _chkAiEmphasis = MakeCheck(look, "AI emphasis (uses Groq) (default off)", 16, 232, 300, 24,
+            // Colour pickers beside the two switches: the chosen hex reaches the mod.
+            _btnEmphasisColour = MakeColourButton(look, "Emphasis colour", 16, 228, 250, 24,
+                ControlSettings.EmphasisColourHexKey, ControlSettings.EmphasisColourHexDefault);
+            _btnRecentColour = MakeColourButton(look, "Most recent colour", 270, 228, 250, 24,
+                ControlSettings.MostRecentColourHexKey, ControlSettings.MostRecentColourHexDefault);
+            _chkAiEmphasis = MakeCheck(look, "AI emphasis (uses Groq) (default off)", 16, 264, 300, 24,
                 ControlSettings.AiEmphasisKey);
             _chkAiEmphasis.Checked = ControlSettings.AiEmphasisDefault;
-            AddLocalButton(look, "Make AI marks", 324, 230, 130, 28, RunMakeAiMarks);
-            _chkRememberSpots = MakeCheck(look, "Remember lyric spots (default off)", 466, 232, 240, 24,
+            AddLocalButton(look, "Make AI marks", 324, 262, 130, 28, RunMakeAiMarks);
+            _chkRememberSpots = MakeCheck(look, "Remember lyric spots (default off)", 466, 264, 240, 24,
                 ControlSettings.RememberSpotsKey);
             _chkRememberSpots.Checked = ControlSettings.RememberSpotsDefault;
-            _chkNextLinePreview = MakeCheck(look, "Faint next line preview (default off)", 16, 260, 360, 24,
+            _chkNextLinePreview = MakeCheck(look, "Faint next line preview (default off)", 16, 292, 360, 24,
                 ControlSettings.NextLinePreviewKey);
             _chkNextLinePreview.Checked = ControlSettings.NextLinePreviewDefault;
-            _chkRememberSongLook = MakeCheck(look, "Remember song look (default off)", 392, 260, 330, 24,
+            _chkRememberSongLook = MakeCheck(look, "Remember song look (default off)", 392, 292, 330, 24,
                 ControlSettings.RememberSongLookKey);
             _chkRememberSongLook.Checked = ControlSettings.RememberSongLookDefault;
-            _chkNudgeLine = MakeCheck(look, "Nudge the current line (default off)", 16, 288, 360, 24,
+            _chkNudgeLine = MakeCheck(look, "Nudge the current line (default off)", 16, 320, 360, 24,
                 ControlSettings.NudgeLineKey);
             _chkNudgeLine.Checked = ControlSettings.NudgeLineDefault;
             _chkKeepCentreClear = MakeCheck(look, "Keep the middle of the view clear (default off)",
-                16, 316, 360, 24, ControlSettings.KeepCentreClearKey);
+                16, 348, 360, 24, ControlSettings.KeepCentreClearKey);
             _chkKeepCentreClear.Checked = ControlSettings.KeepCentreClearDefault;
             _chkQuietWhilePaused = MakeCheck(look,
                 "Quiet while paused or in a menu (default off)",
-                392, 316, 330, 24, ControlSettings.QuietWhilePausedKey);
+                392, 348, 330, 24, ControlSettings.QuietWhilePausedKey);
             _chkQuietWhilePaused.Checked = ControlSettings.QuietWhilePausedDefault;
             _chkHoldFinishedLines = MakeCheck(look,
                 "Hold finished lines a little longer (default off)",
-                16, 344, 480, 24, ControlSettings.HoldFinishedLinesKey);
+                16, 376, 480, 24, ControlSettings.HoldFinishedLinesKey);
             _chkHoldFinishedLines.Checked = ControlSettings.HoldFinishedLinesDefault;
             _chkRealBloom = MakeCheck(look,
                 "Real bloom (HDR emissive) (default on)",
-                16, 372, 330, 24, ControlSettings.RealBloomKey);
+                16, 404, 330, 24, ControlSettings.RealBloomKey);
             _chkRealBloom.Checked = ControlSettings.RealBloomDefault;
             _chkGameNeon = MakeCheck(look,
                 "Use game neon material (default off)",
-                360, 372, 352, 24, ControlSettings.UseGameNeonMaterialKey);
+                360, 404, 352, 24, ControlSettings.UseGameNeonMaterialKey);
             _chkGameNeon.Checked = ControlSettings.UseGameNeonMaterialDefault;
             _chkSteepTightWalls = MakeCheck(look,
                 "Steep wall words in tight areas (default off)",
-                16, 400, 480, 24, ControlSettings.SteepTightWallsKey);
+                16, 432, 480, 24, ControlSettings.SteepTightWallsKey);
             _chkSteepTightWalls.Checked = ControlSettings.SteepTightWallsDefault;
-            _lblAiStatus = MakeLabel(look, "AI marks: off", 392, 290, 330, 20, false);
+            _lblAiStatus = MakeLabel(look, "AI marks: off", 392, 322, 330, 20, false);
             _lblAiStatus.AutoEllipsis = true;
             _lblLookInfo = MakeLabel(look,
                 "Palette: -   Fit box: -   Song look: no saved look; start preset",
-                500, 344, 212, 20, false);
+                500, 376, 212, 20, false);
             _lblLookInfo.AutoEllipsis = true;
 
             var groq = new GroupBox
             {
                 Text = "Groq API key (AI emphasis)",
-                Location = new Point(10, 456),
+                Location = new Point(10, 488),
                 Size = new Size(728, 118)
             };
             page.Controls.Add(groq);
@@ -602,7 +609,7 @@ namespace LiftoffLyrics.Desktop
             var size = new GroupBox
             {
                 Text = "Word size",
-                Location = new Point(10, 556),
+                Location = new Point(10, 588),
                 Size = new Size(728, 112)
             };
             page.Controls.Add(size);
@@ -616,7 +623,7 @@ namespace LiftoffLyrics.Desktop
             var data = new GroupBox
             {
                 Text = "Data backup",
-                Location = new Point(10, 676),
+                Location = new Point(10, 708),
                 Size = new Size(728, 112)
             };
             page.Controls.Add(data);
@@ -630,7 +637,7 @@ namespace LiftoffLyrics.Desktop
             var remembered = new GroupBox
             {
                 Text = "Remembered song data",
-                Location = new Point(10, 796),
+                Location = new Point(10, 828),
                 Size = new Size(728, 268)
             };
             page.Controls.Add(remembered);
@@ -1596,6 +1603,122 @@ namespace LiftoffLyrics.Desktop
             return box;
         }
 
+        private sealed class ColourButtonTag
+        {
+            public string Name = string.Empty;
+            public string Key = string.Empty;
+            public string FallbackHex = string.Empty;
+        }
+
+        /// <summary>One colour picker button: shows the chosen hex and sends it to the mod.</summary>
+        private Button MakeColourButton(Control parent, string name, int x, int y, int width, int height,
+            string key, string fallbackHex)
+        {
+            var button = new Button
+            {
+                Location = new Point(x, y),
+                Size = new Size(width, height),
+                UseVisualStyleBackColor = false,
+                Text = name + ": #" + fallbackHex.ToUpperInvariant(),
+                Tag = new ColourButtonTag { Name = name, Key = key, FallbackHex = fallbackHex }
+            };
+            ApplyColourPreview(button, fallbackHex);
+            button.Click += (sender, args) =>
+            {
+                if (_updating || !_connected)
+                {
+                    return;
+                }
+
+                var tag = button.Tag as ColourButtonTag;
+                if (tag == null)
+                {
+                    return;
+                }
+
+                var currentHex = tag.FallbackHex;
+                if (_lastStatus != null)
+                {
+                    currentHex = tag.Key == ControlSettings.EmphasisColourHexKey
+                        ? _lastStatus.EmphasisColourHex
+                        : _lastStatus.MostRecentColourHex;
+                }
+
+                var current = ColourHex.SafeColour(currentHex, tag.FallbackHex);
+                using (var dialog = new ColorDialog())
+                {
+                    dialog.FullOpen = true;
+                    dialog.Color = ColourFromHex(current, tag.FallbackHex);
+                    if (dialog.ShowDialog(this) != DialogResult.OK)
+                    {
+                        return;
+                    }
+
+                    var chosen = HexColour(dialog.Color);
+                    ApplyColourPreview(button, chosen);
+                    SendSet(tag.Key, chosen);
+                }
+            };
+            Register(parent, button);
+            return button;
+        }
+
+        private static Color ColourFromHex(string hex, string fallback)
+        {
+            var safe = ColourHex.SafeColour(hex, fallback);
+            return Color.FromArgb(
+                int.Parse(safe.Substring(0, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
+                int.Parse(safe.Substring(2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
+                int.Parse(safe.Substring(4, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+        }
+
+        private static string HexColour(Color colour)
+        {
+            return colour.R.ToString("x2", CultureInfo.InvariantCulture) +
+                   colour.G.ToString("x2", CultureInfo.InvariantCulture) +
+                   colour.B.ToString("x2", CultureInfo.InvariantCulture);
+        }
+
+        private static void SetColourButton(Button button, string hex)
+        {
+            var tag = button != null ? button.Tag as ColourButtonTag : null;
+            if (tag == null)
+            {
+                return;
+            }
+
+            var safe = ColourHex.SafeColour(hex, tag.FallbackHex);
+            var text = tag.Name + ": #" + safe.ToUpperInvariant();
+            if (button.Text != text)
+            {
+                button.Text = text;
+            }
+
+            ApplyColourPreview(button, safe);
+        }
+
+        private static void ApplyColourPreview(Button button, string hex)
+        {
+            var tag = button != null ? button.Tag as ColourButtonTag : null;
+            if (tag == null)
+            {
+                return;
+            }
+
+            var colour = ColourFromHex(hex, tag.FallbackHex);
+            var brightness = 0.299 * colour.R + 0.587 * colour.G + 0.114 * colour.B;
+            var fore = brightness > 140.0 ? Color.Black : Color.White;
+            if (button.BackColor != colour)
+            {
+                button.BackColor = colour;
+            }
+
+            if (button.ForeColor != fore)
+            {
+                button.ForeColor = fore;
+            }
+        }
+
         private void Register(Control parent, Control input)
         {
             parent.Controls.Add(input);
@@ -1993,6 +2116,8 @@ namespace LiftoffLyrics.Desktop
                 _chkRecent.Checked = status.MostRecentColour;
                 _chkEmphasisRecent.Checked = ControlSettings.PairOn(status.EmphasisColour,
                     status.MostRecentColour);
+                SetColourButton(_btnEmphasisColour, status.EmphasisColourHex);
+                SetColourButton(_btnRecentColour, status.MostRecentColourHex);
                 _chkAiEmphasis.Checked = status.AiEmphasis;
                 _chkAiAuto.Checked = status.AiEmphasisAuto;
                 _chkRememberSpots.Checked = status.RememberSpots;

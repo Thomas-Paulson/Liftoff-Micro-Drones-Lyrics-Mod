@@ -68,6 +68,9 @@ namespace LiftoffLyrics.Core
         // 1.153.0 emphasis look: additive optional fields, safe defaults when absent.
         public bool EmphasisColour = ControlSettings.EmphasisColourDefault;
         public bool MostRecentColour = ControlSettings.MostRecentColourDefault;
+        // Chosen emphasis accent and most-recent-word colours as hex; absent or bad reads the default.
+        public string EmphasisColourHex = ControlSettings.EmphasisColourHexDefault;
+        public string MostRecentColourHex = ControlSettings.MostRecentColourHexDefault;
         // 1.157.0 physical sign style: additive optional field. Empty or bad reads as Neon.
         public string SignStyle = string.Empty;
         // 1.156.39 AI emphasis setting and the current lyric file path for the app action.
@@ -441,6 +444,21 @@ namespace LiftoffLyrics.Core
             Line(sb, "surface_faces_player", BoolText(status.SurfaceFacesPlayer));
             Line(sb, "emphasis_colour", BoolText(status.EmphasisColour));
             Line(sb, "most_recent_colour", BoolText(status.MostRecentColour));
+            // Emitted only when chosen, so a default status file stays byte for byte the same.
+            if (!string.IsNullOrEmpty(status.EmphasisColourHex) &&
+                !string.Equals(status.EmphasisColourHex, ControlSettings.EmphasisColourHexDefault,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                LineClean(sb, "emphasis_colour_hex", status.EmphasisColourHex);
+            }
+
+            if (!string.IsNullOrEmpty(status.MostRecentColourHex) &&
+                !string.Equals(status.MostRecentColourHex, ControlSettings.MostRecentColourHexDefault,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                LineClean(sb, "most_recent_colour_hex", status.MostRecentColourHex);
+            }
+
             LineClean(sb, "sign_style", status.SignStyle);
             // AI emphasis is off by default: emit only when on so the default status text
             // and its allocation budget stay the same as before.
@@ -665,6 +683,10 @@ namespace LiftoffLyrics.Core
                 ControlSettings.EmphasisColourDefault);
             parsed.MostRecentColour = BoolOr(map, "most_recent_colour",
                 ControlSettings.MostRecentColourDefault);
+            parsed.EmphasisColourHex = ColourHex.SafeColour(Value(map, "emphasis_colour_hex"),
+                ControlSettings.EmphasisColourHexDefault);
+            parsed.MostRecentColourHex = ColourHex.SafeColour(Value(map, "most_recent_colour_hex"),
+                ControlSettings.MostRecentColourHexDefault);
             // 1.157.0: absent or bad falls back to the current look, Neon.
             parsed.SignStyle = SignStyles.Name(SignStyles.ParseOrDefault(Value(map, "sign_style")));
             parsed.AiEmphasis = BoolOr(map, "ai_emphasis", ControlSettings.AiEmphasisDefault);
@@ -947,6 +969,8 @@ namespace LiftoffLyrics.Core
         public const string SurfaceFacesKey = "surface_faces_player";
         public const string EmphasisColourKey = "emphasis_colour";
         public const string MostRecentColourKey = "most_recent_colour";
+        public const string EmphasisColourHexKey = "emphasis_colour_hex";
+        public const string MostRecentColourHexKey = "most_recent_colour_hex";
         public const string SignStyleKey = "sign_style";
         public const string AiEmphasisKey = "ai_emphasis";
         public const string AiEmphasisAutoKey = "ai_emphasis_auto";
@@ -996,6 +1020,8 @@ namespace LiftoffLyrics.Core
         public const string ModeDefault = "Normal";
         public const bool EmphasisColourDefault = true;
         public const bool MostRecentColourDefault = false;
+        public const string EmphasisColourHexDefault = ColourHex.EmphasisGold;
+        public const string MostRecentColourHexDefault = ColourHex.MostRecentColour;
 
         /// <summary>1.161.16: the companion one-click pair switch reads on only when both colour switches are on.</summary>
         public static bool PairOn(bool emphasisColour, bool mostRecentColour)
@@ -1399,6 +1425,24 @@ namespace LiftoffLyrics.Core
                 var parsed = New(cleanKey);
                 parsed.TextValue = shortest.ToString("0.0", CultureInfo.InvariantCulture) + "/" +
                                    longest.ToString("0.0", CultureInfo.InvariantCulture);
+                setting = parsed;
+                return true;
+            }
+
+            if (string.Equals(cleanKey, EmphasisColourHexKey, StringComparison.Ordinal) ||
+                string.Equals(cleanKey, MostRecentColourHexKey, StringComparison.Ordinal))
+            {
+                if (!ColourHex.IsColour(raw))
+                {
+                    problem = cleanKey + " is not a hex colour";
+                    return false;
+                }
+
+                var parsed = New(cleanKey);
+                parsed.TextValue = ColourHex.SafeColour(raw,
+                    cleanKey == EmphasisColourHexKey
+                        ? EmphasisColourHexDefault
+                        : MostRecentColourHexDefault);
                 setting = parsed;
                 return true;
             }

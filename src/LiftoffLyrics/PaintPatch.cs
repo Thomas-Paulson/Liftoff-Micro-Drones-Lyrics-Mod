@@ -1219,12 +1219,42 @@ namespace LiftoffLyrics
             _emphasisShown = 0f;
             _emphasisBloomShown = 0f;
             _emphasisGhostShown = 0f;
-            _baseColour = Settings.ParseColour(emphasis.ColourHex) ?? _hudColour;
+            var accentHex = _settings != null ? _settings.EmphasisColourHexNow : PaletteCheck.EmphasisGold;
+            _baseColour = Settings.ParseColour(
+                PaletteCheck.ResolveEmphasisColour(emphasis.ColourHex, accentHex)) ?? _hudColour;
             _colour = _baseColour;
             // 1.161.16: emphasis colour always wins over the most-recent colour.
             _mostRecent = false;
             _brightColour = _colour;
 
+            if (_sign != null && _sign.IsShown)
+            {
+                _sign.SetColour(_colour);
+            }
+
+            if (_brightSign != null && _brightSign.IsShown)
+            {
+                _brightSign.SetColour(_brightColour);
+            }
+        }
+
+        /// <summary>
+        /// Apply a new chosen emphasis colour to a word that is already emphasised. Only
+        /// the colours change; nothing moves and no mesh is built.
+        /// </summary>
+        public void RefreshEmphasisColour()
+        {
+            if (!Active || FadingGhost || !_emphasis.IsEmphasised)
+            {
+                return;
+            }
+
+            var accentHex = _settings != null ? _settings.EmphasisColourHexNow : PaletteCheck.EmphasisGold;
+            var next = Settings.ParseColour(
+                PaletteCheck.ResolveEmphasisColour(_emphasis.ColourHex, accentHex)) ?? _hudColour;
+            _baseColour = next;
+            _colour = next;
+            _brightColour = _colour;
             if (_sign != null && _sign.IsShown)
             {
                 _sign.SetColour(_colour);

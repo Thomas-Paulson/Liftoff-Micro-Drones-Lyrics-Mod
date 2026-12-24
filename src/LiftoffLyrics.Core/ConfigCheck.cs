@@ -283,27 +283,45 @@ namespace LiftoffLyrics.Core
         public const string DefaultPalette = "ff8a3d,7ee787,79c0ff,ff7b72,f2cc60,e6a0ff";
 
         /// <summary>Emphasis colour: gold. Kept beside the palette defaults.</summary>
-        public const string EmphasisGold = "ffd23a";
+        public const string EmphasisGold = ColourHex.EmphasisGold;
 
         /// <summary>Emphasis colour: warm white, for pauses, punctuation and caps.</summary>
-        public const string EmphasisWarmWhite = "fff1d0";
+        public const string EmphasisWarmWhite = ColourHex.EmphasisWarmWhite;
 
         /// <summary>The one chosen colour for the optional most-recent-word colour mode.</summary>
-        public const string MostRecentColour = "fff1d0";
+        public const string MostRecentColour = ColourHex.MostRecentColour;
+
+        /// <summary>Six lowercase hex digits, or the fallback when the value is missing or bad.</summary>
+        public static string SafeColour(string value, string fallback)
+        {
+            return ColourHex.SafeColour(value, fallback);
+        }
+
+        /// <summary>
+        /// The colour for an emphasis mark: gold paths take the chosen accent colour,
+        /// warm white and other colours stay as they are.
+        /// </summary>
+        public static string ResolveEmphasisColour(string markHex, string accentHex)
+        {
+            return ColourHex.ResolveEmphasisColour(markHex, accentHex);
+        }
 
         /// <summary>
         /// Normal words skip palette colours this close to the emphasis gold, so only
         /// emphasis words look gold. Distance is in 0..1 RGB units.
         /// </summary>
-        public const double EmphasisGoldAvoid = 0.24;
+        public const double EmphasisGoldAvoid = ColourHex.EmphasisGoldAvoid;
 
         /// <summary>True when a colour is close enough to emphasis gold to hide it.</summary>
         public static bool NearEmphasisGold(byte r, byte g, byte b)
         {
-            var dr = (r - 0xff) / 255.0;
-            var dg = (g - 0xd2) / 255.0;
-            var db = (b - 0x3a) / 255.0;
-            return dr * dr + dg * dg + db * db < EmphasisGoldAvoid * EmphasisGoldAvoid;
+            return NearColour(r, g, b, EmphasisGold);
+        }
+
+        /// <summary>True when a colour is close enough to the chosen accent colour to hide it.</summary>
+        public static bool NearColour(byte r, byte g, byte b, string accentHex)
+        {
+            return ColourHex.NearColour(r, g, b, accentHex);
         }
 
         public const int MaxColours = 8;
@@ -311,33 +329,7 @@ namespace LiftoffLyrics.Core
         /// <summary>True when this entry is a colour the palette parser can read.</summary>
         public static bool IsColour(string entry)
         {
-            if (string.IsNullOrEmpty(entry))
-            {
-                return false;
-            }
-
-            var text = entry.Trim();
-            if (text.Length > 0 && text[0] == '#')
-            {
-                text = text.Substring(1);
-            }
-
-            if (text.Length != 6 && text.Length != 8)
-            {
-                return false;
-            }
-
-            for (var i = 0; i < text.Length; i++)
-            {
-                var c = text[i];
-                var hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-                if (!hex)
-                {
-                    return false;
-                }
-            }
-
-            return true;
+            return ColourHex.IsColour(entry);
         }
 
         /// <summary>How many entries read, how many do not.</summary>

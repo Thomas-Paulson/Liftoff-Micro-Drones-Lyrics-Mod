@@ -43,6 +43,7 @@
     <Compile Include="..\..\src\LiftoffLyrics.Core\EmphasisExport.cs" Link="EmphasisExport.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\EmphasisAi.cs" Link="EmphasisAi.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\AutoAiPlan.cs" Link="AutoAiPlan.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\ColourHex.cs" Link="ColourHex.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlProtocol.cs" Link="ControlProtocol.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\SignStyle.cs" Link="SignStyle.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppPaths.cs" Link="ControlAppPaths.cs" />
@@ -58,6 +59,7 @@
   <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
     <Compile Include="HeadlessProgram.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\FileResilience.cs" Link="FileResilience.cs" />
+    <Compile Include="..\..\src\LiftoffLyrics.Core\ColourHex.cs" Link="ColourHex.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlProtocol.cs" Link="ControlProtocol.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\SignStyle.cs" Link="SignStyle.cs" />
     <Compile Include="..\..\src\LiftoffLyrics.Core\ControlAppPaths.cs" Link="ControlAppPaths.cs" />

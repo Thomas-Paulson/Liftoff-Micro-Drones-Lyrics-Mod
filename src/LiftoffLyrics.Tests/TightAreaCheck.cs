@@ -477,11 +477,11 @@ namespace LiftoffLyrics.Tests
                      runtime.Contains("Control: steep wall words in tight areas ") &&
                      form.Contains("private CheckBox _chkSteepTightWalls;") &&
                      form.Contains("Steep wall words in tight areas (default off)") &&
-                     form.Contains("16, 400, 480, 24, ControlSettings.SteepTightWallsKey") &&
+                     form.Contains("16, 432, 480, 24, ControlSettings.SteepTightWallsKey") &&
                      form.Contains("_chkSteepTightWalls.Checked = ControlSettings.SteepTightWallsDefault;") &&
                      form.Contains("_chkSteepTightWalls.Checked = status.SteepTightWalls;") &&
-                     form.Contains("Size = new Size(728, 438)") &&
-                     form.Contains("Location = new Point(10, 456)") &&
+                     form.Contains("Size = new Size(728, 470)") &&
+                     form.Contains("Location = new Point(10, 488)") &&
                      painter.Contains("_settings.SteepTightWalls.Value") &&
                      painter.Contains("wordQuery.TightSteep = tightSteep;") &&
                      painter.Contains("patch.TightSteep = hit.TightSteep;");

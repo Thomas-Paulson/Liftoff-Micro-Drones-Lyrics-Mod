@@ -721,7 +721,8 @@ namespace LiftoffLyrics.Tests
                 "switching emphasis colour off returns the old cue grouping and old word look; Strong never splits and its line spot is fitted taller first");
 
             Program.Check(painter.Contains("EffectiveEmphasis(phrase, out emphasisLocalWord)") &&
-                          painter.Contains("Settings.ParseColour(emphasis.ColourHex) ?? normalColour") &&
+                          painter.Contains("PaletteCheck.ResolveEmphasisColour(emphasis.ColourHex, accentHex)") &&
+                          painter.Contains("_settings != null ? _settings.EmphasisColourHexNow : PaletteCheck.EmphasisGold") &&
                           painter.Contains("emphasis, emphasisLocalWord, normalColour") &&
                           painter.Contains("MarkMostRecent(patch);") &&
                           painter.Contains(".SetMostRecent(false, Color.white)") &&
@@ -775,7 +776,8 @@ namespace LiftoffLyrics.Tests
                 : string.Empty;
             Program.Check(restore.Contains("_emphasis = emphasis;") &&
                           restore.Contains("_emphasisLocalWord = localWord;") &&
-                          restore.Contains("_baseColour = Settings.ParseColour(emphasis.ColourHex) ?? _hudColour;") &&
+                          restore.Contains("_baseColour = Settings.ParseColour(") &&
+                          restore.Contains("PaletteCheck.ResolveEmphasisColour(emphasis.ColourHex, accentHex)) ?? _hudColour;") &&
                           restore.Contains("_colour = _baseColour;") &&
                           restore.Contains("_brightColour = _colour;") &&
                           restore.Contains("_mostRecent = false;") &&

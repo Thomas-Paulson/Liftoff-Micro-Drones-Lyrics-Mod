@@ -153,6 +153,12 @@ namespace LiftoffLyrics
         /// <summary>Off by default. Only the most recent word takes the chosen colour, until the next lands.</summary>
         public readonly ConfigEntry<bool> MostRecentColour;
 
+        /// <summary>Chosen emphasis accent colour as six hex digits. Default gold ffd23a.</summary>
+        public readonly ConfigEntry<string> EmphasisAccentColour;
+
+        /// <summary>Chosen most-recent-word colour as six hex digits. Default warm white fff1d0.</summary>
+        public readonly ConfigEntry<string> MostRecentColourHex;
+
         /// <summary>Off by default. Allows the companion app to make AI emphasis marks with Groq. The plugin itself never calls the network.</summary>
         public readonly ConfigEntry<bool> AiEmphasis;
 
@@ -311,6 +317,28 @@ namespace LiftoffLyrics
         public bool ActiveRecent
         {
             get { return _lookRecent.HasValue ? _lookRecent.Value : MostRecentColour.Value; }
+        }
+
+        /// <summary>The chosen emphasis accent colour in force, always safe hex.</summary>
+        public string EmphasisColourHexNow
+        {
+            get
+            {
+                return PaletteCheck.SafeColour(
+                    EmphasisAccentColour != null ? EmphasisAccentColour.Value : null,
+                    PaletteCheck.EmphasisGold);
+            }
+        }
+
+        /// <summary>The chosen most-recent-word colour in force, always safe hex.</summary>
+        public string RecentColourHexNow
+        {
+            get
+            {
+                return PaletteCheck.SafeColour(
+                    MostRecentColourHex != null ? MostRecentColourHex.Value : null,
+                    PaletteCheck.MostRecentColour);
+            }
         }
 
         public float ActiveMaxBlockWidth
@@ -679,6 +707,20 @@ namespace LiftoffLyrics
                 "Off by default. Every word keeps its normal colour except the single most recent word, " +
                 "which uses " + PaletteCheck.MostRecentColour + " until the next word lands. No movement " +
                 "and no extra glow. A bad value uses the default, off.");
+            EmphasisAccentColour = config.Bind(style, "Emphasis accent colour (hex)",
+                PaletteCheck.EmphasisGold,
+                "Chosen emphasis accent colour as six hex digits, default gold " + PaletteCheck.EmphasisGold +
+                ". Warm white " + PaletteCheck.EmphasisWarmWhite + " stays for the softer accent words. " +
+                "A bad value uses the default, " + PaletteCheck.EmphasisGold + ".");
+            MostRecentColourHex = config.Bind(style, "Most recent word colour (hex)",
+                PaletteCheck.MostRecentColour,
+                "Chosen most recent word colour as six hex digits, default warm white " +
+                PaletteCheck.MostRecentColour + ". A bad value uses the default, " +
+                PaletteCheck.MostRecentColour + ".");
+            EmphasisAccentColour.Value = PaletteCheck.SafeColour(EmphasisAccentColour.Value,
+                PaletteCheck.EmphasisGold);
+            MostRecentColourHex.Value = PaletteCheck.SafeColour(MostRecentColourHex.Value,
+                PaletteCheck.MostRecentColour);
             AiEmphasis = config.Bind(style, "AI emphasis (uses Groq)", false,
                 "Off by default. On: the companion app can make AI emphasis marks for the current song " +
                 "with Groq and save the .emph.json and .emph.txt next to the lyrics. The plugin never " +

@@ -227,7 +227,15 @@ namespace LiftoffLyrics
         private double _lastFrameAt = double.NaN;
         private double _lastDockNow;
         private double _frameNow;
-        private Color _recentColour = Color.white;
+        /// <summary>The chosen most-recent-word colour in force, read from settings on each use.</summary>
+        private Color _recentColour
+        {
+            get
+            {
+                var hex = _settings != null ? _settings.RecentColourHexNow : PaletteCheck.MostRecentColour;
+                return Settings.ParseColour(hex) ?? Color.white;
+            }
+        }
         private readonly List<PaintPatch> _dockTargets = new List<PaintPatch>(4);
         private LyricTrack _dockTrack;
         private readonly List<HudDockItem> _hudItems = new List<HudDockItem>(16);
@@ -263,7 +271,6 @@ namespace LiftoffLyrics
             _rig = rig;
             _holder = holder;
             _workshop = workshop;
-            _recentColour = Settings.ParseColour(PaletteCheck.MostRecentColour) ?? Color.white;
             _scanner = new SurfaceScanner(settings);
             _usableHit = GateUsable;
             _window.Fade = entry => RetireSoonPatch(entry.Mesh as PaintPatch, entry.FadeStart,
@@ -4882,6 +4889,12 @@ namespace LiftoffLyrics
                         patch.RestoreEmphasis(emphasis, emphasisLocalWord);
                     }
                 }
+                else if (patch.Active && !patch.FadingGhost &&
+                         patch.EmphasisMarkInUse.IsEmphasised)
+                {
+                    // A chosen accent colour change updates a word already emphasised.
+                    patch.RefreshEmphasisColour();
+                }
 
                 if (!recentOn && patch.MostRecent)
                 {
@@ -5496,8 +5509,10 @@ namespace LiftoffLyrics
             // 1.156.6: a split word passes one colour for both halves, so they match and
             // the palette advances once for the whole word.
             var normalColour = fixedColour.HasValue ? fixedColour.Value : ColourFor(_colourSerial++, hit.Normal);
+            var accentHex = _settings != null ? _settings.EmphasisColourHexNow : PaletteCheck.EmphasisGold;
             var shownColour = emphasis.IsEmphasised
-                ? (Settings.ParseColour(emphasis.ColourHex) ?? normalColour)
+                ? (Settings.ParseColour(PaletteCheck.ResolveEmphasisColour(emphasis.ColourHex, accentHex)) ??
+                   normalColour)
                 : normalColour;
             patch.Place(hit.Point, hit.Rotation, scale, fullText,
                 shownColour, timing, hit.ColliderId, phrase.FirstLine, now,
@@ -5823,7 +5838,8 @@ namespace LiftoffLyrics
             var baseColour = SongColour.HasValue
                 ? SongColour.Value
                 : EmphasisPalette.Pick(palette, colourIndex,
-                    _settings != null && _settings.ActiveEmphasis);
+                    _settings != null && _settings.ActiveEmphasis,
+                    _settings != null ? _settings.EmphasisColourHexNow : PaletteCheck.EmphasisGold);
             baseColour.a = 1f;
 
             var brightness = 1f;

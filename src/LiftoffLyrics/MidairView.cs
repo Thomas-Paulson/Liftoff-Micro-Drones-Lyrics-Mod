@@ -563,7 +563,8 @@ namespace LiftoffLyrics
             var colour = SongColour.HasValue
                 ? SongColour.Value
                 : EmphasisPalette.Pick(palette, lineIndex,
-                    _settings != null && _settings.ActiveEmphasis);
+                    _settings != null && _settings.ActiveEmphasis,
+                    _settings != null ? _settings.EmphasisColourHexNow : PaletteCheck.EmphasisGold);
             colour.a = 1f;
 
             var strength = Mathf.Clamp01(_settings.SceneLightTint.Value);

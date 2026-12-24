@@ -251,7 +251,8 @@ namespace LiftoffLyrics
             var colour = SongColour.HasValue
                 ? SongColour.Value
                 : EmphasisPalette.Pick(palette, lineIndex,
-                    _settings != null && _settings.ActiveEmphasis);
+                    _settings != null && _settings.ActiveEmphasis,
+                    _settings != null ? _settings.EmphasisColourHexNow : PaletteCheck.EmphasisGold);
             colour.a = 1f;
             return colour;
         }
@@ -311,7 +312,9 @@ namespace LiftoffLyrics
             if (_settings != null && _settings.ActiveEmphasis && _phrase.Marks != null &&
                 word < _phrase.Marks.Length && _phrase.Marks[word].IsEmphasised)
             {
-                colour = Settings.ParseColour(_phrase.Marks[word].ColourHex) ?? normal;
+                var accentHex = _settings != null ? _settings.EmphasisColourHexNow : PaletteCheck.EmphasisGold;
+                colour = Settings.ParseColour(PaletteCheck.ResolveEmphasisColour(
+                    _phrase.Marks[word].ColourHex, accentHex)) ?? normal;
                 emphasised = true;
             }
 
@@ -319,7 +322,10 @@ namespace LiftoffLyrics
             // colour never takes it over on the on-screen line either.
             if (!emphasised && _settings != null && _settings.ActiveRecent)
             {
-                colour = Settings.ParseColour(PaletteCheck.MostRecentColour) ?? colour;
+                var recentHex = _settings != null
+                    ? _settings.RecentColourHexNow
+                    : PaletteCheck.MostRecentColour;
+                colour = Settings.ParseColour(recentHex) ?? colour;
             }
 
             colour.a = 1f;

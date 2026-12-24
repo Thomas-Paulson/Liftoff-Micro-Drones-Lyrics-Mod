@@ -11,6 +11,11 @@ namespace LiftoffLyrics
     {
         public static Color Pick(Color[] palette, int index, bool emphasisOn)
         {
+            return Pick(palette, index, emphasisOn, PaletteCheck.EmphasisGold);
+        }
+
+        public static Color Pick(Color[] palette, int index, bool emphasisOn, string accentHex)
+        {
             if (palette == null || palette.Length == 0)
             {
                 return Color.white;
@@ -25,7 +30,7 @@ namespace LiftoffLyrics
             var usable = 0;
             for (var i = 0; i < palette.Length; i++)
             {
-                if (!IsGoldLike(palette[i]))
+                if (!IsGoldLike(palette[i], accentHex))
                 {
                     usable++;
                 }
@@ -39,7 +44,7 @@ namespace LiftoffLyrics
             var slot = start % usable;
             for (var i = 0; i < palette.Length; i++)
             {
-                if (IsGoldLike(palette[i]))
+                if (IsGoldLike(palette[i], accentHex))
                 {
                     continue;
                 }
@@ -61,6 +66,14 @@ namespace LiftoffLyrics
             var g = (byte)Mathf.Clamp(Mathf.RoundToInt(colour.g * 255f), 0, 255);
             var b = (byte)Mathf.Clamp(Mathf.RoundToInt(colour.b * 255f), 0, 255);
             return PaletteCheck.NearEmphasisGold(r, g, b);
+        }
+
+        public static bool IsGoldLike(Color colour, string accentHex)
+        {
+            var r = (byte)Mathf.Clamp(Mathf.RoundToInt(colour.r * 255f), 0, 255);
+            var g = (byte)Mathf.Clamp(Mathf.RoundToInt(colour.g * 255f), 0, 255);
+            var b = (byte)Mathf.Clamp(Mathf.RoundToInt(colour.b * 255f), 0, 255);
+            return PaletteCheck.NearColour(r, g, b, accentHex);
         }
     }
 }

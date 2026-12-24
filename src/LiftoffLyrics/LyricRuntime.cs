@@ -8934,6 +8934,8 @@ namespace LiftoffLyrics
             status.SurfaceFacesPlayer = _settings.SurfaceFacesPlayer.Value;
             status.EmphasisColour = _settings.EmphasisColour.Value;
             status.MostRecentColour = _settings.MostRecentColour.Value;
+            status.EmphasisColourHex = _settings.EmphasisColourHexNow;
+            status.MostRecentColourHex = _settings.RecentColourHexNow;
             status.AiEmphasis = _settings.AiEmphasis.Value;
             status.AiEmphasisAuto = _settings.AiEmphasisAuto.Value;
             status.RememberSpots = _settings.RememberSpots.Value;
@@ -9454,6 +9456,30 @@ namespace LiftoffLyrics
                     Changed("Most recent word colour " + (setting.BoolValue ? "on" : "off"));
                     SafeLogInfo("Control: most recent word colour " +
                                 (setting.BoolValue ? "on" : "off") + ".");
+                    if (_painter != null)
+                    {
+                        _painter.RefreshTextLook();
+                    }
+
+                    return true;
+                case ControlSettings.EmphasisColourHexKey:
+                    _settings.EmphasisAccentColour.Value = PaletteCheck.SafeColour(setting.TextValue,
+                        PaletteCheck.EmphasisGold);
+                    Changed("Emphasis colour #" + _settings.EmphasisAccentColour.Value);
+                    SafeLogInfo("Control: emphasis colour #" +
+                                _settings.EmphasisAccentColour.Value + ".");
+                    if (_painter != null)
+                    {
+                        _painter.RefreshTextLook();
+                    }
+
+                    return true;
+                case ControlSettings.MostRecentColourHexKey:
+                    _settings.MostRecentColourHex.Value = PaletteCheck.SafeColour(setting.TextValue,
+                        PaletteCheck.MostRecentColour);
+                    Changed("Most recent word colour #" + _settings.MostRecentColourHex.Value);
+                    SafeLogInfo("Control: most recent word colour #" +
+                                _settings.MostRecentColourHex.Value + ".");
                     if (_painter != null)
                     {
                         _painter.RefreshTextLook();
