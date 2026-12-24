@@ -43,6 +43,8 @@ namespace LiftoffLyrics.Core
         private static readonly double[] GridOffsetsX = { -2.0, -1.0, 0.0, 1.0, 2.0 };
         private static readonly double[] RescueXs = { 0.50, 0.35, 0.65, 0.20, 0.80 };
         private static readonly double[] RescueYs = { 0.42, 0.30, 0.18, 0.54, 0.62 };
+        // 1.161.16: four extra side rays for steep walls in a tight area, two each side.
+        private static readonly double[] SteepYaws = { 30.0, -30.0, 42.0, -42.0 };
 
         // 1.153.0: reusable scratch for curve fitting and candidate trimming.
         private readonly List<double> _curveFractions = new List<double>(CurveFractions.Length);
@@ -58,6 +60,7 @@ namespace LiftoffLyrics.Core
         private bool _wordMode;
         private bool _rescueMode;
         private bool _floorOnly;
+        private bool _tightSteep;
 
         /// <summary>Optional stage meter: time spent finding surfaces and scoring letters.</summary>
         public StageCostProfiler StageCosts;
@@ -153,6 +156,7 @@ namespace LiftoffLyrics.Core
             _wordMode = false;
             _rescueMode = false;
             _floorOnly = false;
+            _tightSteep = false;
             LastReason = "none";
             CountLine = "no scan yet";
             LastRays = 0;
@@ -212,10 +216,12 @@ namespace LiftoffLyrics.Core
             _wordMode = word != null;
             _rescueMode = false;
             _floorOnly = word != null && RooftopPlacement.IsFloorOnly(word.SignStyle);
+            _tightSteep = word != null && word.TightSteep && !_floorOnly;
             if (world == null || maxNew <= 0)
             {
                 _wordMode = false;
                 _floorOnly = false;
+                _tightSteep = false;
                 return;
             }
 
@@ -299,6 +305,14 @@ namespace LiftoffLyrics.Core
             if (samples > 0)
             {
                 _startIndex = (_startIndex + samples) % ViewGrid.Count;
+            }
+
+            // 1.161.16: only when the switch is on and the probes found a tight area, a few
+            // extra side rays look for steep walls within readable reach of the player.
+            if (_tightSteep)
+            {
+                CastSteepWalls(cam, world, taken, minDistance, maxDistance, margin, minWidth, baseWidth,
+                    maxRows, wordHeight, lineSpacing, now, ref counts);
             }
 
             TrimCandidates(cam);
@@ -464,9 +478,11 @@ namespace LiftoffLyrics.Core
             LastSkippedPosts = 0;
             Accepted = false;
             AcceptedKind = string.Empty;
-            _wordMode = false;
+                        _wordMode = false;
             _rescueMode = true;
             _floorOnly = false;
+            _tightSteep = false;
+
             if (world == null || maxNew <= 0 || word == null)
             {
                 _rescueMode = false;
@@ -790,7 +806,8 @@ namespace LiftoffLyrics.Core
             }
 
             var facing = Vec3.Dot(normal, direction * -1.0);
-            if (!_floorOnly && facing < PlacementChoice.MinFacing)
+            if (!_floorOnly && facing < PlacementChoice.MinFacing &&
+                !(_tightSteep && facing >= TightAreaRules.SteepMinFacing))
             {
                 c.Grazing++;
                 return;
@@ -819,6 +836,11 @@ namespace LiftoffLyrics.Core
                 c.Grazing++;
                 return;
             }
+
+            // 1.161.16: a wall at a steep angle to the view direction in a tight area gets
+            // the steep-wall readability and near-player rules. Off or open rooms never set it.
+            var tightSteepHit = _tightSteep && surfaceType == SurfaceType.Wall &&
+                                TightAreaRules.IsSteepWall(normal, cam.Forward);
 
             // The further away the words stand, the bigger the letters, so a letter keeps
             // about the same size on screen. The block width grows with the letters too.
@@ -1008,6 +1030,7 @@ namespace LiftoffLyrics.Core
                 SurfaceType = surfaceType,
                 Floor = floor,
                 StandingOnFloor = _floorOnly,
+                TightSteep = tightSteepHit,
                 FloorY = _floorOnly ? rayHit.Point.Y : 0.0,
                 Facing = facing,
                 Point = signPoint,
@@ -1725,12 +1748,42 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>Keep the best few candidates: each one costs corner and curve rays.</summary>
+        /// <summary>
+        /// 1.161.16: a few extra rays to the left and right of the view centre for steep
+        /// side walls in a tight area. Only called from Collect when the tight steep mode
+        /// is on, so normal placement casts no extra ray.
+        /// </summary>
+        private void CastSteepWalls(ScanView cam, IRayWorld world, IList<Vec3> taken, double minDistance,
+            double maxDistance, double margin, double minWidth, double baseWidth, int maxRows,
+            double wordHeight, double lineSpacing, double now, ref Counters c)
+        {
+            var steepMax = Math.Min(maxDistance, TightAreaRules.SteepMaxDistanceMetres);
+            for (var i = 0; i < SteepYaws.Length; i++)
+            {
+                if (!_budget.TryTake(now))
+                {
+                    break;
+                }
+
+                var yaw = SteepYaws[i] * Math.PI / 180.0;
+                var direction = Vec3.Normalize(cam.Forward * Math.Cos(yaw) + cam.Right * Math.Sin(yaw));
+                VectorHit(cam, world, direction, SteepYaws[i] < 0.0 ? 0.30 : 0.70, 0.5, false, taken,
+                    minDistance, steepMax, margin, minWidth, baseWidth, maxRows, wordHeight, lineSpacing,
+                    ref c);
+            }
+        }
+
         private void TrimCandidates(ScanView cam)
         {
             var keep = Math.Max(1, _settings.KeptCandidates);
             if (_wordMode && keep > LocalPlacement.MaxNearbySurfaces)
             {
                 keep = LocalPlacement.MaxNearbySurfaces;
+            }
+
+            if (_tightSteep && keep < TightAreaRules.KeepCandidates)
+            {
+                keep = TightAreaRules.KeepCandidates;
             }
 
             if (_rescueMode && keep > 5)
@@ -1822,6 +1875,18 @@ namespace LiftoffLyrics.Core
         {
             var pa = _pending[a];
             var pb = _pending[b];
+            // 1.161.16: in a tight area, keep the near readable steep wall hits before far
+            // side-wall samples, so the steep probes are not trimmed away by small angles.
+            if (_tightSteep)
+            {
+                var nearA = TightAreaRules.SteepReject(_trimCam, pa.SurfacePoint, pa.Normal, 1.0, 0.0).Length == 0;
+                var nearB = TightAreaRules.SteepReject(_trimCam, pb.SurfacePoint, pb.Normal, 1.0, 0.0).Length == 0;
+                if (nearA != nearB)
+                {
+                    return nearA ? -1 : 1;
+                }
+            }
+
             var angleA = LocalPlacement.ViewAngle(_trimCam, pa.Point);
             var angleB = LocalPlacement.ViewAngle(_trimCam, pb.Point);
             if (Math.Abs(angleA - angleB) > 1e-6)

@@ -85,6 +85,7 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkHoldFinishedLines;
         private CheckBox _chkRealBloom;
         private CheckBox _chkGameNeon;
+        private CheckBox _chkSteepTightWalls;
         private Label _lblAiStatus;
         private TextBox _txtGroqKey;
         private Label _lblGroqStatus;
@@ -386,7 +387,7 @@ namespace LiftoffLyrics.Desktop
             {
                 Text = "Word look",
                 Location = new Point(10, 10),
-                Size = new Size(728, 410)
+                Size = new Size(728, 438)
             };
             page.Controls.Add(look);
 
@@ -529,6 +530,10 @@ namespace LiftoffLyrics.Desktop
                 "Use game neon material (default off)",
                 360, 372, 352, 24, ControlSettings.UseGameNeonMaterialKey);
             _chkGameNeon.Checked = ControlSettings.UseGameNeonMaterialDefault;
+            _chkSteepTightWalls = MakeCheck(look,
+                "Steep wall words in tight areas (default off)",
+                16, 400, 480, 24, ControlSettings.SteepTightWallsKey);
+            _chkSteepTightWalls.Checked = ControlSettings.SteepTightWallsDefault;
             _lblAiStatus = MakeLabel(look, "AI marks: off", 392, 290, 330, 20, false);
             _lblAiStatus.AutoEllipsis = true;
             _lblLookInfo = MakeLabel(look,
@@ -539,7 +544,7 @@ namespace LiftoffLyrics.Desktop
             var groq = new GroupBox
             {
                 Text = "Groq API key (AI emphasis)",
-                Location = new Point(10, 428),
+                Location = new Point(10, 456),
                 Size = new Size(728, 118)
             };
             page.Controls.Add(groq);
@@ -1999,6 +2004,7 @@ namespace LiftoffLyrics.Desktop
                 _chkHoldFinishedLines.Checked = status.HoldFinishedLines;
                 _chkRealBloom.Checked = status.RealBloom;
                 _chkGameNeon.Checked = status.UseGameNeonMaterial;
+                _chkSteepTightWalls.Checked = status.SteepTightWalls;
                 _chkHud.Checked = status.HudDocking;
                 _chkOcclusion.Checked = status.OcclusionDocking;
                 string modeName;

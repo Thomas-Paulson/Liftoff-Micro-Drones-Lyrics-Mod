@@ -33,6 +33,7 @@ namespace LiftoffLyrics
         public bool Fallback;
         public string FallbackReason;
         public bool Rescue;
+        public bool TightSteep;
         public bool Floor;
         public bool StandingOnFloor;
         public double FloorY;
@@ -226,6 +227,53 @@ namespace LiftoffLyrics
             return _search.RaysAvailable(now);
         }
 
+        /// <summary>
+        /// 1.161.16: three short probes from the eye: left wall, right wall and ceiling.
+        /// Only called when the companion switch is on and a placement is being chosen.
+        /// </summary>
+        public TightAreaResult ProbeTightArea(Camera cam)
+        {
+            var probe = new TightAreaProbe();
+            if (cam == null)
+            {
+                return TightAreaRules.Detect(probe);
+            }
+
+            var origin = ToVec3(cam.transform.position);
+            var right = ToVec3(cam.transform.right);
+            right.Y = 0.0;
+            if (right.SqrLength < 1e-6)
+            {
+                right = new Vec3(1.0, 0.0, 0.0);
+            }
+
+            right = Vec3.Normalize(right);
+            var world = new UnityRayWorld(ScanMask, cam.transform.root, this);
+            RayHit hit;
+            if (world.Cast(origin, right * -1.0, TightAreaRules.SideWallMaxMetres, out hit) &&
+                !hit.Own && hit.Distance > 0.05 && Math.Abs(hit.Normal.Y) < 0.5)
+            {
+                probe.LeftHit = true;
+                probe.LeftDistance = hit.Distance;
+            }
+
+            if (world.Cast(origin, right, TightAreaRules.SideWallMaxMetres, out hit) &&
+                !hit.Own && hit.Distance > 0.05 && Math.Abs(hit.Normal.Y) < 0.5)
+            {
+                probe.RightHit = true;
+                probe.RightDistance = hit.Distance;
+            }
+
+            if (world.Cast(origin, Vec3.Up, TightAreaRules.ProbeCeilingMaxMetres, out hit) &&
+                !hit.Own && hit.Distance > 0.05 && hit.Normal.Y < -0.2)
+            {
+                probe.CeilingHit = true;
+                probe.CeilingHeight = hit.Distance;
+            }
+
+            return TightAreaRules.Detect(probe);
+        }
+
         /// <summary>Drop every cached scan result and probe note when the scene changes.</summary>
         public void ResetForSceneChange()
         {
@@ -404,6 +452,7 @@ namespace LiftoffLyrics
                     Fallback = hit.Fallback,
                     FallbackReason = hit.FallbackReason,
                     Rescue = hit.Rescue,
+                    TightSteep = hit.TightSteep,
                     Floor = hit.Floor,
                     StandingOnFloor = hit.StandingOnFloor,
                     FloorY = hit.FloorY,
@@ -729,7 +778,8 @@ namespace LiftoffLyrics
                 Curve = hit.Curve,
                 Fallback = hit.Fallback,
                 FallbackReason = hit.FallbackReason,
-                Rescue = hit.Rescue
+                Rescue = hit.Rescue,
+                TightSteep = hit.TightSteep
             };
         }
 

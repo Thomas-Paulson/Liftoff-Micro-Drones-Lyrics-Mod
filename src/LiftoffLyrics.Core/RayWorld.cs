@@ -292,6 +292,9 @@ namespace LiftoffLyrics.Core
         /// <summary>True when this hit came from the far visible-object rescue scan.</summary>
         public bool Rescue;
 
+        /// <summary>1.161.16: true when this wall hit is a steep wall allowed by a tight area.</summary>
+        public bool TightSteep;
+
         /// <summary>Higher for a spot that continues the current line's anchor (3 same row, 1 next row).</summary>
         public bool AnchorPreferred;
         public int AnchorPriority;

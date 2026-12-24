@@ -8945,6 +8945,7 @@ namespace LiftoffLyrics
             status.HoldFinishedLines = _settings.HoldFinishedLines.Value;
             status.RealBloom = _settings.RealBloom.Value;
             status.UseGameNeonMaterial = _settings.UseGameNeonMaterial.Value;
+            status.SteepTightWalls = _settings.SteepTightWalls.Value;
             status.LyricPath = !string.IsNullOrEmpty(_lyricPath)
                 ? _lyricPath
                 : (_conductor.Track != null ? _conductor.Track.SourcePath ?? string.Empty : string.Empty);
@@ -9397,6 +9398,13 @@ namespace LiftoffLyrics
                     ClearWordsForChange();
                     Changed("Use game neon material " + (setting.BoolValue ? "on" : "off"));
                     SafeLogInfo("Control: use game neon material " +
+                                (setting.BoolValue ? "on" : "off") + ".");
+                    return true;
+                case ControlSettings.SteepTightWallsKey:
+                    _settings.SteepTightWalls.Value = setting.BoolValue;
+                    ClearWordsForChange();
+                    Changed("Steep wall words in tight areas " + (setting.BoolValue ? "on" : "off"));
+                    SafeLogInfo("Control: steep wall words in tight areas " +
                                 (setting.BoolValue ? "on" : "off") + ".");
                     return true;
                 case ControlSettings.RememberSongLookKey:

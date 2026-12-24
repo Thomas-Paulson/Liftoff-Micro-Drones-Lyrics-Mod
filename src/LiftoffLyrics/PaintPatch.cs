@@ -90,6 +90,9 @@ namespace LiftoffLyrics
         /// <summary>1.94.0: true for the fading copy left at the old wall spot.</summary>
         public bool FadingGhost;
 
+        /// <summary>1.161.16: true when this piece sits on a steep wall in a tight area.</summary>
+        public bool TightSteep;
+
         /// <summary>
         /// 1.143.3: true when the Tricks near fade applies to this piece. A word placed at
         /// or beyond TricksNearFadeMinMetres keeps the near fade; a close backup word skips

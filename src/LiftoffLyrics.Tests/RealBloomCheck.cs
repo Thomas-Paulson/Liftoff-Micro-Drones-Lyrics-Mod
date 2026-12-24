@@ -532,8 +532,8 @@ namespace LiftoffLyrics.Tests
                      form.Contains("_chkRealBloom.Checked = status.RealBloom;") &&
                      form.Contains("_chkGameNeon.Checked = status.UseGameNeonMaterial;") &&
                      form.Contains("500, 344, 212, 20, false") &&
-                     form.Contains("Size = new Size(728, 410)") &&
-                     form.Contains("Location = new Point(10, 428)");
+                     form.Contains("Size = new Size(728, 438)") &&
+                     form.Contains("Location = new Point(10, 456)");
             Program.Check(ok,
                 "control, app and protocol: Look tab has Real bloom (HDR emissive) (default on) and Use game neon material (default off) beside the other switches, both round-trip as optional real_bloom=off / use_game_neon_material=on, bad values are rejected, and config, status, live control cases and report lines are wired");
         }

@@ -93,6 +93,8 @@ namespace LiftoffLyrics.Core
         public bool RealBloom = ControlSettings.RealBloomDefault;
         // 1.161.16 use game neon material: additive optional field, default off.
         public bool UseGameNeonMaterial = ControlSettings.UseGameNeonMaterialDefault;
+        // 1.161.16 steep wall words in tight areas: additive optional field, default off.
+        public bool SteepTightWalls = ControlSettings.SteepTightWallsDefault;
         // 1.156.13 timing memory and cue controls: additive optional fields.
         public bool RememberTiming = ControlSettings.RememberTimingDefault;
         public int CueWords = ControlSettings.CueWordsDefault;
@@ -507,6 +509,12 @@ namespace LiftoffLyrics.Core
                 Line(sb, "use_game_neon_material", "on");
             }
 
+            // Steep wall words in tight areas is off by default too: emit only when on.
+            if (status.SteepTightWalls)
+            {
+                Line(sb, "steep_tight_walls", "on");
+            }
+
             if (!string.IsNullOrEmpty(status.LyricPath))
             {
                 LineClean(sb, "lyric_path", status.LyricPath);
@@ -673,6 +681,8 @@ namespace LiftoffLyrics.Core
             parsed.RealBloom = BoolOr(map, "real_bloom", ControlSettings.RealBloomDefault);
             parsed.UseGameNeonMaterial = BoolOr(map, "use_game_neon_material",
                 ControlSettings.UseGameNeonMaterialDefault);
+            parsed.SteepTightWalls = BoolOr(map, "steep_tight_walls",
+                ControlSettings.SteepTightWallsDefault);
             parsed.SettingsSaved = BoolOr(map, "settings_saved", true);
             parsed.SettingsError = Value(map, "settings_error");
             parsed.LyricPath = Value(map, "lyric_path");
@@ -949,6 +959,7 @@ namespace LiftoffLyrics.Core
         public const string HoldFinishedLinesKey = "hold_finished_lines";
         public const string RealBloomKey = "real_bloom";
         public const string UseGameNeonMaterialKey = "use_game_neon_material";
+        public const string SteepTightWallsKey = "steep_tight_walls";
         public const string RememberTimingKey = "remember_timing";
         public const string CueWordsKey = "cue_words";
         public const string CueCharsKey = "cue_chars";
@@ -1008,6 +1019,7 @@ namespace LiftoffLyrics.Core
         public const bool HoldFinishedLinesDefault = false;
         public const bool RealBloomDefault = true;
         public const bool UseGameNeonMaterialDefault = false;
+        public const bool SteepTightWallsDefault = false;
         public const double FitBoxDefault = 2.8;
         public const double FitBoxMin = 0.5;
         public const double FitBoxMax = 12.0;
@@ -1458,6 +1470,7 @@ namespace LiftoffLyrics.Core
                    string.Equals(key, HoldFinishedLinesKey, StringComparison.Ordinal) ||
                    string.Equals(key, RealBloomKey, StringComparison.Ordinal) ||
                    string.Equals(key, UseGameNeonMaterialKey, StringComparison.Ordinal) ||
+                   string.Equals(key, SteepTightWallsKey, StringComparison.Ordinal) ||
                    string.Equals(key, RememberTimingKey, StringComparison.Ordinal);
         }
 

@@ -442,8 +442,8 @@ namespace LiftoffLyrics.Tests
                          form.Contains("16, 344, 480, 24, ControlSettings.HoldFinishedLinesKey") &&
                          form.Contains("_chkHoldFinishedLines.Checked = ControlSettings.HoldFinishedLinesDefault;") &&
                          form.Contains("_chkHoldFinishedLines.Checked = status.HoldFinishedLines;") &&
-                         form.Contains("Size = new Size(728, 410)") &&
-                         form.Contains("Location = new Point(10, 428)");
+                         form.Contains("Size = new Size(728, 438)") &&
+                         form.Contains("Location = new Point(10, 456)");
             var painterOk = painter.Contains("_settings != null && _settings.HoldFinishedLines.Value") &&
                             painter.Contains("LineHold.ForLine(track, phrase.FirstLine, fade, true)");
             Program.Check(protocolOk && settingsOk && runtimeOk && formOk && painterOk,

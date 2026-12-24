@@ -218,6 +218,8 @@ namespace LiftoffLyrics
         private double _nudgeSlide;
         private double _nudgeTurn;
         private Vec3 _nudgeUpright;
+        private bool _lineSpotTightSteep;
+        private string _tightAreaKind = string.Empty;
         private readonly LineGate _lineGate = new LineGate();
         private int _seenLine = -1;
         private int _smoothOverlapFrames;
@@ -1572,6 +1574,36 @@ namespace LiftoffLyrics
             var scanRays = 0;
             if (needScan)
             {
+                // 1.161.16: only while a placement scan is being chosen and the companion
+                // switch is on, three short probes tell a tight area from an open room.
+                // Nothing runs per frame and the switch off keeps normal placement exact.
+                var tightSteep = false;
+                if (wordQuery != null && _settings != null && _settings.SteepTightWalls.Value)
+                {
+                    var tight = _scanner.ProbeTightArea(cam);
+                    tightSteep = tight.Tight;
+                    if (tightSteep)
+                    {
+                        if (_tightAreaKind != tight.Kind)
+                        {
+                            _tightAreaKind = tight.Kind;
+                            var invTight = CultureInfo.InvariantCulture;
+                            NoteEvent("Tight area: " + tight.Kind + " (" +
+                                      tight.Width.ToString("0.0", invTight) + " m wide, " +
+                                      tight.CeilingHeight.ToString("0.0", invTight) + " m ceiling)");
+                        }
+                    }
+                    else
+                    {
+                        _tightAreaKind = string.Empty;
+                    }
+                }
+
+                if (wordQuery != null)
+                {
+                    wordQuery.TightSteep = tightSteep;
+                }
+
                 // 1.81.0: local placement only. The scan is capped at 15 m and its nearest
                 // free surface in view wins; there is no far rescue fan.
                 _scanner.Collect(cam, _taken, _lastPlacement, Rules(), activeLine, maxNew, now, _hits,
@@ -1772,6 +1804,7 @@ namespace LiftoffLyrics
                                         _lineSpotInvalid = false;
                                         _lineSpotWaitingForOld = false;
                                         _lineSpotPicks++;
+                                        _lineSpotTightSteep = savedHit.TightSteep;
                                         _lineSpotHit = savedHit;
                                         _lineSpotWidth = lineWidth;
                                         _lineSpotHeight = lineHeight;
@@ -3931,6 +3964,7 @@ namespace LiftoffLyrics
             _lineSpotRight = Vector3.zero;
             _lineSpotUp = Vector3.zero;
             _lineSpot = null;
+            _lineSpotTightSteep = false;
             _nudgeSlide = 0.0;
             _nudgeTurn = 0.0;
             _nudgeUpright = Vec3.Zero;
@@ -4403,6 +4437,7 @@ namespace LiftoffLyrics
             _lineSpotLocked = true;
             _lineSpotWaitingForOld = false;
             _lineSpotPicks++;
+            _lineSpotTightSteep = decision.Hit.TightSteep;
             _lineSpotHit = SurfaceScanner.ToSurfaceHit(decision.Hit);
             _lineSpotWidth = decision.Width;
             _lineSpotHeight = decision.Height;
@@ -4529,8 +4564,11 @@ namespace LiftoffLyrics
                 ToCore(cam.transform.up), cam.fieldOfView, cam.aspect);
             if (_lineSpotLocked && !_lineSpotInvalid && _currentLine >= 0)
             {
+                var lineMaxView = _lineSpotTightSteep
+                    ? TightAreaRules.SteepMaxViewAngleDegrees
+                    : LineSpotRules.MaxViewAngleDegrees;
                 var reason = LineSpotRules.CheckPlaced(view, ToCore(_lineSpotCentre),
-                    ToCore(_lineSpotRight), ToCore(_lineSpotUp), _lineSpotWidth, _lineSpotHeight);
+                    ToCore(_lineSpotRight), ToCore(_lineSpotUp), _lineSpotWidth, _lineSpotHeight, lineMaxView);
                 if (!string.IsNullOrEmpty(reason))
                 {
                     // The current line is not faded when the camera passes its spot: its
@@ -4553,7 +4591,10 @@ namespace LiftoffLyrics
                 var up = ToCore(patch.Rotation * Vector3.up);
                 var width = Math.Max(0.05, patch.PhraseWidth * patch.RootScale);
                 var height = Math.Max(0.05, patch.RowHeight * Math.Max(1, patch.PhraseRows) * patch.RootScale);
-                var reason = LineSpotRules.CheckPlaced(view, centre, right, up, width, height);
+                var patchMaxView = patch.TightSteep
+                    ? TightAreaRules.SteepMaxViewAngleDegrees
+                    : LineSpotRules.MaxViewAngleDegrees;
+                var reason = LineSpotRules.CheckPlaced(view, centre, right, up, width, height, patchMaxView);
                 if (!string.IsNullOrEmpty(reason))
                 {
                     FadeLineOut(patch.LineIndex, now, reason);
@@ -5482,6 +5523,7 @@ namespace LiftoffLyrics
             patch.SongShowAt = wordShowAt;
             patch.FadeOutByGame = false;
             patch.PlacementSurfacePoint = hit.SurfacePoint;
+            patch.TightSteep = hit.TightSteep;
             patch.PlacementBoxWidth = (float)hit.Width;
             patch.PlacementBoxHeight = (float)hit.Height;
             patch.PlacementBoxRows = Mathf.Max(1, hit.Rows);

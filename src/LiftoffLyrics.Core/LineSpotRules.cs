@@ -157,7 +157,8 @@ namespace LiftoffLyrics.Core
         /// <summary>Camera-only checks: behind, in face, or more than 60 degrees off view. An air
         /// fallback panel that is a last resort may skip the in-face rule.</summary>
         public static string CheckCamera(ScanView cam, Vec3 centre, Vec3 right, Vec3 up,
-            double width, double height, bool allowInFace = false)
+            double width, double height, bool allowInFace = false,
+            double maxViewAngleDegrees = MaxViewAngleDegrees)
         {
             var hx = Math.Max(0.0, width * 0.5);
             var hy = Math.Max(0.0, height * 0.5);
@@ -185,7 +186,7 @@ namespace LiftoffLyrics.Core
                     return "in face";
                 }
 
-                if (OffView(cam.Position, cam.Forward, point))
+                if (OffView(cam.Position, cam.Forward, point, maxViewAngleDegrees))
                 {
                     return "off view";
                 }
@@ -257,10 +258,21 @@ namespace LiftoffLyrics.Core
             var width = Math.Max(0.01, lineWidth);
             var height = Math.Max(0.01, lineHeight);
             var centre = LineCentre(hit, width);
-            var cameraReason = CheckCamera(cam, centre, hit.Right, hit.Up, width, height);
+            var maxView = hit.TightSteep ? TightAreaRules.SteepMaxViewAngleDegrees : MaxViewAngleDegrees;
+            var cameraReason = CheckCamera(cam, centre, hit.Right, hit.Up, width, height, false, maxView);
             if (!string.IsNullOrEmpty(cameraReason))
             {
                 return cameraReason;
+            }
+
+            if (hit.TightSteep)
+            {
+                var steepReason = TightAreaRules.SteepReject(cam, centre, hit.Normal,
+                    hit.CapHeight, 0.0);
+                if (!string.IsNullOrEmpty(steepReason))
+                {
+                    return steepReason;
+                }
             }
 
             if (world != null)
@@ -386,9 +398,9 @@ namespace LiftoffLyrics.Core
         /// the wall does not move, so a spot that was valid stays valid on the wall.
         /// </summary>
         public static string CheckPlaced(ScanView cam, Vec3 centre, Vec3 right, Vec3 up,
-            double width, double height)
+            double width, double height, double maxViewAngleDegrees = MaxViewAngleDegrees)
         {
-            return CheckCamera(cam, centre, right, up, width, height);
+            return CheckCamera(cam, centre, right, up, width, height, false, maxViewAngleDegrees);
         }
     }
 

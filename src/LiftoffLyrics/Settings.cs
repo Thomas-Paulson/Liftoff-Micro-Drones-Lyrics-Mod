@@ -186,6 +186,9 @@ namespace LiftoffLyrics
         /// <summary>Off by default. Uses a usable game neon sign material on the lyric signs when one is found.</summary>
         public readonly ConfigEntry<bool> UseGameNeonMaterial;
 
+        /// <summary>Off by default. In a tight area, lets upright readable words sit on steep wall angles near the player.</summary>
+        public readonly ConfigEntry<bool> SteepTightWalls;
+
         public readonly ConfigEntry<float> OutlineWidth;
         public readonly ConfigEntry<float> SceneLightTint;
 
@@ -732,6 +735,13 @@ namespace LiftoffLyrics
                 "(name, shader, emission colour and intensity) on the lyric signs, cloned for the " +
                 "mod with HDR emission. If the game has no usable neon material, our own material " +
                 "is kept and the report says why.");
+            SteepTightWalls = config.Bind(style, "Steep wall words in tight areas", false,
+                "Off by default. On: when three short probes find a tight area (close walls on both " +
+                "sides, a narrow gap or a low ceiling such as a hallway), words may sit on walls at a " +
+                "steep angle to the view direction as long as they stay upright, flat on the wall, " +
+                "near the player and readable (not squashed by foreshortening). Off, or in an open " +
+                "area, placement is exactly as before. The probes run only when a placement is chosen, " +
+                "never per frame.");
             OutlineWidth = config.Bind(style, "Outline width", 0.18f,
                 "Dark outline around the letters, as a fraction of the glyph. 0 turns it off. " +
                 "0.18 gives the painted look; 0.10 is thin, 0.30 is heavy.");

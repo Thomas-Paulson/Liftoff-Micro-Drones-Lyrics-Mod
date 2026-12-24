@@ -54,6 +54,9 @@ namespace LiftoffLyrics.Core
         /// <summary>1.84.0: the lyric-page anchor from the previous phrase, when it is in view.</summary>
         public PhrasePageAnchor PageAnchor;
 
+        /// <summary>1.161.16: true only when the switch is on and the probes found a tight area.</summary>
+        public bool TightSteep;
+
         // 1.95.0: scratch measures reused while one search scores many spots for this word.
         internal ScaledWordMeasure HitMeasure;
         internal ScaledWordMeasure FitMeasure;
@@ -353,6 +356,19 @@ namespace LiftoffLyrics.Core
                 return result;
             }
 
+            // 1.161.16: a tight-area steep wall word stays near the player, in view and
+            // above the readability foreshortening floor before any fit or letter work.
+            if (surface.TightSteep && query.TightSteep)
+            {
+                var steepNearReason = TightAreaRules.SteepReject(cam, surface.SurfacePoint,
+                    surface.Normal, 1.0, 0.0);
+                if (steepNearReason.Length > 0)
+                {
+                    result.Reason = steepNearReason;
+                    return result;
+                }
+            }
+
             if (surface.Along < rules.MinAhead)
             {
                 result.Reason = "behind";
@@ -368,10 +384,16 @@ namespace LiftoffLyrics.Core
             }
 
             // 1.81.0: a word is never placed more than 60 degrees off the view direction.
+            // 1.161.16: a steep wall in a tight area may go up to 80 degrees, with the
+            // steep readability and near-player limits checked above and below.
             if (!LocalPlacement.InLocalView(cam, surface.SurfacePoint))
             {
-                result.Reason = "off view";
-                return result;
+                if (!(surface.TightSteep && query.TightSteep &&
+                      TightAreaRules.InSteepView(cam, surface.SurfacePoint)))
+                {
+                    result.Reason = "off view";
+                    return result;
+                }
             }
 
             // The line area grows with the word size: a far word is much wider in metres,
@@ -683,6 +705,19 @@ namespace LiftoffLyrics.Core
             {
                 result.Reason = "too far";
                 return result;
+            }
+
+            // 1.161.16: a tight-area steep wall word must stay upright (checked above), read
+            // at full readable size, not be squashed by foreshortening and stay near the player.
+            if (surface.TightSteep && query.TightSteep)
+            {
+                var steepReadReason = TightAreaRules.SteepReject(cam, placementPoint, surface.Normal,
+                    capShare, query.MinReadableCapShare);
+                if (steepReadReason.Length > 0)
+                {
+                    result.Reason = steepReadReason;
+                    return result;
+                }
             }
 
             var toCam = Vec3.Normalize(cam.Position - surface.SurfacePoint);
