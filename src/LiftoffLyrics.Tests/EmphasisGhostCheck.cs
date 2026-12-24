@@ -25,6 +25,7 @@ namespace LiftoffLyrics.Tests
 
         private static void CheckGhostPlan()
         {
+            var perSide = EmphasisEffect.GhostCopiesPerSide;
             var count = EmphasisEffect.GhostCount;
             var scales = new double[count];
             var opacities = new double[count];
@@ -36,16 +37,30 @@ namespace LiftoffLyrics.Tests
                 offsets[i] = EmphasisEffect.GhostCopyOffset(i);
             }
 
-            var threeEachSide = count == 6 &&
-                                offsets[0] > 0.0 && offsets[1] > offsets[0] && offsets[2] > offsets[1] &&
-                                offsets[3] < 0.0 && offsets[4] < offsets[3] && offsets[5] < offsets[4] &&
-                                Math.Abs(offsets[3] + offsets[0]) < 1e-9 &&
-                                Math.Abs(offsets[4] + offsets[1]) < 1e-9 &&
-                                Math.Abs(offsets[5] + offsets[2]) < 1e-9;
-            var smallerAndFainter = scales[0] < 1.0 && scales[0] > scales[1] && scales[1] > scales[2] &&
-                                    scales[2] > 0.0 &&
-                                    opacities[0] < 0.6 && opacities[0] > opacities[1] &&
-                                    opacities[1] > opacities[2] && opacities[2] > 0.0;
+            var nearest = scales[0] > 0.0 && scales[0] < 1.0 &&
+                          (1.0 - scales[0]) <= 0.05 &&
+                          Math.Abs(scales[0] - scales[perSide]) < 1e-9;
+            Program.Check(count == perSide * 2 && perSide == 4 && nearest,
+                "the nearest ghost copy above and the nearest below are within a few percent of the main word size (got " +
+                scales[0].ToString("0.00") + " of the main size each)");
+
+            var monotonic = true;
+            for (var step = 0; step < perSide; step++)
+            {
+                var up = step;
+                var down = perSide + step;
+                monotonic &= scales[up] > 0.0 && opacities[up] > 0.0 && offsets[up] > 0.0;
+                monotonic &= Math.Abs(scales[up] - scales[down]) < 1e-9;
+                monotonic &= Math.Abs(opacities[up] - opacities[down]) < 1e-9;
+                monotonic &= Math.Abs(offsets[down] + offsets[up]) < 1e-9;
+                if (step > 0)
+                {
+                    monotonic &= scales[step] < scales[step - 1];
+                    monotonic &= opacities[step] < opacities[step - 1];
+                    monotonic &= offsets[step] > offsets[step - 1];
+                }
+            }
+
             var bulgeRest = EmphasisEffect.Bulge(0.0);
             var bulgeFull = EmphasisEffect.Bulge(1.0);
             var bulgeHalf = EmphasisEffect.Bulge(0.5);
@@ -53,9 +68,41 @@ namespace LiftoffLyrics.Tests
                           bulgeHalf > bulgeRest && bulgeHalf < bulgeFull &&
                           Math.Abs(EmphasisEffect.Bulge(-1.0) - 1.0) < 1e-9 &&
                           Math.Abs(EmphasisEffect.Bulge(2.0) - bulgeFull) < 1e-9;
-            Program.Check(threeEachSide && smallerAndFainter && bulgeOk,
-                "ghost copies: three above and three below the word, each smaller and fainter than the last until they vanish, and a small bulge from 1.00 at rest to " +
+            Program.Check(monotonic && opacities[0] < 0.6 && bulgeOk,
+                "ghost copies repeat outward on both sides with size and opacity falling monotonically away from the main word and the small bulge from 1.00 at rest to " +
                 bulgeFull.ToString("0.###") + " shown");
+
+            var upFlat = true;
+            var downSlanted = true;
+            for (var i = 0; i < count; i++)
+            {
+                var mirrored = EmphasisEffect.GhostCopyMirrored(i);
+                var slant = EmphasisEffect.GhostCopySlant(i);
+                if (i < perSide)
+                {
+                    upFlat &= !mirrored && Math.Abs(slant) < 1e-9;
+                }
+                else
+                {
+                    downSlanted &= mirrored && slant > 0.0;
+                }
+            }
+
+            downSlanted &= EmphasisEffect.GhostCopySlant(perSide) == EmphasisEffect.GhostDownSlantDegrees &&
+                           !EmphasisEffect.GhostCopyMirrored(-1) && !EmphasisEffect.GhostCopyMirrored(count) &&
+                           EmphasisEffect.GhostCopySlant(count) == 0.0;
+            var neon = Read("src", "LiftoffLyrics", "NeonSign.cs").Replace("\r\n", "\n");
+            var mesh = Between(neon, "private void ApplyGhostMesh(NeonSignMesh mesh)", "private void DisableGhosts()");
+            Program.Check(upFlat && downSlanted &&
+                          mesh.Contains("var mirrored = EmphasisEffect.GhostCopyMirrored(i);") &&
+                          mesh.Contains("var slant = (float)EmphasisEffect.GhostCopySlant(i);") &&
+                          mesh.Contains("ghost.localRotation = slant > 0f") &&
+                          mesh.Contains("Quaternion.Euler(slant, 0f, 0f)") &&
+                          mesh.Contains(": Quaternion.identity;") &&
+                          mesh.Contains("new Vector3(scale, -scale, scale)") &&
+                          mesh.Contains(": Vector3.one * scale;"),
+                "the down ghost run is mirrored top to bottom and slanted " + EmphasisEffect.GhostDownSlantDegrees +
+                " degrees away from the viewer, and the up run stays upright and flat");
         }
 
         private static void CheckColourPriority()
@@ -146,21 +193,37 @@ namespace LiftoffLyrics.Tests
                            !mesh.Contains("SetTriangles") &&
                            mesh.Contains("EmphasisEffect.GhostCopyOffset(i)") &&
                            mesh.Contains("EmphasisEffect.GhostCopyScale(i)");
-            var movesWithWord = mesh.Contains("localPosition = new Vector3(") &&
-                                mesh.Contains("localScale =") &&
+            var moveRigid = Between(patch, "public void MoveRigid(", "public void FacePlayer(");
+            var facePlayer = Between(patch, "public void FacePlayer(", "public void BeginDock()");
+            var setPose = Between(neon, "public void SetPose(Vector3 position, Quaternion rotation)", "public void SetDim(float dim)");
+            var movesWithWord = ensure.Contains("AddPart(_root.transform, \"ghost\" + i") &&
+                                mesh.Contains("ghost.localPosition = new Vector3(") &&
+                                mesh.Contains("ghost.localRotation =") &&
+                                mesh.Contains("ghost.localScale =") &&
+                                !mesh.Contains(".position =") && !mesh.Contains(".rotation =") &&
                                 show.Contains("ApplyGhostMesh(mesh);") &&
-                                                                !update.Contains(".transform") && !update.Contains("localPosition") &&
-                          !update.Contains("localScale") && !update.Contains("Rebuild") &&
+                                setPose.Contains("_root.transform.position = position;") &&
+                                setPose.Contains("_root.transform.rotation = rotation;") &&
+                                moveRigid.Contains("_root.transform.position = newPosition;") &&
+                                moveRigid.Contains("_sign.SetPose(basePosition, newRotation);") &&
+                                facePlayer.Contains("_sign.SetPose(basePosition, rotation);") &&
+                                !patch.Contains("_ghostRenderers") &&
+                                !update.Contains(".transform") && !update.Contains("localPosition") &&
+                                !update.Contains("localScale") && !update.Contains("Rebuild") &&
                                 !update.Contains("new Mesh") && !update.Contains("new Material") &&
                                 !update.Contains("GetComponent") && !update.Contains("SetVertices");
-            var lazyCheap = setGhost.Contains("EnsureGhosts();") &&
+            Program.Check(movesWithWord,
+                "every ghost copy is a child of the main sign with only local layout, so the whole set moves, turns and fades with the sign as one object without any per-frame transform work or mesh rebuild");
+
+            var lazyCheap = attached &&
+                            setGhost.Contains("EnsureGhosts();") &&
                             ensure.Contains("if (_ghostRenderers != null || _root == null)") &&
                             ensure.Contains("_ghostRenderers[i].enabled = false;") &&
                             !show.Contains("new Material") && !show.Contains("EnsureGhosts()") &&
                             colours.Contains("ghost.a = alpha * _emphasisGhost * (float)EmphasisEffect.GhostCopyOpacity(i);") &&
                             visibility.Contains("_emphasisGhost > 0.002f");
-            Program.Check(attached && movesWithWord && lazyCheap,
-                "ghost copies are children of the main sign so they move, turn and fade with the word; they share the word mesh, are built once only when an emphasised word needs them, and add no per-frame work or mesh rebuild");
+            Program.Check(lazyCheap,
+                "ghost copies share the word mesh, are built once only when an emphasised word needs them, and add no per-frame mesh or material build; normal words build none");
             report.AppendLine("ghost copies: children of the sign root, shared mesh, built only on emphasised words");
         }
 

@@ -743,10 +743,26 @@ namespace LiftoffLyrics
             {
                 _ghostFilters[i].sharedMesh = core;
                 var step = (float)EmphasisEffect.GhostCopyOffset(i);
-                _ghostRenderers[i].transform.localPosition = new Vector3(
-                    bounds.center.x, bounds.center.y + step * height, 0.002f);
-                _ghostRenderers[i].transform.localScale =
-                    Vector3.one * (float)EmphasisEffect.GhostCopyScale(i);
+                var scale = (float)EmphasisEffect.GhostCopyScale(i);
+                var mirrored = EmphasisEffect.GhostCopyMirrored(i);
+                var slant = (float)EmphasisEffect.GhostCopySlant(i);
+                // 1.161.16: the upper run stays upright and flat. The lower run is
+                // mirrored top to bottom (negative Y scale) and pitched back about the
+                // horizontal axis, so it reads as a flipped echo slanting away from the
+                // viewer. Its depth is pulled forward by the furthest corner so no part
+                // of the slanted copy sinks behind the word's wall plane.
+                var depth = slant > 0f
+                    ? 0.5f * height * scale * Mathf.Sin(slant * Mathf.Deg2Rad)
+                    : 0f;
+                var ghost = _ghostRenderers[i].transform;
+                ghost.localPosition = new Vector3(
+                    bounds.center.x, bounds.center.y + step * height, 0.002f - depth);
+                ghost.localRotation = slant > 0f
+                    ? Quaternion.Euler(slant, 0f, 0f)
+                    : Quaternion.identity;
+                ghost.localScale = mirrored
+                    ? new Vector3(scale, -scale, scale)
+                    : Vector3.one * scale;
             }
         }
 

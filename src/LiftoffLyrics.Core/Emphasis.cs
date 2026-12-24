@@ -1080,36 +1080,39 @@ namespace LiftoffLyrics.Core
 
         /// <summary>
         /// 1.161.16: emphasis extra look. Every emphasised word is a little larger
-        /// (bulging) and carries ghost copies above and below it, each smaller and
-        /// fainter than the one before, until they vanish.
+        /// (bulging) and carries ghost copies above and below it. The nearest copy on
+        /// each side is nearly the main size; each farther copy is smaller and fainter,
+        /// so the run grows toward the main word and vanishes into the distance. The
+        /// lower run is mirrored and slanted away from the viewer like a flipped echo.
         /// </summary>
-        public const int GhostCopiesPerSide = 3;
+        public const int GhostCopiesPerSide = 4;
         public const double BulgeShare = 0.03;
-        private static readonly double[] GhostScales = { 0.66, 0.46, 0.30 };
-        private static readonly double[] GhostOpacities = { 0.46, 0.26, 0.10 };
-        private static readonly double[] GhostOffsets = { 0.98, 1.66, 2.20 };
+        public const double GhostDownSlantDegrees = 30.0;
+        private static readonly double[] GhostScales = { 0.96, 0.78, 0.60, 0.44 };
+        private static readonly double[] GhostOpacities = { 0.55, 0.34, 0.19, 0.08 };
+        private static readonly double[] GhostOffsets = { 1.12, 2.09, 2.88, 3.50 };
 
-        /// <summary>Total ghost copies for one emphasised word: three above, three below.</summary>
+        /// <summary>Total ghost copies for one emphasised word: four above, four below.</summary>
         public static int GhostCount
         {
             get { return GhostCopiesPerSide * 2; }
         }
 
-        /// <summary>Scale of ghost copy 0..5 (0..2 above, 3..5 below). Always below 1.</summary>
+        /// <summary>Scale of ghost copy 0..7 (0..3 above, 4..7 below). Always below 1.</summary>
         public static double GhostCopyScale(int index)
         {
             var step = GhostStep(index);
             return step < 0 ? 0.0 : GhostScales[step];
         }
 
-        /// <summary>Opacity of ghost copy 0..5, lower for each copy farther out.</summary>
+        /// <summary>Opacity of ghost copy 0..7, lower for each copy farther out.</summary>
         public static double GhostCopyOpacity(int index)
         {
             var step = GhostStep(index);
             return step < 0 ? 0.0 : GhostOpacities[step];
         }
 
-        /// <summary>Distance of ghost copy 0..5 from the word centre, in word heights. Positive is up.</summary>
+        /// <summary>Distance of ghost copy 0..7 from the word centre, in word heights. Positive is up.</summary>
         public static double GhostCopyOffset(int index)
         {
             if (index < 0 || index >= GhostCount)
@@ -1119,6 +1122,18 @@ namespace LiftoffLyrics.Core
 
             var step = index % GhostCopiesPerSide;
             return index < GhostCopiesPerSide ? GhostOffsets[step] : -GhostOffsets[step];
+        }
+
+        /// <summary>True for the lower ghost run: those copies are mirrored top to bottom.</summary>
+        public static bool GhostCopyMirrored(int index)
+        {
+            return index >= GhostCopiesPerSide && index < GhostCount;
+        }
+
+        /// <summary>Slant in degrees about the horizontal axis: the lower run leans away from the viewer, the upper run stays flat.</summary>
+        public static double GhostCopySlant(int index)
+        {
+            return GhostCopyMirrored(index) ? GhostDownSlantDegrees : 0.0;
         }
 
         /// <summary>Small size boost for an emphasised word: 1.0 at rest, up to 1.06 when shown.</summary>
