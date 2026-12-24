@@ -354,31 +354,43 @@ namespace LiftoffLyrics
             {
                 chosen = MediaPick.Choose(direct, script, unixNow, _snapshot, out usedScript);
             });
+            // Always poll window titles on the slow cadence: a playing browser tab (YouTube)
+            // must be able to beat a stopped game or player session, not only fill an empty slot.
+            if (now >= _nextWindowPoll)
+            {
+                _nextWindowPoll = now + 2.0;
+                _isolation.Run(Parts.Media, now, delegate { _windowReading = WindowTitles.Read(unixNow); });
+            }
+
+            var windowReading = _windowReading;
+            var chosenState = chosen.HasTitle ? chosen.EffectivePlaybackState : MediaPlaybackState.Stopped;
+            var windowPlaying = windowReading.HasTitle && windowReading.Playing;
+
             SourceRoute route;
-            if (chosen.HasTitle)
+            if (chosen.HasTitle && !(chosenState != MediaPlaybackState.Playing && windowPlaying))
             {
                 route = SourceRoute.MediaSession;
                 SetMode(usedScript
                     ? "Media: reading the Windows media session through MediaWatcher.ps1 (playback position)."
                     : "Media: reading the Windows media session directly.");
             }
+            else if (windowReading.HasTitle)
+            {
+                chosen = ToSnapshot(windowReading);
+                route = SourceRoute.BrowserTitle;
+                SetMode("Media: the session gave no song or was stopped; reading the " +
+                        (SourceReading.AppName(windowReading.App).Length > 0
+                            ? SourceReading.AppName(windowReading.App) + " window title."
+                            : "browser or player window title."));
+            }
             else
             {
-                if (now >= _nextWindowPoll)
+                if (chosen.HasTitle)
                 {
-                    _nextWindowPoll = now + 2.0;
-                    _isolation.Run(Parts.Media, now, delegate { _windowReading = WindowTitles.Read(unixNow); });
-                }
-
-                var window = _windowReading;
-                if (window.HasTitle)
-                {
-                    chosen = ToSnapshot(window);
-                    route = SourceRoute.BrowserTitle;
-                    SetMode("Media: the session gave no song; reading the " +
-                            (SourceReading.AppName(window.App).Length > 0
-                                ? SourceReading.AppName(window.App) + " window title."
-                                : "browser or player window title."));
+                    route = SourceRoute.MediaSession;
+                    SetMode(usedScript
+                        ? "Media: reading the Windows media session through MediaWatcher.ps1 (playback position)."
+                        : "Media: reading the Windows media session directly.");
                 }
                 else
                 {
