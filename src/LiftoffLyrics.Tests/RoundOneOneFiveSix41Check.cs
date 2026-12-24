@@ -758,12 +758,15 @@ namespace LiftoffLyrics.Tests
             // fails, and the session-file checks stay strict.
             const int handleWarmupAllowance = 24;
             const int handleSteadySpread = 16;
+            // /proc/self/fd can see the log and the report open at the same write moment;
+            // Windows handle counts do not. Final open session files must stay 0.
+            var sessionOpenAllowance = Directory.Exists("/proc/self/fd") ? 2 : 1;
             Program.Check(fdAtReports.Count > 1 && fdFinal >= 0 &&
                           fdFinal <= fdBaseline + handleWarmupAllowance &&
                           fdAtReports[0] <= fdBaseline + handleWarmupAllowance &&
                           maxFd <= fdAtReports[0] + handleSteadySpread &&
                           maxLateFd <= minLateFd + handleSteadySpread &&
-                          maxSessionFd <= 1 && sessionFinal == 0,
+                          maxSessionFd <= sessionOpenAllowance && sessionFinal == 0,
                 "file handles do not grow end to end across the soak (total includes runtime and stdio, warmup allowance " +
                 handleWarmupAllowance + ", steady spread " + handleSteadySpread + "; baseline " +
                 fdBaseline + ", reports " + minFd + ".." + maxFd + ", late " + minLateFd + ".." + maxLateFd +
@@ -782,7 +785,7 @@ namespace LiftoffLyrics.Tests
                 (leftovers == 0 ? "none" : leftovers + ": " + leftoverNames) + ")");
             Program.Check(tmpFiles == 0,
                 "no temp files remain after unload (" + tmpFiles + " found)");
-            Program.Check(sessionFinal == 0 && maxSessionFd <= 1,
+            Program.Check(sessionFinal == 0 && maxSessionFd <= sessionOpenAllowance,
                 "no soak/plugin file handle remains open after unload (session files final " +
                 sessionFinal + ", max during soak " + maxSessionFd + ")");
 

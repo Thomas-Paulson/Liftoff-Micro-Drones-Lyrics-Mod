@@ -699,7 +699,19 @@ namespace LiftoffLyrics.Tests
                             }
 
                             typeCount++;
-                            var typeName = type.FullName ?? type.Name ?? string.Empty;
+                            string typeName;
+                            string ns;
+                            try
+                            {
+                                typeName = type.FullName ?? type.Name ?? string.Empty;
+                                ns = type.Namespace ?? string.Empty;
+                            }
+                            catch
+                            {
+                                // Unity reference assemblies can throw when a type is read outside the game.
+                                continue;
+                            }
+
                             if (GameNeonPlan.NameHasNeon(typeName))
                             {
                                 if (seen.Add(assemblyName + ":" + typeName))
@@ -710,7 +722,6 @@ namespace LiftoffLyrics.Tests
                                 continue;
                             }
 
-                            var ns = type.Namespace ?? string.Empty;
                             if (ns.StartsWith("System", StringComparison.Ordinal) ||
                                 ns.StartsWith("Microsoft", StringComparison.Ordinal))
                             {

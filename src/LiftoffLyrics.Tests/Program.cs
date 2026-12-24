@@ -88,6 +88,16 @@ namespace LiftoffLyrics.Tests
 
         private static int Main(string[] args)
         {
+            // The real-settings checks use BepInEx.dll copied next to the tests. The .NET host
+            // does not probe app-folder assemblies that are missing from deps.json on Linux.
+            System.Runtime.Loader.AssemblyLoadContext.Default.Resolving += (context, name) =>
+            {
+                var candidate = Path.Combine(AppContext.BaseDirectory, name.Name + ".dll");
+                return name.Name != null && File.Exists(candidate)
+                    ? context.LoadFromAssemblyPath(candidate)
+                    : null;
+            };
+
             if (args != null && args.Length > 0 &&
                 string.Equals(args[0], "--control44-game", StringComparison.Ordinal))
             {

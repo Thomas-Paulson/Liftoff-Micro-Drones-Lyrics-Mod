@@ -698,6 +698,9 @@ namespace LiftoffLyrics.Tests
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private static long MeasureOffSpotMemory(SpotMemory memory, int frames)
         {
+            // One warm-up call absorbs the one-time cost of the first call from this
+            // optimized method (seen as 7824 bytes on Linux .NET 8).
+            memory.Update(Title, Artist, Map, false);
             var before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < frames; i++)
             {

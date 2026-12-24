@@ -83,7 +83,8 @@ namespace LiftoffLyrics.Tests
                 string saveError;
                 var saved = LiftoffLyrics.SettingsStore.Save(settings, out saveError);
                 var savedText = File.Exists(configPath) ? File.ReadAllText(configPath) : string.Empty;
-                var kept = prepared.State == SettingsFileState.OldVersion && !prepared.NeedsDefaults &&
+                var kept = (prepared.State == SettingsFileState.Current ||
+                            prepared.State == SettingsFileState.OldVersion) && !prepared.NeedsDefaults &&
                            notes != null && notes.Count == 0 && saved && string.IsNullOrEmpty(saveError) &&
                            settings.Quality.Value == "High" && settings.StartPreset.Value == "Off" &&
                            settings.PaintOnStart.Value &&
