@@ -22,7 +22,7 @@ namespace LiftoffLyrics
         private readonly MeshRenderer _coreRenderer;
         private readonly MeshRenderer _haloRenderer;
         private readonly MeshRenderer _hardwareRenderer;
-        private readonly Material _coreMaterial;
+        private Material _coreMaterial;
         private readonly Material _haloMaterial;
         private readonly Material _plateMaterial;
         private readonly NeonShaders _shaders;
@@ -34,6 +34,7 @@ namespace LiftoffLyrics
         private readonly MeshRenderer[] _extraGlowRenderers;
         private readonly Material[] _extraGlowMaterials;
         private readonly bool _textureHalo;
+        private readonly bool _realBloom;
 
         /// <summary>1.150.0: called once when this sign is disposed, so the workshop forgets it.</summary>
         public Action<NeonSign> Released;
@@ -100,7 +101,8 @@ namespace LiftoffLyrics
 
         public NeonSign(Transform parent, string name, NeonShaders shaders, float sceneLightTint,
             int glowLayers, float haloStrength, bool layer = false, bool textureHalo = false,
-            Texture2D haloTexture = null, bool fontMode = false, NeonLookSettings look = default(NeonLookSettings))
+            Texture2D haloTexture = null, bool fontMode = false, NeonLookSettings look = default(NeonLookSettings),
+            bool realBloom = false, Material gameNeon = null)
         {
             if (look.TubeThickness <= 0.0 && !look.Plate && !look.Shadow && look.GlowStrength <= 0.0)
             {
@@ -129,6 +131,33 @@ namespace LiftoffLyrics
                 // The bright words are a separate object 12 mm in front of the base. A
                 // higher queue makes them draw after it, even if a shader sorts by distance.
                 _coreMaterial.renderQueue = 3001;
+            }
+
+            // 1.161.16: with a confirmed real bloom pass the gas tube uses an HDR
+            // emissive material above white. The optional game neon material is cloned
+            // first; if neither exists the old painted look stays.
+            _realBloom = realBloom;
+            if (_realBloom)
+            {
+                var bloomMaterial = gameNeon != null
+                    ? NeonMaterials.FromGame(gameNeon, name + ".gameglass")
+                    : null;
+                if (bloomMaterial == null)
+                {
+                    bloomMaterial = NeonMaterials.Emissive(shaders != null ? shaders.Plate : null,
+                        name + ".glass.emissive");
+                }
+
+                if (bloomMaterial != null)
+                {
+                    bloomMaterial.renderQueue = _coreMaterial.renderQueue;
+                    UnityEngine.Object.Destroy(_coreMaterial);
+                    _coreMaterial = bloomMaterial;
+                }
+                else
+                {
+                    _realBloom = false;
+                }
             }
 
             _coreFilter = AddPart("gas", out _coreRenderer);
@@ -704,7 +733,23 @@ namespace LiftoffLyrics
             _ghostMaterials = new Material[count];
             for (var i = 0; i < count; i++)
             {
-                _ghostMaterials[i] = NeonMaterials.Glow(shader, _root.name + ".ghost" + i);
+                var ghostMaterial = NeonMaterials.Glow(shader, _root.name + ".ghost" + i);
+                if (_realBloom)
+                {
+                    var emissive = NeonMaterials.Emissive(_shaders != null ? _shaders.Plate : null,
+                        _root.name + ".ghost" + i + ".hdr");
+                    if (emissive != null)
+                    {
+                        if (ghostMaterial != null)
+                        {
+                            UnityEngine.Object.Destroy(ghostMaterial);
+                        }
+
+                        ghostMaterial = emissive;
+                    }
+                }
+
+                _ghostMaterials[i] = ghostMaterial;
                 _ghostFilters[i] = AddPart(_root.transform, "ghost" + i, out _ghostRenderers[i]);
                 _ghostRenderers[i].sharedMaterial = _ghostMaterials[i];
                 _ghostRenderers[i].shadowCastingMode = ShadowCastingMode.Off;
@@ -1055,6 +1100,15 @@ namespace LiftoffLyrics
             var baseCore = core * baseFactor;
             var baseHalo = halo;
             baseHalo.a *= WordHighlight.NeonBaseHalo(dim) * _haloStrength;
+            if (_realBloom)
+            {
+                // 1.161.16: HDR emissive above white so the game's own bloom makes the
+                // glow. The material writes this as clamped emission with a dark albedo.
+                baseCore = NeonMaterials.Hdr(baseCore, RealBloomPlan.Gain(night, _layer),
+                    RealBloomPlan.MaxEmissive);
+                baseCore.a = alpha;
+            }
+
             NeonMaterials.ApplyColour(_coreMaterial, baseCore);
             // 1.155.0: glow strength applies once (it is already baked into the old glow
             // layer alpha). Distance only changes the halo size; multiplying alpha too made
@@ -1187,6 +1241,13 @@ namespace LiftoffLyrics
 
                     var ghost = core;
                     ghost.a = alpha * _emphasisGhost * (float)EmphasisEffect.GhostCopyOpacity(i);
+                    if (_realBloom)
+                    {
+                        ghost = NeonMaterials.Hdr(ghost, RealBloomPlan.Ghost(night),
+                            RealBloomPlan.GhostMaxEmissive);
+                        ghost.a = alpha * _emphasisGhost * (float)EmphasisEffect.GhostCopyOpacity(i);
+                    }
+
                     NeonMaterials.ApplyColour(_ghostMaterials[i], ghost);
                 }
             }
@@ -1239,6 +1300,22 @@ namespace LiftoffLyrics
                 _metalRenderer.enabled = visible && _metalFilter.sharedMesh != null;
                 _paintRenderer.enabled = visible && _paintFilter.sharedMesh != null;
                 _detailRenderer.enabled = visible && _detailFilter.sharedMesh != null;
+            }
+
+            if (_realBloom)
+            {
+                // 1.161.16: the real bloom replaces the painted halo, so the halo layers
+                // are never drawn together with it. Ghost copies stay as they are.
+                _haloRenderer.enabled = false;
+                for (var i = 0; i < _extraGlowRenderers.Length; i++)
+                {
+                    _extraGlowRenderers[i].enabled = false;
+                }
+
+                if (_textureRenderer != null)
+                {
+                    _textureRenderer.enabled = false;
+                }
             }
         }
 

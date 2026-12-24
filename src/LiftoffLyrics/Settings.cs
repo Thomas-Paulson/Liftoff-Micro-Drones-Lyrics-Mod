@@ -180,6 +180,12 @@ namespace LiftoffLyrics
         /// <summary>Off by default. Holds a finished line for a fixed 1.5 seconds after its last word is due, never past the next line.</summary>
         public readonly ConfigEntry<bool> HoldFinishedLines;
 
+        /// <summary>On by default. Uses the game's own bloom with HDR emissive values above white when a real bloom pass is confirmed.</summary>
+        public readonly ConfigEntry<bool> RealBloom;
+
+        /// <summary>Off by default. Uses a usable game neon sign material on the lyric signs when one is found.</summary>
+        public readonly ConfigEntry<bool> UseGameNeonMaterial;
+
         public readonly ConfigEntry<float> OutlineWidth;
         public readonly ConfigEntry<float> SceneLightTint;
 
@@ -716,6 +722,16 @@ namespace LiftoffLyrics
                 "screen for 1.5 more seconds, then fades normally. The next line still wins: if it " +
                 "starts during the hold, the old line goes. Word timing and the song clock do not " +
                 "change. Off: the exact timing of 1.161.15.");
+            RealBloom = config.Bind(style, "Real bloom (HDR emissive)", true,
+                "On by default. When the game has a confirmed bloom pass on an HDR camera, the neon " +
+                "signs write HDR emission above white and the painted halo layers are not drawn, so " +
+                "the glow comes from the game's own bloom. If no real bloom is confirmed, the old " +
+                "painted halo stays and the look is unchanged. Off: exact old look.");
+            UseGameNeonMaterial = config.Bind(style, "Use game neon material", false,
+                "Off by default. On: uses a usable neon sign material found in the running game " +
+                "(name, shader, emission colour and intensity) on the lyric signs, cloned for the " +
+                "mod with HDR emission. If the game has no usable neon material, our own material " +
+                "is kept and the report says why.");
             OutlineWidth = config.Bind(style, "Outline width", 0.18f,
                 "Dark outline around the letters, as a fraction of the glyph. 0 turns it off. " +
                 "0.18 gives the painted look; 0.10 is thin, 0.30 is heavy.");

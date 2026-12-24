@@ -83,6 +83,8 @@ namespace LiftoffLyrics.Desktop
         private CheckBox _chkKeepCentreClear;
         private CheckBox _chkQuietWhilePaused;
         private CheckBox _chkHoldFinishedLines;
+        private CheckBox _chkRealBloom;
+        private CheckBox _chkGameNeon;
         private Label _lblAiStatus;
         private TextBox _txtGroqKey;
         private Label _lblGroqStatus;
@@ -519,11 +521,19 @@ namespace LiftoffLyrics.Desktop
                 "Hold finished lines a little longer (default off)",
                 16, 344, 480, 24, ControlSettings.HoldFinishedLinesKey);
             _chkHoldFinishedLines.Checked = ControlSettings.HoldFinishedLinesDefault;
+            _chkRealBloom = MakeCheck(look,
+                "Real bloom (HDR emissive) (default on)",
+                16, 372, 330, 24, ControlSettings.RealBloomKey);
+            _chkRealBloom.Checked = ControlSettings.RealBloomDefault;
+            _chkGameNeon = MakeCheck(look,
+                "Use game neon material (default off)",
+                360, 372, 352, 24, ControlSettings.UseGameNeonMaterialKey);
+            _chkGameNeon.Checked = ControlSettings.UseGameNeonMaterialDefault;
             _lblAiStatus = MakeLabel(look, "AI marks: off", 392, 290, 330, 20, false);
             _lblAiStatus.AutoEllipsis = true;
             _lblLookInfo = MakeLabel(look,
                 "Palette: -   Fit box: -   Song look: no saved look; start preset",
-                16, 378, 696, 20, false);
+                500, 344, 212, 20, false);
             _lblLookInfo.AutoEllipsis = true;
 
             var groq = new GroupBox
@@ -1987,6 +1997,8 @@ namespace LiftoffLyrics.Desktop
                 _chkKeepCentreClear.Checked = status.KeepCentreClear;
                 _chkQuietWhilePaused.Checked = status.QuietWhilePaused;
                 _chkHoldFinishedLines.Checked = status.HoldFinishedLines;
+                _chkRealBloom.Checked = status.RealBloom;
+                _chkGameNeon.Checked = status.UseGameNeonMaterial;
                 _chkHud.Checked = status.HudDocking;
                 _chkOcclusion.Checked = status.OcclusionDocking;
                 string modeName;

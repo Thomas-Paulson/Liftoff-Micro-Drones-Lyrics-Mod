@@ -205,6 +205,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--real-bloom") >= 0)
+            {
+                RealBloomCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--auto-ai") >= 0)
             {
                 AutoAiRefreshCheck.Run();
@@ -551,6 +559,7 @@ namespace LiftoffLyrics.Tests
             LogSafetyCheck.Run();
             WallObjectPlacementCheck.Run();
             AutoAiRefreshCheck.Run();
+            RealBloomCheck.Run();
             FramePacingCheck.Run();
 
             WriteProofs();

@@ -89,6 +89,10 @@ namespace LiftoffLyrics.Core
         public bool QuietWhilePaused = ControlSettings.QuietWhilePausedDefault;
         // 1.161.16 hold finished lines a little longer: additive optional field, default off.
         public bool HoldFinishedLines = ControlSettings.HoldFinishedLinesDefault;
+        // 1.161.16 real bloom (HDR emissive): additive optional field, default on.
+        public bool RealBloom = ControlSettings.RealBloomDefault;
+        // 1.161.16 use game neon material: additive optional field, default off.
+        public bool UseGameNeonMaterial = ControlSettings.UseGameNeonMaterialDefault;
         // 1.156.13 timing memory and cue controls: additive optional fields.
         public bool RememberTiming = ControlSettings.RememberTimingDefault;
         public int CueWords = ControlSettings.CueWordsDefault;
@@ -491,6 +495,18 @@ namespace LiftoffLyrics.Core
                 Line(sb, "hold_finished_lines", "on");
             }
 
+            // Real bloom is on by default: emit only when off so the default text stays the same.
+            if (!status.RealBloom)
+            {
+                Line(sb, "real_bloom", "off");
+            }
+
+            // Use game neon material is off by default too: emit only when on.
+            if (status.UseGameNeonMaterial)
+            {
+                Line(sb, "use_game_neon_material", "on");
+            }
+
             if (!string.IsNullOrEmpty(status.LyricPath))
             {
                 LineClean(sb, "lyric_path", status.LyricPath);
@@ -654,6 +670,9 @@ namespace LiftoffLyrics.Core
                 ControlSettings.QuietWhilePausedDefault);
             parsed.HoldFinishedLines = BoolOr(map, "hold_finished_lines",
                 ControlSettings.HoldFinishedLinesDefault);
+            parsed.RealBloom = BoolOr(map, "real_bloom", ControlSettings.RealBloomDefault);
+            parsed.UseGameNeonMaterial = BoolOr(map, "use_game_neon_material",
+                ControlSettings.UseGameNeonMaterialDefault);
             parsed.SettingsSaved = BoolOr(map, "settings_saved", true);
             parsed.SettingsError = Value(map, "settings_error");
             parsed.LyricPath = Value(map, "lyric_path");
@@ -928,6 +947,8 @@ namespace LiftoffLyrics.Core
         public const string KeepCentreClearKey = "keep_centre_clear";
         public const string QuietWhilePausedKey = "quiet_while_paused";
         public const string HoldFinishedLinesKey = "hold_finished_lines";
+        public const string RealBloomKey = "real_bloom";
+        public const string UseGameNeonMaterialKey = "use_game_neon_material";
         public const string RememberTimingKey = "remember_timing";
         public const string CueWordsKey = "cue_words";
         public const string CueCharsKey = "cue_chars";
@@ -985,6 +1006,8 @@ namespace LiftoffLyrics.Core
         public const bool KeepCentreClearDefault = false;
         public const bool QuietWhilePausedDefault = false;
         public const bool HoldFinishedLinesDefault = false;
+        public const bool RealBloomDefault = true;
+        public const bool UseGameNeonMaterialDefault = false;
         public const double FitBoxDefault = 2.8;
         public const double FitBoxMin = 0.5;
         public const double FitBoxMax = 12.0;
@@ -1433,6 +1456,8 @@ namespace LiftoffLyrics.Core
                    string.Equals(key, KeepCentreClearKey, StringComparison.Ordinal) ||
                    string.Equals(key, QuietWhilePausedKey, StringComparison.Ordinal) ||
                    string.Equals(key, HoldFinishedLinesKey, StringComparison.Ordinal) ||
+                   string.Equals(key, RealBloomKey, StringComparison.Ordinal) ||
+                   string.Equals(key, UseGameNeonMaterialKey, StringComparison.Ordinal) ||
                    string.Equals(key, RememberTimingKey, StringComparison.Ordinal);
         }
 

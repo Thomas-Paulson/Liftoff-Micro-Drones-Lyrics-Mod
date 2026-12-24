@@ -136,6 +136,7 @@ namespace LiftoffLyrics
         private bool _quietWhilePausedOn;
         private bool _quietNow;
         private bool _holdFinishedLinesOn;
+        private bool _probeRequested;
         private bool _panelChecked;
         private bool _panelStays;
         private double _panelFrom;
@@ -4248,6 +4249,8 @@ namespace LiftoffLyrics
                     }
                 }
 
+                _probeRequested = false;
+
                 if (_canvasWords != null)
                 {
                     try
@@ -5576,6 +5579,33 @@ namespace LiftoffLyrics
             else
             {
                 report.Waiting("Bloom", _bloomText + "; the neon look is flatter without it");
+            }
+
+            if (!_probeRequested && _now >= 2.0)
+            {
+                _probeRequested = true;
+                if (_workshop != null)
+                {
+                    try
+                    {
+                        _workshop.ProbeOnce();
+                    }
+                    catch (Exception exception)
+                    {
+                        SafeLogWarning("Real bloom check: " + OneLine(exception.Message));
+                    }
+                }
+            }
+
+            if (!_probeRequested || _workshop == null)
+            {
+                report.Waiting("Real bloom", "not checked yet");
+                report.Waiting("Game neon material", "not checked yet");
+            }
+            else
+            {
+                report.Pass("Real bloom", _workshop.RealBloomReportLine);
+                report.Pass("Game neon material", _workshop.GameNeonReportLine);
             }
 
             if (_music != null && _music.HasFiles)
@@ -8913,6 +8943,8 @@ namespace LiftoffLyrics
             status.KeepCentreClear = _settings.KeepCentreClear.Value;
             status.QuietWhilePaused = _settings.QuietWhilePaused.Value;
             status.HoldFinishedLines = _settings.HoldFinishedLines.Value;
+            status.RealBloom = _settings.RealBloom.Value;
+            status.UseGameNeonMaterial = _settings.UseGameNeonMaterial.Value;
             status.LyricPath = !string.IsNullOrEmpty(_lyricPath)
                 ? _lyricPath
                 : (_conductor.Track != null ? _conductor.Track.SourcePath ?? string.Empty : string.Empty);
@@ -9351,6 +9383,20 @@ namespace LiftoffLyrics
                     _holdFinishedLinesOn = setting.BoolValue;
                     Changed("Hold finished lines a little longer " + (setting.BoolValue ? "on" : "off"));
                     SafeLogInfo("Control: hold finished lines a little longer " +
+                                (setting.BoolValue ? "on" : "off") + ".");
+                    return true;
+                case ControlSettings.RealBloomKey:
+                    _settings.RealBloom.Value = setting.BoolValue;
+                    ClearWordsForChange();
+                    Changed("Real bloom " + (setting.BoolValue ? "on" : "off"));
+                    SafeLogInfo("Control: real bloom " +
+                                (setting.BoolValue ? "on" : "off") + ".");
+                    return true;
+                case ControlSettings.UseGameNeonMaterialKey:
+                    _settings.UseGameNeonMaterial.Value = setting.BoolValue;
+                    ClearWordsForChange();
+                    Changed("Use game neon material " + (setting.BoolValue ? "on" : "off"));
+                    SafeLogInfo("Control: use game neon material " +
                                 (setting.BoolValue ? "on" : "off") + ".");
                     return true;
                 case ControlSettings.RememberSongLookKey:

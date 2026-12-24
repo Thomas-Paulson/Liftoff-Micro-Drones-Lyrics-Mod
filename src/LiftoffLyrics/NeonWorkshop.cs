@@ -355,6 +355,8 @@ namespace LiftoffLyrics
         /// Set a colour on whatever colour slot the shader has. Values above one are allowed:
         /// the game ships the Unity post-processing stack and Amplify Bloom, so glass brighter
         /// than white is picked up by the bloom pass instead of looking like a flat sticker.
+        /// 1.161.16: Emissive marks a real-bloom material; its albedo stays dark and its
+        /// emission is written as a clamped HDR colour above white.
         /// </summary>
         private sealed class ColourSlots
         {
@@ -362,6 +364,8 @@ namespace LiftoffLyrics
             public bool Colour;
             public bool Base;
             public bool Emission;
+            public bool EmissionAlt;
+            public bool Emissive;
         }
 
         // 1.156.38: each sign material asks for its shader colour slots once, not on every
@@ -380,8 +384,144 @@ namespace LiftoffLyrics
                 Tint = material.HasProperty("_TintColor"),
                 Colour = material.HasProperty("_Color"),
                 Base = material.HasProperty("_BaseColor"),
-                Emission = material.HasProperty("_EmissionColor")
+                Emission = material.HasProperty("_EmissionColor"),
+                EmissionAlt = material.HasProperty("_EmissiveColor")
             };
+        }
+
+        /// <summary>
+        /// 1.161.16: an HDR emissive material for the game's real bloom. The albedo is dark
+        /// and the emission colour is above white; the Standard shader supplies the emission
+        /// slot. Returns null when no shader with an emission slot is available, so the
+        /// caller keeps the old painted look.
+        /// </summary>
+        public static Material Emissive(Shader standard, string name)
+        {
+            var material = CreateEmissive(Shader.Find("Standard"), name);
+            if (material == null && standard != null)
+            {
+                material = CreateEmissive(standard, name);
+            }
+
+            return material;
+        }
+
+        private static Material CreateEmissive(Shader shader, string name)
+        {
+            if (shader == null)
+            {
+                return null;
+            }
+
+            Material material;
+            try
+            {
+                if (!shader.isSupported)
+                {
+                    return null;
+                }
+
+                material = new Material(shader) { name = name };
+            }
+            catch
+            {
+                return null;
+            }
+
+            material.hideFlags = HideFlags.HideAndDontSave;
+            if (!material.HasProperty("_EmissionColor"))
+            {
+                UnityEngine.Object.Destroy(material);
+                return null;
+            }
+
+            UseWhiteTexture(material);
+            if (material.HasProperty("_Metallic"))
+            {
+                material.SetFloat("_Metallic", 0f);
+            }
+
+            if (material.HasProperty("_Glossiness"))
+            {
+                material.SetFloat("_Glossiness", 0f);
+            }
+
+            if (material.HasProperty("_Mode"))
+            {
+                material.SetFloat("_Mode", 3f);
+            }
+
+            if (material.HasProperty("_SrcBlend"))
+            {
+                material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            }
+
+            if (material.HasProperty("_DstBlend"))
+            {
+                material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            }
+
+            if (material.HasProperty("_ZWrite"))
+            {
+                material.SetFloat("_ZWrite", 0f);
+            }
+
+            material.EnableKeyword("_ALPHABLEND_ON");
+            material.EnableKeyword("_EMISSION");
+            material.renderQueue = 3000;
+            material.SetColor("_Color", new Color(0f, 0f, 0f, 1f));
+            material.SetColor("_EmissionColor", Color.white);
+            Slots.GetValue(material, MakeSlotsCallback).Emissive = true;
+            return material;
+        }
+
+        /// <summary>
+        /// 1.161.16: clone a usable game neon material for the lyric signs. The clone keeps
+        /// the game shader and textures; the mod only drives its colour and emission slots.
+        /// Returns null when the source has no emission slot.
+        /// </summary>
+        public static Material FromGame(Material source, string name)
+        {
+            if (source == null || source.shader == null)
+            {
+                return null;
+            }
+
+            Material copy;
+            try
+            {
+                copy = new Material(source) { name = name };
+            }
+            catch
+            {
+                return null;
+            }
+
+            copy.hideFlags = HideFlags.HideAndDontSave;
+            if (!copy.HasProperty("_EmissionColor") && !copy.HasProperty("_EmissiveColor"))
+            {
+                UnityEngine.Object.Destroy(copy);
+                return null;
+            }
+
+            copy.renderQueue = 3000;
+            if (copy.HasProperty("_EmissionColor"))
+            {
+                copy.EnableKeyword("_EMISSION");
+            }
+
+            Slots.GetValue(copy, MakeSlotsCallback).Emissive = true;
+            return copy;
+        }
+
+        /// <summary>1.161.16: HDR emissive colour above white, clamped to the plan ceiling.</summary>
+        public static Color Hdr(Color colour, double gain, double max)
+        {
+            return new Color(
+                RealBloomPlan.Emissive(colour.r, gain, max),
+                RealBloomPlan.Emissive(colour.g, gain, max),
+                RealBloomPlan.Emissive(colour.b, gain, max),
+                Mathf.Clamp01(colour.a));
         }
 
         public static void ApplyColour(Material material, Color colour)
@@ -392,6 +532,12 @@ namespace LiftoffLyrics
             }
 
             var slots = Slots.GetValue(material, MakeSlotsCallback);
+            if (slots.Emissive)
+            {
+                ApplyEmissiveColour(material, slots, colour);
+                return;
+            }
+
             if (slots.Tint)
             {
                 material.SetColor("_TintColor", colour);
@@ -410,6 +556,46 @@ namespace LiftoffLyrics
             if (slots.Emission)
             {
                 material.SetColor("_EmissionColor", colour);
+                material.EnableKeyword("_EMISSION");
+            }
+        }
+
+        /// <summary>
+        /// 1.161.16: real-bloom material update. The albedo is a very dark copy of the
+        /// colour and the emission is the HDR colour above white, clamped to the ceiling.
+        /// </summary>
+        private static void ApplyEmissiveColour(Material material, ColourSlots slots, Color colour)
+        {
+            var alpha = Mathf.Clamp01(colour.a);
+            var albedo = new Color(
+                RealBloomPlan.Albedo(colour.r, 1.0),
+                RealBloomPlan.Albedo(colour.g, 1.0),
+                RealBloomPlan.Albedo(colour.b, 1.0),
+                alpha);
+            var hdr = new Color(
+                RealBloomPlan.ClampEmissive(colour.r, RealBloomPlan.MaxEmissive),
+                RealBloomPlan.ClampEmissive(colour.g, RealBloomPlan.MaxEmissive),
+                RealBloomPlan.ClampEmissive(colour.b, RealBloomPlan.MaxEmissive),
+                alpha);
+            if (slots.Colour)
+            {
+                material.SetColor("_Color", albedo);
+            }
+
+            if (slots.Base)
+            {
+                material.SetColor("_BaseColor", albedo);
+            }
+
+            if (slots.Emission)
+            {
+                material.SetColor("_EmissionColor", hdr);
+                material.EnableKeyword("_EMISSION");
+            }
+
+            if (slots.EmissionAlt)
+            {
+                material.SetColor("_EmissiveColor", hdr);
                 material.EnableKeyword("_EMISSION");
             }
         }
@@ -1050,6 +1236,14 @@ namespace LiftoffLyrics
             _settings = settings;
             _log = log;
             _shaders = NeonShaders.Find();
+            try
+            {
+                GameNeonProbe.StartOffline(Application.dataPath);
+            }
+            catch
+            {
+                // The report will say the game data folder could not be checked.
+            }
 
             // The outline font is the one source of every sign style. 1.143.0: an imported
             // font file wins. It is the config setting when set, else the first .ttf in the
@@ -2156,12 +2350,97 @@ namespace LiftoffLyrics
             }
         }
 
+        /// <summary>1.161.16: true when the option is on and a real bloom pass is confirmed.</summary>
+        public bool RealBloomActive
+        {
+            get { return _settings != null && _settings.RealBloom.Value && RealBloomProbe.Active; }
+        }
+
+        /// <summary>1.161.16: the usable game neon material when its option is on, else null.</summary>
+        public Material GameNeonSource
+        {
+            get
+            {
+                return _settings != null && _settings.UseGameNeonMaterial.Value
+                    ? GameNeonProbe.BestMaterial
+                    : null;
+            }
+        }
+
+        /// <summary>
+        /// 1.161.16: run the one-time game material and bloom probes. Called on the
+        /// first sign and by the report; each probe caches its answer and does nothing
+        /// on later calls, so no game frame pays for it.
+        /// </summary>
+        public void ProbeOnce()
+        {
+            try
+            {
+                GameNeonProbe.ScanMain();
+            }
+            catch
+            {
+                // The report line names the failure.
+            }
+
+            try
+            {
+                RealBloomProbe.ScanMainOnce();
+            }
+            catch
+            {
+                // The report line names the failure.
+            }
+
+        }
+
+        public string GameNeonReportLine
+        {
+            get
+            {
+                var line = GameNeonProbe.Line;
+                if (!GameNeonProbe.Usable)
+                {
+                    return line + "; keeping our own material";
+                }
+
+                if (_settings != null && _settings.UseGameNeonMaterial.Value)
+                {
+                    return line + "; option on: using " +
+                           GameNeonPlan.Clip(GameNeonProbe.BestMaterial.name, 48);
+                }
+
+                return line + "; option off (Use game neon material uses it)";
+            }
+        }
+
+        public string RealBloomReportLine
+        {
+            get
+            {
+                var line = RealBloomProbe.Detail;
+                if (_settings == null || !_settings.RealBloom.Value)
+                {
+                    return line + "; option off: old look kept";
+                }
+
+                if (RealBloomProbe.Active)
+                {
+                    return line + "; " + RealBloomPlan.Describe();
+                }
+
+                return line + "; old painted halo kept";
+            }
+        }
+
         public NeonSign Create(Transform parent, string name, bool layer = false)
         {
             EnsureHaloTexture();
+            ProbeOnce();
             var sign = new NeonSign(parent, name, _shaders, _settings.SceneLightTint.Value,
                 _settings.QualityNow.GlowLayers, (float)_settings.QualityNow.HaloStrength, layer,
-                UseTextureHalo, _haloTexture, _font != null, _settings.LookNow);
+                UseTextureHalo, _haloTexture, _font != null, _settings.LookNow,
+                RealBloomActive, GameNeonSource);
             sign.Released = ForgetSign;
             _signs.Add(sign);
             return sign;
@@ -2190,6 +2469,9 @@ namespace LiftoffLyrics
             _reported.Clear();
             _prefetch.Clear();
             _sceneLightDirty = true;
+            // 1.161.16: a new map has new scene materials and a new camera; check again once.
+            GameNeonProbe.ResetScene();
+            RealBloomProbe.Reset();
             if (!_disposed && (_font != null || _set != null))
             {
                 System.Threading.Interlocked.Exchange(ref _warm, 0);
