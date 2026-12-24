@@ -228,21 +228,7 @@ namespace LiftoffLyrics.Core
             error = string.Empty;
             try
             {
-                var folder = Path.GetDirectoryName(path);
-                if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
-                {
-                    Directory.CreateDirectory(folder);
-                }
-
-                var temp = path + ".tmp";
-                File.WriteAllText(temp, text, Encoding.UTF8);
-                if (File.Exists(path))
-                {
-                    File.Delete(path);
-                }
-
-                File.Move(temp, path);
-                return true;
+                return FileResilience.WriteAtomicShared(path, text, out error);
             }
             catch (Exception exception)
             {

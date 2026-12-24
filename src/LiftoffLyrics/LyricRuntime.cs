@@ -8046,8 +8046,44 @@ namespace LiftoffLyrics
 
             _normalStyle = resetStyle;
             ApplyLook(resetStyle, null);
+            _paintOn = _settings.PaintOnStart.Value;
             _osdOn = _settings.OsdOnStart.Value;
             _midairOn = _settings.MidairOnStart.Value;
+            _placementDebugOn = _settings.PlacementDebugOnStart.Value;
+            _ghostOn = _settings.GhostLineOn.Value;
+            if (!_ghostOn)
+            {
+                if (_prediction != null)
+                {
+                    _prediction.ClearGhost();
+                }
+
+                if (_painter != null)
+                {
+                    _painter.ClearGhostOutline();
+                }
+            }
+
+            _quietWhilePausedOn = _settings.QuietWhilePaused.Value;
+            _holdFinishedLinesOn = _settings.HoldFinishedLines.Value;
+            _nextLinePreviewOn = _settings.NextLinePreview.Value;
+            if (!_nextLinePreviewOn && _nextLinePreview != null)
+            {
+                _nextLinePreview.Clear("off");
+            }
+
+            _rememberSongLookOn = _settings.RememberSongLook.Value;
+            if (!_rememberSongLookOn)
+            {
+                if (_lookMemory != null)
+                {
+                    _lookMemory.Disable();
+                }
+
+                _appliedLookKey = string.Empty;
+                ClearLookMemoryFlags();
+            }
+
             if (_midair != null)
             {
                 _midair.Enabled = _midairOn;

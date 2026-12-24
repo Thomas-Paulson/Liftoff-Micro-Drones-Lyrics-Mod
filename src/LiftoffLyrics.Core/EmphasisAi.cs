@@ -168,14 +168,13 @@ namespace LiftoffLyrics.Core
                     Directory.CreateDirectory(folder);
                 }
 
-                var temp = path + ".tmp";
-                File.WriteAllText(temp, clean + "\n", new UTF8Encoding(false));
-                if (File.Exists(path))
+                string writeError;
+                if (!FileResilience.WriteAtomicShared(path, clean + "\n", out writeError))
                 {
-                    File.Delete(path);
+                    error = "the key file could not be saved (IOException)";
+                    return false;
                 }
 
-                File.Move(temp, path);
                 return true;
             }
             catch (Exception exception)

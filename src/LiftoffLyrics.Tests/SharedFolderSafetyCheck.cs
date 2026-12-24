@@ -26,6 +26,7 @@ namespace LiftoffLyrics.Tests
             {
                 OffsetsWhileWriting(root);
                 SpotsAndLooksWhileWriting(root);
+                ClearAndReloadChecks(root);
                 WritersTogether(root);
                 TwoCompanionCopies(root);
                 ReadOnlyFolder(root);
@@ -228,6 +229,77 @@ namespace LiftoffLyrics.Tests
                 "a half-written SongLooks.txt waits with one plain line, is left on disk, and loads the saved look on retry");
         }
 
+        // ------------------------------------------------------------------ clears take effect on the next song
+
+        private static void ClearAndReloadChecks(string root)
+        {
+            var folder = Path.Combine(root, "clear-reload");
+            Directory.CreateDirectory(folder);
+            var spotsPath = SpotCache.FilePath(folder);
+            var looksPath = SongLookStore.FilePath(folder);
+            var keyA = TitleClean.StoredKey(TitleClean.Key("Band", "Song A"));
+            var keyB = TitleClean.StoredKey(TitleClean.Key("Band", "Song B"));
+            var cache = MakeSpotCache(keyA, keyB);
+            var looks = MakeLookStore(keyA, keyB);
+            string error;
+            SpotCache.Save(spotsPath, cache, out error);
+            SongLookStore.Save(looksPath, looks, out error);
+
+            var spotLogs = new List<string>();
+            var spots = new SpotMemory(folder, spotLogs.Add);
+            spots.Update("Song A", "Band", "Map A", true);
+            var lookLogs = new List<string>();
+            var lookMemory = new SongLookMemory(folder, lookLogs.Add);
+            lookMemory.Update("Song A", "Band", true);
+            var loaded = spots.HasSavedSpots && lookMemory.HasSavedLook;
+
+            var cleared = SongDataManager.ClearAll(folder, new DateTime(2026, 12, 24, 12, 0, 0, DateTimeKind.Utc));
+            spots.Update("Song B", "Band", "Map B", true);
+            lookMemory.Update("Song B", "Band", true);
+            var clearSeen = cleared.Ok && !spots.HasSavedSpots && !lookMemory.HasSavedLook &&
+                            lookMemory.Current != null && lookMemory.Current.IsEmpty &&
+                            spotLogs.Count == 2 && spotLogs[1].Contains("fresh placement ran") &&
+                            lookLogs.Count == 2;
+
+            spots.NoteLinePlaced(0, "Line 0", MakeSpot(1.5));
+            spots.ResetForSongChange();
+            lookMemory.NoteScaleChanged(0.47);
+            BackgroundFileWriter.Flush(3000);
+            var spotAfter = SpotCache.Load(spotsPath);
+            var lookAfter = SongLookStore.Load(looksPath);
+            var noResurrect = spotAfter.Count == 1 && spotAfter.Get(keyA) == null &&
+                              spotAfter.Get(keyB) != null &&
+                              lookAfter.Count == 1 && lookAfter.Get(keyA) == null &&
+                              lookAfter.Get(keyB) != null;
+            Program.Check(loaded && clearSeen && noResurrect,
+                "a companion clear while the game runs takes effect on the next song for line spots and song looks, and the next save does not write the cleared songs back");
+
+            // A save queued for the song that just ended must stay in memory across the reload.
+            var carryFolder = Path.Combine(root, "carry-save");
+            Directory.CreateDirectory(carryFolder);
+            var carrySpots = new SpotMemory(carryFolder, null);
+            carrySpots.Update("Song A", "Band", "Map A", true);
+            carrySpots.NoteLinePlaced(0, "Line 0", MakeSpot(2.25));
+            carrySpots.Update("Song B", "Band", "Map A", true);
+            carrySpots.NoteLinePlaced(0, "Line 1", MakeSpot(3.5));
+            carrySpots.ResetForSongChange();
+            var carryLooks = new SongLookMemory(carryFolder, null);
+            carryLooks.Update("Song A", "Band", true);
+            carryLooks.NoteScaleChanged(0.52);
+            carryLooks.ResetForSongChange();
+            carryLooks.Update("Song B", "Band", true);
+            carryLooks.NoteDistanceChanged(120.0);
+            BackgroundFileWriter.Flush(3000);
+            var carrySpotFile = SpotCache.Load(SpotCache.FilePath(carryFolder));
+            var carryLookFile = SongLookStore.Load(SongLookStore.FilePath(carryFolder));
+            var carried = carrySpotFile.Get(keyA) != null && carrySpotFile.Get(keyB) != null &&
+                          carryLookFile.Get(keyA) != null && carryLookFile.Get(keyB) != null &&
+                          carryLookFile.Get(keyA).HasScale &&
+                          Math.Abs(carryLookFile.Get(keyA).Scale - 0.52) < 0.001;
+            Program.Check(carried,
+                "the spots and look just saved for the song that ended stay in memory across the next-song reload and reach disk together with the new song");
+        }
+
         // ------------------------------------------------------------------ companion and game writes together
 
         private static void WritersTogether(string root)
@@ -246,6 +318,17 @@ namespace LiftoffLyrics.Tests
                          !transfer.Contains("File.Copy(temp, path, true)");
             Program.Check(shared,
                 "spots, looks, clear and backup import all write through the shared atomic writer (unique temp, retry, whole file) and never delete the target first");
+
+            var prediction = File.ReadAllText(Path.Combine("src", "LiftoffLyrics.Core", "PredictionStore.cs"));
+            var emphasis = File.ReadAllText(Path.Combine("src", "LiftoffLyrics.Core", "EmphasisAi.cs"));
+            var atomicCaches = prediction.Contains("FileResilience.WriteAtomicShared(path, text, out error)") &&
+                               !prediction.Contains("File.Delete(path)") &&
+                               !prediction.Contains("File.WriteAllText(temp") &&
+                               emphasis.Contains("FileResilience.WriteAtomicShared(path, clean") &&
+                               !emphasis.Contains("File.Move(temp, path)") &&
+                               !emphasis.Contains("File.WriteAllText(temp");
+            Program.Check(atomicCaches,
+                "the prediction cache and the saved API key write through the shared atomic writer with no delete-then-move gap and no fixed .tmp name");
 
             var folder = Path.Combine(root, "writers-together");
             Directory.CreateDirectory(folder);

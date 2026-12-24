@@ -637,6 +637,7 @@ namespace LiftoffLyrics.Core
         private string _artist = string.Empty;
         private int _loadedLines;
         private bool _loadRetryLogged;
+        private SongSpots _carrySave;
 
         public SpotMemory(string folder, Action<string> log)
             : this(folder, log, null, null)
@@ -695,6 +696,7 @@ namespace LiftoffLyrics.Core
                     ClearCurrent();
                     _active = false;
                     _cache = null;
+                    _carrySave = null;
                 }
 
                 return;
@@ -764,11 +766,13 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
-            SaveCurrent();
+            var oldCurrent = _current != null ? _current.Clone() : null;
+            var wroteOld = SaveCurrent();
             var songChanged = !string.Equals(nextKey, _songKey, StringComparison.Ordinal);
             if (songChanged)
             {
                 _savedForSong = false;
+                ReloadForSongChange(wroteOld ? oldCurrent : null);
             }
 
             _songKey = nextKey;
@@ -997,7 +1001,9 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
-            SaveNow();
+            var old = _current != null ? _current.Clone() : null;
+            var wrote = SaveNow();
+            _carrySave = wrote && old != null && old.Lines.Count > 0 ? old : null;
             ClearCurrent();
             _savedForSong = false;
         }
@@ -1013,16 +1019,50 @@ namespace LiftoffLyrics.Core
             _active = false;
             ClearCurrent();
             _cache = null;
+            _carrySave = null;
         }
 
-        private void SaveCurrent()
+        /// <summary>
+        /// Read the file again when the song changes, so a clear in the companion app
+        /// takes effect on the next song and old spots are not written back. A save
+        /// queued for the song that just ended is kept in memory until it reaches disk.
+        /// </summary>
+        private void ReloadForSongChange(SongSpots justSaved)
         {
-            if (!_active || _current == null)
+            if (_load != null)
             {
+                _carrySave = null;
                 return;
             }
 
-            SaveNow();
+            SpotCache fresh;
+            bool retry;
+            SpotCache.TryLoad(_filePath, out fresh, out retry);
+            if (!retry)
+            {
+                _cache = fresh ?? new SpotCache();
+                if (justSaved != null && justSaved.Lines.Count > 0)
+                {
+                    _cache.Put(justSaved);
+                }
+
+                if (_carrySave != null && _carrySave.Lines.Count > 0)
+                {
+                    _cache.Put(_carrySave);
+                }
+            }
+
+            _carrySave = null;
+        }
+
+        private bool SaveCurrent()
+        {
+            if (!_active || _current == null)
+            {
+                return false;
+            }
+
+            return SaveNow();
         }
 
         private void ClearCurrent()

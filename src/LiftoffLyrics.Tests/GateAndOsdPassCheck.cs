@@ -224,6 +224,19 @@ namespace LiftoffLyrics.Tests
                           runtime.Contains("OnOff(_osdOn) + \", gate words \" + OnOff(_midairOn)") &&
                           round && offParsedOk,
                 "1.156.45: both toggles save and reload, reset with the defaults, and show correctly in F2, the app, the status and the report");
+
+            var resetAllLive = reset.Contains("_paintOn = _settings.PaintOnStart.Value;") &&
+                               reset.Contains("_placementDebugOn = _settings.PlacementDebugOnStart.Value;") &&
+                               reset.Contains("_ghostOn = _settings.GhostLineOn.Value;") &&
+                               reset.Contains("_prediction.ClearGhost();") &&
+                               reset.Contains("_quietWhilePausedOn = _settings.QuietWhilePaused.Value;") &&
+                               reset.Contains("_holdFinishedLinesOn = _settings.HoldFinishedLines.Value;") &&
+                               reset.Contains("_nextLinePreviewOn = _settings.NextLinePreview.Value;") &&
+                               reset.Contains("_nextLinePreview.Clear(\"off\");") &&
+                               reset.Contains("_rememberSongLookOn = _settings.RememberSongLook.Value;") &&
+                               reset.Contains("_lookMemory.Disable();");
+            Program.Check(resetAllLive,
+                "reset all settings also updates every cached live switch from the new defaults: words on, placement overlay, ghost, quiet while paused, hold finished lines, next line preview and song look memory, and clears the ghost and preview");
         }
 
         private static void BothOffCheap()

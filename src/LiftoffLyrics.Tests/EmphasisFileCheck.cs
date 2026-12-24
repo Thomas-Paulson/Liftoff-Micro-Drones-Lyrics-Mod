@@ -364,15 +364,15 @@ namespace LiftoffLyrics.Tests
             var ai = Read("src", "LiftoffLyrics.Core", "EmphasisAi.cs");
             var form = Read("app", "LiftoffLyricsControl", "MainForm.cs");
             var saveAt = ai.IndexOf("public static bool SaveKey(string key, out string error)", StringComparison.Ordinal);
-            var writeAt = ai.IndexOf("File.WriteAllText", StringComparison.Ordinal);
-            var writeCount = writeAt < 0 ? 0 : ai.Split(new[] { "File.WriteAllText" }, StringSplitOptions.None).Length - 1;
             Program.Check(ai.Contains("Environment.GetEnvironmentVariable(\"APPDATA\")") &&
                           ai.Contains("KeyFolderName = \"LiftoffLyrics\"") &&
                           ai.Contains("KeyFileName = \"groq.key\"") &&
                           !ai.Contains("EnvironmentKeyName") && !ai.Contains("Groq_Key") &&
                           !ai.Contains("ApiKey =") &&
-                          saveAt >= 0 && writeAt > saveAt && writeCount == 1 &&
-                          ai.Contains("File.WriteAllText(temp, clean + \"\\n\", new UTF8Encoding(false));") &&
+                          saveAt >= 0 &&
+                          !ai.Contains("File.WriteAllText") &&
+                          !ai.Contains("File.Move(temp, path)") &&
+                          ai.Contains("FileResilience.WriteAtomicShared(path, clean + \"\\n\", out writeError)") &&
                           !ai.Contains("Log(") &&
                           form.Contains("EmphasisAi.MakeMarksFromFile(lyricPath, out message)") &&
                           form.Contains("EmphasisAi.SaveKey(key, out error)"),

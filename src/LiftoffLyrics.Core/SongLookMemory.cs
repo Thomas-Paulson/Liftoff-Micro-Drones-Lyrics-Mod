@@ -540,6 +540,7 @@ namespace LiftoffLyrics.Core
         private string _rawArtist = string.Empty;
         private bool _active;
         private bool _loadRetryLogged;
+        private SongLookRecord _carrySave;
 
         public SongLookMemory(string folder, Action<string> log)
             : this(folder, log, null, null)
@@ -606,6 +607,7 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
+            var reloadForChange = _active;
             if (!_active)
             {
                 if (_load == null)
@@ -641,6 +643,22 @@ namespace LiftoffLyrics.Core
                 }
 
                 _active = true;
+            }
+            else if (reloadForChange && _load == null)
+            {
+                SongLookStore fresh;
+                bool retry;
+                SongLookStore.TryLoad(_filePath, out fresh, out retry);
+                if (!retry)
+                {
+                    _store = fresh ?? new SongLookStore();
+                    if (_carrySave != null && !_carrySave.IsEmpty)
+                    {
+                        _store.Put(_carrySave);
+                    }
+                }
+
+                _carrySave = null;
             }
 
             if (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(artist))
@@ -702,6 +720,7 @@ namespace LiftoffLyrics.Core
             _artist = string.Empty;
             _rawTitle = string.Empty;
             _rawArtist = string.Empty;
+            _carrySave = null;
         }
 
         public void Shutdown()
@@ -799,6 +818,7 @@ namespace LiftoffLyrics.Core
 
             try
             {
+                _carrySave = _current.Clone();
                 _save(_filePath, _store.Clone());
                 return true;
             }
