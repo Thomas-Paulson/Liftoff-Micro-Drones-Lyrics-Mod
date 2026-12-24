@@ -441,6 +441,7 @@ namespace LiftoffLyrics.Tests
             TestClockTick();
             FontOutlineCheck.Run();
             WordMeshLeakCheck.Run();
+            OsdReportCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();

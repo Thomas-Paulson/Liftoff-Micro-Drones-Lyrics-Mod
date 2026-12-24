@@ -293,7 +293,7 @@ namespace LiftoffLyrics.Core
 
         public static string Ms(double value)
         {
-            return value.ToString("0.000", CultureInfo.InvariantCulture) + " ms";
+            return ReadoutFit.Milliseconds(value);
         }
     }
 

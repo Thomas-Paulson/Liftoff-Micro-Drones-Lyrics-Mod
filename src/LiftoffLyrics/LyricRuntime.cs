@@ -127,7 +127,11 @@ namespace LiftoffLyrics
         private bool _pickerStickUnavailable;
         private Action _stepSongPicker;
         private readonly List<PanelLine> _panelLines = new List<PanelLine>(PanelText.MaxLines);
-        private int _panelFrame = -1;
+        private double _nextPanelAt;
+        private double _nextProblemAt;
+        private string[] _placementDebugLines = new string[0];
+        private readonly List<string> _placementDebugList = new List<string>(40);
+        private double _nextPlacementDebugAt;
         private bool _keySeen;
         private bool _panelOn;
         private readonly StatusCardState _statusCard = new StatusCardState();
@@ -3252,13 +3256,19 @@ namespace LiftoffLyrics
 
             // A problem that appears later (no player after 10 s) opens the panel once.
             // A changed problem may open it again; a resolved one lets the panel fade.
-            var problem = ProblemLine();
-            if (!string.Equals(problem, _lastProblem, StringComparison.Ordinal))
+            // 1.161.21: check at most four times a second so a persistent problem line
+            // is not rebuilt as a new string every frame.
+            if (_now >= _nextProblemAt)
             {
-                _lastProblem = problem;
-                if (!string.IsNullOrEmpty(problem))
+                _nextProblemAt = _now + 0.25;
+                var problem = ProblemLine();
+                if (!string.Equals(problem, _lastProblem, StringComparison.Ordinal))
                 {
-                    ShowPanel(_now);
+                    _lastProblem = problem;
+                    if (!string.IsNullOrEmpty(problem))
+                    {
+                        ShowPanel(_now);
+                    }
                 }
             }
 
@@ -3398,14 +3408,18 @@ namespace LiftoffLyrics
 
                 if (_panelOn && _report != null)
                 {
-                    if (_panelFrame != Time.frameCount)
+                    if (_panelLines.Count == 0 || _now >= _nextPanelAt)
                     {
-                        _panelFrame = Time.frameCount;
+                        _nextPanelAt = _now + 0.25;
                         _panelLines.Clear();
                         _panelLines.AddRange(PanelText.Build(Facts(), _report.Report));
                     }
 
                     OnScreenUi.Panel(_panelLines, _panelAlpha);
+                }
+                else if (_panelLines.Count > 0)
+                {
+                    _panelLines.Clear();
                 }
 
                 // F10 placement self-test screen. Closed by default: when closed this is one
@@ -3426,26 +3440,32 @@ namespace LiftoffLyrics
                 // the next words, then the landed spot of the nearest word, and stage costs.
                 if (_placementDebugOn && _painter != null && _cam != null)
                 {
-                    var pick = _painter.NearestPlacementDebug(_cam.transform.position, _cam.transform.forward);
-                    var placementLines = PlacementDebug.Lines(pick);
-                    var allLines = new List<string>(placementLines.Length + 28);
-                    allLines.AddRange(placementLines);
-                    var planned = _painter.GradeLines();
-                    if (planned != null && planned.Count > 0)
+                    if (_now >= _nextPlacementDebugAt)
                     {
-                        allLines.Add("Next words before they land:");
-                        allLines.AddRange(planned);
+                        _nextPlacementDebugAt = _now + 0.25;
+                        var pick = _painter.NearestPlacementDebug(_cam.transform.position, _cam.transform.forward);
+                        var placementLines = PlacementDebug.Lines(pick);
+                        _placementDebugList.Clear();
+                        _placementDebugList.AddRange(placementLines);
+                        var planned = _painter.GradeLines();
+                        if (planned != null && planned.Count > 0)
+                        {
+                            _placementDebugList.Add("Next words before they land:");
+                            _placementDebugList.AddRange(planned);
+                        }
+
+                        if (_prediction != null)
+                        {
+                            _placementDebugList.AddRange(_prediction.DecisionLines());
+                        }
+
+                        _placementDebugList.AddRange(_stages.StageLines());
+                        _placementDebugList.Add(_stages.BudgetLine());
+                        _placementDebugList.Add(_closedUi.ReportLine());
+                        _placementDebugLines = _placementDebugList.ToArray();
                     }
 
-                    if (_prediction != null)
-                    {
-                        allLines.AddRange(_prediction.DecisionLines());
-                    }
-
-                    allLines.AddRange(_stages.StageLines());
-                    allLines.Add(_stages.BudgetLine());
-                    allLines.Add(_closedUi.ReportLine());
-                    OnScreenUi.PlacementDebug(allLines.ToArray());
+                    OnScreenUi.PlacementDebug(_placementDebugLines);
                 }
 
                 // Ghost line. Off by default: when off this block is one bool check and
@@ -3884,7 +3904,7 @@ namespace LiftoffLyrics
             try
             {
                 var mediaHas = _media != null && _media.HasSong;
-                var local = _localReady && (_localPlaying || !mediaHas);
+                var local = UseLocalSource() || (!mediaHas && _music != null && _music.HasFiles);
                 var localTitle = _conductor != null && !string.IsNullOrEmpty(_conductor.Title)
                     ? _conductor.Title
                     : (_localSnapshot.Title ?? string.Empty);
@@ -4784,11 +4804,29 @@ namespace LiftoffLyrics
 
             SafeReadState("song title", () =>
             {
-                facts.SongTitle = _media != null ? (_media.SongTitle ?? string.Empty) : string.Empty;
+                if (UseLocalSource())
+                {
+                    facts.SongTitle = _conductor != null && !string.IsNullOrEmpty(_conductor.Title)
+                        ? _conductor.Title
+                        : (_localSnapshot.Title ?? string.Empty);
+                }
+                else
+                {
+                    facts.SongTitle = _media != null ? (_media.SongTitle ?? string.Empty) : string.Empty;
+                }
             });
             SafeReadState("song artist", () =>
             {
-                facts.SongArtist = _media != null ? (_media.SongArtist ?? string.Empty) : string.Empty;
+                if (UseLocalSource())
+                {
+                    facts.SongArtist = _conductor != null && !string.IsNullOrEmpty(_conductor.Artist)
+                        ? _conductor.Artist
+                        : (_localSnapshot.Artist ?? string.Empty);
+                }
+                else
+                {
+                    facts.SongArtist = _media != null ? (_media.SongArtist ?? string.Empty) : string.Empty;
+                }
             });
             SafeReadState("lyric source", () =>
             {
@@ -4991,7 +5029,7 @@ namespace LiftoffLyrics
             SafeRead("the media route", facts, () =>
             {
                 var mediaHas = _media != null && _media.HasSong;
-                var localActive = _localReady && (_localPlaying || !mediaHas);
+                var localActive = UseLocalSource();
                 var local = localActive || (!mediaHas && _music != null && _music.HasFiles);
                 var manual = _media != null && _media.Route == SourceRoute.Manual;
                 if (!mediaHas && !local && !manual)
@@ -5055,7 +5093,7 @@ namespace LiftoffLyrics
 
                 var pieces = _painter != null ? _painter.ActiveCount : 0;
                 var gates = _midair != null ? _midair.ActiveCount : 0;
-                var osdUp = _osdOn && !_wordsCut && _conductor.Track != null && _conductor.LineIndex >= 0;
+                var osdUp = _osdOn && !_wordsCut && _osd != null && _osd.Showing;
                 if (pieces > 0 || gates > 0 || osdUp)
                 {
                     facts.DrawingState = "PASS";
@@ -6076,6 +6114,14 @@ namespace LiftoffLyrics
             if (Input.GetKeyDown(_settings.KeyPaint.Value))
             {
                 _paintOn = !_paintOn;
+                if (_settings != null)
+                {
+                    // 1.161.21: the report settings dump and the run report read this
+                    // value, so the live key keeps them in step with the switch.
+                    _settings.PaintOnStart.Value = _paintOn;
+                    SaveConfig();
+                }
+
                 if (!_paintOn && _painter != null)
                 {
                     _painter.Clear();
@@ -6712,6 +6758,9 @@ namespace LiftoffLyrics
         private void TogglePlacementDebug(double now)
         {
             _placementDebugOn = !_placementDebugOn;
+            _placementDebugLines = new string[0];
+            _placementDebugList.Clear();
+            _nextPlacementDebugAt = 0.0;
             if (_settings != null)
             {
                 _settings.PlacementDebugOnStart.Value = _placementDebugOn;

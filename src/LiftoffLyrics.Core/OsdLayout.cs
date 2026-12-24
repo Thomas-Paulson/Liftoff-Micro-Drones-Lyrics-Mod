@@ -71,7 +71,7 @@ namespace LiftoffLyrics.Core
                 scale = Math.Min(scale, safeHeight / height);
             }
 
-            scale = Clamp(scale, 0.05, 1.0, 1.0);
+            scale = Clamp(scale, 0.000001, 1.0, 1.0);
             var fit = new OsdLayoutFit
             {
                 Scale = scale,

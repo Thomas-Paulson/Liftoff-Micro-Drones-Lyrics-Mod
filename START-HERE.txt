@@ -1,7 +1,7 @@
-Liftoff Lyrics 1.161.20 - start here
+Liftoff Lyrics 1.161.21 - start here
 
 1. Install BepInEx 5.4 in your Liftoff Micro Drones game folder.
-2. Unzip the whole LiftoffLyrics-1.161.20.zip into one folder.
+2. Unzip the whole LiftoffLyrics-1.161.21.zip into one folder.
 3. Double-click INSTALL.bat. It finds the game, saves old files in a backup, and copies the six plugin files to BepInEx\plugins\LiftoffLyrics. If it cannot find the game, drag the game folder onto INSTALL.bat.
 4. Start Liftoff Micro Drones and play a song. The words show with no key press. Press F8 to pick a local song from Music, or let the mod follow YouTube, Spotify or another Windows player.
 5. F3 aligns the first sung line to now for a song with a long intro. Numpad 7 and Numpad 8 move the words 0.1 s earlier and later. Numpad 9 resets the timing. Numpad 0 opens the settings menu.

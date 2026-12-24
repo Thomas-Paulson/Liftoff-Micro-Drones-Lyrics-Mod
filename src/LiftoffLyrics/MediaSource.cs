@@ -426,7 +426,8 @@ namespace LiftoffLyrics
 
             _snapshot = chosen;
             _route = _manual ? SourceRoute.Manual : route;
-            _positionLive = chosen.HasPosition && route == SourceRoute.MediaSession;
+            _positionLive = chosen.HasPosition && route == SourceRoute.MediaSession &&
+                            chosen.EffectivePlaybackState == MediaPlaybackState.Playing;
             SourceLine = SourceReport.PanelLine(
                 string.IsNullOrEmpty(chosen.SourceLabel) ? chosen.Source : chosen.SourceLabel,
                 _route, _positionLive, _manual);

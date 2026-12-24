@@ -49,7 +49,8 @@ namespace LiftoffLyrics
             for (var i = 0; i < lines.Count; i++)
             {
                 style.normal.textColor = Fade(lines[i].IsFault ? FaultColour : TextColour, alpha);
-                GUI.Label(new Rect(rect.x + pad, y, rect.width - pad * 2f, lineHeight), lines[i].Text, style);
+                LabelFit(style, new Rect(rect.x + pad, y, rect.width - pad * 2f, lineHeight), lines[i].Text,
+                    _labelSize);
                 y += lineHeight;
             }
         }
@@ -84,8 +85,8 @@ namespace LiftoffLyrics
                 style.fontStyle = i == 0 ? FontStyle.Bold : FontStyle.Normal;
                 var colour = i == 0 ? TextColour : (i == 1 ? HintColour : PassColour);
                 style.normal.textColor = Fade(colour, alpha);
-                GUI.Label(new Rect(rect.x + pad, y, rect.width - pad * 2f, lineHeight),
-                    lines[i] ?? string.Empty, style);
+                LabelFit(style, new Rect(rect.x + pad, y, rect.width - pad * 2f, lineHeight),
+                    lines[i] ?? string.Empty, _labelSize);
                 y += lineHeight;
             }
 
@@ -119,8 +120,8 @@ namespace LiftoffLyrics
             for (var i = 0; i < lines.Length; i++)
             {
                 style.normal.textColor = i == 0 ? TextColour : HintColour;
-                GUI.Label(new Rect(rect.x + pad, y, rect.width - pad * 2f, lineHeight), lines[i] ?? string.Empty,
-                    style);
+                LabelFit(style, new Rect(rect.x + pad, y, rect.width - pad * 2f, lineHeight),
+                    lines[i] ?? string.Empty, _labelSize);
                 y += lineHeight;
             }
         }
@@ -147,7 +148,7 @@ namespace LiftoffLyrics
             {
                 var style = Style();
                 style.normal.textColor = new Color(0.90f, 0.95f, 1f, 0.38f);
-                GUI.Label(rect, text, style);
+                LabelFit(style, rect, text, _labelSize);
             }
 
             GUI.color = previous;
@@ -168,7 +169,7 @@ namespace LiftoffLyrics
             var previous = GUI.color;
             var style = Style();
             style.normal.textColor = new Color(0.80f, 0.88f, 1f, (float)NextLinePreview.MaxAlpha);
-            GUI.Label(rect, text, style);
+            LabelFit(style, rect, text, _labelSize);
             GUI.color = previous;
         }
 
@@ -192,7 +193,7 @@ namespace LiftoffLyrics
             GUI.Box(rect, GUIContent.none);
             GUI.backgroundColor = previous;
             style.normal.textColor = FaultColour;
-            GUI.Label(rect, line, style);
+            LabelFit(style, rect, line, _bigSize);
         }
 
         /// <summary>
@@ -303,7 +304,7 @@ namespace LiftoffLyrics
             GUI.Box(rect, GUIContent.none);
             GUI.backgroundColor = previous;
             style.normal.textColor = TextColour;
-            GUI.Label(rect, line, style);
+            LabelFit(style, rect, line, _proofSize);
         }
 
         /// <summary>
@@ -326,7 +327,7 @@ namespace LiftoffLyrics
             GUI.Box(rect, GUIContent.none);
             GUI.backgroundColor = previous;
             style.normal.textColor = HintColour;
-            GUI.Label(rect, line, style);
+            LabelFit(style, rect, line, _proofSize);
         }
 
         /// <summary>
@@ -350,7 +351,7 @@ namespace LiftoffLyrics
             GUI.Box(rect, GUIContent.none);
             GUI.backgroundColor = previous;
             style.normal.textColor = TextColour;
-            GUI.Label(rect, line, style);
+            LabelFit(style, rect, line, _bigSize);
         }
 
         /// <summary>Last-resort one-line message when the normal panel itself throws.</summary>
@@ -678,6 +679,60 @@ namespace LiftoffLyrics
             }
 
             return _proof;
+        }
+
+        /// <summary>
+        /// 1.161.21: draw one readout line inside its box. A long line first shrinks its
+        /// font, then trims with an ellipsis only if it still does not fit at the smallest
+        /// size, so a long title, word or cost is never cut by the box edge.
+        /// </summary>
+        private static void LabelFit(GUIStyle style, Rect rect, string text, int baseSize)
+        {
+            var body = text ?? string.Empty;
+            style.fontSize = baseSize;
+            if (body.Length == 0)
+            {
+                GUI.Label(rect, body, style);
+                return;
+            }
+
+            var measured = style.CalcSize(new GUIContent(body)).x;
+            var size = ReadoutFit.FontSize(baseSize, measured, rect.width, ReadoutFit.MinFontSize);
+            style.fontSize = size;
+            if (size <= ReadoutFit.MinFontSize && style.CalcSize(new GUIContent(body)).x > rect.width)
+            {
+                body = FitText(style, body, rect.width);
+            }
+
+            GUI.Label(rect, body, style);
+            style.fontSize = baseSize;
+        }
+
+        private static string FitText(GUIStyle style, string text, float maxWidth)
+        {
+            const string ellipsis = "...";
+            if (style.CalcSize(new GUIContent(ellipsis)).x > maxWidth)
+            {
+                return string.Empty;
+            }
+
+            var low = 0;
+            var high = text.Length;
+            while (low < high)
+            {
+                var mid = (low + high + 1) / 2;
+                var candidate = text.Substring(0, mid).TrimEnd() + ellipsis;
+                if (style.CalcSize(new GUIContent(candidate)).x <= maxWidth)
+                {
+                    low = mid;
+                }
+                else
+                {
+                    high = mid - 1;
+                }
+            }
+
+            return low <= 0 ? ellipsis : text.Substring(0, low).TrimEnd() + ellipsis;
         }
 
         private static Color Fade(Color colour, float alpha)

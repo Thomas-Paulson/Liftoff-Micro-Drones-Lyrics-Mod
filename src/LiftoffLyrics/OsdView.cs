@@ -430,7 +430,7 @@ namespace LiftoffLyrics
 
         private void ApplyScale()
         {
-            var scale = Mathf.Max(0.001f, _rig.OsdScale * _fitScale);
+            var scale = Mathf.Max(0.000001f, _rig.OsdScale * _fitScale);
             if (_line != null)
             {
                 _line.SetScale(scale);
@@ -546,7 +546,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            var scale = Mathf.Max(0.001f, _rig.OsdScale * _fitScale);
+            var scale = Mathf.Max(0.000001f, _rig.OsdScale * _fitScale);
             _glow.Sync(text, lineColour, scale, Vector3.zero, lineColour.a,
                 _line != null && _line.GameObject != null && text.Length > 0);
         }

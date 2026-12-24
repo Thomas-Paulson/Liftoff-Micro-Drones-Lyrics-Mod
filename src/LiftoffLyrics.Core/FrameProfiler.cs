@@ -289,7 +289,7 @@ namespace LiftoffLyrics.Core
 
         private static string Ms(double value)
         {
-            return value.ToString("0.000", CultureInfo.InvariantCulture) + " ms";
+            return ReadoutFit.Milliseconds(value);
         }
 
         private static string Average(double value)
