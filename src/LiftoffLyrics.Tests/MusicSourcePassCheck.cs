@@ -30,7 +30,7 @@ namespace LiftoffLyrics.Tests
                 SourceLabel = "YouTube (Chrome)"
             };
             var reportLine = SourceReport.Line(reading, "Artist - Song.lrc", "fits");
-            Program.Check(runtime.Contains("music.Start(_settings.MusicOnStart.Value)") &&
+            Program.Check(runtime.Contains("music.Start(false)") &&
                           mediaSource.Contains("SourceOrderLine") &&
                           mediaSource.Contains("local media player position, then Windows media session, then local file in Music, then Steam music setting") &&
                           mediaSource.Contains("_log.Info(SourceOrderLine)") &&

@@ -455,6 +455,7 @@ namespace LiftoffLyrics.Tests
             OsdLineTimingCheck.Run();
             OsdRecentWordCheck.Run();
             OsdPunctuationWordCheck.Run();
+            OsdRowCapCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();

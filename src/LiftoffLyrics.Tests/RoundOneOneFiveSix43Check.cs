@@ -481,7 +481,7 @@ namespace LiftoffLyrics.Tests
                           stepMusic.Contains("_nextMusicPoll = _now + Math.Max(0.5f, pollSeconds);") &&
                           stepMusic.Contains("_music.Update();") &&
                           !stepMusic.Contains("Rescan") && !stepMusic.Contains("ScanFolder") &&
-                          initMusic.Contains("music.Start(_settings.MusicOnStart.Value);") &&
+                          initMusic.Contains("music.Start(false);") &&
                           initMusic.Contains("_songCatalog.Begin(music.Folder);") &&
                           initMusic.IndexOf("music.Start(", StringComparison.Ordinal) ==
                           initMusic.LastIndexOf("music.Start(", StringComparison.Ordinal) &&

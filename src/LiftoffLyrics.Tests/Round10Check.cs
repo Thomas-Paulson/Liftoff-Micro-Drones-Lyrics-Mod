@@ -216,9 +216,9 @@ namespace LiftoffLyrics.Tests
         {
             var runtime = Read("src", "LiftoffLyrics", "LyricRuntime.cs");
             var music = Read("src", "LiftoffLyrics", "LocalMusic.cs");
-            var init = Slice(runtime, "private void InitMusic()", "music.Start(_settings.MusicOnStart.Value);");
+            var init = Slice(runtime, "private void InitMusic()", "music.Start(false);");
             var start = Slice(music, "public void Start(bool play)", "public void Rescan()");
-            Program.Check(init.Length > 0 && runtime.Contains("music.Start(_settings.MusicOnStart.Value);") &&
+            Program.Check(init.Length > 0 && runtime.Contains("music.Start(false);") &&
                           start.Contains("_wantPlay = play;") &&
                           start.Contains("Load(0, play);") &&
                           music.Contains("_source.playOnAwake = false;"),

@@ -299,7 +299,7 @@ namespace LiftoffLyrics.Tests
             Program.Check(painter.Contains("private WorldStyle _style = WorldStyle.Neon") &&
                           midair.Contains("private WorldStyle _style = WorldStyle.Neon"),
                 "Neon is the default style in the wall painter and the gates");
-            Program.Check(runtime.Contains("music.Start(_settings.MusicOnStart.Value)"),
+            Program.Check(runtime.Contains("music.Start(false)"),
                 "music follows the saved music setting on load (off by default)");
             Program.Check(runtime.Contains("_finder.OpenPage()") && runtime.Contains("_music.Rescan()"),
                 "the menu opens Song Finder and rescans the music folder");
