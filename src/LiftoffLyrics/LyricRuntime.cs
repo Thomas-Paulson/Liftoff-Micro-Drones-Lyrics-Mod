@@ -10012,6 +10012,7 @@ namespace LiftoffLyrics
                 {
                     _loggedSong = name;
                     SafeLogInfo("Song: " + name);
+                    ModLog.SetSong(name);
                 }
 
                 // A new song is a clean cut: save the old prediction cache, clear every old
@@ -10117,7 +10118,12 @@ namespace LiftoffLyrics
             var line = _conductor.LineIndex;
             if (track == null || line < 0 || line >= track.Count)
             {
-                _cueLine = -1;
+                if (_cueLine != -1)
+                {
+                    _cueLine = -1;
+                    ModLog.SetLine("none");
+                }
+
                 return;
             }
 
@@ -10136,6 +10142,7 @@ namespace LiftoffLyrics
 
             _cueLine = line;
             _cueSongTime = songTime;
+            ModLog.SetLine("line " + (line + 1) + " of " + track.Count);
             _log.Info("Cue: line " + (line + 1) + " of " + track.Count + ", song " +
                          songTime.ToString("0.00", CultureInfo.InvariantCulture) + " s, this line " +
                          timed.Start.ToString("0.00", CultureInfo.InvariantCulture) + "-" +

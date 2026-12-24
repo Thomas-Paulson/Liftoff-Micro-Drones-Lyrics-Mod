@@ -159,14 +159,27 @@ namespace LiftoffLyrics.Core
         public const int DefaultMaxBytes = 256 * 1024;
         public const string OldSuffix = ".old";
 
+        public const int MaxLineChars = 1200;
         private readonly object _lock = new object();
         private readonly object _queueLock = new object();
+        private readonly object _factsLock = new object();
         private readonly Queue<string> _queued = new Queue<string>(64);
         private Thread _queueThread;
         private bool _queueBusy;
         private bool _stopping;
         private bool _failureLogged;
         private readonly string _path;
+        private string _factVersion = string.Empty;
+        private string _factSong = string.Empty;
+        private string _factLine = string.Empty;
+        private string _factFault = string.Empty;
+        private bool _hasFacts;
+        private bool _factsPending;
+        private string _lastKey = string.Empty;
+        private string _lastText = string.Empty;
+        private int _repeatCount;
+        private bool _writtenInFile;
+        private bool _justRotated;
 
         public RotatingLogFile(string path, int maxBytes)
         {
@@ -185,6 +198,40 @@ namespace LiftoffLyrics.Core
         }
 
         public int MaxBytes { get; private set; }
+
+        public int FoldedCount { get; private set; }
+
+        /// <summary>
+        /// 1.161.16: the newest log keeps a short facts line with version, song, line and
+        /// last fault; it is written before the next line after a change and at every roll.
+        /// </summary>
+        public void SetContext(string version, string song, string line, string fault)
+        {
+            var v = CleanField(version, 40);
+            var s = CleanField(song, 120);
+            var l = CleanField(line, 40);
+            var f = CleanField(fault, 160);
+            lock (_factsLock)
+            {
+                if (string.Equals(v, _factVersion, StringComparison.Ordinal) &&
+                    string.Equals(s, _factSong, StringComparison.Ordinal) &&
+                    string.Equals(l, _factLine, StringComparison.Ordinal) &&
+                    string.Equals(f, _factFault, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                _factVersion = v;
+                _factSong = s;
+                _factLine = l;
+                _factFault = f;
+                _hasFacts = v.Length > 0 || s.Length > 0 || l.Length > 0 || f.Length > 0;
+                if (_hasFacts)
+                {
+                    _factsPending = true;
+                }
+            }
+        }
 
         public string LastError { get; private set; }
 
@@ -234,9 +281,10 @@ namespace LiftoffLyrics.Core
 
                     Monitor.Wait(_queueLock, left);
                 }
-
-                return true;
             }
+
+            FlushRepeatSummary();
+            return true;
         }
 
         /// <summary>
@@ -289,6 +337,7 @@ namespace LiftoffLyrics.Core
                 }
             }
 
+            FlushRepeatSummary();
             return joined || thread == null || !thread.IsAlive;
         }
 
@@ -337,6 +386,251 @@ namespace LiftoffLyrics.Core
             }
         }
 
+        private static string CleanField(string text, int max)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return string.Empty;
+            }
+
+            var clean = text.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ').Trim();
+            if (clean.Length == 0 || string.Equals(clean, "none", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.Empty;
+            }
+
+            return clean.Length <= max ? clean : clean.Substring(0, max - 3).TrimEnd() + "...";
+        }
+
+        private static string PrepareLine(string line)
+        {
+            var text = (line ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').Trim();
+            if (text.Length == 0)
+            {
+                return string.Empty;
+            }
+
+            text = ReportSanitizer.Sanitize(text);
+            if (text.Length > MaxLineChars)
+            {
+                text = text.Substring(0, MaxLineChars - 3).TrimEnd() + "...";
+            }
+
+            return text;
+        }
+
+        private static string RepeatKey(string text)
+        {
+            if (text.Length >= 9 && text[2] == ':' && text[5] == ':' &&
+                char.IsDigit(text[0]) && char.IsDigit(text[1]) &&
+                char.IsDigit(text[3]) && char.IsDigit(text[4]) &&
+                char.IsDigit(text[6]) && char.IsDigit(text[7]) && text[8] == ' ')
+            {
+                return text.Substring(9).TrimStart();
+            }
+
+            return text;
+        }
+
+        private byte[] FitLineBytes(string text, int maxBytes)
+        {
+            var encoding = new UTF8Encoding(false);
+            var bytes = encoding.GetBytes(text + "\n");
+            if (bytes.Length <= maxBytes)
+            {
+                return bytes;
+            }
+
+            var chars = Math.Max(1, Math.Min(text.Length, maxBytes / 4));
+            while (chars > 1)
+            {
+                bytes = encoding.GetBytes(text.Substring(0, chars) + "...\n");
+                if (bytes.Length <= maxBytes)
+                {
+                    return bytes;
+                }
+
+                chars = Math.Max(1, chars - Math.Max(1, chars / 8));
+            }
+
+            return encoding.GetBytes("...\n");
+        }
+
+        private string BuildFactsLine()
+        {
+            lock (_factsLock)
+            {
+                if (!_hasFacts)
+                {
+                    return null;
+                }
+
+                var version = _factVersion.Length > 0 ? _factVersion : "unknown";
+                var song = _factSong.Length > 0 ? _factSong : "none";
+                var line = _factLine.Length > 0 ? _factLine : "none";
+                var fault = _factFault.Length > 0 ? _factFault : "none";
+                return "Liftoff Lyrics " + version + " log | Song: " + song +
+                       " | Line: " + line + " | Fault: " + fault;
+            }
+        }
+
+        private bool FactsPending()
+        {
+            lock (_factsLock)
+            {
+                return _hasFacts && _factsPending;
+            }
+        }
+
+        private bool HasFacts()
+        {
+            lock (_factsLock)
+            {
+                return _hasFacts;
+            }
+        }
+
+        private void MarkFactsWritten()
+        {
+            lock (_factsLock)
+            {
+                _factsPending = false;
+            }
+        }
+
+        private void HandleFailure(Exception exception)
+        {
+            LastError = exception.Message;
+            if (_failureLogged)
+            {
+                return;
+            }
+
+            _failureLogged = true;
+            var callback = OnError;
+            if (callback == null)
+            {
+                return;
+            }
+
+            try
+            {
+                var line = ReportSanitizer.Sanitize("Log file could not be written (" + LastError +
+                                                   "); the game keeps running.")
+                    .Replace('\r', ' ').Replace('\n', ' ');
+                callback(line);
+            }
+            catch (Exception)
+            {
+                // A logger that fails must not stop the game or the log worker.
+            }
+        }
+
+        private void RotateLocked()
+        {
+            if (File.Exists(_path))
+            {
+                var attributes = File.GetAttributes(_path);
+                if ((attributes & FileAttributes.ReadOnly) != 0)
+                {
+                    throw new UnauthorizedAccessException("the log file is read-only");
+                }
+            }
+
+            var old = OldPathName;
+            if (File.Exists(old))
+            {
+                var attributes = File.GetAttributes(old);
+                if ((attributes & FileAttributes.ReadOnly) != 0)
+                {
+                    File.SetAttributes(old, attributes & ~FileAttributes.ReadOnly);
+                }
+
+                File.Delete(old);
+            }
+
+            if (File.Exists(_path))
+            {
+                File.Move(_path, old);
+            }
+        }
+
+        private void WriteTextLocked(string text, bool allowFacts)
+        {
+            var folder = Path.GetDirectoryName(_path);
+            if (!string.IsNullOrEmpty(folder))
+            {
+                Directory.CreateDirectory(folder);
+            }
+
+            var lineBytes = FitLineBytes(text, MaxBytes);
+            var fileExists = File.Exists(_path);
+            var length = fileExists ? new FileInfo(_path).Length : 0L;
+            var factsPending = allowFacts && FactsPending();
+            var factsWanted = factsPending && (_writtenInFile || length > 0 || _justRotated);
+            var header = factsWanted ? BuildFactsLine() : null;
+            var headerBytes = header != null ? FitLineBytes(PrepareLine(header), MaxBytes) : null;
+            if (fileExists && length + lineBytes.Length + (headerBytes != null ? headerBytes.Length : 0) > MaxBytes)
+            {
+                RotateLocked();
+                _writtenInFile = false;
+                _justRotated = true;
+                header = HasFacts() ? BuildFactsLine() : null;
+                headerBytes = header != null ? FitLineBytes(PrepareLine(header), MaxBytes) : null;
+                if (headerBytes != null && headerBytes.Length + lineBytes.Length > MaxBytes)
+                {
+                    headerBytes = null;
+                }
+            }
+
+            using (var stream = new FileStream(_path, FileMode.Append, FileAccess.Write, FileShare.Read))
+            {
+                if (headerBytes != null)
+                {
+                    stream.Write(headerBytes, 0, headerBytes.Length);
+                }
+
+                stream.Write(lineBytes, 0, lineBytes.Length);
+                stream.Flush();
+            }
+
+            if (headerBytes != null)
+            {
+                MarkFactsWritten();
+            }
+
+            _writtenInFile = true;
+            _justRotated = false;
+        }
+
+        private void FlushRepeatSummary()
+        {
+            lock (_lock)
+            {
+                if (_repeatCount <= 0 || _lastText.Length == 0)
+                {
+                    return;
+                }
+
+                var count = _repeatCount;
+                _repeatCount = 0;
+                try
+                {
+                    var summary = PrepareLine(_lastText + " (same error repeated " +
+                                 count.ToString(CultureInfo.InvariantCulture) + " more time" +
+                                 (count == 1 ? string.Empty : "s") + "; folded)");
+                    if (summary.Length > 0)
+                    {
+                        WriteTextLocked(summary, true);
+                    }
+                }
+                catch (Exception exception)
+                {
+                    HandleFailure(exception);
+                }
+            }
+        }
+
         public bool Write(string line)
         {
             lock (_lock)
@@ -350,84 +644,43 @@ namespace LiftoffLyrics.Core
                         return false;
                     }
 
-                    var text = (line ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').Trim();
+                    var text = PrepareLine(line);
                     if (text.Length == 0)
                     {
                         return true;
                     }
 
-                    // One very long line must not break the cap: keep the first part.
-                    var bytes = new UTF8Encoding(false).GetBytes(text + "\n");
-                    if (bytes.Length > MaxBytes)
+                    var key = RepeatKey(text);
+                    if (_lastKey.Length > 0 && string.Equals(key, _lastKey, StringComparison.Ordinal))
                     {
-                        var cut = Encoding.UTF8.GetMaxByteCount(MaxBytes) > 0
-                            ? Encoding.UTF8.GetBytes(text.Substring(0, Math.Min(text.Length, MaxBytes / 4)) + "\n")
-                            : bytes;
-                        bytes = cut.Length > MaxBytes ? new byte[0] : cut;
-                        if (bytes.Length == 0)
+                        _repeatCount++;
+                        FoldedCount++;
+                        return true;
+                    }
+
+                    if (_repeatCount > 0 && _lastText.Length > 0)
+                    {
+                        var count = _repeatCount;
+                        var summary = PrepareLine(_lastText + " (same error repeated " +
+                                     count.ToString(CultureInfo.InvariantCulture) + " more time" +
+                                     (count == 1 ? string.Empty : "s") + "; folded)");
+                        if (summary.Length > 0)
                         {
-                            return true;
+                            WriteTextLocked(summary, true);
                         }
+
+                        _repeatCount = 0;
                     }
 
-                    var folder = Path.GetDirectoryName(_path);
-                    if (!string.IsNullOrEmpty(folder))
-                    {
-                        Directory.CreateDirectory(folder);
-                    }
-
-                    if (File.Exists(_path))
-                    {
-                        var length = new FileInfo(_path).Length;
-                        if (length + bytes.Length > MaxBytes)
-                        {
-                            var old = OldPathName;
-                            if (File.Exists(old))
-                            {
-                                var attributes = File.GetAttributes(old);
-                                if ((attributes & FileAttributes.ReadOnly) != 0)
-                                {
-                                    File.SetAttributes(old, attributes & ~FileAttributes.ReadOnly);
-                                }
-
-                                File.Delete(old);
-                            }
-
-                            File.Move(_path, old);
-                        }
-                    }
-
-                    using (var stream = new FileStream(_path, FileMode.Append, FileAccess.Write,
-                               FileShare.Read))
-                    {
-                        stream.Write(bytes, 0, bytes.Length);
-                        stream.Flush();
-                    }
-
+                    WriteTextLocked(text, true);
+                    _lastKey = key;
+                    _lastText = text;
                     _failureLogged = false;
                     return true;
                 }
                 catch (Exception exception)
                 {
-                    LastError = exception.Message;
-                    if (!_failureLogged)
-                    {
-                        _failureLogged = true;
-                        var callback = OnError;
-                        if (callback != null)
-                        {
-                            try
-                            {
-                                callback("Log file could not be written (" + LastError +
-                                         "); the game keeps running.");
-                            }
-                            catch (Exception)
-                            {
-                                // A logger that fails must not stop the game or the log worker.
-                            }
-                        }
-                    }
-
+                    HandleFailure(exception);
                     return false;
                 }
             }
@@ -452,7 +705,7 @@ namespace LiftoffLyrics.Core
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly Regex WindowsPath = new Regex(
-            @"\b[A-Za-z]:[\\/][^\s""',;<>|]+", RegexOptions.Compiled);
+            @"\b[A-Za-z]:[\\/][^""'<>|\r\n;]*[^\s""'<>|\r\n;.]", RegexOptions.Compiled);
 
         private static readonly Regex UnixHomePath = new Regex(
             @"(?:/Users/|/home/)[^\s""',;<>|]+", RegexOptions.Compiled);
@@ -486,6 +739,16 @@ namespace LiftoffLyrics.Core
 
         private static readonly Regex SerialField = new Regex(
             @"\b(serial(?:\s*(?:number|no\.?|#))?|headset\s*(?:serial|id|sn)|hmd\s*(?:serial|id|sn)|device\s*(?:serial|id))\s*[:=]\s*[""']?[A-Za-z0-9._-]{4,}[""']?",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly Regex BearerToken = new Regex(
+            @"\bBearer\s+[A-Za-z0-9._\-]{4,}", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly Regex GroqKey = new Regex(
+            @"\bgsk_[A-Za-z0-9_\-]{6,}", RegexOptions.Compiled);
+
+        private static readonly Regex SecretField = new Regex(
+            @"\b(api[_-]?key|groq[_-]?key|token|secret|password|authorization)\s*[:=]\s*[""']?[^\s""',;<>|]{2,}[""']?",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         public static string Sanitize(string text)
@@ -552,6 +815,9 @@ namespace LiftoffLyrics.Core
             }
 
             value = SerialField.Replace(value, "$1: [removed]");
+            value = BearerToken.Replace(value, "Bearer [key]");
+            value = GroqKey.Replace(value, "[key]");
+            value = SecretField.Replace(value, "$1=[removed]");
             return value;
         }
 

@@ -92,6 +92,7 @@ namespace LiftoffLyrics
 
                 Logger.Info(PluginName + " " + PluginVersion + " loaded. Song folder: " + settings.SongFolderPath +
                             "; lyrics folder: " + settings.LyricsFolderPath);
+                ModLog.SetFacts(PluginVersion, string.Empty, string.Empty, string.Empty);
             }
             catch (Exception exception)
             {

@@ -396,7 +396,8 @@ namespace LiftoffLyrics.Tests
                             space.BeforeLogsAbsent && space.BeforeControlAbsent && space.BeforeReportAbsent &&
                             space.ConfigGuardMissing && space.CacheMatchesLyrics &&
                             space.LogQueued == 1 && space.LogFileLines == 1 && space.LogFlushed && space.LogStopped &&
-                            space.LogText.Contains("Liftoff Lyrics 1.161.16 loaded") && space.LogText.Contains(spacePlugin) &&
+                            space.LogText.Contains("Liftoff Lyrics 1.161.16 loaded") &&
+                            space.LogText.Contains("Song folder: Music") && !space.LogText.Contains(spacePlugin) &&
                             space.MusicCreated && space.LyricsCreated && space.LibraryFiles == 0 && space.PlaylistSongs == 0 &&
                             space.ReportExists && space.ControlReady && space.StatusFileExists && space.StatusParsed &&
                             space.StatusCommands == 0 && space.StatusNotes == 0 && space.Problem.Length == 0 &&

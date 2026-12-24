@@ -15,6 +15,10 @@ namespace LiftoffLyrics
 
         private static RotatingLogFile _file;
         private static ManualLogSource _source;
+        private static string _factVersion = string.Empty;
+        private static string _factSong = string.Empty;
+        private static string _factLine = string.Empty;
+        private static string _factFault = string.Empty;
 
         /// <summary>1.156.18: set while the short diagnostic session is on.</summary>
         public static bool Diagnostic { get; set; }
@@ -46,6 +50,7 @@ namespace LiftoffLyrics
                 _file = new RotatingLogFile(
                     System.IO.Path.Combine(pluginFolder, "logs", FileName),
                     RotatingLogFile.DefaultMaxBytes);
+                _file.SetContext(_factVersion, _factSong, _factLine, _factFault);
                 _file.OnError = delegate(string line)
                 {
                     // 1.156.39: one plain line in the BepInEx log when the log file is
@@ -104,6 +109,43 @@ namespace LiftoffLyrics
             }
         }
 
+        public static void SetFacts(string version, string song, string line, string fault)
+        {
+            _factVersion = version ?? string.Empty;
+            _factSong = song ?? string.Empty;
+            _factLine = line ?? string.Empty;
+            _factFault = fault ?? string.Empty;
+            ApplyFacts();
+        }
+
+        public static void SetSong(string song)
+        {
+            _factSong = song ?? string.Empty;
+            ApplyFacts();
+        }
+
+        public static void SetLine(string line)
+        {
+            _factLine = line ?? string.Empty;
+            ApplyFacts();
+        }
+
+        private static void ApplyFacts()
+        {
+            var sink = _file;
+            if (sink != null)
+            {
+                try
+                {
+                    sink.SetContext(_factVersion, _factSong, _factLine, _factFault);
+                }
+                catch (Exception)
+                {
+                    // Facts must never stop the game.
+                }
+            }
+        }
+
         private static string WithPrefix(string text)
         {
             if (string.IsNullOrEmpty(text))
@@ -146,16 +188,23 @@ namespace LiftoffLyrics
                     return;
                 }
 
+                var clean = ReportSanitizer.Sanitize(prefixed);
+                if (level == LogLevel.Warning || level == LogLevel.Error)
+                {
+                    _factFault = clean;
+                    ApplyFacts();
+                }
+
                 if (log != null)
                 {
-                    log.Log(level, prefixed);
+                    log.Log(level, clean);
                 }
 
                 var sink = _file;
                 if (sink != null)
                 {
                     sink.QueueWrite(DateTime.Now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) +
-                               " " + level + ": " + prefixed);
+                               " " + level + ": " + clean);
                 }
             }
             catch (Exception)
