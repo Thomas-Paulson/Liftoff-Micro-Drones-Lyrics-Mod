@@ -329,8 +329,8 @@ namespace LiftoffLyrics.Core
                 return result;
             }
 
-            if (!rooftopOnly && surfaceType == SurfaceType.Floor &&
-                !SurfaceRules.FloorAllowed(cam.Forward))
+            if (surfaceType == SurfaceType.Floor &&
+                (rooftopOnly ? !SurfaceRules.LookingDown(cam.Forward) : !SurfaceRules.FloorAllowed(cam.Forward)))
             {
                 result.Reason = "floor needs look down";
                 return result;

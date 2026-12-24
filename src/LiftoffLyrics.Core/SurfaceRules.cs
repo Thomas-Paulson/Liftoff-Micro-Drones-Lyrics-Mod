@@ -54,12 +54,30 @@ namespace LiftoffLyrics.Core
             return PitchDownDegrees(forward) >= FloorPitchThresholdDegrees - 1e-6;
         }
 
+        /// <summary>True when the view looks down at all, even slightly below level.</summary>
+        public static bool LookingDown(Vec3 forward)
+        {
+            return PitchDownDegrees(forward) > 1e-6;
+        }
+
         /// <summary>True when a hit may stand with the player's real view direction. A floor
         /// hit is refused when the player is level or looking up, even if the smoothed or
         /// cached scan still points down.</summary>
         public static bool HitAllowedForView(string kind, Vec3 forward)
         {
             return !string.Equals(kind, "floor", StringComparison.Ordinal) || FloorAllowed(forward);
+        }
+
+        /// <summary>View gate for a sign style: flat floor text needs 30 degrees down; a
+        /// Rooftop sign stands on the floor only while the player looks down.</summary>
+        public static bool HitAllowedForView(string kind, Vec3 forward, SignStyle style)
+        {
+            if (!string.Equals(kind, "floor", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            return RooftopPlacement.IsFloorOnly(style) ? LookingDown(forward) : FloorAllowed(forward);
         }
 
         /// <summary>

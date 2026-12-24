@@ -45,6 +45,13 @@ namespace LiftoffLyrics.Core
                 return false;
             }
 
+            // A floor sign stands only while the player looks down: a level or upward
+            // view never gets a floor spot, even a Rooftop sign that needs only a little tilt.
+            if (!SurfaceRules.LookingDown(cam.Forward))
+            {
+                return false;
+            }
+
             var n = Vec3.Normalize(floorNormal);
             if (n.Y < FlatFloorNormalY)
             {

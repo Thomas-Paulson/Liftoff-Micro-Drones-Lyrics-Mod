@@ -290,7 +290,7 @@ namespace LiftoffLyrics.Tests
                           SurfaceRules.HitAllowedForView("fallback", levelForward),
                 "a floor hit is refused when the real camera is level or looks up, and a wall or air hit is allowed");
 
-            var filterAt = painter.IndexOf("SurfaceRules.HitAllowedForView(_hits[i].Kind, actualForward)",
+            var filterAt = painter.IndexOf("SurfaceRules.HitAllowedForView(_hits[i].Kind, actualForward, actualStyle)",
                 StringComparison.Ordinal);
             var rankAt = painter.IndexOf("RankHitsForPrevious(cam);", StringComparison.Ordinal);
             var dockStart = painter.IndexOf("private void UpdateDock(", StringComparison.Ordinal);
@@ -304,8 +304,9 @@ namespace LiftoffLyrics.Tests
                 ? painter.Substring(gapStart, gapEnd - gapStart)
                 : string.Empty;
             Program.Check(painter.Contains("var actualForward = ToCore(cam.transform.forward);") &&
+                          painter.Contains("var actualStyle = _settings != null ? _settings.SignStyleNow : SignStyle.Neon;") &&
                           filterAt > 0 && rankAt > filterAt &&
-                          painter.Contains("if (!SurfaceRules.HitAllowedForView(hit.Kind, ToCore(cam.transform.forward)))") &&
+                          painter.Contains("if (!SurfaceRules.HitAllowedForView(hit.Kind, ToCore(cam.transform.forward), _settings.SignStyleNow))") &&
                           dockBlock.Contains("if (TricksMode)") &&
                           dockBlock.Contains("never dock a word or move a docked word") &&
                           gapBlock.Contains("|| TricksMode"),

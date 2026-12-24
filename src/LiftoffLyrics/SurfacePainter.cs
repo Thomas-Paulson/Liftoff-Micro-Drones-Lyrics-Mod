@@ -1661,9 +1661,10 @@ namespace LiftoffLyrics
             // 1.144.0: floor spots use the real camera direction, not the smoothed scan gaze
             // or a cached hit, so a floor word never appears while looking level or up.
             var actualForward = ToCore(cam.transform.forward);
+            var actualStyle = _settings != null ? _settings.SignStyleNow : SignStyle.Neon;
             for (var i = _hits.Count - 1; i >= 0; i--)
             {
-                if (!RooftopOnly && !SurfaceRules.HitAllowedForView(_hits[i].Kind, actualForward))
+                if (!SurfaceRules.HitAllowedForView(_hits[i].Kind, actualForward, actualStyle))
                 {
                     _hits.RemoveAt(i);
                 }
@@ -2539,7 +2540,7 @@ namespace LiftoffLyrics
                 return false;
             }
 
-            if (!rooftopOnly && !SurfaceRules.HitAllowedForView(hit.Kind, ToCore(cam.transform.forward)))
+            if (!SurfaceRules.HitAllowedForView(hit.Kind, ToCore(cam.transform.forward), _settings.SignStyleNow))
             {
                 _wordStats.Refused++;
                 NoteEvent("Word refused: floor needs look down");

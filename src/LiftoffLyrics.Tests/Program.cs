@@ -237,6 +237,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--wants") >= 0)
+            {
+                StandingWantsCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--log-safety") >= 0)
             {
                 LogSafetyCheck.Run();
@@ -578,6 +586,7 @@ namespace LiftoffLyrics.Tests
             RealBloomCheck.Run();
             TightAreaCheck.Run();
             OptionParityCostCheck.Run();
+            StandingWantsCheck.Run();
             FramePacingCheck.Run();
 
             WriteProofs();
