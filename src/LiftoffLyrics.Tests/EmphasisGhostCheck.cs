@@ -93,6 +93,36 @@ namespace LiftoffLyrics.Tests
                            EmphasisEffect.GhostCopySlant(count) == 0.0;
             var neon = Read("src", "LiftoffLyrics", "NeonSign.cs").Replace("\r\n", "\n");
             var mesh = Between(neon, "private void ApplyGhostMesh(NeonSignMesh mesh)", "private void DisableGhosts()");
+            var centre = new Vec3(1.85, 0.32, 0.06);
+            const double height = 0.7;
+            const double scale = 0.96;
+            var centred = true;
+            var steps = new[] { 0, perSide };
+            for (var s = 0; s < steps.Length; s++)
+            {
+                var index = steps[s];
+                var mirrored = EmphasisEffect.GhostCopyMirrored(index);
+                var slant = EmphasisEffect.GhostCopySlant(index);
+                var step = EmphasisEffect.GhostCopyOffset(index);
+                var targetY = centre.Y + step * height;
+                var depth = slant > 0.0 ? 0.5 * height * scale * Math.Sin(slant * Math.PI / 180.0) : 0.0;
+                var targetZ = centre.Z + 0.002 - depth;
+                var local = EmphasisEffect.GhostLocalPosition(centre, targetY, targetZ, scale,
+                    mirrored, slant);
+                var radians = slant * Math.PI / 180.0;
+                var cos = Math.Cos(radians);
+                var sin = Math.Sin(radians);
+                var sy = centre.Y * scale * (mirrored ? -1.0 : 1.0);
+                var sz = centre.Z * scale;
+                var landedX = local.X + centre.X * scale;
+                var landedY = local.Y + sy * cos - sz * sin;
+                var landedZ = local.Z + sy * sin + sz * cos;
+                centred &= Math.Abs(landedX - centre.X) < 1e-9 &&
+                           Math.Abs(landedY - targetY) < 1e-9 &&
+                           Math.Abs(landedZ - targetZ) < 1e-9 &&
+                           Math.Abs(local.X - centre.X * (1.0 - scale)) < 1e-9;
+            }
+
             Program.Check(upFlat && downSlanted &&
                           mesh.Contains("var mirrored = EmphasisEffect.GhostCopyMirrored(i);") &&
                           mesh.Contains("var slant = (float)EmphasisEffect.GhostCopySlant(i);") &&
@@ -103,6 +133,12 @@ namespace LiftoffLyrics.Tests
                           mesh.Contains(": Vector3.one * scale;"),
                 "the down ghost run is mirrored top to bottom and slanted " + EmphasisEffect.GhostDownSlantDegrees +
                 " degrees away from the viewer, and the up run stays upright and flat");
+            Program.Check(centred &&
+                          mesh.Contains("EmphasisEffect.GhostLocalPosition(") &&
+                          mesh.Contains("new Vec3(bounds.center.x, bounds.center.y, bounds.center.z)") &&
+                          mesh.Contains("ghost.localPosition = new Vector3((float)local.X, (float)local.Y, (float)local.Z);") &&
+                          !mesh.Contains("bounds.center.x, bounds.center.y + step"),
+                "ghost copies stay centred on the main word: the mesh origin is its lower-left corner, so the upper upright copy and the lower mirrored slanted copy each offset their own transformed centre and land on the word centre plus their step");
         }
 
         private static void CheckColourPriority()

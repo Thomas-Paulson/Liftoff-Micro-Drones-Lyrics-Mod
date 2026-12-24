@@ -1136,6 +1136,26 @@ namespace LiftoffLyrics.Core
             return GhostCopyMirrored(index) ? GhostDownSlantDegrees : 0.0;
         }
 
+        /// <summary>
+        /// Local position for one ghost copy so its mesh centre lands on the target point
+        /// in the sign root's space. The word mesh starts at its lower-left corner (its
+        /// origin is not the word centre), so the scaled, mirrored and slanted copy must be
+        /// offset by its own transformed centre to stay centred on the main word.
+        /// </summary>
+        public static Vec3 GhostLocalPosition(Vec3 centre, double targetY, double targetZ,
+            double scale, bool mirrored, double slantDegrees)
+        {
+            var sx = centre.X * scale;
+            var sy = centre.Y * scale * (mirrored ? -1.0 : 1.0);
+            var sz = centre.Z * scale;
+            var radians = slantDegrees * Math.PI / 180.0;
+            var cos = Math.Cos(radians);
+            var sin = Math.Sin(radians);
+            var ry = sy * cos - sz * sin;
+            var rz = sy * sin + sz * cos;
+            return new Vec3(centre.X - sx, targetY - ry, targetZ - rz);
+        }
+
         /// <summary>Small size boost for an emphasised word: 1.0 at rest, up to 1.06 when shown.</summary>
         public static double Bulge(double shown)
         {

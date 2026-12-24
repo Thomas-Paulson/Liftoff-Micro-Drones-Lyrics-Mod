@@ -99,6 +99,21 @@ namespace LiftoffLyrics.Tests
                           RealBloomPlan.Ghost(0.0) > 1.0 && RealBloomPlan.Ghost(1.0) > 1.0;
             Program.Check(above && clamped && darkAlbedo && positive && ceiling,
                 "HDR emissive: every palette colour is above white at day and night on the base, bright and ghost layers, clamped to 6.0 for signs and 4.0 for ghosts, albedo stays dark (0.06 max), and bad input becomes 0");
+
+            var gainDay = RealBloomPlan.Gain(0.0, false);
+            var gainNight = RealBloomPlan.Gain(1.0, false);
+            var gainMid = RealBloomPlan.Gain(0.5, false);
+            var gainOk = Math.Abs(gainDay - RealBloomPlan.DayGain) < 1e-9 &&
+                         Math.Abs(gainNight - RealBloomPlan.NightGain) < 1e-9 &&
+                         gainDay > gainNight &&
+                         gainMid > gainNight && gainMid < gainDay &&
+                         Math.Abs(RealBloomPlan.Gain(0.0, true) - RealBloomPlan.DayGain * RealBloomPlan.LayerGain) < 1e-9 &&
+                         Math.Abs(RealBloomPlan.Gain(1.0, true) - RealBloomPlan.NightGain * RealBloomPlan.LayerGain) < 1e-9 &&
+                         Math.Abs(RealBloomPlan.Gain(-1.0, false) - RealBloomPlan.DayGain) < 1e-9 &&
+                         Math.Abs(RealBloomPlan.Gain(2.0, false) - RealBloomPlan.NightGain) < 1e-9 &&
+                         RealBloomPlan.Describe().Contains("2.20 day / 1.70 night");
+            Program.Check(gainOk,
+                "day and night gain: 0 means bright day and 1 means dark night, so the sign tube is 2.20 in a bright room and 1.70 at night (the bright layer is 1.15 more), with the day value at and below 0 and the night value at and above 1");
         }
 
         // ------------------------------------------------------------ material path
@@ -536,8 +551,8 @@ namespace LiftoffLyrics.Tests
             var settingsDoc = Norm(Read("SETTINGS.md"));
             var plugin = Norm(Read("src", "LiftoffLyrics", "Plugin.cs"));
             var protocol = Norm(Read("src", "LiftoffLyrics.Core", "ControlProtocol.cs"));
-            var ok = plugin.Contains("PluginVersion = \"1.161.16\"") &&
-                     protocol.Contains("AppVersion = \"1.161.16\"") &&
+            var ok = plugin.Contains("PluginVersion = \"1.161.17\"") &&
+                     protocol.Contains("AppVersion = \"1.161.17\"") &&
                      controls.Contains("`Real bloom (HDR emissive) (default on)`") &&
                      controls.Contains("`Use game neon material (default off)`") &&
                      controls.Contains("Game neon material") &&
@@ -547,13 +562,13 @@ namespace LiftoffLyrics.Tests
                      testing.Contains("`RealBloomCheck`") &&
                      testing.Contains("asset-file name scan is dropped") &&
                      controls.Contains("asset-file name scan is dropped") &&
-                     testing.Contains("**Expected offline result for 1.161.16:** the offline suite prints `6091 checks, 0 failed.`") &&
+                     testing.Contains("**Expected offline result for 1.161.17:** the offline suite prints `6091 checks, 0 failed.`") &&
                      changelog.Contains("RealBloomCheck") &&
                      changelog.Contains("Post-release fixes on `main`") &&
                      settingsDoc.Contains("| Real bloom (HDR emissive) | 4 - Look |") &&
                      settingsDoc.Contains("| Use game neon material | 4 - Look |");
             Program.Check(ok,
-                "docs and version: version stays 1.161.16, docs/CONTROLS.md documents both Look tab switches and the report lines, docs/TESTING.md has Windows check 1t using RealBloomCheck, SETTINGS.md lists both keys, and the changelog post-release note names RealBloomCheck while the released 1.161.16 header and 6091 count stay unchanged");
+                "docs and version: version is 1.161.17, docs/CONTROLS.md documents both Look tab switches and the report lines, docs/TESTING.md has Windows check 1t using RealBloomCheck, SETTINGS.md lists both keys, and the changelog post-release note names RealBloomCheck while the released 1.161.16 header and 6091 count stay unchanged");
         }
 
         // ------------------------------------------------------------ helpers

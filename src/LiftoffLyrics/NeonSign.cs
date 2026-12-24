@@ -800,8 +800,13 @@ namespace LiftoffLyrics
                     ? 0.5f * height * scale * Mathf.Sin(slant * Mathf.Deg2Rad)
                     : 0f;
                 var ghost = _ghostRenderers[i].transform;
-                ghost.localPosition = new Vector3(
-                    bounds.center.x, bounds.center.y + step * height, 0.002f - depth);
+                // The word mesh origin is its lower-left corner, not its centre. Offset the
+                // copy by its own transformed centre so it lands centred on the main word.
+                var local = EmphasisEffect.GhostLocalPosition(
+                    new Vec3(bounds.center.x, bounds.center.y, bounds.center.z),
+                    bounds.center.y + step * height, bounds.center.z + 0.002f - depth,
+                    scale, mirrored, slant);
+                ghost.localPosition = new Vector3((float)local.X, (float)local.Y, (float)local.Z);
                 ghost.localRotation = slant > 0f
                     ? Quaternion.Euler(slant, 0f, 0f)
                     : Quaternion.identity;

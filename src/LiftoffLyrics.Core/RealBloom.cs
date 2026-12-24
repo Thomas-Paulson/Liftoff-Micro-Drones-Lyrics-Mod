@@ -27,7 +27,7 @@ namespace LiftoffLyrics.Core
         public static double Gain(double night, bool layer)
         {
             var t = Clamp01(night);
-            var gain = NightGain + (DayGain - NightGain) * t;
+            var gain = DayGain + (NightGain - DayGain) * t;
             return layer ? gain * LayerGain : gain;
         }
 
