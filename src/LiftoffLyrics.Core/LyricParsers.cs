@@ -286,7 +286,7 @@ namespace LiftoffLyrics.Core
             var lines = Lines(content);
             for (var i = 0; i < lines.Length; i++)
             {
-                var line = lines[i].Trim().TrimStart('\uFEFF');
+                var line = lines[i].TrimStart('\uFEFF').Trim();
                 if (line.Length > 0 && line[0] == '[' && line.IndexOf(']') < 0)
                 {
                     return false;
@@ -420,7 +420,7 @@ namespace LiftoffLyrics.Core
             var lines = LyricFormat.Lines(content);
             for (var i = 0; i < lines.Length && i < 20; i++)
             {
-                var line = lines[i].Trim().TrimStart('\uFEFF');
+                var line = lines[i].TrimStart('\uFEFF').Trim();
                 if (line.Length < 6 || line[0] != '[')
                 {
                     continue;
@@ -451,7 +451,7 @@ namespace LiftoffLyrics.Core
             var lines = LyricFormat.Lines(content);
             for (var i = 0; i < lines.Length; i++)
             {
-                var raw = lines[i].Trim().TrimStart('\uFEFF');
+                var raw = lines[i].TrimStart('\uFEFF').Trim();
                 var rest = raw;
                 if (rest.Length == 0)
                 {
@@ -836,7 +836,7 @@ namespace LiftoffLyrics.Core
 
             for (var i = 0; i <= lines.Length; i++)
             {
-                var line = i < lines.Length ? lines[i].Trim().TrimStart('\uFEFF') : string.Empty;
+                var line = i < lines.Length ? lines[i].TrimStart('\uFEFF').Trim() : string.Empty;
                 if (line.Length > 0)
                 {
                     block.Add(line);
@@ -1178,7 +1178,7 @@ namespace LiftoffLyrics.Core
             var index = 0;
             for (var i = 0; i < lines.Length; i++)
             {
-                var raw = lines[i].Trim().TrimStart('\uFEFF');
+                var raw = lines[i].TrimStart('\uFEFF').Trim();
                 var text = SrtParser.Collapse(SrtParser.StripTags(raw));
                 if (!LyricLineFilter.HasRealWords(text))
                 {

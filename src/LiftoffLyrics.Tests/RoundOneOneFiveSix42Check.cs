@@ -11,7 +11,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.28 fresh-install handover check. Unpacks the real release zip into an empty
+    /// 1.161.29 fresh-install handover check. Unpacks the real release zip into an empty
     /// folder, runs the real startup pieces that need no Unity (folders, log, report,
     /// control bridge, library and conductor), proves the empty state creates each item
     /// once, then adds one song and one lyric file and proves the words play.
@@ -65,9 +65,9 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("1.161.28 fresh install and handover check");
-            var zipPath = Path.Combine("dist", "LiftoffLyrics-1.161.28.zip");
-            var root = Path.Combine("testout", "fresh-1.161.28");
+            Program.Section("1.161.29 fresh install and handover check");
+            var zipPath = Path.Combine("dist", "LiftoffLyrics-1.161.29.zip");
+            var root = Path.Combine("testout", "fresh-1.161.29");
             if (Directory.Exists(root))
             {
                 Directory.Delete(root, true);
@@ -75,7 +75,7 @@ namespace LiftoffLyrics.Tests
 
             Directory.CreateDirectory(root);
             var report = new StringBuilder();
-            report.AppendLine("Liftoff Lyrics 1.161.28 fresh-install check");
+            report.AppendLine("Liftoff Lyrics 1.161.29 fresh-install check");
             report.AppendLine("Headless note: Unity cannot start in this runner. This unpacks the real release zip " +
                               "into an empty folder and runs the real folder, log, report, control, library and " +
                               "conductor code that startup uses. The config write is source-checked because " +
@@ -144,11 +144,11 @@ namespace LiftoffLyrics.Tests
                                 !File.Exists(Path.Combine(emptyPlugin, "report.txt"));
                 empty = RunStartup(emptyRoot, emptyPlugin, true);
 
-                // 1.161.28 fresh-install check: a game folder and plugin folder with spaces,
+                // 1.161.29 fresh-install check: a game folder and plugin folder with spaces,
                 // and no Music, lyrics or config before the first run. The user folders and
                 // config guard must work in a path with spaces, and the plugin folder must
                 // still be found from beside the app and from the plugins folder.
-                var spaceRoot = Path.Combine(root, "game folder with spaces", "Liftoff Lyrics 1.161.28");
+                var spaceRoot = Path.Combine(root, "game folder with spaces", "Liftoff Lyrics 1.161.29");
                 ZipFile.ExtractToDirectory(zipPath, spaceRoot);
                 spacePlugin = Path.Combine(spaceRoot, "BepInEx", "plugins", "LiftoffLyrics");
                 var spaceSample = Path.Combine(spacePlugin, "lyrics", "example.lrc");
@@ -320,7 +320,7 @@ namespace LiftoffLyrics.Tests
             }
 
             var docOk = doc.Length > 0 && doc.IndexOf('\u2014') < 0 && maxLine <= 120 && numbered == 10 &&
-                        doc.Contains("LiftoffLyrics-1.161.28.zip") &&
+                        doc.Contains("LiftoffLyrics-1.161.29.zip") &&
                         doc.Contains("BepInEx\\plugins\\LiftoffLyrics") &&
                         doc.Contains("Start Liftoff") &&
                         doc.Contains("F6") && doc.Contains("Numpad /") &&
@@ -340,35 +340,35 @@ namespace LiftoffLyrics.Tests
                 : "FAIL (numbered=" + numbered + ", max line=" + maxLine + ")"));
 
             Directory.CreateDirectory("testout");
-            File.WriteAllText(Path.Combine("testout", "fresh-install-1.161.28.txt"), report.ToString());
+            File.WriteAllText(Path.Combine("testout", "fresh-install-1.161.29.txt"), report.ToString());
 
             Program.Check(zipExists && exactUnpackOk,
-                "1.161.28: the release zip unpacks into an empty game folder with the six plugin files and the shipped sample lyric, and no Music, config, logs, control or report before start" +
+                "1.161.29: the release zip unpacks into an empty game folder with the six plugin files and the shipped sample lyric, and no Music, config, logs, control or report before start" +
                 (zipExists ? string.Empty : " (zip missing)"));
             Program.Check(zipExists && exactUnpackOk &&
                           exact.BeforeConfigAbsent && exact.BeforeMusicAbsent && exact.BeforeLogsAbsent &&
                           exact.BeforeControlAbsent && exact.BeforeReportAbsent &&
                           exact.ConfigGuardMissing && exact.CacheMatchesLyrics &&
                           exact.LogQueued == 1 && exact.LogFileLines == 1 && exact.LogFlushed && exact.LogStopped &&
-                          exact.LogText.Contains("Liftoff Lyrics 1.161.28 loaded") &&
+                          exact.LogText.Contains("Liftoff Lyrics 1.161.29 loaded") &&
                           exact.LibraryFiles == 1 && exact.MusicCreated && exact.PlaylistSongs == 0 &&
                           exact.ReportExists && exact.ReportWrites <= 11 && exact.ReportRefreshDue <= 22 &&
                           exact.ControlReady && exact.StatusFileExists && exact.StatusParsed &&
                           exact.StatusCommands == 0 && exact.StatusNotes == 0 && exact.Problem.Length == 0 &&
                           exact.FirstRunState == "Loaded: LED style; songs: 0; lyric files: 1; next: put songs in Music.",
-                "1.161.28: an exact zip unpack starts cleanly, creates Music, logs, control and report once, writes one log line and reports one sample lyric file with no failure");
+                "1.161.29: an exact zip unpack starts cleanly, creates Music, logs, control and report once, writes one log line and reports one sample lyric file with no failure");
             Program.Check(zipExists && emptyUnpackOk &&
                           empty.BeforeConfigAbsent && empty.BeforeMusicAbsent && empty.BeforeLyricsAbsent &&
                           empty.BeforeLogsAbsent && empty.BeforeControlAbsent && empty.BeforeReportAbsent &&
                           empty.ConfigGuardMissing && empty.CacheMatchesLyrics &&
                           empty.LogQueued == 1 && empty.LogFileLines == 1 && empty.LogFlushed && empty.LogStopped &&
-                          empty.LogText.Contains("Liftoff Lyrics 1.161.28 loaded") &&
+                          empty.LogText.Contains("Liftoff Lyrics 1.161.29 loaded") &&
                           empty.LibraryFiles == 0 && empty.MusicCreated && empty.LyricsCreated &&
                           empty.PlaylistSongs == 0 && empty.ReportExists && empty.ControlReady &&
                           empty.StatusFileExists && empty.StatusParsed &&
                           empty.Problem.Length == 0 &&
                           empty.FirstRunState == "Loaded: LED style; songs: 0; lyric files: 0; next: put songs in Music and .lrc files in lyrics.",
-                "1.161.28: an empty start with no Music, no lyrics and no config starts cleanly, creates what it needs, logs one start line, and shows the first-run next step");
+                "1.161.29: an empty start with no Music, no lyrics and no config starts cleanly, creates what it needs, logs one start line, and shows the first-run next step");
             Program.Check(zipExists && emptyUnpackOk && empty.Frames == IdleFrames &&
                           empty.ReportWrites == 10 && empty.ReportRefreshDue == 20 &&
                           empty.StatusBuilds == 40 &&
@@ -376,10 +376,10 @@ namespace LiftoffLyrics.Tests
                           empty.LogFileLines == 1 && empty.LogQueued == 1 &&
                           empty.ScannedPlaylists == 0 && empty.LibraryFiles == 0 &&
                           empty.ReportWrites < IdleFrames / 2,
-                "1.161.28: 20 s of empty idle frames does no per-frame repeat work (1200 frames -> 10 report writes, 20 report refreshes, " +
+                "1.161.29: 20 s of empty idle frames does no per-frame repeat work (1200 frames -> 10 report writes, 20 report refreshes, " +
                 empty.StatusBuilds + " control status builds, 1 log line, 1 music scan, 1 library refresh, 0 commands)");
             Program.Check(zipExists && playOk,
-                "1.161.28: adding one song and one matching lyric file is picked up by the real scan and library and plays through line 1 then line 2 (" +
+                "1.161.29: adding one song and one matching lyric file is picked up by the real scan and library and plays through line 1 then line 2 (" +
                 playDetail + ")");
             var spaceMusic = FolderRules.Resolve(spacePlugin, "Music", FolderRules.DefaultSongFolder);
             var spaceLyrics = FolderRules.Resolve(spacePlugin, "lyrics", FolderRules.DefaultLyricsFolder);
@@ -396,7 +396,7 @@ namespace LiftoffLyrics.Tests
                             space.BeforeLogsAbsent && space.BeforeControlAbsent && space.BeforeReportAbsent &&
                             space.ConfigGuardMissing && space.CacheMatchesLyrics &&
                             space.LogQueued == 1 && space.LogFileLines == 1 && space.LogFlushed && space.LogStopped &&
-                            space.LogText.Contains("Liftoff Lyrics 1.161.28 loaded") &&
+                            space.LogText.Contains("Liftoff Lyrics 1.161.29 loaded") &&
                             space.LogText.Contains("Song folder: Music") && !space.LogText.Contains(spacePlugin) &&
                             space.MusicCreated && space.LyricsCreated && space.LibraryFiles == 0 && space.PlaylistSongs == 0 &&
                             space.ReportExists && space.ControlReady && space.StatusFileExists && space.StatusParsed &&
@@ -404,13 +404,13 @@ namespace LiftoffLyrics.Tests
                             space.FirstRunState == "Loaded: LED style; songs: 0; lyric files: 0; next: put songs in Music and .lrc files in lyrics." &&
                             watcherQuoted && localMusic.Contains("new Uri(path).AbsoluteUri");
             Program.Check(zipExists && spaceSafe,
-                "1.161.28: the release zip in a folder path with spaces finds the plugin folder and its files, makes empty Music and lyrics folders on first run, writes the log, report and control files there, and quotes the watcher path for spaces" +
+                "1.161.29: the release zip in a folder path with spaces finds the plugin folder and its files, makes empty Music and lyrics folders on first run, writes the log, report and control files there, and quotes the watcher path for spaces" +
                 (zipExists ? (spaceSafe ? string.Empty : " (problem: " + space.Problem + ", unpack " + spaceUnpackOk +
                     ", found " + spaceFound + ", folders " + spaceFoldersOk + ", watcher quoted " + watcherQuoted + ")") : " (zip missing)"));
             Program.Check(sourceOk,
-                "1.161.28: source proof shows startup saves the config once, allows only the start log line in normal play, creates the folders under one-time guards and schedules report/control work on timers, not every frame");
+                "1.161.29: source proof shows startup saves the config once, allows only the start log line in normal play, creates the folders under one-time guards and schedules report/control work on timers, not every frame");
             Program.Check(docOk,
-                "1.161.28: docs/TUESDAY-CHECK.md is short and plain for Thomas, with the zip, the exact folder, how to start, ten check steps covering every requested item, what to send back, short lines and no em dash");
+                "1.161.29: docs/TUESDAY-CHECK.md is short and plain for Thomas, with the zip, the exact folder, how to start, ten check steps covering every requested item, what to send back, short lines and no em dash");
         }
 
         private static FreshRun RunStartup(string gameRoot, string pluginFolder, bool removeSample)
@@ -438,7 +438,7 @@ namespace LiftoffLyrics.Tests
                 // Real log writer with the same normal-play policy as ModLog: only the one
                 // start line passes for Info; the first-run and startup detail lines stay out.
                 var log = new RotatingLogFile(logPath, RotatingLogFile.DefaultMaxBytes);
-                var startLine = "Liftoff Lyrics 1.161.28 loaded. Song folder: " + music +
+                var startLine = "Liftoff Lyrics 1.161.29 loaded. Song folder: " + music +
                                 "; lyrics folder: " + lyrics;
                 var startupLines = new[]
                 {
@@ -490,7 +490,7 @@ namespace LiftoffLyrics.Tests
                 // Real ReportWriter: first frame, once a second for ten seconds, then only on change.
                 var writerLog = new List<string>();
                 var reportWriter = new ReportWriter(pluginFolder,
-                    "Liftoff Lyrics 1.161.28 - first run report (written in place, once a second for the first ten seconds)",
+                    "Liftoff Lyrics 1.161.29 - first run report (written in place, once a second for the first ten seconds)",
                     "Rollback: delete this folder and unzip the last LiftoffLyrics zip in its place.",
                     line => writerLog.Add(line));
 
