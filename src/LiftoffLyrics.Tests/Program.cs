@@ -383,6 +383,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round12-panel-clip") >= 0)
+            {
+                RoundTwelvePanelClipCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -484,6 +492,7 @@ namespace LiftoffLyrics.Tests
             RoundNineEdgeCheck.Run();
             RoundTenBomIndentCheck.Run();
             RoundElevenOffsetEndCheck.Run();
+            RoundTwelvePanelClipCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();
