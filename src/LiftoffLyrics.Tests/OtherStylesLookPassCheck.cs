@@ -130,9 +130,9 @@ namespace LiftoffLyrics.Tests
                 sign.Contains("solidStyle\n                            ? 0.18f + 0.82f * room") &&
                 sign.Contains("if (!solidStyle)") &&
                 sign.Contains("core *= (float)(_led ? values.DotGain : values.GlassGain);") &&
-                sign.Contains("else if (_layer)") &&
+                sign.Contains("else if (_layer && !_realBloom)") &&
                 sign.Contains("core.r *= 1.25f;") &&
-                sign.Contains("if (neonStyle && _layer)") &&
+                sign.Contains("if (neonStyle && _layer && !_realBloom)") &&
                 sign.Contains("core.r *= 1.15f;") &&
                 sign.Contains("NeonColour.SceneGain(luminance)") &&
                 sign.Contains("_coreFilter.sharedMesh = metal ? null : mesh.Core;") &&

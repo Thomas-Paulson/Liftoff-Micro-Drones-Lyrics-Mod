@@ -1032,14 +1032,18 @@ namespace LiftoffLyrics
                 core *= (float)(_led ? values.DotGain : values.GlassGain);
             }
 
-            if (neonStyle && _layer)
+            // 1.161.27: when real bloom is on, the bright layer is already boosted by the
+            // HDR gain (LayerGain), so the extra core boost here double-counts and blows
+            // the most-recent word out to pure white. Keep the boost only for the painted
+            // (non-bloom) look, where there is no HDR gain to carry it.
+            if (neonStyle && _layer && !_realBloom)
             {
                 // 1.156.23: the current word reads brighter and fuller on the same mesh.
                 core.r *= 1.15f;
                 core.g *= 1.15f;
                 core.b *= 1.15f;
             }
-            else if (_layer)
+            else if (_layer && !_realBloom)
             {
                 // 1.156.24: the other styles get the same material-only bright word step,
                 // with no mesh or size change, so palette, accent and recent colour read.
