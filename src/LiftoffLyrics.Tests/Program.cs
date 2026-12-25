@@ -487,6 +487,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round27-settings-value") >= 0)
+            {
+                RoundTwentySevenBadSettingsValueCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -601,6 +609,7 @@ namespace LiftoffLyrics.Tests
             RoundTwentyTwoWordHeightCheck.Run();
             RoundTwentyThreeLookMemoryCheck.Run();
             RoundTwentyFiveWriteFailureCheck.Run();
+            RoundTwentySevenBadSettingsValueCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();

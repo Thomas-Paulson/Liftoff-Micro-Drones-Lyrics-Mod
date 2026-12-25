@@ -3,7 +3,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.43 check for the emphasis score of a one-word line.
+    /// 1.161.44 check for the emphasis score of a one-word line.
     /// Emphasis.Analyse added EdgeWordScore twice to the only word of a one-word line
     /// (w == 0 and w == n - 1 are the same word), so a repeated one-word line scored
     /// 2 + 1 (RepeatedLineScore) = 3 and crossed ThresholdScore = 3. The word takes the
@@ -13,7 +13,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("emphasis score at the one-word line edge case (1.161.43)");
+            Program.Section("emphasis score at the one-word line edge case (1.161.44)");
             const string input =
                 "[00:10.00]go\n" +
                 "[00:12.00]go\n" +
