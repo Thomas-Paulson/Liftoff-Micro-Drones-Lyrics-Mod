@@ -557,6 +557,17 @@ namespace LiftoffLyrics.Core
                 return false;
             }
 
+            // A browser tab that has gone to a non-music page (Home, Settings, ...) must
+            // not be taken for a song, even while the audio keeps playing in the background.
+            var beforeTrimmed = (before ?? string.Empty).Trim(' ', '-', '|', ':', ',', '.', '\u2013', '\u2014', '\u2015').ToLowerInvariant();
+            if (beforeTrimmed == "home" || beforeTrimmed == "settings" ||
+                beforeTrimmed == "subscriptions" || beforeTrimmed == "library" ||
+                beforeTrimmed == "history" || beforeTrimmed == "trending" ||
+                beforeTrimmed == "explore" || beforeTrimmed == "new tab")
+            {
+                return false;
+            }
+
             var text = before;
             site = found;
             text = StripZeroWidth(text);

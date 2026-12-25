@@ -682,7 +682,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.25: draw one readout line inside its box. A long line first shrinks its
+        /// 1.161.26: draw one readout line inside its box. A long line first shrinks its
         /// font, then trims with an ellipsis only if it still does not fit at the smallest
         /// size, so a long title, word or cost is never cut by the box edge.
         /// </summary>
