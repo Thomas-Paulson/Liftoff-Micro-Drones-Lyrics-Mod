@@ -1474,7 +1474,7 @@ namespace LiftoffLyrics
 
         public double TubeRatio
         {
-            // 1.161.40: the tube thickness key the F2 menu, the companion app and the status
+            // 1.161.41: the tube thickness key the F2 menu, the companion app and the status
             // line use, not the old radius key that no control writes.
             get
             {
