@@ -21,7 +21,7 @@ namespace LiftoffLyrics.Tests
     /// </summary>
     internal static class UpgradeDataSafetyCheck
     {
-        private const string Version = "1.161.41";
+        private const string Version = "1.161.42";
 
         public static void Run()
         {
@@ -497,7 +497,7 @@ namespace LiftoffLyrics.Tests
                              settings.Contains("GhostLineOn = config.Bind(general, \"Ghost line\", false,") &&
                              LiftoffLyrics.Core.ControlProtocol.AppVersion == Version;
             Program.Check(defaultsOk,
-                "no default changed: every new switch stays off and the version is 1.161.41");
+                "no default changed: every new switch stays off and the version is 1.161.42");
         }
 
         // ------------------------------------------------------------------ helpers

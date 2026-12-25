@@ -471,6 +471,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round23-look-memory") >= 0)
+            {
+                RoundTwentyThreeLookMemoryCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -583,6 +591,7 @@ namespace LiftoffLyrics.Tests
             RoundTwentyScannerReloadCheck.Run();
             RoundTwentyOneTubeThicknessCheck.Run();
             RoundTwentyTwoWordHeightCheck.Run();
+            RoundTwentyThreeLookMemoryCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();
