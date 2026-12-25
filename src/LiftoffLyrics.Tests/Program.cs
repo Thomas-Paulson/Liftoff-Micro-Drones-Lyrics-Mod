@@ -431,6 +431,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round18-local-ended") >= 0)
+            {
+                RoundEighteenLocalEndedSnapshotCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -538,6 +546,7 @@ namespace LiftoffLyrics.Tests
             RoundFifteenColourNameCheck.Run();
             RoundSixteenOffsetLabelCheck.Run();
             RoundSeventeenSongLookRefreshCheck.Run();
+            RoundEighteenLocalEndedSnapshotCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();

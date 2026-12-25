@@ -551,8 +551,8 @@ namespace LiftoffLyrics.Tests
             var settingsDoc = Norm(Read("SETTINGS.md"));
             var plugin = Norm(Read("src", "LiftoffLyrics", "Plugin.cs"));
             var protocol = Norm(Read("src", "LiftoffLyrics.Core", "ControlProtocol.cs"));
-            var ok = plugin.Contains("PluginVersion = \"1.161.36\"") &&
-                     protocol.Contains("AppVersion = \"1.161.36\"") &&
+            var ok = plugin.Contains("PluginVersion = \"1.161.37\"") &&
+                     protocol.Contains("AppVersion = \"1.161.37\"") &&
                      controls.Contains("`Real bloom (HDR emissive) (default on)`") &&
                      controls.Contains("`Use game neon material (default off)`") &&
                      controls.Contains("Game neon material") &&
@@ -562,13 +562,13 @@ namespace LiftoffLyrics.Tests
                      testing.Contains("`RealBloomCheck`") &&
                      testing.Contains("asset-file name scan is dropped") &&
                      controls.Contains("asset-file name scan is dropped") &&
-                     testing.Contains("**Expected offline result for 1.161.36:** the offline suite prints `6091 checks, 0 failed.`") &&
+                     testing.Contains("**Expected offline result for 1.161.37:** the offline suite prints `6091 checks, 0 failed.`") &&
                      changelog.Contains("RealBloomCheck") &&
                      changelog.Contains("Post-release fixes on `main`") &&
                      settingsDoc.Contains("| Real bloom (HDR emissive) | 4 - Look |") &&
                      settingsDoc.Contains("| Use game neon material | 4 - Look |");
             Program.Check(ok,
-                "docs and version: version is 1.161.36, docs/CONTROLS.md documents both Look tab switches and the report lines, docs/TESTING.md has Windows check 1t using RealBloomCheck, SETTINGS.md lists both keys, and the changelog post-release note names RealBloomCheck while the released 1.161.16 header and 6091 count stay unchanged");
+                "docs and version: version is 1.161.37, docs/CONTROLS.md documents both Look tab switches and the report lines, docs/TESTING.md has Windows check 1t using RealBloomCheck, SETTINGS.md lists both keys, and the changelog post-release note names RealBloomCheck while the released 1.161.16 header and 6091 count stay unchanged");
         }
 
         // ------------------------------------------------------------ helpers

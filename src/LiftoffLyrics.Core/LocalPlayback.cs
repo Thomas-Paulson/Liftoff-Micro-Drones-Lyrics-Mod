@@ -66,6 +66,14 @@ namespace LiftoffLyrics.Core
                 position = duration;
             }
 
+            // 1.161.37: a local song that has stopped at its own end is finished. Report
+            // no song and no position, so the companion app clears its "Song:" line and
+            // playback time instead of keeping the last song's name and length.
+            if (!playing && duration > 0.0 && position >= duration - 0.05)
+            {
+                return new NowPlayingSnapshot { UpdatedUnix = unixNow };
+            }
+
             return new NowPlayingSnapshot
             {
                 Title = title,
