@@ -872,6 +872,8 @@ namespace LiftoffLyrics.Core
             {
                 if (string.IsNullOrEmpty(_path))
                 {
+                    // 1.161.43: the save did not write, so Set must not keep LastSaveOk true.
+                    LastSaveOk = false;
                     return false;
                 }
 
