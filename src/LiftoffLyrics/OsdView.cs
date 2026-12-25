@@ -42,6 +42,9 @@ namespace LiftoffLyrics
         private float _rowHeight = 0.05f;
         private float _width = 0.35f;
         private float _fitScale = 1f;
+        private float _builtWidth = -1f;
+        private float _builtRowHeight = -1f;
+        private float _fitRowHeight = -1f;
         private double _fitAspect = -1.0;
         private double _fitFov = -1.0;
         private double _fitDistance = -1.0;
@@ -138,11 +141,21 @@ namespace LiftoffLyrics
                 return;
             }
 
-            // Rebuild only when the line changes: no work per frame.
-            if (_builtLine != lineIndex || !ReferenceEquals(_builtTrack, track))
+            // 1.161.33: the line box width and row height come from the on-screen distance,
+            // the on-screen height and the camera. Re-read them here so a changed setting
+            // re-wraps the line at once instead of keeping the values from Attach.
+            var wantWidth = LineWidth(cam);
+            var wantRowHeight = Mathf.Max(0.005f, _settings.OsdHeight.Value * 1.18f);
+            if (_builtLine != lineIndex || !ReferenceEquals(_builtTrack, track) ||
+                Mathf.Abs(_builtWidth - wantWidth) > 0.001f ||
+                Mathf.Abs(_builtRowHeight - wantRowHeight) > 0.0001f)
             {
                 _builtLine = lineIndex;
                 _builtTrack = track;
+                _width = wantWidth;
+                _builtWidth = wantWidth;
+                _builtRowHeight = wantRowHeight;
+                _rowHeight = wantRowHeight;
                 var text = BuildLine(track, lineIndex);
                 if (text != _lineText)
                 {
@@ -200,7 +213,7 @@ namespace LiftoffLyrics
             var words = new System.Collections.Generic.List<WordToken>(line.Words.Length);
             for (var i = 0; i < line.Words.Length; i++)
             {
-                // 1.161.32: each word needs its own place in the line, so it gets its
+                // 1.161.33: each word needs its own place in the line, so it gets its
                 // own word time and only the newest word carries the most-recent colour.
                 words.Add(new WordToken(line.Words[i], line.Index, i));
             }
@@ -390,6 +403,17 @@ namespace LiftoffLyrics
             return _builder.ToString();
         }
 
+        /// <summary>1.161.33: the on-screen line box width at the current distance and camera.</summary>
+        private float LineWidth(Camera cam)
+        {
+            var distance = Mathf.Max(0.15f, _settings.OsdDistance.Value);
+            var fov = cam != null && cam.fieldOfView > 1f ? cam.fieldOfView : 60f;
+            var aspect = cam != null && cam.aspect > 0.01f ? cam.aspect : 16f / 9f;
+            var halfHeight = distance * Mathf.Tan(fov * Mathf.Deg2Rad * 0.5f);
+            var safeWidth = 2f * halfHeight * aspect * (1f - 2f * (float)OsdLayout.SafeMarginX);
+            return Mathf.Max(0.15f, Mathf.Min(distance * 0.75f, safeWidth));
+        }
+
         private void FitLine(Camera cam)
         {
             if (cam == null || _root == null)
@@ -406,6 +430,7 @@ namespace LiftoffLyrics
                 Mathf.Abs((float)(_fitDistance - distance)) < 0.001f &&
                 Mathf.Abs((float)(_fitOffset - offset)) < 0.001f &&
                 Mathf.Abs((float)(_fitWidth - _fullWidth)) < 0.001f &&
+                Mathf.Abs(_fitRowHeight - _rowHeight) < 0.0001f &&
                 _fitRows == _fullRows)
             {
                 return;
@@ -416,6 +441,7 @@ namespace LiftoffLyrics
             _fitDistance = distance;
             _fitOffset = offset;
             _fitWidth = _fullWidth;
+            _fitRowHeight = _rowHeight;
             _fitRows = _fullRows;
 
             var halfHeight = distance * Mathf.Tan(fov * Mathf.Deg2Rad * 0.5f);
@@ -480,16 +506,15 @@ namespace LiftoffLyrics
                 return;
             }
 
-            var distance = Mathf.Max(0.15f, _settings.OsdDistance.Value);
-            var fov = cam.fieldOfView > 1f ? cam.fieldOfView : 60f;
-            var aspect = cam.aspect > 0.01f ? cam.aspect : 16f / 9f;
-            var halfHeight = distance * Mathf.Tan(fov * Mathf.Deg2Rad * 0.5f);
-            var safeWidth = 2f * halfHeight * aspect * (1f - 2f * (float)OsdLayout.SafeMarginX);
-            _width = Mathf.Max(0.15f, Mathf.Min(distance * 0.75f, safeWidth));
+            _width = LineWidth(cam);
+            _builtWidth = -1f;
+            _builtRowHeight = -1f;
+            _fitRowHeight = -1f;
 
             _root = new GameObject("LiftoffLyrics.Osd");
             _root.transform.SetParent(cam.transform, false);
-            _root.transform.localPosition = new Vector3(0f, _settings.OsdOffsetY.Value, distance);
+            _root.transform.localPosition = new Vector3(0f, _settings.OsdOffsetY.Value,
+                Mathf.Max(0.15f, _settings.OsdDistance.Value));
             _root.transform.localRotation = Quaternion.identity;
 
             _line = _rig.Create("line", _root.transform);

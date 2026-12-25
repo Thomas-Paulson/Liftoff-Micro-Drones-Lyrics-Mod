@@ -399,6 +399,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round14-osd-width") >= 0)
+            {
+                RoundFourteenOsdWidthCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -502,6 +510,7 @@ namespace LiftoffLyrics.Tests
             RoundElevenOffsetEndCheck.Run();
             RoundTwelvePanelClipCheck.Run();
             RoundThirteenReadoutFitCheck.Run();
+            RoundFourteenOsdWidthCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();
