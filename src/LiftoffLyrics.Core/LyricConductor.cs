@@ -436,7 +436,7 @@ namespace LiftoffLyrics.Core
                 _audioLength = newLength;
                 // 1.118.0: re-read the saved offset for this audio length when the length was
                 // not known at song start. Never override a manual nudge, align, reset or tap.
-                // 1.161.51: a refined length with no saved offset of its own must not wipe
+                // 1.161.52: a refined length with no saved offset of its own must not wipe
                 // the offset that StartSong applied for this song, so replace only with a
                 // saved offset that exists.
                 if (!_manualOwn && !_offsetTouched && !_clock.HasTapShift && Nudges != null && _key.Length > 0)
@@ -675,7 +675,7 @@ namespace LiftoffLyrics.Core
                 _clock.Start(resumeAt);
                 _clock.Settle(gameNow, 1.0);
                 _usingMediaPosition = hasPosition;
-                // 1.161.51: keep the word queue where the pause left it. Restarting the queue
+                // 1.161.52: keep the word queue where the pause left it. Restarting the queue
                 // from the line start offered a word shown at the pause again (within the
                 // late-cue limit), and the painter holds a word that is already up, so the
                 // line stalled and the old word came back. Only refresh the line and drop

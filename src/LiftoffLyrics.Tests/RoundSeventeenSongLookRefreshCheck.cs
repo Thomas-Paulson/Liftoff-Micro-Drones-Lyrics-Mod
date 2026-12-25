@@ -4,7 +4,7 @@ using System.IO;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.51 check for the per-song hand-set look memory. LyricRuntime.RestoreSongLook
+    /// 1.161.52 check for the per-song hand-set look memory. LyricRuntime.RestoreSongLook
     /// reset the previous song's remembered look (preset, word height, max distance) in the
     /// "no saved look" and "empty plan" branches, but it dropped the return value of
     /// ResetMemoryAppliedLook and never called _rig.RebuildScale(), _painter.RefreshTextLook()
@@ -15,7 +15,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("A new song with no saved look refreshes the live look (1.161.51)");
+            Program.Section("A new song with no saved look refreshes the live look (1.161.52)");
             var source = File.Exists("src/LiftoffLyrics/LyricRuntime.cs")
                 ? File.ReadAllText("src/LiftoffLyrics/LyricRuntime.cs")
                 : string.Empty;

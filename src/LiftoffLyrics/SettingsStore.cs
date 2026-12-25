@@ -32,6 +32,43 @@ namespace LiftoffLyrics
             }
         }
 
+        /// <summary>
+        /// 1.161.52: the config reader keeps the values of the damaged file it loaded at
+        /// start even after Clear(). The settings file check has already copied the damaged
+        /// file aside, so write an empty file and read again. The next bind then gives
+        /// defaults instead of the damaged file's values.
+        /// </summary>
+        public static void ResetAfterDamagedFile(ConfigFile config, string path)
+        {
+            try
+            {
+                if (config != null)
+                {
+                    config.Clear();
+                }
+            }
+            catch (Exception)
+            {
+                // A config that cannot be cleared still reads again below.
+            }
+
+            try
+            {
+                if (config == null || string.IsNullOrEmpty(path) ||
+                    FileResilience.IsReadOnly(path))
+                {
+                    return;
+                }
+
+                File.WriteAllText(path, string.Empty);
+                config.Reload();
+            }
+            catch (Exception)
+            {
+                // A missing folder or a config that cannot be read again keeps the load going.
+            }
+        }
+
         public static bool Save(Settings settings, out string error)
         {
             error = null;
