@@ -7,21 +7,21 @@ shortest path to build, package and test it.
 
 - Liftoff Lyrics, a mod for Liftoff: Micro Drones.
 - Lyrics show as 3D neon-style signs around the player, in time with the song.
-- This repository holds the source, scripts and docs for release 1.161.31.
+- This repository holds the source, scripts and docs for release 1.161.32.
 
 ## Where the mod lives
 
 - Source and docs: this repository root.
 - Built plugin for packaging: `dist/LiftoffLyrics.dll`.
-- Release package, when built: `dist/LiftoffLyrics-1.161.31.zip`.
+- Release package, when built: `dist/LiftoffLyrics-1.161.32.zip`.
 - The installed mod lives in the game folder under
   `BepInEx/plugins/LiftoffLyrics/`.
 
 ## Current version
 
-- Version in the source and docs: **1.161.31**.
+- Version in the source and docs: **1.161.32**.
 - Branch: `main`.
-- Release zip name: `LiftoffLyrics-1.161.31.zip`.
+- Release zip name: `LiftoffLyrics-1.161.32.zip`.
 - The release zip is a build output and is not kept in git. Rebuild it with the
   packaging script before sharing it.
 
@@ -46,7 +46,7 @@ shortest path to build, package and test it.
 4. Build SourceCheck, then package:
    `scripts/build-sourcecheck.bat`
    `scripts/package.bat`
-   The zip is `dist/LiftoffLyrics-1.161.31.zip`.
+   The zip is `dist/LiftoffLyrics-1.161.32.zip`.
 5. Run the offline suite from the built test assembly:
    `dotnet src/LiftoffLyrics.Tests/bin/Release/net8.0/LiftoffLyrics.Tests.dll`
    All checks must pass with `0 failed`.
@@ -90,7 +90,7 @@ Keep the game closed while you change installed files.
 
 1. `README.md`
 2. `QUICKSTART.md`
-3. `INSTALL_1.161.31.md`
+3. `INSTALL_1.161.32.md`
 4. `docs/TESTING.md` release check list
 5. `docs/CONTROLS.md`
 

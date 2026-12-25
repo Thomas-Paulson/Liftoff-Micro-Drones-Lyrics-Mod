@@ -682,7 +682,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.31: draw one readout line inside its box. A long line first shrinks its
+        /// 1.161.32: draw one readout line inside its box. A long line first shrinks its
         /// font, then trims with an ellipsis only if it still does not fit at the smallest
         /// size, so a long title, word or cost is never cut by the box edge.
         /// </summary>
@@ -699,7 +699,10 @@ namespace LiftoffLyrics
             var measured = style.CalcSize(new GUIContent(body)).x;
             var size = ReadoutFit.FontSize(baseSize, measured, rect.width, ReadoutFit.MinFontSize);
             style.fontSize = size;
-            if (size <= ReadoutFit.MinFontSize && style.CalcSize(new GUIContent(body)).x > rect.width)
+            // 1.161.32: the shrink is a linear estimate. A glyph wider than the average
+            // letter (a capital W, an emoji) can leave the line wider than the box at any
+            // shrunk size, so measure at the chosen size and trim when it still overflows.
+            if (style.CalcSize(new GUIContent(body)).x > rect.width)
             {
                 body = FitText(style, body, rect.width);
             }
@@ -721,6 +724,14 @@ namespace LiftoffLyrics
             while (low < high)
             {
                 var mid = (low + high + 1) / 2;
+                // 1.161.32: never cut between a high and a low surrogate; keep the pair or drop it.
+                if (mid > 0 && mid < text.Length && char.IsHighSurrogate(text[mid - 1]) &&
+                    char.IsLowSurrogate(text[mid]))
+                {
+                    high = mid - 1;
+                    continue;
+                }
+
                 var candidate = text.Substring(0, mid).TrimEnd() + ellipsis;
                 if (style.CalcSize(new GUIContent(candidate)).x <= maxWidth)
                 {

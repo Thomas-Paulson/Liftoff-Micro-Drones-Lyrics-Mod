@@ -133,7 +133,7 @@ namespace LiftoffLyrics.Tests
                        File.ReadAllText(path).Contains("artist|old song|240\t-12.50");
 
             var docs = Read("README.md") + Read("CHANGELOG.md") + Read("docs", "CONTROLS.md") +
-                       Read("docs", "TROUBLESHOOTING.md") + Read("INSTALL_1.161.31.md");
+                       Read("docs", "TROUBLESHOOTING.md") + Read("INSTALL_1.161.32.md");
             var explained = docs.Contains("1.122.0 and earlier") && docs.Contains("opposite") &&
                             docs.Contains("left unchanged") && docs.Contains("Numpad 9") &&
                             docs.Contains("1.123.0 or newer");
@@ -331,10 +331,10 @@ namespace LiftoffLyrics.Tests
 
         private static void CheckFreshInstall()
         {
-                         var zipPath = Path.Combine("dist", "LiftoffLyrics-1.161.31.zip");
+                         var zipPath = Path.Combine("dist", "LiftoffLyrics-1.161.32.zip");
             if (!File.Exists(zipPath))
             {
-                                 Program.Skip("fresh-install dry run: dist/LiftoffLyrics-1.161.31.zip is not present in " +
+                                 Program.Skip("fresh-install dry run: dist/LiftoffLyrics-1.161.32.zip is not present in " +
                              "this workspace; skipped");
                 return;
             }
@@ -404,7 +404,7 @@ namespace LiftoffLyrics.Tests
             var packageOnly = new HashSet<string>(StringComparer.Ordinal)
             {
                 "CHANGELOG.md", "Collect.bat", "Collect.ps1", "FindGame.ps1", "INSTALL.bat",
-                "INSTALL.txt", "INSTALL_1.161.31.md", "Install.ps1", "SourceCheck.exe",
+                "INSTALL.txt", "INSTALL_1.161.32.md", "Install.ps1", "SourceCheck.exe",
                 "UNINSTALL.bat", "Uninstall.ps1", "Verify.bat", "Verify.ps1"
             };
             var installOk = install.Contains("$rootDocs = @(\"START-HERE.txt\", \"README.md\", \"SETTINGS.md\", \"QUICKSTART.md\")") &&
@@ -555,7 +555,7 @@ namespace LiftoffLyrics.Tests
                 "no shipped doc tells the player to open or read a file that is not in the zip" +
                 (bad.Count > 0 ? ": " + string.Join(", ", bad.ToArray()) : string.Empty));
 
-            // 1.161.31 fresh-install check: every local Markdown link in a shipped doc must
+            // 1.161.32 fresh-install check: every local Markdown link in a shipped doc must
             // point at a file that is inside the zip, resolved from the doc's own folder.
             var badLinks = new List<string>();
             var markdownLink = new Regex(@"\]\(([^)\s]+)\)");
