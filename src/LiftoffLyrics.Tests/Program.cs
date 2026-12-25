@@ -407,6 +407,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round15-colour-name") >= 0)
+            {
+                RoundFifteenColourNameCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -511,6 +519,7 @@ namespace LiftoffLyrics.Tests
             RoundTwelvePanelClipCheck.Run();
             RoundThirteenReadoutFitCheck.Run();
             RoundFourteenOsdWidthCheck.Run();
+            RoundFifteenColourNameCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();
