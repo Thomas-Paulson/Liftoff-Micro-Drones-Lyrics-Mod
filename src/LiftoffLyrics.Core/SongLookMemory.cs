@@ -607,7 +607,15 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
-            var reloadForChange = _active;
+            var rawTitle = title ?? string.Empty;
+            var rawArtist = artist ?? string.Empty;
+            var noSong = string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(artist);
+            // 1.161.51: read the file again only when the song changes, like the spot
+            // memory. Before, this reload used "_active && _load == null", which is true on
+            // every call while the feature is on (every frame), so SongLooks.txt was read
+            // each frame and the store was replaced each time.
+            var songChanged = !string.Equals(rawTitle, _rawTitle, StringComparison.Ordinal) ||
+                              !string.Equals(rawArtist, _rawArtist, StringComparison.Ordinal);
             if (!_active)
             {
                 if (_load == null)
@@ -644,7 +652,7 @@ namespace LiftoffLyrics.Core
 
                 _active = true;
             }
-            else if (reloadForChange && _load == null)
+            else if (_load == null && !noSong && songChanged)
             {
                 SongLookStore fresh;
                 bool retry;
@@ -661,13 +669,11 @@ namespace LiftoffLyrics.Core
                 _carrySave = null;
             }
 
-            if (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(artist))
+            if (noSong)
             {
                 return;
             }
 
-            var rawTitle = title ?? string.Empty;
-            var rawArtist = artist ?? string.Empty;
             if (_current != null &&
                 string.Equals(rawTitle, _rawTitle, StringComparison.Ordinal) &&
                 string.Equals(rawArtist, _rawArtist, StringComparison.Ordinal))
