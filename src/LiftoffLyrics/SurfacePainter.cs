@@ -4869,6 +4869,10 @@ namespace LiftoffLyrics
         /// <summary>Push the current text look into every piece already on a wall.</summary>
         public void RefreshTextLook()
         {
+            // 1.161.39: a preset, a per-song look or a remembered word height changes the fit
+            // box and word height. The search reads its numbers once in ReloadSettings, so
+            // reload them here too; otherwise new words are searched at the old size.
+            _scanner.ReloadSettings();
             var emphasisOn = _settings == null || _settings.ActiveEmphasis;
             var recentOn = _settings != null && _settings.ActiveRecent;
             for (var i = 0; i < _patches.Count; i++)

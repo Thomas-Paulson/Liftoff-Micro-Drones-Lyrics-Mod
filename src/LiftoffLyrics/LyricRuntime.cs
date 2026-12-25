@@ -2700,7 +2700,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            // 1.161.38: the conductor's line index runs up to LeadSeconds early for the
+            // 1.161.39: the conductor's line index runs up to LeadSeconds early for the
             // wall lookahead, so the on-screen line picks the line at the song time itself.
             var lineNow = -1;
             if (_conductor != null && _conductor.Track != null)
@@ -2810,7 +2810,7 @@ namespace LiftoffLyrics
             var saved = _lookMemory.Current;
             if (saved == null || saved.IsEmpty)
             {
-                // 1.161.38: keep the reset result and refresh the live look, so the last
+                // 1.161.39: keep the reset result and refresh the live look, so the last
                 // song's remembered word height or preset is not left on screen.
                 var reset = ResetMemoryAppliedLook(true, true, true);
                 RefreshAfterMemoryLook(reset);
@@ -2828,7 +2828,7 @@ namespace LiftoffLyrics
                 presetActive, presetDefault || _lookPresetFromMemory, scaleDefault, distanceDefault);
             if (plan.IsEmpty)
             {
-                // 1.161.38: undo what memory applied for the previous song before the
+                // 1.161.39: undo what memory applied for the previous song before the
                 // flags are cleared, and refresh the live look. A value the user set by
                 // hand for this run is not touched because its flag is already false.
                 RefreshAfterMemoryLook(ResetMemoryAppliedLook(_lookPresetFromMemory,
@@ -2891,7 +2891,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.38: apply a memory look change to the live look. The rig caches the word
+        /// 1.161.39: apply a memory look change to the live look. The rig caches the word
         /// height scale, the painter caches the placed words and the gates cache the row
         /// height, so a reset of the remembered values must refresh all three as well.
         /// </summary>
@@ -3284,7 +3284,7 @@ namespace LiftoffLyrics
 
             // A problem that appears later (no player after 10 s) opens the panel once.
             // A changed problem may open it again; a resolved one lets the panel fade.
-            // 1.161.38: check at most four times a second so a persistent problem line
+            // 1.161.39: check at most four times a second so a persistent problem line
             // is not rebuilt as a new string every frame.
             if (_now >= _nextProblemAt)
             {
@@ -6144,7 +6144,7 @@ namespace LiftoffLyrics
                 _paintOn = !_paintOn;
                 if (_settings != null)
                 {
-                    // 1.161.38: the report settings dump and the run report read this
+                    // 1.161.39: the report settings dump and the run report read this
                     // value, so the live key keeps them in step with the switch.
                     _settings.PaintOnStart.Value = _paintOn;
                     SaveConfig();
@@ -6697,7 +6697,7 @@ namespace LiftoffLyrics
 
         private static string FormatSecondsOffset(double seconds)
         {
-            // 1.161.38: round to the one decimal the label shows, so 0.04 s reads "0.0 s".
+            // 1.161.39: round to the one decimal the label shows, so 0.04 s reads "0.0 s".
             var value = Math.Round(seconds, 1, MidpointRounding.AwayFromZero);
             if (Math.Abs(value) < 0.05)
             {
@@ -7617,7 +7617,7 @@ namespace LiftoffLyrics
                 }
 
                 var index = _colourIndex < 0 ? 0 : _colourIndex % palette.Length;
-                // 1.161.38: show the colour the words really get. With emphasis colour on,
+                // 1.161.39: show the colour the words really get. With emphasis colour on,
                 // EmphasisPalette.Pick skips palette entries near the emphasis gold, so the
                 // raw palette[index] was a colour the Normal words never use.
                 return Settings.HexColour(EmphasisPalette.Pick(palette, index,
@@ -9694,7 +9694,7 @@ namespace LiftoffLyrics
 
         private static string ShiftLabel(double seconds)
         {
-            // 1.161.38: round to the one decimal the label shows, so 0.04 s reads "0.0 s".
+            // 1.161.39: round to the one decimal the label shows, so 0.04 s reads "0.0 s".
             var value = System.Math.Round(seconds, 1, MidpointRounding.AwayFromZero);
             if (System.Math.Abs(value) < 0.05)
             {
