@@ -712,7 +712,7 @@ namespace LiftoffLyrics.Core
             if (surface.TightSteep && query.TightSteep)
             {
                 var steepReadReason = TightAreaRules.SteepReject(cam, placementPoint, surface.Normal,
-                    capShare, query.MinReadableCapShare);
+                    capShare, Math.Max(query.MinReadableCapShare, HudDockRules.MinReadableCapShare));
                 if (steepReadReason.Length > 0)
                 {
                     result.Reason = steepReadReason;

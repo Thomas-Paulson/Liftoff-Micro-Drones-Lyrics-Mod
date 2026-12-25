@@ -821,6 +821,7 @@ namespace LiftoffLyrics
             _frameSeconds = 0.0;
             _hitchFrames = 0;
             ResetLineSpot();
+            _tightAreaKind = string.Empty;
             _arrivals.Clear();
             _placed.Clear();
             _pageSurface = 0;
@@ -1021,6 +1022,7 @@ namespace LiftoffLyrics
             _frameSeconds = 0.0;
             _hitchFrames = 0;
             ResetLineSpot();
+            _tightAreaKind = string.Empty;
             _pageSurface = 0;
             _penSurface = 0;
             _penOrigin = Vector3.zero;
@@ -1092,6 +1094,7 @@ namespace LiftoffLyrics
             _hasLineOrigin = false;
             _lineOrigin = Vector3.zero;
             ResetLineSpot();
+            _tightAreaKind = string.Empty;
             // 1.96.0: no waiting line, ghost line or HUD box may survive a fade out.
             _seenLine = -1;
             _placedLine = -1;
@@ -4869,7 +4872,7 @@ namespace LiftoffLyrics
         /// <summary>Push the current text look into every piece already on a wall.</summary>
         public void RefreshTextLook()
         {
-            // 1.161.47: a preset, a per-song look or a remembered word height changes the fit
+            // 1.161.48: a preset, a per-song look or a remembered word height changes the fit
             // box and word height. The search reads its numbers once in ReloadSettings, so
             // reload them here too; otherwise new words are searched at the old size.
             _scanner.ReloadSettings();

@@ -17,7 +17,7 @@ namespace LiftoffLyrics.Tests
     /// </summary>
     internal static class RoundOneOneSixOneSixteenCheck
     {
-        private const string ExpectedVersion = "1.161.47";
+        private const string ExpectedVersion = "1.161.48";
         private const double Fade = 1.2;
         private const double Eps = 1e-6;
 
@@ -457,7 +457,7 @@ namespace LiftoffLyrics.Tests
             var controls = Norm(Read("docs", "CONTROLS.md"));
             var testing = Norm(Read("docs", "TESTING.md"));
             var changelog = Norm(Read("CHANGELOG.md"));
-            var install = Norm(Read("INSTALL_1.161.47.md"));
+            var install = Norm(Read("INSTALL_1.161.48.md"));
             var plugin = Norm(Read("src", "LiftoffLyrics", "Plugin.cs"));
             var protocol = Norm(Read("src", "LiftoffLyrics.Core", "ControlProtocol.cs"));
             var previewTool = Norm(Read("tools", "render-line-hold-preview.py"));
@@ -471,13 +471,13 @@ namespace LiftoffLyrics.Tests
                      testing.Contains("**1p. Hold finished lines a little longer (1.161.16).**") &&
                      testing.Contains("`RoundOneOneSixOneSixteenCheck`") &&
                      changelog.StartsWith("## 1.161.16 - 2026-12-22") &&
-                     install.Contains("## What changed in 1.161.47") &&
+                     install.Contains("## What changed in 1.161.48") &&
                      install.Contains("## What changed in 1.161.16") &&
                      install.Contains(expectCount + " checks, 0 failed.") &&
                      previewTool.Contains("Hold finished lines") &&
                      previewTool.Contains("line_hold_preview.png");
             Program.Check(ok,
-                "docs and version: version 1.161.47 matches the plugin and app, docs/CONTROLS.md documents the plain Look tab switch with the fixed 1.5 second hold, next-line win and clean resets, docs/TESTING.md has Windows check 1p, the changelog and 1.161.47 install note match the full count, and the preview tool is present");
+                "docs and version: version 1.161.48 matches the plugin and app, docs/CONTROLS.md documents the plain Look tab switch with the fixed 1.5 second hold, next-line win and clean resets, docs/TESTING.md has Windows check 1p, the changelog and 1.161.48 install note match the full count, and the preview tool is present");
         }
 
         // ------------------------------------------------------------------ helpers
@@ -516,7 +516,7 @@ namespace LiftoffLyrics.Tests
         {
             try
             {
-                var install = Norm(Read("INSTALL_1.161.47.md"));
+                var install = Norm(Read("INSTALL_1.161.48.md"));
                 var marker = " checks, 0 failed.";
                 var at = install.IndexOf(marker, StringComparison.Ordinal);
                 if (at > 0)

@@ -481,7 +481,7 @@ namespace LiftoffLyrics.Core
                         _wordMode = false;
             _rescueMode = true;
             _floorOnly = false;
-            _tightSteep = false;
+            _tightSteep = word != null && word.TightSteep && !RooftopPlacement.IsFloorOnly(word.SignStyle);
 
             if (world == null || maxNew <= 0 || word == null)
             {
@@ -631,6 +631,7 @@ namespace LiftoffLyrics.Core
                 GhostBox = source.GhostBox,
                 GhostWord = source.GhostWord,
                 AllowSplit = source.AllowSplit,
+                TightSteep = source.TightSteep,
                 MinReadableCapShare = Math.Min(source.MinReadableCapShare, 0.003),
                 EyeLevelRange = source.EyeLevelRange,
                 // A later word of a line keeps its line origin and anchor on the far rescue
