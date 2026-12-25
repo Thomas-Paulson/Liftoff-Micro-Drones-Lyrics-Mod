@@ -511,6 +511,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round30-auto-refresh-song") >= 0)
+            {
+                RoundThirtyAutoRefreshSongCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -628,6 +636,7 @@ namespace LiftoffLyrics.Tests
             RoundTwentySevenBadSettingsValueCheck.Run();
             RoundTwentyEightLogCutCheck.Run();
             RoundTwentyNineLateLengthOffsetCheck.Run();
+            RoundThirtyAutoRefreshSongCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();
