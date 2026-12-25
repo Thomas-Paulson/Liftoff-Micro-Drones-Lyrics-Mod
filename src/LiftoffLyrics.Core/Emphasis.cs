@@ -508,13 +508,14 @@ namespace LiftoffLyrics.Core
                         }
                     }
 
-                    // 6. First and last word of a line.
+                    // 6. First and last word of a line. A one-word line is both at once,
+                    // so it takes the edge point once, not twice.
                     if (w == 0)
                     {
                         score += EdgeWordScore;
                     }
 
-                    if (w == n - 1)
+                    if (w == n - 1 && n > 1)
                     {
                         score += EdgeWordScore;
                     }
