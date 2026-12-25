@@ -4,7 +4,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.48 check for the track length shown in the on-screen song picker.
+    /// 1.161.49 check for the track length shown in the on-screen song picker.
     /// SongDuration.Format rounded the seconds with Math.Round(seconds), which uses
     /// banker's rounding (to the even number). A length of 2.5 s showed "0:02", 60.5 s
     /// showed "1:00" and 0.5 s showed "0:00", half a second short at the boundary.
@@ -13,7 +13,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("Song picker length rounds a half second up (1.161.48)");
+            Program.Section("Song picker length rounds a half second up (1.161.49)");
             Program.Check(SongDuration.Format(2.5) == "0:03",
                 "a 2.5 s track shows 0:03 (got '" + SongDuration.Format(2.5) + "')");
             Program.Check(SongDuration.Format(60.5) == "1:01",

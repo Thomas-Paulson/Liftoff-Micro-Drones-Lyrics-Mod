@@ -54,6 +54,8 @@ namespace LiftoffLyrics
         private float _hudViewHeight;
         private float _hudTanHalfY = 0.5773503f;
         private float _hudAspect = 1.7777778f;
+        private float _hudPlanAspect;
+        private float _hudPlanViewHeight;
         private Vector3 _hudForward = Vector3.forward;
         private Vector3 _hudRight = Vector3.right;
         private Vector3 _hudUp = Vector3.up;
@@ -4872,7 +4874,7 @@ namespace LiftoffLyrics
         /// <summary>Push the current text look into every piece already on a wall.</summary>
         public void RefreshTextLook()
         {
-            // 1.161.48: a preset, a per-song look or a remembered word height changes the fit
+            // 1.161.49: a preset, a per-song look or a remembered word height changes the fit
             // box and word height. The search reads its numbers once in ReloadSettings, so
             // reload them here too; otherwise new words are searched at the old size.
             _scanner.ReloadSettings();
@@ -5924,6 +5926,16 @@ namespace LiftoffLyrics
             // FillHudGaps do the one SyncHudItems pass of the frame.
             PrepareHudView(cam);
             ReorderDocked(_currentLine);
+            // 1.161.49: a new window aspect or field of view changes the HUD view size.
+            // Re-fit the docked words for the new size, so their word height follows it
+            // and no word is drawn past the safe edge at the old width.
+            if (_dockOrder.Count > 0 &&
+                (Mathf.Abs(_hudPlanAspect - Mathf.Max(0.1f, cam.aspect)) > 0.001f ||
+                 Mathf.Abs(_hudPlanViewHeight - _hudViewHeight) > 0.0001f))
+            {
+                AssignHudPlacement(cam, _dockOrder[0]);
+            }
+
             // 1.143.0: Tricks mode never docks a word to the HUD, off screen or hidden.
             var hudDocking = !TricksMode && (_settings == null || _settings.HudDocking.Value);
             var occlusionDocking = hudDocking &&
@@ -6351,6 +6363,10 @@ namespace LiftoffLyrics
             {
                 return;
             }
+
+            // 1.161.49: remember the view size this placement was fitted for.
+            _hudPlanAspect = aspect;
+            _hudPlanViewHeight = viewHeight;
 
             if (targetIndex < 0 || targetIndex >= plan.Count)
             {
