@@ -551,6 +551,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round36-old-look") >= 0)
+            {
+                RoundThirtySixOldLookCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--round34-look-load") >= 0)
             {
                 RoundThirtyFourLookMemoryLoadCheck.Run();
@@ -682,6 +690,7 @@ namespace LiftoffLyrics.Tests
             RoundThirtyThreePauseResumeCheck.Run();
             RoundThirtyFourLookMemoryLoadCheck.Run();
             RoundThirtyFiveSettingsResetCheck.Run();
+            RoundThirtySixOldLookCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();

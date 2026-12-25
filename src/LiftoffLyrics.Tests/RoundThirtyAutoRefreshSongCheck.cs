@@ -6,7 +6,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.52 check for the auto refresh on a song change. PollMedia cleared the manual
+    /// 1.161.53 check for the auto refresh on a song change. PollMedia cleared the manual
     /// track and choices on a new song, but kept _lyricPath, so a new song with no lyric
     /// yet still gave the watcher the old song's lyric path. A change to the old lyric or
     /// its .emph.json then built a result tagged with the new song key and the old track,
@@ -20,7 +20,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("Auto refresh does not apply the old song on a song change (1.161.52)");
+            Program.Section("Auto refresh does not apply the old song on a song change (1.161.53)");
 
             var runtime = File.ReadAllText(Path.Combine("src", "LiftoffLyrics", "LyricRuntime.cs"));
             var pollStart = runtime.IndexOf("private void PollMedia(double now, double unixNow)",

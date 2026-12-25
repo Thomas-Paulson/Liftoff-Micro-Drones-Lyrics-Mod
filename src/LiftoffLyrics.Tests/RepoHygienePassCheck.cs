@@ -19,8 +19,8 @@ namespace LiftoffLyrics.Tests
 
             var readme = Read("README.md");
             var readmeOk = readme.Length > 0 && readme.Length < 2000 &&
-                           readme.Contains("# Liftoff Lyrics 1.161.52") &&
-                           readme.Contains("LiftoffLyrics-1.161.52.zip") &&
+                           readme.Contains("# Liftoff Lyrics 1.161.53") &&
+                           readme.Contains("LiftoffLyrics-1.161.53.zip") &&
                            readme.Contains("[Controls](docs/CONTROLS.md)") &&
                            !readme.Contains("VR") && !readme.Contains("1.156.25") &&
                            !readme.Contains("Round 29") && !readme.Contains("Full offline suite prints") &&
@@ -166,20 +166,20 @@ namespace LiftoffLyrics.Tests
             var routes = Read("docs", "source-routes.md");
             var manifest = Read("RELEASE-FILES.txt");
             var manifestLines = manifest.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-            var docsOk = File.Exists("INSTALL_1.161.52.md") &&
+            var docsOk = File.Exists("INSTALL_1.161.53.md") &&
                          !Directory.Exists(Path.Combine("docs", "install-history")) &&
-                         Has(Read("INSTALL_1.161.52.md"), "# Liftoff Lyrics 1.161.52 - install and quick try",
-                             "LiftoffLyrics-1.161.52.zip", "## What changed in 1.161.52", "## What changed in 1.161.16", "## What changed in 1.161.3", "## What changed in 1.161.2", "## What changed in 1.161.1",
+                         Has(Read("INSTALL_1.161.53.md"), "# Liftoff Lyrics 1.161.53 - install and quick try",
+                             "LiftoffLyrics-1.161.53.zip", "## What changed in 1.161.53", "## What changed in 1.161.16", "## What changed in 1.161.3", "## What changed in 1.161.2", "## What changed in 1.161.1",
                              "## What changed in 1.156.45", "INSTALL_1.161.1.md",
                              "FlatGameplayPassCheck", "HitchPassCheck", "5096 checks, 0 failed.", "INSTALL_1.161.16.md", "INSTALL_1.156.25.md") &&
-                         Has(controls, "The current release is 1.161.52.", "Unzip `LiftoffLyrics-1.161.52.zip`") &&
-                         Has(trouble, "installed plugin and control app are 1.161.52", "installed plugin is 1.161.52") &&
-                         Has(routes, "SourceCheck 1.161.52") &&
-                         manifestLines.Length == 29 && Has(manifest, "INSTALL_1.161.52.md") &&
+                         Has(controls, "The current release is 1.161.53.", "Unzip `LiftoffLyrics-1.161.53.zip`") &&
+                         Has(trouble, "installed plugin and control app are 1.161.53", "installed plugin is 1.161.53") &&
+                         Has(routes, "SourceCheck 1.161.53") &&
+                         manifestLines.Length == 29 && Has(manifest, "INSTALL_1.161.53.md") &&
                          !manifest.Contains("INSTALL_1.156.25.md") &&
                          !manifest.Contains("docs/TESTING.md") && !manifest.Contains("unity-shader");
             Program.Check(docsOk,
-                "1.161.52: current docs, the one install note and the 29-entry release list name 1.161.52, and old duplicate install notes are out of the tree");
+                "1.161.53: current docs, the one install note and the 29-entry release list name 1.161.53, and old duplicate install notes are out of the tree");
 
             // Public repo docs check: no doc names a removed folder or file as a live path,
             // and every local Markdown link in a repo doc points at a file that exists now.

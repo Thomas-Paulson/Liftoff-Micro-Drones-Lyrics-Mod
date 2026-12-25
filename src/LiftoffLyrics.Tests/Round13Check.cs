@@ -78,7 +78,7 @@ namespace LiftoffLyrics.Tests
             var markedOk = Math.Abs(marked.Get("Artist", "New") + 6.5) < 1e-9 && !marked.LegacyFormatNotice;
 
             var docs = Read("README.md") + Read("CHANGELOG.md") + Read("docs", "CONTROLS.md") +
-                       Read("docs", "TROUBLESHOOTING.md") + Read("INSTALL_1.161.52.md");
+                       Read("docs", "TROUBLESHOOTING.md") + Read("INSTALL_1.161.53.md");
             var docsOk = docs.Contains("format marker") && docs.Contains("format 2") &&
                          docs.Contains("left unchanged") && docs.Contains("one-time");
             docsOk = docsOk || (docs.Contains("format 2") && docs.Contains("marker") &&
