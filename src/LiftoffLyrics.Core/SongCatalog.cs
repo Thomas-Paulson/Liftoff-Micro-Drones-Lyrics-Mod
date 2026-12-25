@@ -61,7 +61,8 @@ namespace LiftoffLyrics.Core
                 return "--:--";
             }
 
-            var total = (long)Math.Round(seconds);
+            // 1.161.38: round a half second up, not to the even second (2.5 s was "0:02").
+            var total = (long)Math.Round(seconds, MidpointRounding.AwayFromZero);
             var hours = total / 3600;
             var minutes = (total % 3600) / 60;
             var secs = total % 60;
