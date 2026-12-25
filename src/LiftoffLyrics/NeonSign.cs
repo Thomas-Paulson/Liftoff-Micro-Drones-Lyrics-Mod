@@ -1032,7 +1032,7 @@ namespace LiftoffLyrics
                 core *= (float)(_led ? values.DotGain : values.GlassGain);
             }
 
-            // 1.161.49: when real bloom is on, the bright layer is already boosted by the
+            // 1.161.50: when real bloom is on, the bright layer is already boosted by the
             // HDR gain (LayerGain), so the extra core boost here double-counts and blows
             // the most-recent word out to pure white. Keep the boost only for the painted
             // (non-bloom) look, where there is no HDR gain to carry it.
