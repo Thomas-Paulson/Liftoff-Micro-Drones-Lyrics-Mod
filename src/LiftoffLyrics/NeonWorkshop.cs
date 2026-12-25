@@ -1474,7 +1474,13 @@ namespace LiftoffLyrics
 
         public double TubeRatio
         {
-            get { return Mathf.Clamp(_settings.NeonTubeRatio.Value, 0.010f, 0.080f); }
+            // 1.161.40: the tube thickness key the F2 menu, the companion app and the status
+            // line use, not the old radius key that no control writes.
+            get
+            {
+                return Mathf.Clamp(_settings.NeonTubeThickness.Value,
+                    (float)ConfigRules.NeonTubeThickness.Min, (float)ConfigRules.NeonTubeThickness.Max);
+            }
         }
 
         /// <summary>Word width in metres as tubes see it, so the fitter leaves room for real glass.</summary>
