@@ -415,6 +415,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round16-offset-label") >= 0)
+            {
+                RoundSixteenOffsetLabelCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -520,6 +528,7 @@ namespace LiftoffLyrics.Tests
             RoundThirteenReadoutFitCheck.Run();
             RoundFourteenOsdWidthCheck.Run();
             RoundFifteenColourNameCheck.Run();
+            RoundSixteenOffsetLabelCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();

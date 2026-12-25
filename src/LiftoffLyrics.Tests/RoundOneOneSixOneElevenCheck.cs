@@ -331,7 +331,7 @@ namespace LiftoffLyrics.Tests
             var defaultText = ControlProtocol.FormatStatus(defaults);
             var app = Norm(Read("app", "LiftoffLyricsControl", "MainForm.cs"));
             var settings = Norm(Read("src", "LiftoffLyrics", "Settings.cs"));
-            var parityOk = ControlProtocol.AppVersion == "1.161.34" &&
+            var parityOk = ControlProtocol.AppVersion == "1.161.35" &&
                            SongDataTransfer.FormatVersion == 1 &&
                            SongDataTransfer.LineSpotsFileName == SpotCache.FileName &&
                            SongDataTransfer.SongLooksFileName == SongLookStore.FileName &&

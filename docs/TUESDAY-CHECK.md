@@ -1,10 +1,10 @@
-# Liftoff Lyrics 1.161.34 - handover check
+# Liftoff Lyrics 1.161.35 - handover check
 
 Short handover check for a new install.
 
 ## Install
 
-- Use `LiftoffLyrics-1.161.34.zip`.
+- Use `LiftoffLyrics-1.161.35.zip`.
 - Unzip it into a new empty folder.
 - Double-click `INSTALL.bat` in that folder.
 - It copies the plugin to
