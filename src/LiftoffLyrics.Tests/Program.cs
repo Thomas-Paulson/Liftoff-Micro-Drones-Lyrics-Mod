@@ -503,6 +503,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round29-late-length-offset") >= 0)
+            {
+                RoundTwentyNineLateLengthOffsetCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -619,6 +627,7 @@ namespace LiftoffLyrics.Tests
             RoundTwentyFiveWriteFailureCheck.Run();
             RoundTwentySevenBadSettingsValueCheck.Run();
             RoundTwentyEightLogCutCheck.Run();
+            RoundTwentyNineLateLengthOffsetCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();
