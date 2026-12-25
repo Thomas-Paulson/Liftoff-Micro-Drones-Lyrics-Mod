@@ -5,7 +5,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.29 checks for the on-screen line time: the conductor keeps the upcoming line
+    /// 1.161.30 checks for the on-screen line time: the conductor keeps the upcoming line
     /// current up to LeadSeconds before its cue so the wall painter can look for a surface
     /// early, so the on-screen line must pick the line for the song time itself. Before the
     /// fix the OSD used that early line index and showed the next line up to 0.35 s before
@@ -15,7 +15,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("on-screen line timing (1.161.29)");
+            Program.Section("on-screen line timing (1.161.30)");
 
             var track = LrcParser.Parse("[00:05.00]one two\n[00:09.00]three four\n").Finish();
             var early = new LyricConductor { LeadSeconds = 0.35 };
