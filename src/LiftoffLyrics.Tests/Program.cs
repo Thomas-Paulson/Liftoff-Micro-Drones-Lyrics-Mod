@@ -495,6 +495,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round28-log-cut") >= 0)
+            {
+                RoundTwentyEightLogCutCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -610,6 +618,7 @@ namespace LiftoffLyrics.Tests
             RoundTwentyThreeLookMemoryCheck.Run();
             RoundTwentyFiveWriteFailureCheck.Run();
             RoundTwentySevenBadSettingsValueCheck.Run();
+            RoundTwentyEightLogCutCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();

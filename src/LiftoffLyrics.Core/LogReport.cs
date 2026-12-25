@@ -411,12 +411,47 @@ namespace LiftoffLyrics.Core
             }
 
             text = ReportSanitizer.Sanitize(text);
-            if (text.Length > MaxLineChars)
+            return CutLine(text, MaxLineChars);
+        }
+
+        /// <summary>
+        /// 1.161.45: cut a line that is longer than maxChars at the last word boundary
+        /// before the limit, so the viewer never sees part of a word or a number.
+        /// A long run with no space near the limit is cut at the limit.
+        /// </summary>
+        private static string CutLine(string text, int maxChars)
+        {
+            if (text.Length <= maxChars)
             {
-                text = text.Substring(0, MaxLineChars - 3).TrimEnd() + "...";
+                return text;
             }
 
-            return text;
+            var limit = maxChars - 3;
+            var cut = text.Substring(0, limit).TrimEnd();
+            var space = cut.LastIndexOf(' ');
+            if (space >= limit / 2)
+            {
+                cut = cut.Substring(0, space).TrimEnd();
+            }
+
+            return cut + "...";
+        }
+
+        /// <summary>
+        /// 1.161.45: the fold count note of a repeated long line is kept whole: the line
+        /// is cut first, then the note is added inside the line limit.
+        /// </summary>
+        private static string RepeatSummary(string lastText, int count)
+        {
+            var suffix = " (same error repeated " + count.ToString(CultureInfo.InvariantCulture) +
+                         " more time" + (count == 1 ? string.Empty : "s") + "; folded)";
+            var room = MaxLineChars - suffix.Length;
+            if (lastText.Length > room)
+            {
+                lastText = CutLine(lastText, room);
+            }
+
+            return lastText + suffix;
         }
 
         private static string RepeatKey(string text)
@@ -616,9 +651,7 @@ namespace LiftoffLyrics.Core
                 _repeatCount = 0;
                 try
                 {
-                    var summary = PrepareLine(_lastText + " (same error repeated " +
-                                 count.ToString(CultureInfo.InvariantCulture) + " more time" +
-                                 (count == 1 ? string.Empty : "s") + "; folded)");
+                    var summary = PrepareLine(RepeatSummary(_lastText, count));
                     if (summary.Length > 0)
                     {
                         WriteTextLocked(summary, true);
@@ -661,9 +694,7 @@ namespace LiftoffLyrics.Core
                     if (_repeatCount > 0 && _lastText.Length > 0)
                     {
                         var count = _repeatCount;
-                        var summary = PrepareLine(_lastText + " (same error repeated " +
-                                     count.ToString(CultureInfo.InvariantCulture) + " more time" +
-                                     (count == 1 ? string.Empty : "s") + "; folded)");
+                        var summary = PrepareLine(RepeatSummary(_lastText, count));
                         if (summary.Length > 0)
                         {
                             WriteTextLocked(summary, true);

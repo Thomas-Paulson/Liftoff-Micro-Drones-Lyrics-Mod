@@ -17,7 +17,7 @@ namespace LiftoffLyrics
     {
         public const string PluginGuid = "com.freebuff.liftofflyrics";
         public const string PluginName = "Liftoff Lyrics";
-        public const string PluginVersion = "1.161.44";
+        public const string PluginVersion = "1.161.45";
 
         private LyricRuntime _runtime;
         private GameObject _host;
@@ -175,7 +175,7 @@ namespace LiftoffLyrics
                     }
                 }
 
-                // 1.161.44: a numeric value that is not a number becomes the default in the
+                // 1.161.45: a numeric value that is not a number becomes the default in the
                 // config reader with no word. The file check found it; say it once.
                 if (string.IsNullOrEmpty(SettingsLoadNote) && !string.IsNullOrEmpty(prepared.ValueNote))
                 {
