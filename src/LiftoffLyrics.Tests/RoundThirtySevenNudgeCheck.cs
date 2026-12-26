@@ -6,7 +6,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.61 round 37: a nudge command whose value rounds to 0.00 is still a zero step.
+    /// 1.161.62 round 37: a nudge command whose value rounds to 0.00 is still a zero step.
     /// ControlSettings.TryParseNudge checked the raw value against the 0.01 s step, so
     /// "0.001" passed, rounded to 0.0 and returned true. The runtime then ran Nudge(0.0),
     /// which takes over from tap sync and marks the offset touched for a step of nothing.
@@ -16,7 +16,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 37 control nudge zero step (1.161.61)");
+            Program.Section("round 37 control nudge zero step (1.161.62)");
             CheckNudgeParser();
             CheckNudgeCommandText();
             CheckBridgeRejectsZeroStepFile();

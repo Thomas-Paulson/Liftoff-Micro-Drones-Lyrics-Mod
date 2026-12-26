@@ -58,6 +58,57 @@ namespace LiftoffLyrics.Core
 
             return Math.Max(40f, Math.Min(150f, width - 28f));
         }
+
+        /// <summary>
+        /// 1.161.62: fit the control window inside a new screen size. The window keeps its
+        /// place and size when it still fits; it shrinks and moves only as far as the new
+        /// screen edge needs, so no part of it stays off the screen after a resize.
+        /// </summary>
+        public static WindowBox FitScreen(float screenWidth, float screenHeight,
+            float x, float y, float width, float height)
+        {
+            var box = new WindowBox { X = x, Y = y, Width = width, Height = height };
+            if (screenWidth <= 0f || screenHeight <= 0f)
+            {
+                return box;
+            }
+
+            box.Width = FitLength(width, screenWidth);
+            box.Height = FitLength(height, screenHeight);
+            box.X = Clamp(x, 0f, Math.Max(0f, screenWidth - box.Width));
+            box.Y = Clamp(y, 0f, Math.Max(0f, screenHeight - box.Height));
+            return box;
+        }
+
+        private static float FitLength(float length, float screen)
+        {
+            var cap = Math.Max(120f, screen - 40f);
+            if (cap > screen)
+            {
+                cap = screen;
+            }
+
+            return Math.Min(length, cap);
+        }
+
+        private static float Clamp(float value, float low, float high)
+        {
+            if (value < low)
+            {
+                return low;
+            }
+
+            return value > high ? high : value;
+        }
+    }
+
+    /// <summary>One control window rectangle in screen pixels.</summary>
+    public struct WindowBox
+    {
+        public float X;
+        public float Y;
+        public float Width;
+        public float Height;
     }
 
     /// <summary>

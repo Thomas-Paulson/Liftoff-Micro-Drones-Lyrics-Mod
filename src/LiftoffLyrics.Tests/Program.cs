@@ -631,6 +631,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round45-window-resize") >= 0)
+            {
+                RoundFortyFiveWindowResizeCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -763,6 +771,7 @@ namespace LiftoffLyrics.Tests
             RoundFortyTwoSongListNameCheck.Run();
             RoundFortyThreeMapLoadWordsCheck.Run();
             RoundFortyFourFocusHitchCheck.Run();
+            RoundFortyFiveWindowResizeCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();
