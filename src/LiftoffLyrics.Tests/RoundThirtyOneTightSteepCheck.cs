@@ -6,7 +6,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.54 check for the tight-area steep wall state and the rescue retry. The painter
+    /// 1.161.55 check for the tight-area steep wall state and the rescue retry. The painter
     /// kept _tightAreaKind across a song change, an option off/on clear and a scene reset,
     /// so the new play area did not log its tight area kind. The far rescue retry also
     /// dropped TightSteep, so a steep wall word in a tight area could be placed at a
@@ -16,7 +16,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("Tight-area steep wall state resets and the rescue retry keeps steep readability (1.161.54)");
+            Program.Section("Tight-area steep wall state resets and the rescue retry keeps steep readability (1.161.55)");
 
             var painter = File.ReadAllText(Path.Combine("src", "LiftoffLyrics", "SurfacePainter.cs"));
             var clearStart = painter.IndexOf("public void Clear()", StringComparison.Ordinal);

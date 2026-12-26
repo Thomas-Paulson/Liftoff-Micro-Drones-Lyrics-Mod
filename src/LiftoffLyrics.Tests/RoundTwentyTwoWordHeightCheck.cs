@@ -4,7 +4,7 @@ using System.IO;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.54 check for the word height look control. The F2 "Word height" slider, the
+    /// 1.161.55 check for the word height look control. The F2 "Word height" slider, the
     /// companion app box (control setting word_height) and the settings menu row all write
     /// _settings.WordHeight.Value. The text rig keeps the metres per text unit in
     /// TextRig.Scale, which is set once in TryBuild and rebuilt only by RebuildScale.
@@ -16,7 +16,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("A word height change rebuilds the text scale (1.161.54)");
+            Program.Section("A word height change rebuilds the text scale (1.161.55)");
             var rig = Read("src/LiftoffLyrics/TextRig.cs");
             var runtime = Read("src/LiftoffLyrics/LyricRuntime.cs");
             var mouse = Read("src/LiftoffLyrics/MouseWindow.cs");

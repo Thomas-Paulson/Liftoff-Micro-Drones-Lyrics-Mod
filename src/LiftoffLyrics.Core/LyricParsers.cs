@@ -934,8 +934,16 @@ namespace LiftoffLyrics.Core
             double total = 0.0;
             for (var i = 0; i < parts.Length; i++)
             {
+                var part = parts[i].Trim();
+                // 1.161.55: a sign on any field is not valid, including "-00", which
+                // double.TryParse reads as negative zero and an old check let through.
+                if (part.Length == 0 || part[0] == '-' || part[0] == '+')
+                {
+                    return false;
+                }
+
                 double value;
-                if (!double.TryParse(parts[i].Trim(), System.Globalization.NumberStyles.Float,
+                if (!double.TryParse(part, System.Globalization.NumberStyles.Float,
                         System.Globalization.CultureInfo.InvariantCulture, out value))
                 {
                     return false;

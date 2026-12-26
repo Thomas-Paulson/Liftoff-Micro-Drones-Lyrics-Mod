@@ -1,4 +1,4 @@
-# Liftoff Lyrics MediaWatcher 1.161.54
+# Liftoff Lyrics MediaWatcher 1.161.55
 # Liftoff Lyrics - Windows media session watcher.
 #
 # Reads the song that Windows says is playing (Spotify, a browser tab, VLC, any player
@@ -17,7 +17,7 @@ param(
     [int]$MaxMinutes = 480
 )
 
-$WatcherVersion = "1.161.54"
+$WatcherVersion = "1.161.55"
 $ErrorActionPreference = "Stop"
 
 # 1.161.16: one watcher per output file. A second copy, for example after a game crash
