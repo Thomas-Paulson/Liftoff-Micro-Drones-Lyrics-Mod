@@ -252,7 +252,7 @@ namespace LiftoffLyrics.Desktop
                             else
                             {
                                 showStatusError("Status file is corrupt: " +
-                                                ControlAppText.OneLine(result.Message));
+                                                ControlAppText.CorruptDetail(result.Message));
                             }
 
                             break;

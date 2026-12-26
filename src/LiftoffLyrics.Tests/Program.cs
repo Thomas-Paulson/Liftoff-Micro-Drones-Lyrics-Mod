@@ -599,6 +599,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round41-corrupt-status-text") >= 0)
+            {
+                RoundFortyOneCorruptStatusTextCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -727,6 +735,7 @@ namespace LiftoffLyrics.Tests
             RoundThirtyEightSrtNegativeCheck.Run();
             RoundThirtyNineLookPresetScaleCheck.Run();
             RoundFortySurfaceSlotReuseCheck.Run();
+            RoundFortyOneCorruptStatusTextCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();

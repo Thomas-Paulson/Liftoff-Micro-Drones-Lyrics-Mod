@@ -166,7 +166,7 @@ namespace LiftoffLyrics.Tests
             var oldParsed = ControlProtocol.TryParseStatus(ControlProtocol.FormatStatus(old), out parsed, out problem) &&
                             parsed.OffsetNotice == string.Empty;
             var docs = Read("README.md") + Read("docs", "CONTROLS.md") + Read("docs", "TROUBLESHOOTING.md") +
-                       Read("INSTALL_1.161.57.md");
+                       Read("INSTALL_1.161.58.md");
             var ok = notice.Contains("_nudges != null && _nudges.LegacyFormatNotice") &&
                      notice.Contains("_songs != null && _songs.LegacyFormatNotice") &&
                      notice.Contains("if (!unmarkedNudges && !unmarkedSongs)") &&

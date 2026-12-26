@@ -4,14 +4,14 @@ using System.IO;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.57 checks that a bright word mesh built without the outline font is owned and
+    /// 1.161.58 checks that a bright word mesh built without the outline font is owned and
     /// freed when the next word is sung, so a song cannot leak one mesh per word.
     /// </summary>
     internal static class WordMeshLeakCheck
     {
         public static void Run()
         {
-            Program.Section("word mesh release (1.161.57): fallback bright meshes are owned and freed");
+            Program.Section("word mesh release (1.161.58): fallback bright meshes are owned and freed");
 
             var workshop = Read("src/LiftoffLyrics/NeonWorkshop.cs");
             var start = workshop.IndexOf("private NeonSignMesh BrightAt(", StringComparison.Ordinal);

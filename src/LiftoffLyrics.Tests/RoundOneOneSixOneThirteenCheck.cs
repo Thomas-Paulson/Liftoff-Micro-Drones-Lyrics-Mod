@@ -294,8 +294,8 @@ namespace LiftoffLyrics.Tests
             }
 
             var appOnlySourceOk = !pluginUsesManager &&
-                                  ControlProtocol.AppVersion == "1.161.57" &&
-                                  appCsproj.Contains("<Version>1.161.57</Version>") &&
+                                  ControlProtocol.AppVersion == "1.161.58" &&
+                                  appCsproj.Contains("<Version>1.161.58</Version>") &&
                                   appCsproj.Contains("SongDataManager.cs") &&
                                   CountOf(form, "SongDataManager.") >= 6 &&
                                   !RegexLike(protocol, "song_data") &&
