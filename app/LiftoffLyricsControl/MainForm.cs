@@ -217,6 +217,8 @@ namespace LiftoffLyrics.Desktop
                 _timer.Stop();
                 _presence.Close();
                 DisposeTray();
+                SystemEvents.DisplaySettingsChanged -= DisplayChanged;
+                SystemEvents.UserPreferenceChanged -= PreferenceChanged;
             };
         }
 
@@ -224,6 +226,47 @@ namespace LiftoffLyrics.Desktop
         {
             base.OnLoad(e);
             FitToWorkingArea();
+            // 1.161.64: the display can change while the app stays open: a scale or
+            // resolution change, or a monitor switched off. Re-fit on each change.
+            SystemEvents.DisplaySettingsChanged += DisplayChanged;
+            SystemEvents.UserPreferenceChanged += PreferenceChanged;
+        }
+
+        private void DisplayChanged(object sender, EventArgs e)
+        {
+            RefitAfterDisplayChange();
+        }
+
+        private void PreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+        {
+            if (e.Category == UserPreferenceCategory.Desktop ||
+                e.Category == UserPreferenceCategory.General ||
+                e.Category == UserPreferenceCategory.Window)
+            {
+                RefitAfterDisplayChange();
+            }
+        }
+
+        private void RefitAfterDisplayChange()
+        {
+            try
+            {
+                if (IsDisposed || Disposing)
+                {
+                    return;
+                }
+
+                if (InvokeRequired)
+                {
+                    BeginInvoke(new Action(RefitAfterDisplayChange));
+                    return;
+                }
+
+                FitToWorkingArea();
+            }
+            catch
+            {
+            }
         }
 
         /// <summary>Keep the window inside the screen even at 125%, 150% or 200% DPI.</summary>
@@ -242,31 +285,27 @@ namespace LiftoffLyrics.Desktop
                     MinimumSize = Size.Empty;
                 }
 
-                if (Width > area.Width || Height > area.Height)
+                var fit = ControlWindowLayout.FitInArea(area.Left, area.Top, area.Width,
+                    area.Height, Left, Top, Width, Height);
+                var width = (int)Math.Round(fit.Width);
+                var height = (int)Math.Round(fit.Height);
+                var left = (int)Math.Round(fit.X);
+                var top = (int)Math.Round(fit.Y);
+                if (width > 0 && height > 0 && (width != Width || height != Height))
                 {
                     AutoScroll = true;
-                    Width = Math.Min(Width, area.Width);
-                    Height = Math.Min(Height, area.Height);
+                    Width = width;
+                    Height = height;
                 }
 
-                if (Left < area.Left)
+                if (left != Left)
                 {
-                    Left = area.Left;
+                    Left = left;
                 }
 
-                if (Top < area.Top)
+                if (top != Top)
                 {
-                    Top = area.Top;
-                }
-
-                if (Right > area.Right)
-                {
-                    Left = Math.Max(area.Left, area.Right - Width);
-                }
-
-                if (Bottom > area.Bottom)
-                {
-                    Top = Math.Max(area.Top, area.Bottom - Height);
+                    Top = top;
                 }
             }
             catch

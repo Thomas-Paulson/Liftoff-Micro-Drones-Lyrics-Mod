@@ -60,7 +60,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.161.63: fit the control window inside a new screen size. The window keeps its
+        /// 1.161.64: fit the control window inside a new screen size. The window keeps its
         /// place and size when it still fits; it shrinks and moves only as far as the new
         /// screen edge needs, so no part of it stays off the screen after a resize.
         /// </summary>
@@ -77,6 +77,56 @@ namespace LiftoffLyrics.Core
             box.Height = FitLength(height, screenHeight);
             box.X = Clamp(x, 0f, Math.Max(0f, screenWidth - box.Width));
             box.Y = Clamp(y, 0f, Math.Max(0f, screenHeight - box.Height));
+            return box;
+        }
+
+        /// <summary>
+        /// 1.161.64: fit the desktop control app window inside the working area of the
+        /// screen it is on. A display change can shrink that area (a scale or resolution
+        /// change, or an unplugged monitor), so the window is moved and shrunk only as far
+        /// as the new edge needs. A zero or negative area leaves the window alone.
+        /// </summary>
+        public static WindowBox FitInArea(float areaX, float areaY, float areaWidth,
+            float areaHeight, float x, float y, float width, float height)
+        {
+            var box = new WindowBox { X = x, Y = y, Width = width, Height = height };
+            if (areaWidth <= 0f || areaHeight <= 0f)
+            {
+                return box;
+            }
+
+            if (box.Width > areaWidth)
+            {
+                box.Width = areaWidth;
+            }
+
+            if (box.Height > areaHeight)
+            {
+                box.Height = areaHeight;
+            }
+
+            var right = areaX + areaWidth;
+            var bottom = areaY + areaHeight;
+            if (box.X < areaX)
+            {
+                box.X = areaX;
+            }
+
+            if (box.Y < areaY)
+            {
+                box.Y = areaY;
+            }
+
+            if (box.X + box.Width > right)
+            {
+                box.X = Math.Max(areaX, right - box.Width);
+            }
+
+            if (box.Y + box.Height > bottom)
+            {
+                box.Y = Math.Max(areaY, bottom - box.Height);
+            }
+
             return box;
         }
 

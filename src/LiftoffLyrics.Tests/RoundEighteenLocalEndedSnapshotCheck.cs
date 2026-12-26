@@ -4,7 +4,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.63 check for the companion window when a local song ends. LocalPlayback.Snapshot
+    /// 1.161.64 check for the companion window when a local song ends. LocalPlayback.Snapshot
     /// always returned the track title and HasPosition = true, even when the local song had
     /// stopped at its own end. The conductor clears its track on the end, but
     /// LyricRuntime.BuildControlStatus falls back to snapshot.HasTitle for status.Song and to
@@ -16,7 +16,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("A finished local song leaves the companion window (1.161.63)");
+            Program.Section("A finished local song leaves the companion window (1.161.64)");
             var ended = LocalPlayback.Snapshot("Artist - Title", 200.0, 200.0, false, 1.0, 1000.0);
             Program.Check(!ended.HasTitle && string.IsNullOrEmpty(ended.Title) && !ended.HasPosition &&
                           !ended.Playing,
