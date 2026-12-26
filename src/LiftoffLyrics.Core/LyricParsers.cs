@@ -935,7 +935,7 @@ namespace LiftoffLyrics.Core
             for (var i = 0; i < parts.Length; i++)
             {
                 var part = parts[i].Trim();
-                // 1.161.56: a sign on any field is not valid, including "-00", which
+                // 1.161.57: a sign on any field is not valid, including "-00", which
                 // double.TryParse reads as negative zero and an old check let through.
                 if (part.Length == 0 || part[0] == '-' || part[0] == '+')
                 {

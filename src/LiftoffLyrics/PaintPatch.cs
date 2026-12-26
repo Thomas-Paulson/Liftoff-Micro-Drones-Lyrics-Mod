@@ -503,6 +503,8 @@ namespace LiftoffLyrics
             Active = true;
             FadeAlpha = 0f;
             _alpha = 0f;
+            // 1.161.57: a reused piece must not keep the old word's hidden overlap level.
+            OverlapShown = 1f;
             _overlapAlpha = 1f;
             _distanceAlpha = 1f;
             _comfortAlpha = 1f;

@@ -18,7 +18,7 @@
     <LangVersion>7.3</LangVersion>
     <AssemblyName>LiftoffLyrics</AssemblyName>
     <RootNamespace>LiftoffLyrics</RootNamespace>
-    <Version>1.161.56</Version>
+    <Version>1.161.57</Version>
     <Product>Liftoff Lyrics</Product>
     <Description>Lyrics painted on the level in 3D, in time with the song.</Description>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
