@@ -6,7 +6,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.60 round 43: words placed while a map is loading or just after a map change.
+    /// 1.161.61 round 43: words placed while a map is loading or just after a map change.
     /// The world word steps did not check the game's loading state, so while a map loaded
     /// a due word could still be placed against the old map's surfaces or in front of the
     /// loading screen; with no new surface in the scan, the near-player air fallback still
@@ -18,7 +18,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 43 words during a map load and map change (1.161.60)");
+            Program.Section("round 43 words during a map load and map change (1.161.61)");
             var runtime = Norm(Read("src", "LiftoffLyrics", "LyricRuntime.cs"));
             var painter = Norm(Read("src", "LiftoffLyrics", "SurfacePainter.cs"));
             var watch = Norm(Read("src", "LiftoffLyrics.Core", "SceneLifecycle.cs"));

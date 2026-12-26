@@ -27,7 +27,7 @@ namespace LiftoffLyrics.Core
         public const string UnknownArtist = "Unknown artist";
 
         /// <summary>
-        /// 1.161.60: the raw title and artist of a song file name, the same rule the player
+        /// 1.161.61: the raw title and artist of a song file name, the same rule the player
         /// uses (LocalPlayback.Snapshot), so the song list and the played song name one
         /// file the same way. A leading track number ("01 - ") is not part of the name,
         /// and a leading track number on the artist side is dropped too.
@@ -85,7 +85,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.161.60: the song key the played song uses for this row, so the song list and
+        /// 1.161.61: the song key the played song uses for this row, so the song list and
         /// the saved data key one file the same way. The Unknown artist display name is
         /// an empty artist for the key, as the player reports it.
         /// </summary>
@@ -113,7 +113,7 @@ namespace LiftoffLyrics.Core
                 return "--:--";
             }
 
-            // 1.161.60: round a half second up, not to the even second (2.5 s was "0:02").
+            // 1.161.61: round a half second up, not to the even second (2.5 s was "0:02").
             var total = (long)Math.Round(seconds, MidpointRounding.AwayFromZero);
             var hours = total / 3600;
             var minutes = (total % 3600) / 60;

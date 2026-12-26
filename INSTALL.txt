@@ -1,7 +1,7 @@
-Liftoff Lyrics 1.161.60 - install
+Liftoff Lyrics 1.161.61 - install
 
 1. Install BepInEx 5.4 in your Liftoff: Micro Drones game folder.
-2. Unzip the whole LiftoffLyrics-1.161.60.zip into one folder and double-click INSTALL.bat.
+2. Unzip the whole LiftoffLyrics-1.161.61.zip into one folder and double-click INSTALL.bat.
    If it cannot find the game folder, drag the game folder onto INSTALL.bat.
    The installer copies the six plugin files to:
    <game folder>\BepInEx\plugins\LiftoffLyrics\
@@ -19,4 +19,4 @@ Liftoff Lyrics 1.161.60 - install
 
 Read QUICKSTART.md for the short start, docs\CONTROLS.md for every key and app button,
 SETTINGS.md for every setting, and docs\TROUBLESHOOTING.md for common fixes.
-The short notes for this version are in INSTALL_1.161.60.md.
+The short notes for this version are in INSTALL_1.161.61.md.
