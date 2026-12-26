@@ -213,7 +213,8 @@ namespace LiftoffLyrics.Core
 
         /// <summary>
         /// Read a lyric or playlist file. Strict UTF-8 is used first; a file with old
-        /// one-byte accents is read as Latin-1 and the caller is told. Never throws.
+        /// one-byte accents is read line by line as UTF-8 or Windows-1252 and the caller
+        /// is told. Never throws.
         /// </summary>
         public static SafeFileReadResult ReadTextWithLatin1Fallback(string path, int maxBytes = DefaultMaxBytes)
         {
@@ -262,13 +263,7 @@ namespace LiftoffLyrics.Core
                     }
                 }
 
-                var chars = new char[bytes.Length];
-                for (var i = 0; i < bytes.Length; i++)
-                {
-                    chars[i] = (char)bytes[i];
-                }
-
-                var text = new string(chars);
+                var text = DecodeNonUtf8(bytes);
                 if (text.Length > 0 && text[0] == '\uFEFF')
                 {
                     text = text.Substring(1);
@@ -295,6 +290,91 @@ namespace LiftoffLyrics.Core
                 result.Message = "file could not be read: " + exception.Message;
                 return result;
             }
+        }
+
+        // 1.161.65: one broken byte must not garble the good lines of a UTF-8 file, and a
+        // Windows-1252 curly quote or dash in 0x80..0x9F must keep its words. Each line is
+        // read as strict UTF-8 when that line is valid; a line that is not valid UTF-8 is
+        // read as Windows-1252, where 0xA0..0xFF match Latin-1 and 0x80..0x9F hold the
+        // punctuation.
+        private static string DecodeNonUtf8(byte[] bytes)
+        {
+            var utf8 = new UTF8Encoding(false, true);
+            var text = new StringBuilder(bytes.Length);
+            var start = 0;
+            for (var i = 0; i <= bytes.Length; i++)
+            {
+                var atEnd = i == bytes.Length;
+                var isBreak = atEnd || bytes[i] == (byte)'\n' || bytes[i] == (byte)'\r';
+                if (!isBreak)
+                {
+                    continue;
+                }
+
+                var length = i - start;
+                if (length > 0)
+                {
+                    try
+                    {
+                        text.Append(utf8.GetString(bytes, start, length));
+                    }
+                    catch (DecoderFallbackException)
+                    {
+                        for (var j = start; j < i; j++)
+                        {
+                            text.Append(Windows1252Char(bytes[j]));
+                        }
+                    }
+                }
+
+                if (!atEnd)
+                {
+                    text.Append((char)bytes[i]);
+                }
+
+                start = i + 1;
+            }
+
+            return text.ToString();
+        }
+
+        private static char Windows1252Char(byte value)
+        {
+            if (value >= 0x80 && value <= 0x9F)
+            {
+                switch (value)
+                {
+                    case 0x80: return '\u20AC';
+                    case 0x82: return '\u201A';
+                    case 0x83: return '\u0192';
+                    case 0x84: return '\u201E';
+                    case 0x85: return '\u2026';
+                    case 0x86: return '\u2020';
+                    case 0x87: return '\u2021';
+                    case 0x88: return '\u02C6';
+                    case 0x89: return '\u2030';
+                    case 0x8A: return '\u0160';
+                    case 0x8B: return '\u2039';
+                    case 0x8C: return '\u0152';
+                    case 0x8E: return '\u017D';
+                    case 0x91: return '\u2018';
+                    case 0x92: return '\u2019';
+                    case 0x93: return '\u201C';
+                    case 0x94: return '\u201D';
+                    case 0x95: return '\u2022';
+                    case 0x96: return '\u2013';
+                    case 0x97: return '\u2014';
+                    case 0x98: return '\u02DC';
+                    case 0x99: return '\u2122';
+                    case 0x9A: return '\u0161';
+                    case 0x9B: return '\u203A';
+                    case 0x9C: return '\u0153';
+                    case 0x9E: return '\u017E';
+                    case 0x9F: return '\u0178';
+                }
+            }
+
+            return (char)value;
         }
 
         private static SafeFileReadResult TryReadUtf16(string path, int maxBytes)
