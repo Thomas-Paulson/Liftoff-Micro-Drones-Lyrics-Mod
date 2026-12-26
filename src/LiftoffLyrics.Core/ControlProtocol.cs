@@ -125,7 +125,7 @@ namespace LiftoffLyrics.Core
     {
         // 1.156.45: protocol 2. An older or unknown protocol is rejected before any change.
         public const int ProtocolVersion = 2;
-        public const string AppVersion = "1.161.59";
+        public const string AppVersion = "1.161.60";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
@@ -1209,7 +1209,7 @@ namespace LiftoffLyrics.Core
             }
 
             seconds = Math.Round(seconds, 2, MidpointRounding.AwayFromZero);
-            // 1.161.59: the step is 0.01 s, so a value that rounds to 0.00 s is a zero step.
+            // 1.161.60: the step is 0.01 s, so a value that rounds to 0.00 s is a zero step.
             if (Math.Abs(seconds) < 0.0001)
             {
                 seconds = 0.0;

@@ -830,7 +830,7 @@ namespace LiftoffLyrics
                 _style = WorldStyle.Off;
             }
 
-            // 1.161.59: the F6 old look (Off) is a real word style. Keep it as the normal
+            // 1.161.60: the F6 old look (Off) is a real word style. Keep it as the normal
             // style so a new song or a restart does not bring the sign words back.
             _normalStyle = _style;
 
@@ -2702,7 +2702,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            // 1.161.59: the conductor's line index runs up to LeadSeconds early for the
+            // 1.161.60: the conductor's line index runs up to LeadSeconds early for the
             // wall lookahead, so the on-screen line picks the line at the song time itself.
             var lineNow = -1;
             if (_conductor != null && _conductor.Track != null)
@@ -2812,7 +2812,7 @@ namespace LiftoffLyrics
             var saved = _lookMemory.Current;
             if (saved == null || saved.IsEmpty)
             {
-                // 1.161.59: keep the reset result and refresh the live look, so the last
+                // 1.161.60: keep the reset result and refresh the live look, so the last
                 // song's remembered word height or preset is not left on screen.
                 var reset = ResetMemoryAppliedLook(true, true, true);
                 RefreshAfterMemoryLook(reset);
@@ -2822,7 +2822,7 @@ namespace LiftoffLyrics
 
             var presetDefault = _presets.Current.Kind == PresetKind.Medium;
             var presetActive = !presetDefault && !_lookPresetFromMemory;
-            // 1.161.59: a remembered preset from the previous song owns WordHeight and
+            // 1.161.60: a remembered preset from the previous song owns WordHeight and
             // MaxDistance too. Without its flag the preset's 0.60 m and 300 m read as
             // hand-set values, so the next song's saved scale and distance were dropped.
             var scaleDefault = Math.Abs(_settings.WordHeight.Value -
@@ -2835,7 +2835,7 @@ namespace LiftoffLyrics
                 presetActive, presetDefault || _lookPresetFromMemory, scaleDefault, distanceDefault);
             if (plan.IsEmpty)
             {
-                // 1.161.59: undo what memory applied for the previous song before the
+                // 1.161.60: undo what memory applied for the previous song before the
                 // flags are cleared, and refresh the live look. A value the user set by
                 // hand for this run is not touched because its flag is already false.
                 RefreshAfterMemoryLook(ResetMemoryAppliedLook(_lookPresetFromMemory,
@@ -2898,7 +2898,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.59: apply a memory look change to the live look. The rig caches the word
+        /// 1.161.60: apply a memory look change to the live look. The rig caches the word
         /// height scale, the painter caches the placed words and the gates cache the row
         /// height, so a reset of the remembered values must refresh all three as well.
         /// </summary>
@@ -2971,7 +2971,7 @@ namespace LiftoffLyrics
 
         private void NoteLookScaleChanged()
         {
-            // 1.161.59: the F2 slider and the app change WordHeight. The text rig keeps the
+            // 1.161.60: the F2 slider and the app change WordHeight. The text rig keeps the
             // metres per text unit from the last preset, so rebuild it here or the painted
             // words keep the old size.
             if (_rig != null)
@@ -3038,7 +3038,8 @@ namespace LiftoffLyrics
                 return;
             }
 
-            var allowed = _paintOn && !_wordsCut && !_proofRunning && WorldStyles.ShowsWords(_style);
+            var allowed = _paintOn && !_wordsCut && !_proofRunning && !GameIsLoading() &&
+                          WorldStyles.ShowsWords(_style);
             _nextLinePreview.Update(true, _conductor.Time, _conductor.Clock.Running, allowed,
                 _conductor.Track, _conductor.LineIndex, false, _cam, _spots,
                 _prediction != null ? _prediction.Engine : null, _painter);
@@ -3057,7 +3058,8 @@ namespace LiftoffLyrics
                 ? (track.Lines[line].Text ?? string.Empty)
                 : string.Empty;
             var shows = _painter != null && _painter.ShowsLine(line);
-            var painterOn = _paintOn && !_wordsCut && !_proofRunning && WorldStyles.ShowsWords(_style);
+            var painterOn = _paintOn && !_wordsCut && !_proofRunning && !GameIsLoading() &&
+                            WorldStyles.ShowsWords(_style);
             var map = CurrentSceneName();
             var stageStart = Stopwatch.GetTimestamp();
             _prediction.Update(_now, _cam, _conductor.Title, _conductor.Artist, map, line, text,
@@ -3088,7 +3090,12 @@ namespace LiftoffLyrics
                 return;
             }
 
-            _painter.Enabled = _paintOn && !_wordsCut && !_proofRunning && WorldStyles.ShowsWords(_style);
+            // 1.161.60: while the game loads a map there is no current level. Hold the
+            // wall words off so no word is placed on the old map or on the loading screen;
+            // the held painter clears its old words, and the scene reset starts the line
+            // again on the new map.
+            _painter.Enabled = _paintOn && !_wordsCut && !_proofRunning && !GameIsLoading() &&
+                               WorldStyles.ShowsWords(_style);
             if (_ghostOn && _prediction != null && _cam != null && !_wordsCut &&
                 _prediction.GhostActive && _prediction.GhostPose(out _, out var ghostCentre, out var ghostRight,
                     out var ghostUp, out var ghostWidth, out var ghostHeight))
@@ -3272,7 +3279,8 @@ namespace LiftoffLyrics
                 return;
             }
 
-            var on = _midairOn && !_wordsCut && !_proofRunning && WorldStyles.ShowsWords(_style);
+            var on = _midairOn && !_wordsCut && !_proofRunning && !GameIsLoading() &&
+                     WorldStyles.ShowsWords(_style);
             if (!on && !_midair.Enabled && _midair.ActiveCount == 0)
             {
                 return;
@@ -3309,7 +3317,7 @@ namespace LiftoffLyrics
 
             // A problem that appears later (no player after 10 s) opens the panel once.
             // A changed problem may open it again; a resolved one lets the panel fade.
-            // 1.161.59: check at most four times a second so a persistent problem line
+            // 1.161.60: check at most four times a second so a persistent problem line
             // is not rebuilt as a new string every frame.
             if (_now >= _nextProblemAt)
             {
@@ -6169,7 +6177,7 @@ namespace LiftoffLyrics
                 _paintOn = !_paintOn;
                 if (_settings != null)
                 {
-                    // 1.161.59: the report settings dump and the run report read this
+                    // 1.161.60: the report settings dump and the run report read this
                     // value, so the live key keeps them in step with the switch.
                     _settings.PaintOnStart.Value = _paintOn;
                     SaveConfig();
@@ -6722,7 +6730,7 @@ namespace LiftoffLyrics
 
         private static string FormatSecondsOffset(double seconds)
         {
-            // 1.161.59: round to the one decimal the label shows, so 0.04 s reads "0.0 s".
+            // 1.161.60: round to the one decimal the label shows, so 0.04 s reads "0.0 s".
             var value = Math.Round(seconds, 1, MidpointRounding.AwayFromZero);
             if (Math.Abs(value) < 0.05)
             {
@@ -7639,7 +7647,7 @@ namespace LiftoffLyrics
                 }
 
                 var index = _colourIndex < 0 ? 0 : _colourIndex % palette.Length;
-                // 1.161.59: show the colour the words really get. With emphasis colour on,
+                // 1.161.60: show the colour the words really get. With emphasis colour on,
                 // EmphasisPalette.Pick skips palette entries near the emphasis gold, so the
                 // raw palette[index] was a colour the Normal words never use.
                 return Settings.HexColour(EmphasisPalette.Pick(palette, index,
@@ -7875,12 +7883,12 @@ namespace LiftoffLyrics
             if (_rig != null)
             {
                 _rig.RefreshLook();
-                // 1.161.59: the settings menu Word height row writes WordHeight; rebuild the
+                // 1.161.60: the settings menu Word height row writes WordHeight; rebuild the
                 // text scale so the painted words take the new size.
                 if (what != null && what.StartsWith("Word height", StringComparison.Ordinal))
                 {
                     _rig.RebuildScale();
-                    // 1.161.59: the menu row is a hand-set word height, so save it in the
+                    // 1.161.60: the menu row is a hand-set word height, so save it in the
                     // per-song look memory like the F2 slider and the app do.
                     NoteLookScaleChanged();
                 }
@@ -9722,7 +9730,7 @@ namespace LiftoffLyrics
 
         private static string ShiftLabel(double seconds)
         {
-            // 1.161.59: round to the one decimal the label shows, so 0.04 s reads "0.0 s".
+            // 1.161.60: round to the one decimal the label shows, so 0.04 s reads "0.0 s".
             var value = System.Math.Round(seconds, 1, MidpointRounding.AwayFromZero);
             if (System.Math.Abs(value) < 0.05)
             {

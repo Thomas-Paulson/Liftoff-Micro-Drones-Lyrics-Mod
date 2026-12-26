@@ -16,7 +16,7 @@
     <LangVersion>7.3</LangVersion>
     <AssemblyName>SourceCheck</AssemblyName>
     <RootNamespace>LiftoffLyrics.SourceCheck</RootNamespace>
-    <Version>1.161.59</Version>
+    <Version>1.161.60</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../..'))=/_/</PathMap>
     <ApplicationManifest>app.manifest</ApplicationManifest>
