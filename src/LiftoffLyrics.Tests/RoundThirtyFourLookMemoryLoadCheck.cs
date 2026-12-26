@@ -7,7 +7,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.65 check for the saved look memory load. SongLookMemory.Update is called every
+    /// 1.161.66 check for the saved look memory load. SongLookMemory.Update is called every
     /// frame while "Remember song look" is on. Its reload branch used the condition
     /// "reloadForChange && _load == null" with reloadForChange = _active, so the branch ran
     /// on every call while active, not only when the song changed: SongLooks.txt was read
@@ -20,7 +20,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 34 saved look memory load (1.161.65)");
+            Program.Section("round 34 saved look memory load (1.161.66)");
 
             var root = Path.Combine(Path.GetTempPath(), "ll-round34-lookload-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);

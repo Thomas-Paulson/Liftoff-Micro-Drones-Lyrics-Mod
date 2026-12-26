@@ -7,7 +7,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("browser non-music pages are not songs (1.161.65)");
+            Program.Section("browser non-music pages are not songs (1.161.66)");
 
             string artist;
             string title;

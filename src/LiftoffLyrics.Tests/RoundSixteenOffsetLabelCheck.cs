@@ -5,7 +5,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.65 check for the offset label. LyricClock.OffsetLabel (the app "Offset:" line,
+    /// 1.161.66 check for the offset label. LyricClock.OffsetLabel (the app "Offset:" line,
     /// the F2 window and the on-screen hint after a nudge or tap) rounded the shift to 2
     /// decimals, tested for zero at 0.005 s, then printed it with one decimal ("0.0").
     /// A shift of 0.04 s passed the zero test and printed "+0.0 s" (or "−0.0 s"), though
@@ -16,7 +16,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("Offset label rounds to the precision it shows (1.161.65)");
+            Program.Section("Offset label rounds to the precision it shows (1.161.66)");
             var clock = new LyricClock();
 
             clock.SetOffset(0.04);

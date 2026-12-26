@@ -435,6 +435,7 @@ namespace LiftoffLyrics.Core
         public int Score;
         public int TieCount;
         public string RunnerUp = string.Empty;
+        public string TieReason = string.Empty;
 
         public string Detail
         {
@@ -449,7 +450,8 @@ namespace LiftoffLyrics.Core
                 if (TieCount > 1)
                 {
                     text += "; " + TieCount + " files matched equally, picked " + FileName +
-                            " by file name order (next: " + (RunnerUp.Length > 0 ? RunnerUp : "none") + ")";
+                            (TieReason.Length > 0 ? TieReason : " by file name order") +
+                            " (next: " + (RunnerUp.Length > 0 ? RunnerUp : "none") + ")";
                 }
                 else
                 {
@@ -816,50 +818,144 @@ namespace LiftoffLyrics.Core
                 Refresh();
             }
 
-            var result = new SongMatch();
+            var matched = new List<KeyValuePair<string, NameMatch.Detail>>();
             for (var i = 0; i < _files.Count; i++)
             {
-                var path = _files[i];
-                var detail = NameMatch.Evaluate(path, artist, title);
-                if (!detail.Found)
+                var detail = NameMatch.Evaluate(_files[i], artist, title);
+                if (detail.Found)
+                {
+                    matched.Add(new KeyValuePair<string, NameMatch.Detail>(_files[i], detail));
+                }
+            }
+
+            var result = new SongMatch();
+            if (matched.Count == 0)
+            {
+                return result;
+            }
+
+            if (matched.Count == 1)
+            {
+                ApplyMatch(result, matched[0].Key, matched[0].Value);
+                return result;
+            }
+
+            // 1.161.66: two matched files need more than the name. A file with no cues
+            // loses to a file with cues, and on an equal name score a full file beats a
+            // short cut copy. The cues still come from the one picked file.
+            var counts = new int[matched.Count];
+            for (var i = 0; i < matched.Count; i++)
+            {
+                counts[i] = CueCount(matched[i].Key);
+            }
+
+            var best = 0;
+            for (var i = 1; i < matched.Count; i++)
+            {
+                if (BetterCandidate(matched[i].Key, matched[i].Value, counts[i],
+                        matched[best].Key, matched[best].Value, counts[best]))
+                {
+                    best = i;
+                }
+            }
+
+            ApplyMatch(result, matched[best].Key, matched[best].Value);
+            var runnerIndex = -1;
+            for (var i = 0; i < matched.Count; i++)
+            {
+                if (i == best)
                 {
                     continue;
                 }
 
-                if (!result.Found || detail.Score > result.Score)
-                {
-                    result.Found = true;
-                    result.Path = path;
-                    result.FileName = Path.GetFileName(path);
-                    result.Kind = detail.Kind;
-                    result.Rank = detail.Rank;
-                    result.Score = detail.Score;
-                    result.TieCount = 1;
-                    result.RunnerUp = string.Empty;
-                }
-                else if (detail.Score == result.Score)
+                if (matched[i].Value.Score == matched[best].Value.Score)
                 {
                     result.TieCount++;
-                    if (ComparePaths(path, result.Path) < 0)
+                }
+
+                if (runnerIndex < 0 ||
+                    BetterCandidate(matched[i].Key, matched[i].Value, counts[i],
+                        matched[runnerIndex].Key, matched[runnerIndex].Value, counts[runnerIndex]))
+                {
+                    runnerIndex = i;
+                    result.RunnerUp = Path.GetFileName(matched[i].Key);
+                }
+            }
+
+            if (result.TieCount > 1 && counts[best] > 0)
+            {
+                var moreCues = true;
+                for (var i = 0; i < matched.Count; i++)
+                {
+                    if (i != best && matched[i].Value.Score == matched[best].Value.Score &&
+                        counts[i] >= counts[best])
                     {
-                        result.RunnerUp = result.FileName;
-                        result.Path = path;
-                        result.FileName = Path.GetFileName(path);
-                        result.Kind = detail.Kind;
-                        result.Rank = detail.Rank;
+                        moreCues = false;
                     }
-                    else if (result.RunnerUp.Length == 0 ||
-                             ComparePaths(path, FindPathByName(result.RunnerUp)) < 0)
-                    {
-                        result.RunnerUp = Path.GetFileName(path);
-                    }
+                }
+
+                if (moreCues)
+                {
+                    result.TieReason = " by more cues";
                 }
             }
 
             return result;
         }
 
-        private string FindPathByName(string fileName)
+        private static void ApplyMatch(SongMatch result, string path, NameMatch.Detail detail)
+        {
+            result.Found = true;
+            result.Path = path;
+            result.FileName = Path.GetFileName(path);
+            result.Kind = detail.Kind;
+            result.Rank = detail.Rank;
+            result.Score = detail.Score;
+            result.TieCount = 1;
+            result.RunnerUp = string.Empty;
+        }
+
+        private static bool BetterCandidate(string pathA, NameMatch.Detail detailA, int cuesA,
+            string pathB, NameMatch.Detail detailB, int cuesB)
+        {
+            if ((cuesA > 0) != (cuesB > 0))
+            {
+                return cuesA > 0;
+            }
+
+            if (detailA.Score != detailB.Score)
+            {
+                return detailA.Score > detailB.Score;
+            }
+
+            if (cuesA != cuesB)
+            {
+                return cuesA > cuesB;
+            }
+
+            return ComparePaths(pathA, pathB) < 0;
+        }
+
+        private int CueCount(string path)
+        {
+            try
+            {
+                var read = FileResilience.ReadTextWithLatin1Fallback(path, 512 * 1024);
+                if (read.State != SafeFileState.Ok || string.IsNullOrEmpty(read.Text))
+                {
+                    return 0;
+                }
+
+                var track = LyricFormat.Parse(read.Text, path, PlainLineSeconds);
+                return track != null ? track.Count : 0;
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
+        }
+
+        private string FindPathByName(string fileName) // kept for the old tie helpers
         {
             for (var i = 0; i < _files.Count; i++)
             {
