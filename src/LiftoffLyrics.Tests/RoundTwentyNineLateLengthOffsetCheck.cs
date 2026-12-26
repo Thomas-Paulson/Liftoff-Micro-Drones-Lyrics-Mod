@@ -5,7 +5,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.53 check for the audio-length re-read in LyricConductor.Poll. StartSong applies
+    /// 1.161.54 check for the audio-length re-read in LyricConductor.Poll. StartSong applies
     /// the saved offset for the recording length reported at the start of the song. When
     /// the player later reports a different length (another 5 s bucket), the late-length
     /// block read the store for the new length and called SetOffset even when that length
@@ -20,7 +20,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("A saved offset stays when the audio length is refined (1.161.53)");
+            Program.Section("A saved offset stays when the audio length is refined (1.161.54)");
 
             _lyrics = LyricFormat.Parse(
                 "[00:08.00]first sung line starts here\n[00:12.00]second line follows\n",
