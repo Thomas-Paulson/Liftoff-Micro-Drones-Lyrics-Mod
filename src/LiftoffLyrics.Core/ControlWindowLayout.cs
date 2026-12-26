@@ -60,7 +60,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.161.62: fit the control window inside a new screen size. The window keeps its
+        /// 1.161.63: fit the control window inside a new screen size. The window keeps its
         /// place and size when it still fits; it shrinks and moves only as far as the new
         /// screen edge needs, so no part of it stays off the screen after a resize.
         /// </summary>

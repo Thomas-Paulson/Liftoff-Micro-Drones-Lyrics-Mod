@@ -4,7 +4,7 @@ using System.IO;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.62 check for the on-screen readout fit. OnScreenUi.LabelFit picks a smaller
+    /// 1.161.63 check for the on-screen readout fit. OnScreenUi.LabelFit picks a smaller
     /// font with ReadoutFit.FontSize(baseSize, measured, width, min), which assumes the
     /// line width scales exactly in proportion to the font size. Real GUI fonts do not:
     /// a glyph that is much wider than the average letter (a capital W, an emoji) makes
@@ -18,7 +18,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("Readout box trims at any shrunk size and keeps an emoji whole (1.161.62)");
+            Program.Section("Readout box trims at any shrunk size and keeps an emoji whole (1.161.63)");
             var source = File.Exists("src/LiftoffLyrics/OnScreenUi.cs")
                 ? File.ReadAllText("src/LiftoffLyrics/OnScreenUi.cs")
                 : string.Empty;
