@@ -7,7 +7,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.55 check for the docked HUD word height and its width fit after a view size
+    /// 1.161.56 check for the docked HUD word height and its width fit after a view size
     /// change. The painter placed a docked word once for the view it left the wall in and
     /// kept that cap share and centre. When the window aspect or field of view changed while
     /// words were docked, a word that fitted at 16:9 was drawn at the old height and past
@@ -18,7 +18,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("HUD docked word height and width fit after a view size change (1.161.55)");
+            Program.Section("HUD docked word height and width fit after a view size change (1.161.56)");
 
             var items = new List<HudLineItem>
             {

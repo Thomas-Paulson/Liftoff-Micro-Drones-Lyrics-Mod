@@ -8,7 +8,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.55 check for a settings file that holds a value that is not a number.
+    /// 1.161.56 check for a settings file that holds a value that is not a number.
     /// SETTINGS.md says a value that is not a number falls back to the shipped default and
     /// the change is said once in the log. But the BepInEx config reader turned the bad
     /// text into the default before SettingsCheck saw the value, so nothing was noted and
@@ -28,7 +28,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("A number setting that is not a number is said in the log (1.161.55)");
+            Program.Section("A number setting that is not a number is said in the log (1.161.56)");
 
             var root = Path.Combine(Path.GetTempPath(), "ll-round27-settings-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);

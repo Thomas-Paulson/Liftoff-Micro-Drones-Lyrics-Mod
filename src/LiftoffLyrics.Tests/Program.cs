@@ -583,6 +583,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round39-look-preset-scale") >= 0)
+            {
+                RoundThirtyNineLookPresetScaleCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -709,6 +717,7 @@ namespace LiftoffLyrics.Tests
             RoundThirtySixOldLookCheck.Run();
             RoundThirtySevenNudgeCheck.Run();
             RoundThirtyEightSrtNegativeCheck.Run();
+            RoundThirtyNineLookPresetScaleCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();

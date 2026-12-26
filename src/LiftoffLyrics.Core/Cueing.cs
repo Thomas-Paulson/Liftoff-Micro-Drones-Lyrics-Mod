@@ -254,7 +254,7 @@ namespace LiftoffLyrics.Core
         /// <summary>
         /// 1.156.22: spoken weight of one word. A Latin word counts vowel groups (a, e, i,
         /// o, u); a wide character counts as its own syllable; a word with no vowel still
-        /// counts one syllable. 1.161.55: a word with no letter, such as "..." or ",",
+        /// counts one syllable. 1.161.56: a word with no letter, such as "..." or ",",
         /// counts one syllable too, so it never shares the next word's start time. Two
         /// words with the same syllable count get the same time.
         /// </summary>
