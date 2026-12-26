@@ -26,19 +26,53 @@ namespace LiftoffLyrics.Core
     {
         public const string UnknownArtist = "Unknown artist";
 
+        /// <summary>
+        /// 1.161.59: the raw title and artist of a song file name, the same rule the player
+        /// uses (LocalPlayback.Snapshot), so the song list and the played song name one
+        /// file the same way. A leading track number ("01 - ") is not part of the name,
+        /// and a leading track number on the artist side is dropped too.
+        /// </summary>
+        public static void Split(string fileNameWithoutExtension, out string title, out string artist)
+        {
+            var name = (fileNameWithoutExtension ?? string.Empty).Trim();
+            var prefix = 0;
+            while (prefix < name.Length && (char.IsDigit(name[prefix]) || name[prefix] == '.' ||
+                                           name[prefix] == ' '))
+            {
+                prefix++;
+            }
+
+            if (prefix > 0 && prefix + 1 < name.Length && name[prefix] == '-' && name[prefix + 1] == ' ')
+            {
+                name = name.Substring(prefix + 2).Trim();
+            }
+
+            artist = string.Empty;
+            title = name;
+            var split = name.IndexOf(" - ", StringComparison.Ordinal);
+            if (split > 0)
+            {
+                artist = name.Substring(0, split).Trim();
+                title = name.Substring(split + 3).Trim();
+            }
+
+            var digits = 0;
+            while (digits < artist.Length && (char.IsDigit(artist[digits]) || artist[digits] == '.' ||
+                                              artist[digits] == ' '))
+            {
+                digits++;
+            }
+
+            if (digits > 0 && digits < artist.Length && artist[digits - 1] == ' ')
+            {
+                artist = artist.Substring(digits).Trim();
+            }
+        }
+
         public static void Parse(string fileNameWithoutExtension, out string title, out string artist)
         {
             var name = (fileNameWithoutExtension ?? string.Empty).Trim();
-            title = name;
-            artist = UnknownArtist;
-            var split = name.IndexOf(" - ", StringComparison.Ordinal);
-            if (split <= 0)
-            {
-                return;
-            }
-
-            artist = name.Substring(0, split).Trim();
-            title = name.Substring(split + 3).Trim();
+            Split(name, out title, out artist);
             if (artist.Length == 0)
             {
                 artist = UnknownArtist;
@@ -48,6 +82,24 @@ namespace LiftoffLyrics.Core
             {
                 title = name;
             }
+        }
+
+        /// <summary>
+        /// 1.161.59: the song key the played song uses for this row, so the song list and
+        /// the saved data key one file the same way. The Unknown artist display name is
+        /// an empty artist for the key, as the player reports it.
+        /// </summary>
+        public static string SongKey(SongInfo song)
+        {
+            if (song == null)
+            {
+                return string.Empty;
+            }
+
+            var artist = string.Equals(song.Artist, UnknownArtist, StringComparison.Ordinal)
+                ? string.Empty
+                : song.Artist;
+            return TitleClean.Key(artist, song.Title);
         }
     }
 
@@ -61,7 +113,7 @@ namespace LiftoffLyrics.Core
                 return "--:--";
             }
 
-            // 1.161.58: round a half second up, not to the even second (2.5 s was "0:02").
+            // 1.161.59: round a half second up, not to the even second (2.5 s was "0:02").
             var total = (long)Math.Round(seconds, MidpointRounding.AwayFromZero);
             var hours = total / 3600;
             var minutes = (total % 3600) / 60;

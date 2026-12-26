@@ -61,7 +61,7 @@ namespace LiftoffLyrics.Core
 
         /// <summary>The detail part of the reader's corrupt status message without the reader's
         /// own "status file is corrupt: " label. The app adds that label itself, so the
-        /// footer shows the label once. 1.161.58.</summary>
+        /// footer shows the label once. 1.161.59.</summary>
         public static string CorruptDetail(string value)
         {
             var text = OneLine(value);

@@ -5,7 +5,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.58 check for the failed-write status of the timing offsets and the songs file.
+    /// 1.161.59 check for the failed-write status of the timing offsets and the songs file.
     /// NudgeFile.SetKey sets LastSaveOk = true, then calls Save(). Save() returns false
     /// early when the path is empty, but it did not set LastSaveOk = false, so Set() left
     /// LastSaveOk true: WindowSaveOffset and Align showed "saved" and the app status said
@@ -16,7 +16,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("A save with no file path does not report success (1.161.58)");
+            Program.Section("A save with no file path does not report success (1.161.59)");
 
             var noPathSet = false;
             var noPathZero = false;

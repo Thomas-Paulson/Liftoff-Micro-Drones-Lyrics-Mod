@@ -13,43 +13,12 @@ namespace LiftoffLyrics.Core
         public static NowPlayingSnapshot Snapshot(string trackName, double position, double duration,
             bool playing, double rate, double unixNow)
         {
-            var name = (trackName ?? string.Empty).Trim();
-
-            // A leading track number ("01 - ") is not part of the artist. Strip it before
-            // splitting so "01 - Daft Punk - Get Lucky" keeps both real names.
-            var prefix = 0;
-            while (prefix < name.Length && (char.IsDigit(name[prefix]) || name[prefix] == '.' ||
-                                            name[prefix] == ' '))
-            {
-                prefix++;
-            }
-
-            if (prefix > 0 && prefix + 1 < name.Length && name[prefix] == '-' && name[prefix + 1] == ' ')
-            {
-                name = name.Substring(prefix + 2).Trim();
-            }
-
-            var artist = string.Empty;
-            var title = name;
-            var split = name.IndexOf(" - ", StringComparison.Ordinal);
-            if (split > 0)
-            {
-                artist = name.Substring(0, split).Trim();
-                title = name.Substring(split + 3).Trim();
-            }
-
-            // A leading track number ("01 - ") is not part of the artist.
-            var digits = 0;
-            while (digits < artist.Length && (char.IsDigit(artist[digits]) || artist[digits] == '.' ||
-                                              artist[digits] == ' '))
-            {
-                digits++;
-            }
-
-            if (digits > 0 && digits < artist.Length && artist[digits - 1] == ' ')
-            {
-                artist = artist.Substring(digits).Trim();
-            }
+            // 1.161.59: one name rule for the song list and the played song. A leading
+            // track number ("01 - ") is not part of the artist, so "01 - Daft Punk - Get
+            // Lucky" keeps both real names.
+            string title;
+            string artist;
+            SongName.Split(trackName, out title, out artist);
 
             if (double.IsNaN(position) || double.IsInfinity(position) || position < 0.0)
             {
@@ -66,7 +35,7 @@ namespace LiftoffLyrics.Core
                 position = duration;
             }
 
-            // 1.161.58: a local song that has stopped at its own end is finished. Report
+            // 1.161.59: a local song that has stopped at its own end is finished. Report
             // no song and no position, so the companion app clears its "Song:" line and
             // playback time instead of keeping the last song's name and length.
             if (!playing && duration > 0.0 && position >= duration - 0.05)
