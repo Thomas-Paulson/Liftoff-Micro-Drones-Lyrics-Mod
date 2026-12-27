@@ -6,7 +6,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.69 check for the line limit in RotatingLogFile. A line that is longer than
+    /// 1.161.70 check for the line limit in RotatingLogFile. A line that is longer than
     /// 1200 characters was cut at character 1197 with no word boundary, so a long line
     /// could end with part of a word or a number (for example "98765.4..." from
     /// "98765.4375"). The fold summary also put its count after the long line and was
@@ -18,7 +18,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("A long log line is cut at a word boundary (1.161.69)");
+            Program.Section("A long log line is cut at a word boundary (1.161.70)");
 
             var root = Path.Combine(Path.GetTempPath(), "ll-round28-logcut-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);

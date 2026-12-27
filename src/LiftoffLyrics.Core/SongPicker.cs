@@ -396,6 +396,7 @@ namespace LiftoffLyrics.Core
             }
 
             SortAll();
+            var previousIndex = Selected;
             Rebuild(previousPath, false);
             if (string.IsNullOrEmpty(previousPath))
             {
@@ -403,8 +404,13 @@ namespace LiftoffLyrics.Core
             }
             else
             {
+                // 1.161.70: a refresh keeps the scroll place when the selected song is still
+                // the same row; only a moved selection follows the list.
                 _scrollTarget = ClampScroll(_scrollTarget);
-                EnsureVisible();
+                if (Selected != previousIndex)
+                {
+                    EnsureVisible();
+                }
             }
         }
 
@@ -425,13 +431,17 @@ namespace LiftoffLyrics.Core
                 }
             }
 
+            var beforeIndex = Selected;
             Rebuild(keepPath, false);
             if (SelectedSong == null && _visible.Count > 0)
             {
                 Selected = 0;
             }
 
-            EnsureVisible();
+            if (Selected != beforeIndex)
+            {
+                EnsureVisible();
+            }
         }
 
         /// <summary>Move a played song to the front of the ten-song recent list.</summary>
@@ -500,7 +510,13 @@ namespace LiftoffLyrics.Core
 
             Selected = index;
             SetScroll(row);
-            EnsureVisible();
+            // 1.161.70: a saved scroll place is kept. Only a list left at the top pulls
+            // the scroll to the selected row, so opening the list no longer jumps to row 0.
+            if (row <= 0)
+            {
+                EnsureVisible();
+            }
+
             _scroll = ClampScroll(_scrollTarget);
         }
 
