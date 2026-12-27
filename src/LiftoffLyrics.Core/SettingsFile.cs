@@ -24,7 +24,7 @@ namespace LiftoffLyrics.Core
         public string Message = string.Empty;
         /// <summary>1.156.39: true when the damaged file was replaced by the last good copy.</summary>
         public bool RestoredFromLastGood;
-        /// <summary>1.161.66: one plain note when a numeric setting in the file is not a number. Empty when all are numbers.</summary>
+        /// <summary>1.161.67: one plain note when a numeric setting in the file is not a number. Empty when all are numbers.</summary>
         public string ValueNote = string.Empty;
     }
 
@@ -98,7 +98,7 @@ namespace LiftoffLyrics.Core
                 int version;
                 string reason;
                 var state = Inspect(text, out version, out reason);
-                // 1.161.66: the config reader turns a value that is not a number back into
+                // 1.161.67: the config reader turns a value that is not a number back into
                 // the default without a word. Find that text here and say it once.
                 var valueNote = NumericValueNote(text);
                 if (state == SettingsFileState.Current)
@@ -334,7 +334,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.161.66: read the numeric values in the settings text before the config reader
+        /// 1.161.67: read the numeric values in the settings text before the config reader
         /// does. A value that is not a number makes the reader use the default with no
         /// message, so this gives one plain note instead. Returns empty when all are numbers.
         /// </summary>

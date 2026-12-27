@@ -221,6 +221,28 @@ namespace LiftoffLyrics.Core
                 return from;
             }
 
+            // 1.161.67: opposite directions (a full roll of the view, or a 180 degree turn)
+            // have no straight blend: the blend stays on the old axis and never turns, so
+            // the scan gaze up stayed inverted after the roll ended. Turn by the step
+            // fraction about a fixed axis across both directions instead.
+            if (Vec3.Dot(from, to) < -0.9999)
+            {
+                var axis = Vec3.Cross(from, Vec3.Up);
+                if (axis.SqrLength < 0.01)
+                {
+                    axis = Vec3.Cross(from, new Vec3(1.0, 0.0, 0.0));
+                }
+
+                if (axis.SqrLength < 0.01)
+                {
+                    axis = Vec3.Cross(from, new Vec3(0.0, 0.0, 1.0));
+                }
+
+                axis = Vec3.Normalize(axis);
+                var turn = k * Math.PI;
+                return Vec3.Normalize(from * Math.Cos(turn) + axis * Math.Sin(turn));
+            }
+
             var mixed = Vec3.Normalize(from * (1.0 - k) + to * k);
             return mixed.Length < 0.5 ? to : mixed;
         }

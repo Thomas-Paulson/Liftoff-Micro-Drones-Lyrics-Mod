@@ -4,7 +4,7 @@ using System.IO;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.66 check for the surface search numbers. SurfaceScanner.ReloadSettings reads
+    /// 1.161.67 check for the surface search numbers. SurfaceScanner.ReloadSettings reads
     /// MaxBlockWidth (the per-song fit box), MaxDistance, WordHeight, LineSpacing and the
     /// other scan numbers once, and it was called only from the scanner constructor and
     /// SurfacePainter.Clear. A size preset, a per-song look or a remembered word height
@@ -16,7 +16,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("A size change reloads the surface search numbers (1.161.66)");
+            Program.Section("A size change reloads the surface search numbers (1.161.67)");
             var painter = File.Exists("src/LiftoffLyrics/SurfacePainter.cs")
                 ? File.ReadAllText("src/LiftoffLyrics/SurfacePainter.cs")
                 : string.Empty;

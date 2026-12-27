@@ -7,7 +7,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.66 round 33: pause and resume word state. A word shown at the pause must stay
+    /// 1.161.67 round 33: pause and resume word state. A word shown at the pause must stay
     /// up, and the resumed queue must start at the next word, not again at a word that is
     /// already on screen. A pause at a word change resumes with the right next word.
     /// </summary>
@@ -15,7 +15,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 33 pause and resume word state (1.161.66)");
+            Program.Section("round 33 pause and resume word state (1.161.67)");
             CheckResumeDoesNotOfferShownWordAgain();
             CheckResumeBranchKeepsQueue();
         }

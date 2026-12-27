@@ -17,7 +17,7 @@ namespace LiftoffLyrics
     {
         public const string PluginGuid = "com.freebuff.liftofflyrics";
         public const string PluginName = "Liftoff Lyrics";
-        public const string PluginVersion = "1.161.66";
+        public const string PluginVersion = "1.161.67";
 
         private LyricRuntime _runtime;
         private GameObject _host;
@@ -148,7 +148,7 @@ namespace LiftoffLyrics
                 else if (prepared.NeedsDefaults)
                 {
                     SettingsLoadNote = "Settings: " + prepared.Message;
-                    // 1.161.66: the reader kept the damaged file's values after Clear().
+                    // 1.161.67: the reader kept the damaged file's values after Clear().
                     // Read again from an empty file so defaults are really used.
                     SettingsStore.ResetAfterDamagedFile(Config, configPath);
                 }
@@ -170,7 +170,7 @@ namespace LiftoffLyrics
                     }
                 }
 
-                // 1.161.66: a numeric value that is not a number becomes the default in the
+                // 1.161.67: a numeric value that is not a number becomes the default in the
                 // config reader with no word. The file check found it; say it once.
                 if (string.IsNullOrEmpty(SettingsLoadNote) && !string.IsNullOrEmpty(prepared.ValueNote))
                 {
