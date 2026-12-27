@@ -254,7 +254,7 @@ namespace LiftoffLyrics.Core
         /// <summary>
         /// 1.156.22: spoken weight of one word. A Latin word counts vowel groups (a, e, i,
         /// o, u); a wide character counts as its own syllable; a word with no vowel still
-        /// counts one syllable. 1.161.70: a word with no letter, such as "..." or ",",
+        /// counts one syllable. 1.161.71: a word with no letter, such as "..." or ",",
         /// counts one syllable too, so it never shares the next word's start time. Two
         /// words with the same syllable count get the same time.
         /// </summary>
@@ -572,6 +572,13 @@ namespace LiftoffLyrics.Core
                 // A short gap must not stretch the cue span past the next line start,
                 // or a line-timed line's last group would be due after that line is gone.
                 var cap = gap > 0.0 ? gap * 0.92 : 0.3;
+                // An explicit cue end before the next line bounds the words too: a dense
+                // SRT or VTT cue must finish its words before the cue ends, not in the gap.
+                if (i + 1 < lines.Count && line.End > line.Start && line.End < lines[i + 1].Start)
+                {
+                    cap = Math.Min(cap, (line.End - line.Start) * 0.92);
+                }
+
                 line.CueSpan = total <= 0.0
                     ? 0.0
                     : Math.Min(cap, Math.Max(0.3, total * pace + 0.3));

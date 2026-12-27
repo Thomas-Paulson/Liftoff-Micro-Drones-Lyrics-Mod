@@ -72,9 +72,10 @@ namespace LiftoffLyrics.Core
     }
 
     /// <summary>
-    /// 1.60.0 reading comfort: a line stays fully up until the next line is due, then fades
-    /// out over 1.2 s. A line never starts to fade before its own time (line start to line end
-    /// or the next line start) is over.
+    /// 1.60.0 reading comfort: a line stays fully up until its own end, then fades out over
+    /// 1.2 s. An LRC line ends at the next line start, so it still holds until that line is
+    /// due. An SRT or VTT cue can end before a gap, and it fades from its own end so the
+    /// surface is clear in the gap.
     /// </summary>
     public static class LineLife
     {
@@ -82,8 +83,8 @@ namespace LiftoffLyrics.Core
         public const double MinimumOwnSeconds = 0.3;
 
         /// <summary>
-        /// Timing for one line. The fade starts at the later of the line's own end and the
-        /// next line's start, so the line is fully readable for its whole own time. The last
+        /// Timing for one line. The fade starts at the line's own end so the surface is clear before a gap, and
+        /// an LRC line still ends at the next line's start. The last
         /// line fades from its own end. A duplicate timestamp still gets its 0.3 s own window.
         /// </summary>
         public static PatchTiming ForLine(LyricTrack track, int lineIndex, double fadeSeconds)
@@ -100,15 +101,7 @@ namespace LiftoffLyrics.Core
                 var line = track.Lines[lineIndex];
                 var ownEnd = Math.Max(line.End, line.Start + MinimumOwnSeconds);
                 fadeStart = ownEnd;
-                if (lineIndex + 1 < track.Count)
-                {
-                    var nextStart = track.Lines[lineIndex + 1].Start;
-                    if (nextStart > fadeStart)
-                    {
-                        fadeStart = nextStart;
-                    }
-                }
-                else if (line.CueEnd > fadeStart)
+                if (lineIndex + 1 >= track.Count && line.CueEnd > fadeStart)
                 {
                     // 1.96.0: the last line holds for its whole cue span too, so its last
                     // phrase is never cut short when the lyric file has no next line.

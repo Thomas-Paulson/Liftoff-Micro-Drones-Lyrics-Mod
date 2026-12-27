@@ -610,7 +610,7 @@ namespace LiftoffLyrics.Core
             var rawTitle = title ?? string.Empty;
             var rawArtist = artist ?? string.Empty;
             var noSong = string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(artist);
-            // 1.161.70: read the file again only when the song changes, like the spot
+            // 1.161.71: read the file again only when the song changes, like the spot
             // memory. Before, this reload used "_active && _load == null", which is true on
             // every call while the feature is on (every frame), so SongLooks.txt was read
             // each frame and the store was replaced each time.

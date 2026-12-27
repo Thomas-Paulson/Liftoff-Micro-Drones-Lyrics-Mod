@@ -6,7 +6,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.70 check for the settings reset when a settings file has a bad line.
+    /// 1.161.71 check for the settings reset when a settings file has a bad line.
     /// SettingsFileGuard.Prepare backs up and removes a damaged file and says defaults are
     /// used. The BepInEx config reader had already loaded the file into memory, and
     /// Config.Clear() does not drop those values, so the next bind read the damaged file's
@@ -25,7 +25,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("round 35 bad settings line reset (1.161.70)");
+            Program.Section("round 35 bad settings line reset (1.161.71)");
 
             var root = Path.Combine(Path.GetTempPath(), "ll-round35-settingsreset-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);

@@ -703,6 +703,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round57-dense-lyrics") >= 0)
+            {
+                RoundFiftySevenDenseCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -844,6 +852,7 @@ namespace LiftoffLyrics.Tests
             RoundFiftyOneCueEdgesCheck.Run();
             RoundFiftyTwoPlacedTextCheck.Run();
             RoundFiftyFourSongListCheck.Run();
+            RoundFiftySevenDenseCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();
