@@ -23,7 +23,7 @@ namespace LiftoffLyrics
         private Vector2 _scroll;
         private bool _stylesReady;
         private bool _sizedForScreen;
-        // 1.161.71: the screen size the window was last fitted to.
+        // 1.161.72: the screen size the window was last fitted to.
         private int _fitScreenWidth = -1;
         private int _fitScreenHeight = -1;
         private int _tab;
@@ -163,7 +163,7 @@ namespace LiftoffLyrics
                 _rect.y = Mathf.Clamp(_rect.y, 0f, Mathf.Max(0f, Screen.height - _rect.height));
             }
 
-            // 1.161.71: the game window may be resized or change resolution mid-song.
+            // 1.161.72: the game window may be resized or change resolution mid-song.
             // Re-fit the window to the new screen size so it is not left cut off.
             if (Screen.width != _fitScreenWidth || Screen.height != _fitScreenHeight)
             {

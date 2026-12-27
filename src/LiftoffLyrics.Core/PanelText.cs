@@ -264,7 +264,7 @@ namespace LiftoffLyrics.Core
                 return value ?? string.Empty;
             }
 
-            // 1.161.71: never cut between a high and a low surrogate; keep the pair or drop it.
+            // 1.161.72: never cut between a high and a low surrogate; keep the pair or drop it.
             var cut = most > 1 ? most : 1;
             if (cut > 0 && char.IsHighSurrogate(value[cut - 1]))
             {

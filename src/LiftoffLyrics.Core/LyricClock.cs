@@ -290,7 +290,7 @@ namespace LiftoffLyrics.Core
         /// <summary>Short label for the on-screen hint while adjusting: "-0.3 s", "+0.1 s", "0.0 s".</summary>
         public string OffsetLabel()
         {
-            // 1.161.71: round to the one decimal the label shows, so a shift of 0.04 s
+            // 1.161.72: round to the one decimal the label shows, so a shift of 0.04 s
             // reads "0.0 s" and never a signed "+0.0 s" or "\u22120.0 s".
             var value = Math.Round(AppliedShift, 1, MidpointRounding.AwayFromZero);
             if (Math.Abs(value) < 0.05)

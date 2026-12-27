@@ -9,7 +9,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.71 round 52: one very long word and odd characters in the placed text.
+    /// 1.161.72 round 52: one very long word and odd characters in the placed text.
     /// One fault is proved: text that cannot be placed whole had no clear mark. A word
     /// over the 64-character cap was cut to its first 64 letters silently, and a word in
     /// right-to-left script (which the left-to-right letter layout never reverses or
@@ -31,7 +31,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("round 52 long words and odd characters in placed text (1.161.71)");
+            Program.Section("round 52 long words and odd characters in placed text (1.161.72)");
 
             var font = TrueTypeFont.Load(Path.Combine("tools", "fonts", "ArchivoBlack-Regular.ttf"));
             Program.Check(font != null, "the real font loads for the placed-text checks");
