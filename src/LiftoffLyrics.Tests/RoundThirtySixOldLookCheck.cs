@@ -5,7 +5,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.72 round 36: the F6 old look (WorldStyle.Off) and what is saved around it.
+    /// 1.161.73 round 36: the F6 old look (WorldStyle.Off) and what is saved around it.
     /// The runtime keeps the word style a song with no saved look uses in `_normalStyle`.
     /// NextStyle and the control style key only stored a style that is not Off, and
     /// InitWorld changed a saved Off start style to LED, so the old look was forgotten as
@@ -15,7 +15,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 36 F6 old look saved and restored (1.161.72)");
+            Program.Section("round 36 F6 old look saved and restored (1.161.73)");
             CheckSavedOldLookRoundTrip();
             CheckInitAndStyleKeepOldLook();
             CheckApplySongLookUsesNormalStyle();

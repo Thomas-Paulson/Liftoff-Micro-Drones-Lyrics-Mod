@@ -184,7 +184,7 @@ namespace LiftoffLyrics.Core
         /// <summary>Cap for one lyric word, so a malformed giant word cannot slow mesh building.</summary>
         public const int MaxWordCharacters = 64;
 
-        /// <summary>1.161.72: the clear mark after placed text that is cut short.</summary>
+        /// <summary>1.161.73: the clear mark after placed text that is cut short.</summary>
         public const string CutMark = "...";
 
         public readonly List<TimedLine> Lines = new List<TimedLine>();
@@ -298,7 +298,7 @@ namespace LiftoffLyrics.Core
                 var line = kept[i];
                 ClampWordTimes(line, i + 1 < kept.Count ? kept[i + 1].Start : double.PositiveInfinity);
                 line.Index = i;
-                // 1.161.72: a line without an end tag keeps the parser default End 0. A
+                // 1.161.73: a line without an end tag keeps the parser default End 0. A
                 // negative [offset:] can put Start below 0, where End 0 is greater than Start
                 // and so would be kept as a real end at song start.
                 if (line.End <= line.Start || (line.Start < 0.0 && line.End == 0.0))
@@ -357,7 +357,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.161.72: one word as the left-to-right placed layout can show it whole. The
+        /// 1.161.73: one word as the left-to-right placed layout can show it whole. The
         /// layout never reverses or mirrors letters, so a word with a right-to-left letter
         /// is cut at its first such letter and marked, instead of being drawn back to front
         /// or left as a silent gap. A word over the character cap keeps its first letters
@@ -560,7 +560,7 @@ namespace LiftoffLyrics.Core
                 return false;
             }
 
-            // 1.161.72: lines that share a timestamp are one cue group (see
+            // 1.161.73: lines that share a timestamp are one cue group (see
             // IndexAtStartOfGroup). The group has not ended until its last line ends,
             // so the first line's short 0.3 s own window does not cut the group into a gap.
             var start = Lines[index].Start;

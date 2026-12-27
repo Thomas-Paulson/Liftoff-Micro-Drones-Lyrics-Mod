@@ -719,6 +719,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round59-control") >= 0)
+            {
+                RoundFiftyNineControlCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -862,6 +870,7 @@ namespace LiftoffLyrics.Tests
             RoundFiftyFourSongListCheck.Run();
             RoundFiftySevenDenseCheck.Run();
             RoundFiftyEightLongCheck.Run();
+            RoundFiftyNineControlCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();

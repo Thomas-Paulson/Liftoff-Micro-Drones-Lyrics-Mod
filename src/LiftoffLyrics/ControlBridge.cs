@@ -17,6 +17,8 @@ namespace LiftoffLyrics
     internal sealed class ControlBridge
     {
         private const double PollSeconds = 0.5;
+        // 1.161.73: the same command sent twice within one poll is one press, not two.
+        private const double RepeatWindowSeconds = 0.5;
         private const int MaxCommandsPerPoll = 16;
         private readonly string _folder;
         private readonly string _commandsFolder;
@@ -44,6 +46,10 @@ namespace LiftoffLyrics
         private bool _applyErrorLogged;
         private bool _appWasPresent;
         private bool _appCloseLogged;
+        private bool _hasLastCommand;
+        private string _lastCommandKey = string.Empty;
+        private string _lastCommandSender = string.Empty;
+        private DateTime _lastCommandStampUtc;
 
         public ControlBridge(string pluginFolder, Func<DateTime> utcNow = null)
         {
@@ -477,11 +483,14 @@ namespace LiftoffLyrics
                 _done.Add(path);
                 // 1.118.0: a command left from an earlier game session must not run now.
                 var stale = false;
+                var stamp = DateTime.MinValue;
+                var hasStamp = false;
                 try
                 {
                     // 1.121.0: after a backward wall-clock step, a new command is recent in
                     // current time even when its timestamp is before the old start time.
-                    var stamp = File.GetLastWriteTimeUtc(path);
+                    stamp = File.GetLastWriteTimeUtc(path);
+                    hasStamp = true;
                     stale = stamp < _startedUtc.AddSeconds(-2.0) &&
                             stamp < _utcNow().AddSeconds(-2.0);
                 }
@@ -508,6 +517,25 @@ namespace LiftoffLyrics
                     }
                     catch (Exception)
                     {
+                    }
+
+                    continue;
+                }
+
+                // 1.161.73: a fast double click or a repeated send from one app instance
+                // writes two identical command files. Run the first and drop the copy.
+                var commandKey = CommandKey(command);
+                var sender = CommandSender(path);
+                if (hasStamp && IsRepeatCommand(commandKey, sender, stamp))
+                {
+                    try
+                    {
+                        File.Delete(path);
+                        _done.Remove(path);
+                    }
+                    catch (Exception)
+                    {
+                        // The path stays in _done, so the copy still never runs.
                     }
 
                     continue;
@@ -553,6 +581,14 @@ namespace LiftoffLyrics
                     }
                 }
 
+                if (hasStamp)
+                {
+                    _lastCommandKey = commandKey;
+                    _lastCommandSender = sender;
+                    _lastCommandStampUtc = stamp;
+                    _hasLastCommand = true;
+                }
+
                 try
                 {
                     if (rejected && !applyThrew)
@@ -569,6 +605,33 @@ namespace LiftoffLyrics
                     // a command. The game stays smooth.
                 }
             }
+        }
+
+        private bool IsRepeatCommand(string key, string sender, DateTime stamp)
+        {
+            if (!_hasLastCommand || string.IsNullOrEmpty(sender) ||
+                !string.Equals(sender, _lastCommandSender, StringComparison.Ordinal) ||
+                !string.Equals(key, _lastCommandKey, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            var seconds = (stamp - _lastCommandStampUtc).TotalSeconds;
+            return seconds >= 0.0 && seconds <= RepeatWindowSeconds;
+        }
+
+        private static string CommandKey(ControlCommand command)
+        {
+            return (command.Action ?? string.Empty) + "\n" + (command.Key ?? string.Empty) + "\n" +
+                   (command.Value ?? string.Empty) + "\n" + (command.AppVersion ?? string.Empty);
+        }
+
+        /// <summary>The app instance id in cmd-&lt;stamp&gt;-&lt;pid&gt;-&lt;counter&gt;-&lt;unique&gt;.cmd.</summary>
+        private static string CommandSender(string path)
+        {
+            var name = Path.GetFileNameWithoutExtension(path ?? string.Empty);
+            var parts = name.Split('-');
+            return parts.Length >= 5 ? parts[2] : string.Empty;
         }
 
         private void NoteInvalidCommand(string problem, Action<string> note)
