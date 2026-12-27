@@ -679,6 +679,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round51-cue-edges") >= 0)
+            {
+                RoundFiftyOneCueEdgesCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -817,6 +825,7 @@ namespace LiftoffLyrics.Tests
             RoundFortyEightLyricEncodingCheck.Run();
             RoundFortyNineLyricPickCheck.Run();
             RoundFiftyRolledViewCheck.Run();
+            RoundFiftyOneCueEdgesCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();

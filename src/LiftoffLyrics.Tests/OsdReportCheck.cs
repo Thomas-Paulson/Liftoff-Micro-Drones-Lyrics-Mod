@@ -5,7 +5,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.67 checks for the on-screen readout and the F7 report: long text shrinks and
+    /// 1.161.68 checks for the on-screen readout and the F7 report: long text shrinks and
     /// stays inside its box, huge frame times stay short, a long word still fits the OSD,
     /// the overlays stop rebuilding every frame, and report values match the live switches,
     /// the active local source and a paused player.
@@ -14,7 +14,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("on-screen readout and F7 report (1.161.67)");
+            Program.Section("on-screen readout and F7 report (1.161.68)");
 
             // Long readout text shrinks to its box; it never grows above the base size.
             var shrunk = ReadoutFit.FontSize(22, 1320.0, 660.0, ReadoutFit.MinFontSize);

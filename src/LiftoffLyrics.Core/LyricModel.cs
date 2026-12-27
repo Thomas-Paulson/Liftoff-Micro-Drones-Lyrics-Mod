@@ -299,7 +299,7 @@ namespace LiftoffLyrics.Core
                 var line = kept[i];
                 ClampWordTimes(line, i + 1 < kept.Count ? kept[i + 1].Start : double.PositiveInfinity);
                 line.Index = i;
-                // 1.161.67: a line without an end tag keeps the parser default End 0. A
+                // 1.161.68: a line without an end tag keeps the parser default End 0. A
                 // negative [offset:] can put Start below 0, where End 0 is greater than Start
                 // and so would be kept as a real end at song start.
                 if (line.End <= line.Start || (line.Start < 0.0 && line.End == 0.0))
@@ -497,7 +497,22 @@ namespace LiftoffLyrics.Core
         /// <summary>True when the line at <paramref name="index"/> has already ended (instrumental gap).</summary>
         public bool IsGap(int index, double time)
         {
-            return index >= 0 && index < Lines.Count && time > Lines[index].End;
+            if (index < 0 || index >= Lines.Count)
+            {
+                return false;
+            }
+
+            // 1.161.68: lines that share a timestamp are one cue group (see
+            // IndexAtStartOfGroup). The group has not ended until its last line ends,
+            // so the first line's short 0.3 s own window does not cut the group into a gap.
+            var start = Lines[index].Start;
+            var last = index;
+            while (last + 1 < Lines.Count && Lines[last + 1].Start == start)
+            {
+                last++;
+            }
+
+            return time > Lines[last].End;
         }
 
         /// <summary>
