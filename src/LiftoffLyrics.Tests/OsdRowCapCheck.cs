@@ -10,7 +10,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("on-screen line long line keeps its tail (1.161.68)");
+            Program.Section("on-screen line long line keeps its tail (1.161.69)");
 
             var words = new List<WordToken>(7);
             string[] ws = { "one", "two", "three", "four", "five", "six", "seven" };

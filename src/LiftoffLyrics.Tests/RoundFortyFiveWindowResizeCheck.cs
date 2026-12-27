@@ -6,7 +6,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.68 round 45: the game window changing size mid-song.
+    /// 1.161.69 round 45: the game window changing size mid-song.
     /// The F2 control window was fitted to the screen once per session in
     /// MouseWindow.Draw (`_sizedForScreen`) and never looked at the screen size again.
     /// After the game window shrank the window kept its old size and place: a 640 x 680
@@ -18,7 +18,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 45 control window after a game window size change (1.161.68)");
+            Program.Section("round 45 control window after a game window size change (1.161.69)");
 
             // Old behaviour: size set once at 1920 x 1080, then the game window shrinks to
             // 800 x 600. The stale rect is cut off at the bottom; the fit keeps it inside.

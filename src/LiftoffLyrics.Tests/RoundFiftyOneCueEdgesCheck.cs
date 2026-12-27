@@ -8,7 +8,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.68 round 51: cues that share a time, and cues at the edges of the song.
+    /// 1.161.69 round 51: cues that share a time, and cues at the edges of the song.
     /// One fault is proved: LyricTrack.IsGap looked only at the first line of an
     /// equal-time cue group. The first line of a group gets the short 0.3 s own window,
     /// while the next line at the same time keeps its full cue span, so a cue group with
@@ -23,7 +23,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("round 51 cue edges (1.161.68)");
+            Program.Section("round 51 cue edges (1.161.69)");
 
             // 1. Two cues at exactly the same time: both kept, file order, one group.
             var sameText = "[00:05.00]first shared time\n[00:05.00]second shared time\n[00:09.00]later line\n";

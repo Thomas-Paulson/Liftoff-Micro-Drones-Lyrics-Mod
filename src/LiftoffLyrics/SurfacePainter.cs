@@ -396,7 +396,9 @@ namespace LiftoffLyrics
             {
                 var word = words[i] ?? string.Empty;
                 LogWord("Word shortened: '" + word + "' has " + word.Length +
-                        " characters, over the maximum characters per cue; it stays whole.");
+                        " characters, over the maximum characters per cue; a word over " +
+                        LyricTrack.MaxWordCharacters + " characters is cut short with the mark " +
+                        LyricTrack.CutMark + ", a shorter word stays whole.");
             }
         }
 
@@ -4874,7 +4876,7 @@ namespace LiftoffLyrics
         /// <summary>Push the current text look into every piece already on a wall.</summary>
         public void RefreshTextLook()
         {
-            // 1.161.68: a preset, a per-song look or a remembered word height changes the fit
+            // 1.161.69: a preset, a per-song look or a remembered word height changes the fit
             // box and word height. The search reads its numbers once in ReloadSettings, so
             // reload them here too; otherwise new words are searched at the old size.
             _scanner.ReloadSettings();
@@ -5926,7 +5928,7 @@ namespace LiftoffLyrics
             // FillHudGaps do the one SyncHudItems pass of the frame.
             PrepareHudView(cam);
             ReorderDocked(_currentLine);
-            // 1.161.68: a new window aspect or field of view changes the HUD view size.
+            // 1.161.69: a new window aspect or field of view changes the HUD view size.
             // Re-fit the docked words for the new size, so their word height follows it
             // and no word is drawn past the safe edge at the old width.
             if (_dockOrder.Count > 0 &&
@@ -6364,7 +6366,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            // 1.161.68: remember the view size this placement was fitted for.
+            // 1.161.69: remember the view size this placement was fitted for.
             _hudPlanAspect = aspect;
             _hudPlanViewHeight = viewHeight;
 

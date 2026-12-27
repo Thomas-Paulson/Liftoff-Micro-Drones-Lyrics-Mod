@@ -8,7 +8,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.68 round 44: the game losing focus and long frame hitches.
+    /// 1.161.69 round 44: the game losing focus and long frame hitches.
     /// A frame gap of 2 s or more is thrown away from our own clock as a sleep gap, but the
     /// audio keeps moving. The next player report is the truth, yet the poll only cut to it
     /// when the lag was over the two second seek limit: a 2 s hitch left the words about
@@ -24,7 +24,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("round 44 focus loss and long frame hitches (1.161.68)");
+            Program.Section("round 44 focus loss and long frame hitches (1.161.69)");
             HitchResyncCheck();
             FocusGapCheck();
             BrowserGapAndLongStallCheck();

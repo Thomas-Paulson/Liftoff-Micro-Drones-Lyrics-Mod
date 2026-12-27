@@ -7,7 +7,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.68 checks for the on-screen line newest-word colour. OsdView.BuildLine made its
+    /// 1.161.69 checks for the on-screen line newest-word colour. OsdView.BuildLine made its
     /// word tokens with the two-argument WordToken constructor, which stores WordInLine = 0.
     /// Every word then got the time of word 0, so CurrentWordAt jumped to the last word of
     /// the line as soon as the line started: the last (older) word kept the most-recent
@@ -17,7 +17,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("on-screen line newest-word colour (1.161.68)");
+            Program.Section("on-screen line newest-word colour (1.161.69)");
 
             var track = LyricFormat.Parse(
                 "[00:10.00]we can burn brighter\n[00:14.00]next line\n", "recent.lrc", 3.4).Finish();

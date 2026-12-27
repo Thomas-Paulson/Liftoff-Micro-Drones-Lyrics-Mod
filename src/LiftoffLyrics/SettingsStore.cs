@@ -33,7 +33,7 @@ namespace LiftoffLyrics
         }
 
         /// <summary>
-        /// 1.161.68: the config reader keeps the values of the damaged file it loaded at
+        /// 1.161.69: the config reader keeps the values of the damaged file it loaded at
         /// start even after Clear(). The settings file check has already copied the damaged
         /// file aside, so write an empty file and read again. The next bind then gives
         /// defaults instead of the damaged file's values.

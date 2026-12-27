@@ -184,6 +184,9 @@ namespace LiftoffLyrics.Core
         /// <summary>Cap for one lyric word, so a malformed giant word cannot slow mesh building.</summary>
         public const int MaxWordCharacters = 64;
 
+        /// <summary>1.161.69: the clear mark after placed text that is cut short.</summary>
+        public const string CutMark = "...";
+
         public readonly List<TimedLine> Lines = new List<TimedLine>();
 
         public int Count
@@ -281,11 +284,7 @@ namespace LiftoffLyrics.Core
                 line.Words = WordSplitter.Split(line.Text);
                 for (var w = 0; w < line.Words.Length; w++)
                 {
-                    if (line.Words[w].Length > MaxWordCharacters)
-                    {
-                        line.Words[w] = line.Words[w].Substring(0,
-                            SafeCutLength(line.Words[w], MaxWordCharacters));
-                    }
+                    line.Words[w] = PlaceableWord(line.Words[w]);
                 }
                 var rawTimes = line.WordTimes;
                 var rawExact = line.WordTimesExact;
@@ -299,7 +298,7 @@ namespace LiftoffLyrics.Core
                 var line = kept[i];
                 ClampWordTimes(line, i + 1 < kept.Count ? kept[i + 1].Start : double.PositiveInfinity);
                 line.Index = i;
-                // 1.161.68: a line without an end tag keeps the parser default End 0. A
+                // 1.161.69: a line without an end tag keeps the parser default End 0. A
                 // negative [offset:] can put Start below 0, where End 0 is greater than Start
                 // and so would be kept as a real end at song start.
                 if (line.End <= line.Start || (line.Start < 0.0 && line.End == 0.0))
@@ -355,6 +354,65 @@ namespace LiftoffLyrics.Core
                     line.WordTimes[i] = upper;
                 }
             }
+        }
+
+        /// <summary>
+        /// 1.161.69: one word as the left-to-right placed layout can show it whole. The
+        /// layout never reverses or mirrors letters, so a word with a right-to-left letter
+        /// is cut at its first such letter and marked, instead of being drawn back to front
+        /// or left as a silent gap. A word over the character cap keeps its first letters
+        /// and the same clear mark, instead of being cut silently.
+        /// </summary>
+        private static string PlaceableWord(string word)
+        {
+            if (string.IsNullOrEmpty(word))
+            {
+                return string.Empty;
+            }
+
+            var rtl = FirstRightToLeft(word);
+            if (rtl >= 0)
+            {
+                word = (rtl > 0 ? word.Substring(0, SafeCutLength(word, rtl)) : string.Empty) + CutMark;
+            }
+
+            if (word.Length > MaxWordCharacters)
+            {
+                word = word.Substring(0,
+                    SafeCutLength(word, MaxWordCharacters - CutMark.Length)) + CutMark;
+            }
+
+            return word;
+        }
+
+        /// <summary>Index of the first right-to-left letter in a word, or -1.</summary>
+        private static int FirstRightToLeft(string word)
+        {
+            for (var i = 0; i < word.Length; i++)
+            {
+                var codePoint = (int)word[i];
+                if (char.IsHighSurrogate(word[i]) && i + 1 < word.Length &&
+                    char.IsLowSurrogate(word[i + 1]))
+                {
+                    codePoint = char.ConvertToUtf32(word[i], word[i + 1]);
+                }
+
+                if (IsRightToLeft(codePoint))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>True for Hebrew, Arabic and the other right-to-left script blocks.</summary>
+        private static bool IsRightToLeft(int codePoint)
+        {
+            return (codePoint >= 0x0590 && codePoint <= 0x08FF) ||
+                   (codePoint >= 0xFB1D && codePoint <= 0xFDFF) ||
+                   (codePoint >= 0xFE70 && codePoint <= 0xFEFF) ||
+                   (codePoint >= 0x1E900 && codePoint <= 0x1E95F);
         }
 
         /// <summary>Do not cut between the two halves of a UTF-16 surrogate pair.</summary>
@@ -502,7 +560,7 @@ namespace LiftoffLyrics.Core
                 return false;
             }
 
-            // 1.161.68: lines that share a timestamp are one cue group (see
+            // 1.161.69: lines that share a timestamp are one cue group (see
             // IndexAtStartOfGroup). The group has not ended until its last line ends,
             // so the first line's short 0.3 s own window does not cut the group into a gap.
             var start = Lines[index].Start;

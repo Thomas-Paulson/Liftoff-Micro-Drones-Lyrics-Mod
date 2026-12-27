@@ -687,6 +687,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round52-placed-text") >= 0)
+            {
+                RoundFiftyTwoPlacedTextCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -826,6 +834,7 @@ namespace LiftoffLyrics.Tests
             RoundFortyNineLyricPickCheck.Run();
             RoundFiftyRolledViewCheck.Run();
             RoundFiftyOneCueEdgesCheck.Run();
+            RoundFiftyTwoPlacedTextCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();
