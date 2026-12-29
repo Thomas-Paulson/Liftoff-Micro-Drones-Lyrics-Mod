@@ -187,14 +187,24 @@ namespace LiftoffLyrics.Tests
                 space = RunStartup(spaceRoot, spacePlugin, true);
             }
 
+            // 1.161.76: the add-one-song check does not need the release zip. It runs on its
+            // own fresh plugin folder so it tests the real scan, library and conductor
+            // without a zip build.
+            var addPlugin = Path.Combine(root, "add-one", "BepInEx", "plugins", "LiftoffLyrics");
+            if (!zipExists)
+            {
+                Directory.CreateDirectory(addPlugin);
+                RunStartup(Path.Combine(root, "add-one"), addPlugin, true);
+            }
+
             // Add one song and one lyric file the way a user does, then play through the
             // real local playlist, library, local playback snapshot and conductor.
             var playOk = false;
             var playDetail = "not run";
-            if (zipExists && emptyUnpackOk)
+            if (zipExists ? emptyUnpackOk : Directory.Exists(Path.Combine(addPlugin, "Music")))
             {
-                var music = Path.Combine(emptyPlugin, "Music");
-                var lyrics = Path.Combine(emptyPlugin, "lyrics");
+                var music = Path.Combine(zipExists ? emptyPlugin : addPlugin, "Music");
+                var lyrics = Path.Combine(zipExists ? emptyPlugin : addPlugin, "lyrics");
                 var songPath = Path.Combine(music, "Test Artist - Test Song.ogg");
                 var lyricPath = Path.Combine(lyrics, "Test Artist - Test Song.lrc");
                 File.WriteAllText(songPath, "test audio stub; playlist scan reads the name and extension");
@@ -378,7 +388,7 @@ namespace LiftoffLyrics.Tests
                           empty.ReportWrites < IdleFrames / 2,
                 "1.161.76: 20 s of empty idle frames does no per-frame repeat work (1200 frames -> 10 report writes, 20 report refreshes, " +
                 empty.StatusBuilds + " control status builds, 1 log line, 1 music scan, 1 library refresh, 0 commands)");
-            Program.Check(zipExists && playOk,
+            Program.Check(playOk,
                 "1.161.76: adding one song and one matching lyric file is picked up by the real scan and library and plays through line 1 then line 2 (" +
                 playDetail + ")");
             var spaceMusic = FolderRules.Resolve(spacePlugin, "Music", FolderRules.DefaultSongFolder);
