@@ -7,7 +7,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.74 round 50: the player's view rolled or upside down. The wall frame, the
+    /// 1.161.75 round 50: the player's view rolled or upside down. The wall frame, the
     /// face-the-player billboard, the docked HUD point and the smoothed up vector follow
     /// the view roll and return to normal when the roll ends. One fault is proved:
     /// VrRules.SmoothDirection had no straight blend for exactly opposite directions. When
@@ -25,7 +25,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("round 50 rolled and upside-down view (1.161.74)");
+            Program.Section("round 50 rolled and upside-down view (1.161.75)");
 
             var forward = new Vec3(0.0, 0.0, 1.0);
             var wallNormal = new Vec3(0.0, 0.0, -1.0);

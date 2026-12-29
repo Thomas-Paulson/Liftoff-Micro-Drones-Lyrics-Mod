@@ -1,11 +1,11 @@
 # Check today's changes in the game
 
-Version 1.161.74. This sheet is for a first look in the real game on Windows.
+Version 1.161.75. This sheet is for a first look in the real game on Windows.
 Nothing in this sheet was checked in the game from the build machine.
 Do the steps in order. Each step says what to do, the one thing to look at, and what to tell me if it looks wrong.
 
 1. **Install the new build and play once**
-   - **Do this:** Close the game. Unzip `LiftoffLyrics-1.161.74.zip` into a new folder and run `INSTALL.bat`. Keep your saved files as the installer asks. Start the game and play one song.
+   - **Do this:** Close the game. Unzip `LiftoffLyrics-1.161.75.zip` into a new folder and run `INSTALL.bat`. Keep your saved files as the installer asks. Start the game and play one song.
    - **Look at this one thing:** Say whether the words still land in the same places as before.
    - **If it looks wrong, tell me:** the words moved to new places, the installer failed, or a saved setting or saved look changed.
 

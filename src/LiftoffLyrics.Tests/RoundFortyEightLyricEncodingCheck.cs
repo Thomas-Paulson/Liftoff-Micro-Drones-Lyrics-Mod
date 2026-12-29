@@ -7,7 +7,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.74 round 48: the encoding of the lyric file.
+    /// 1.161.75 round 48: the encoding of the lyric file.
     /// ReadTextWithLatin1Fallback fell back to Latin-1 for the whole file when strict
     /// UTF-8 failed. Latin-1 leaves bytes 0x80 to 0x9F as control characters, so a plain
     /// ANSI (Windows-1252) lyric file with a curly quote or an en dash showed control
@@ -27,7 +27,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("round 48 lyric file encoding (1.161.74)");
+            Program.Section("round 48 lyric file encoding (1.161.75)");
 
             var folder = Path.Combine("testout", "round48-encoding");
             Directory.CreateDirectory(folder);

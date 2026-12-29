@@ -5,7 +5,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.74 check for the saved look memory load on a song change. When the previous
+    /// 1.161.75 check for the saved look memory load on a song change. When the previous
     /// song's remembered look was a preset (Small or Large), RestoreSongLook left the
     /// preset's word height and max distance in the settings with "_lookPresetFromMemory"
     /// true. On the next song, a saved look that has only a word height or max distance was
@@ -19,7 +19,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 39 saved look after a remembered preset (1.161.74)");
+            Program.Section("round 39 saved look after a remembered preset (1.161.75)");
 
             var saved = new SongLookRecord
             {

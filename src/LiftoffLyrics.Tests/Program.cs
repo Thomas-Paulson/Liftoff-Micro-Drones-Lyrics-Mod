@@ -735,6 +735,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round61-two-writers") >= 0)
+            {
+                RoundSixtyOneTwoWriterCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -880,6 +888,7 @@ namespace LiftoffLyrics.Tests
             RoundFiftyEightLongCheck.Run();
             RoundFiftyNineControlCheck.Run();
             RoundSixtySongKeyCheck.Run();
+            RoundSixtyOneTwoWriterCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();

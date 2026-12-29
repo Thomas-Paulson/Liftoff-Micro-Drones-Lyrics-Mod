@@ -15,7 +15,7 @@ namespace LiftoffLyrics.Tests
     /// </summary>
     internal static class RoundOneOneSixOneFourteenCheck
     {
-        private const string ExpectedVersion = "1.161.74";
+        private const string ExpectedVersion = "1.161.75";
 
         public static void Run()
         {
@@ -61,7 +61,7 @@ namespace LiftoffLyrics.Tests
             var appCsprojOk = appCsproj.Contains("<Version>" + ExpectedVersion + "</Version>");
             Program.Check(exactAllOn && exactNone && pluginVersion == ExpectedVersion &&
                           appVersion == ExpectedVersion && pluginCsprojOk && appCsprojOk,
-                "card wording and version: the title is Liftoff Lyrics 1.161.74, all five switches use their exact plain labels in fixed order, all-off says No new switches are on., and the version matches the mod, app and projects");
+                "card wording and version: the title is Liftoff Lyrics 1.161.75, all five switches use their exact plain labels in fixed order, all-off says No new switches are on., and the version matches the mod, app and projects");
         }
 
         private static void AllSwitchCombinationsCheck()
@@ -283,23 +283,23 @@ namespace LiftoffLyrics.Tests
             var controls = Norm(Read("docs", "CONTROLS.md"));
             var testing = Norm(Read("docs", "TESTING.md"));
             var changelog = Norm(Read("CHANGELOG.md"));
-            var install = Norm(Read("INSTALL_1.161.74.md"));
+            var install = Norm(Read("INSTALL_1.161.75.md"));
             var ok = controls.Contains("| `~` |") &&
                      controls.Contains("status card") &&
                      controls.Contains("bottom-right corner") &&
                      controls.Contains("Switches that are on:") &&
                      controls.Contains("No new switches are on.") &&
-                     controls.Contains("Liftoff Lyrics 1.161.74") &&
+                     controls.Contains("Liftoff Lyrics 1.161.75") &&
                      controls.Contains("Press the `~` (backquote) key again to hide it") &&
                      testing.Contains("**1n. Status card (1.161.16).**") &&
                      testing.Contains("`RoundOneOneSixOneFourteenCheck`") &&
                      changelog.StartsWith("## 1.161.16 - 2026-12-22") &&
-                     install.Contains("## What changed in 1.161.74") &&
+                     install.Contains("## What changed in 1.161.75") &&
                      install.Contains("## What changed in 1.161.16") &&
                      install.Contains("backquote") && install.Contains("`~`") &&
                      install.Contains("6091 checks, 0 failed.");
             Program.Check(ok,
-                "docs: the ~ key row, bottom-right card wording and hide line are in docs/CONTROLS.md, the Windows check 1n is in docs/TESTING.md, and the changelog and 1.161.74 install note match");
+                "docs: the ~ key row, bottom-right card wording and hide line are in docs/CONTROLS.md, the Windows check 1n is in docs/TESTING.md, and the changelog and 1.161.75 install note match");
         }
 
         private static void Preview()

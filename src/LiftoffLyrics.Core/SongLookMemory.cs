@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Threading;
 
 namespace LiftoffLyrics.Core
 {
@@ -247,13 +248,60 @@ namespace LiftoffLyrics.Core
 
             try
             {
-                return SaveText(path, BuildText(store), out error);
+                // 1.161.75: another game copy or the companion may have saved other songs
+                // since this copy loaded the file. Read those rows first, then put this
+                // snapshot over them, so a close second save keeps both and its own key wins.
+                var merged = MergeWithFile(path, store);
+                return SaveText(path, BuildText(merged), out error);
             }
             catch (Exception exception)
             {
                 error = exception.Message;
                 return false;
             }
+        }
+
+        private static SongLookStore MergeWithFile(string path, SongLookStore snapshot)
+        {
+            var merged = new SongLookStore();
+            SongLookStore current = null;
+            var retry = false;
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                TryLoad(path, out current, out retry);
+                if (!retry)
+                {
+                    break;
+                }
+
+                Thread.Sleep(1 + attempt * 2);
+            }
+
+            if (current != null && !retry)
+            {
+                foreach (var key in current.Keys)
+                {
+                    var song = current.Get(key);
+                    if (song != null)
+                    {
+                        merged.Put(song.Clone());
+                    }
+                }
+            }
+
+            if (snapshot != null)
+            {
+                foreach (var key in snapshot.Keys)
+                {
+                    var song = snapshot.Get(key);
+                    if (song != null)
+                    {
+                        merged.Put(song.Clone());
+                    }
+                }
+            }
+
+            return merged;
         }
 
         /// <summary>Write the snapshot on the background writer, never on the frame thread.</summary>
@@ -269,7 +317,9 @@ namespace LiftoffLyrics.Core
                 string error;
                 try
                 {
-                    if (!SaveText(path, BuildText(snapshot), out error))
+                    // Merge with the file here, on the writer, so a save queued after
+                    // another writer's save still keeps that writer's rows.
+                    if (!Save(path, snapshot, out error))
                     {
                         BackgroundFileWriter.ReportError(error);
                     }
@@ -518,7 +568,7 @@ namespace LiftoffLyrics.Core
             return sb.ToString().Trim();
         }
 
-        // 1.161.74: a song key is a lookup key, not shown text. Keep the whole key so a
+        // 1.161.75: a song key is a lookup key, not shown text. Keep the whole key so a
         // long title still matches its saved look and two long titles do not share a key.
         private static string CleanKey(string text)
         {
@@ -629,7 +679,7 @@ namespace LiftoffLyrics.Core
             var rawTitle = title ?? string.Empty;
             var rawArtist = artist ?? string.Empty;
             var noSong = string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(artist);
-            // 1.161.74: read the file again only when the song changes, like the spot
+            // 1.161.75: read the file again only when the song changes, like the spot
             // memory. Before, this reload used "_active && _load == null", which is true on
             // every call while the feature is on (every frame), so SongLooks.txt was read
             // each frame and the store was replaced each time.
