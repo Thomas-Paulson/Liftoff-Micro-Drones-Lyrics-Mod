@@ -1,7 +1,7 @@
 # Liftoff Lyrics - controls and install
 
 This page lists every key, the control app buttons and the install steps.
-The current release is 1.161.77. With `Nudge the current line (default off)` on in the Look tab, the Cues tab shows `Left`, `Right`, `Turn left`, `Turn right`, `Reset line` and `Reset song` buttons in the `Nudge the current line (turn the Look tab switch on too)` group.
+The current release is 1.161.78. With `Nudge the current line (default off)` on in the Look tab, the Cues tab shows `Left`, `Right`, `Turn left`, `Turn right`, `Reset line` and `Reset song` buttons in the `Nudge the current line (turn the Look tab switch on too)` group.
 
 The history sections lower on this page name old install notes and old files that are not kept in the public repository.
 
@@ -10,7 +10,7 @@ The history sections lower on this page name old install notes and old files tha
 Do these steps in order.
 
 1. Install BepInEx 5.4 in the game folder.
-2. Unzip `LiftoffLyrics-1.161.77.zip` into a new folder.
+2. Unzip `LiftoffLyrics-1.161.78.zip` into a new folder.
 3. Double-click `INSTALL.bat` in the unzipped folder.
    It copies the six plugin files to
    `<game folder>\BepInEx\plugins\LiftoffLyrics\`.
@@ -510,7 +510,7 @@ These are the default keys. You can change them in
 | `F8` | Open the song picker. |
 | `F9` | The placement debug overlay. Shows where the next words are planned before they land, then the landed spot of the nearest word. It starts off. |
 | `F10` | The placement self-test screen. Opens and writes `logs\report.txt`, shows the current view, and measures again as you turn or move. Press F10 or Esc to close it and clear it. Press Numpad Enter or Enter to save `logs\selftest-<time>.txt` and update `logs\report.txt`. |
-| `~` | Show or hide the status card in the bottom-right corner for a few seconds. It shows the mod version and only the new switches that are on: `Spot memory`, `Next line preview`, `Song look memory`, `Nudge` and `Keep middle clear`. The title is `Liftoff Lyrics 1.161.77`, the header is `Switches that are on:`, and when none are on it says `No new switches are on.` Press the `~` (backquote) key again to hide it. Nothing is drawn unless pressed; the existing F6 word-style toggle is unchanged. |
+| `~` | Show or hide the status card in the bottom-right corner for a few seconds. It shows the mod version and only the new switches that are on: `Spot memory`, `Next line preview`, `Song look memory`, `Nudge` and `Keep middle clear`. The title is `Liftoff Lyrics 1.161.78`, the header is `Switches that are on:`, and when none are on it says `No new switches are on.` Press the `~` (backquote) key again to hide it. Nothing is drawn unless pressed; the existing F6 word-style toggle is unchanged. |
 | `Numpad 0` | Open or close the settings menu. |
 | `Numpad 1` | Turn words on the level on or off. |
 | `Numpad 2` | Toggle on-screen lyrics. Shows or hides the current lyric line on screen, inside the safe area and clear of the HUD. |

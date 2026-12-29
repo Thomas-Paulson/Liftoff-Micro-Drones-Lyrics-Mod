@@ -5,7 +5,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.77 check for surface slot reuse. A placed word takes a PaintPatch from the spare
+    /// 1.161.78 check for surface slot reuse. A placed word takes a PaintPatch from the spare
     /// pool. When a word was hidden by the overlap guard, its OverlapShown reached 0. Retire
     /// parks the piece in the spare pool and Release keeps that value, and Store reset every
     /// other alpha but not OverlapShown. The next word on that reused piece therefore started
@@ -16,7 +16,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 40 surface slot reuse on a hidden word (1.161.77)");
+            Program.Section("round 40 surface slot reuse on a hidden word (1.161.78)");
 
             const double frame = 1.0 / 90.0;
             var stale = SmoothFrameClock.StepFade(0.0, 1.0, false, frame, OverlapGuardRules.FadeSeconds);

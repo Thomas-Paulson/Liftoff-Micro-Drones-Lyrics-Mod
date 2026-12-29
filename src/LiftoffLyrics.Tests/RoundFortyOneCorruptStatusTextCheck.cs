@@ -9,7 +9,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.77 check for the corrupt status file footer text. ControlStatusReader gives
+    /// 1.161.78 check for the corrupt status file footer text. ControlStatusReader gives
     /// an empty or corrupt status file the message "status file is corrupt: file is empty".
     /// The window and the headless app then added "Status file is corrupt: " again, so the
     /// footer showed the label twice: "Status file is corrupt: status file is corrupt: file
@@ -19,7 +19,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 41 corrupt status file footer text (1.161.77)");
+            Program.Section("round 41 corrupt status file footer text (1.161.78)");
 
             var root = Path.Combine("testout", "round41-corrupt-status");
             if (Directory.Exists(root))

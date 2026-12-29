@@ -304,7 +304,7 @@ namespace LiftoffLyrics.Core
             string jsonError;
             if (!SimpleJson.TryParse(clean, out root, out jsonError))
             {
-                problem = "AI reply is not valid JSON";
+                problem = "AI reply is not valid JSON; rule-based emphasis is used.";
                 return false;
             }
 
@@ -315,7 +315,7 @@ namespace LiftoffLyrics.Core
                 : null;
             if (list == null)
             {
-                problem = "AI reply has no marks list";
+                problem = "AI reply has no marks list; rule-based emphasis is used.";
                 return false;
             }
 

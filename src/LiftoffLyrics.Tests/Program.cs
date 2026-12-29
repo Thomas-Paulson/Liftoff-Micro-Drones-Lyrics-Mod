@@ -759,6 +759,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round67-ai-network") >= 0)
+            {
+                RoundSixtySevenAiNetworkCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -907,6 +915,7 @@ namespace LiftoffLyrics.Tests
             RoundSixtyOneTwoWriterCheck.Run();
             RoundSixtyTwoSystemClockCheck.Run();
             RoundSixtySixNewerFilesCheck.Run();
+            RoundSixtySevenAiNetworkCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();
