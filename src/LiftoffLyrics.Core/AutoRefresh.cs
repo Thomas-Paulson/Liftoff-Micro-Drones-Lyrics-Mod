@@ -330,7 +330,23 @@ namespace LiftoffLyrics.Core
             var read = FileResilience.ReadTextWithLatin1Fallback(lyricPath);
             if (read.State != SafeFileState.Ok)
             {
-                problem = "the lyric file " + name + " could not be read; the old words stay.";
+                // 1.161.79: name a missing, empty or locked file plainly instead of one
+                // catch-all "could not be read" line.
+                var why = "could not be read";
+                if (read.State == SafeFileState.Missing)
+                {
+                    why = "is missing";
+                }
+                else if (read.State == SafeFileState.Empty)
+                {
+                    why = "is empty";
+                }
+                else if (read.State == SafeFileState.Busy || read.State == SafeFileState.Unreadable)
+                {
+                    why = "is busy or locked";
+                }
+
+                problem = "the lyric file " + name + " " + why + "; the old words stay.";
                 return null;
             }
 

@@ -55,7 +55,7 @@ namespace LiftoffLyrics.Tests
 
             var required = new[]
             {
-                "CHANGELOG.md", "INSTALL.txt", "INSTALL_1.161.78.md", "docs/CONTROLS.md",
+                "CHANGELOG.md", "INSTALL.txt", "INSTALL_1.161.79.md", "docs/CONTROLS.md",
                 "docs/EXTRA-BEGINNING-SYNC.md", "docs/TROUBLESHOOTING.md"
             };
             var manifestHasAll = true;
@@ -157,8 +157,8 @@ namespace LiftoffLyrics.Tests
         {
             var troubleshooting = Read("docs", "TROUBLESHOOTING.md");
             var controls = Read("docs", "CONTROLS.md");
-            var ok = troubleshooting.Contains("installed plugin and control app are 1.161.78") &&
-                     troubleshooting.Contains("installed plugin is 1.161.78") &&
+            var ok = troubleshooting.Contains("installed plugin and control app are 1.161.79") &&
+                     troubleshooting.Contains("installed plugin is 1.161.79") &&
                      !troubleshooting.Contains("installed plugin is 1.141.0") &&
                      !troubleshooting.Contains("installed plugin and control app are 1.141.0") &&
                      !troubleshooting.Contains("installed plugin is 1.116.0") &&
@@ -170,11 +170,11 @@ namespace LiftoffLyrics.Tests
                      !troubleshooting.Contains("installed plugin and control app are 1.137.0") &&
                      !troubleshooting.Contains("installed plugin and control app are 1.139.0") &&
                      !troubleshooting.Contains("installed plugin and control app are 1.138.0") &&
-                     controls.Contains("The current release is 1.161.78.") &&
-                     Read("README.md").Contains("# Liftoff Lyrics 1.161.78") &&
-                     Read("INSTALL_1.161.78.md").Contains("# Liftoff Lyrics 1.161.78");
+                     controls.Contains("The current release is 1.161.79.") &&
+                     Read("README.md").Contains("# Liftoff Lyrics 1.161.79") &&
+                     Read("INSTALL_1.161.79.md").Contains("# Liftoff Lyrics 1.161.79");
             Program.Check(ok,
-                "M5: docs/TROUBLESHOOTING.md names 1.161.78 in every current plugin step and no current release doc names an old version where the current one belongs");
+                "M5: docs/TROUBLESHOOTING.md names 1.161.79 in every current plugin step and no current release doc names an old version where the current one belongs");
         }
 
         private static string Read(params string[] parts)

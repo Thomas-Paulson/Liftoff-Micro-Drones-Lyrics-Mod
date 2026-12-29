@@ -13,7 +13,7 @@ namespace LiftoffLyrics.Core
         public static NowPlayingSnapshot Snapshot(string trackName, double position, double duration,
             bool playing, double rate, double unixNow)
         {
-            // 1.161.78: one name rule for the song list and the played song. A leading
+            // 1.161.79: one name rule for the song list and the played song. A leading
             // track number ("01 - ") is not part of the artist, so "01 - Daft Punk - Get
             // Lucky" keeps both real names.
             string title;
@@ -35,7 +35,7 @@ namespace LiftoffLyrics.Core
                 position = duration;
             }
 
-            // 1.161.78: a local song that has stopped at its own end is finished. Report
+            // 1.161.79: a local song that has stopped at its own end is finished. Report
             // no song and no position, so the companion app clears its "Song:" line and
             // playback time instead of keeping the last song's name and length.
             if (!playing && duration > 0.0 && position >= duration - 0.05)

@@ -4,7 +4,7 @@ using System.IO;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.78 check for the per-song look memory save. The F2 "Word height" slider
+    /// 1.161.79 check for the per-song look memory save. The F2 "Word height" slider
     /// (WindowWordHeightChanged) and the companion app (control setting word_height) call
     /// NoteLookScaleChanged, which notes the hand-set scale in SongLookMemory
     /// (SongLookMemory.NoteScaleChanged -> Persist). The settings menu row "Word height (m)"
@@ -17,7 +17,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("A word height set from the menu is saved in the per-song look memory (1.161.78)");
+            Program.Section("A word height set from the menu is saved in the per-song look memory (1.161.79)");
             var runtime = Read("src/LiftoffLyrics/LyricRuntime.cs");
             var menu = Read("src/LiftoffLyrics/SettingsMenu.cs");
             var memory = Read("src/LiftoffLyrics.Core/SongLookMemory.cs");

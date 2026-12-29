@@ -62,8 +62,68 @@ namespace LiftoffLyrics.Core
             File.Replace(temp, path, null);
         }
 
+        /// <summary>
+        /// 1.161.79: open a file for a shared read. When retryBusy is true, a file another
+        /// app holds for a moment is tried a bounded number of times (the same short backoff
+        /// as the shared writers), so a lyric file locked during a save still loads; a file
+        /// that stays locked gives a plain busy result and never throws. Never sleeps when
+        /// the file opens at once.
+        /// </summary>
+        private static FileStream OpenSharedRead(string path, bool retryBusy, out SafeFileState state, out string message)
+        {
+            state = SafeFileState.Ok;
+            message = string.Empty;
+            var attempts = retryBusy ? SharedWriteAttempts : 1;
+            for (var attempt = 0; attempt < attempts; attempt++)
+            {
+                try
+                {
+                    return new FileStream(path, FileMode.Open, FileAccess.Read,
+                        FileShare.ReadWrite | FileShare.Delete);
+                }
+                catch (FileNotFoundException)
+                {
+                    state = SafeFileState.Missing;
+                    message = "file not found";
+                    return null;
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    state = SafeFileState.Missing;
+                    message = "file not found";
+                    return null;
+                }
+                catch (UnauthorizedAccessException exception)
+                {
+                    state = SafeFileState.Unreadable;
+                    message = "file is read-only or locked: " + exception.Message;
+                    return null;
+                }
+                catch (IOException exception)
+                {
+                    state = SafeFileState.Busy;
+                    message = "file is busy: " + exception.Message;
+                    if (attempt == attempts - 1)
+                    {
+                        return null;
+                    }
+
+                    Thread.Sleep(1 + attempt * 2);
+                }
+            }
+
+            state = SafeFileState.Busy;
+            message = "file is busy";
+            return null;
+        }
+
         /// <summary>Read a text file as strict UTF-8. Never throws.</summary>
         public static SafeFileReadResult ReadText(string path, int maxBytes = DefaultMaxBytes)
+        {
+            return ReadText(path, maxBytes, false);
+        }
+
+        private static SafeFileReadResult ReadText(string path, int maxBytes, bool retryBusy)
         {
             var result = new SafeFileReadResult();
             try
@@ -83,24 +143,44 @@ namespace LiftoffLyrics.Core
                 }
 
                 byte[] bytes;
+                var openState = SafeFileState.Ok;
+                var openMessage = string.Empty;
+                FileStream open;
                 try
                 {
-                    using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
-                               FileShare.ReadWrite | FileShare.Delete))
+                    open = OpenSharedRead(path, retryBusy, out openState, out openMessage);
+                }
+                catch (Exception exception)
+                {
+                    result.State = SafeFileState.Unreadable;
+                    result.Message = "file could not be read: " + exception.Message;
+                    return result;
+                }
+
+                if (open == null)
+                {
+                    result.State = openState;
+                    result.Message = openMessage;
+                    return result;
+                }
+
+                try
+                {
+                    using (open)
                     {
-                        if (maxBytes > 0 && stream.Length > maxBytes)
+                        if (maxBytes > 0 && open.Length > maxBytes)
                         {
                             result.State = SafeFileState.Corrupt;
                             result.Message = "file is too large";
                             return result;
                         }
 
-                        var length = (int)Math.Min(stream.Length, maxBytes > 0 ? maxBytes : int.MaxValue);
+                        var length = (int)Math.Min(open.Length, maxBytes > 0 ? maxBytes : int.MaxValue);
                         bytes = new byte[length];
                         var read = 0;
                         while (read < length)
                         {
-                            var got = stream.Read(bytes, read, length - read);
+                            var got = open.Read(bytes, read, length - read);
                             if (got <= 0)
                             {
                                 break;
@@ -226,7 +306,7 @@ namespace LiftoffLyrics.Core
                 return utf16;
             }
 
-            var result = ReadText(path, maxBytes);
+            var result = ReadText(path, maxBytes, true);
             if (result.State != SafeFileState.Corrupt ||
                 result.Message != "file is not UTF-8 text")
             {
@@ -236,8 +316,17 @@ namespace LiftoffLyrics.Core
             try
             {
                 byte[] bytes;
-                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
-                           FileShare.ReadWrite | FileShare.Delete))
+                var fallbackState = SafeFileState.Ok;
+                var fallbackMessage = string.Empty;
+                var fallback = OpenSharedRead(path, true, out fallbackState, out fallbackMessage);
+                if (fallback == null)
+                {
+                    result.State = fallbackState;
+                    result.Message = fallbackMessage;
+                    return result;
+                }
+
+                using (var stream = fallback)
                 {
                     if (maxBytes > 0 && stream.Length > maxBytes)
                     {
@@ -292,7 +381,7 @@ namespace LiftoffLyrics.Core
             }
         }
 
-        // 1.161.78: one broken byte must not garble the good lines of a UTF-8 file, and a
+        // 1.161.79: one broken byte must not garble the good lines of a UTF-8 file, and a
         // Windows-1252 curly quote or dash in 0x80..0x9F must keep its words. Each line is
         // read as strict UTF-8 when that line is valid; a line that is not valid UTF-8 is
         // read as Windows-1252, where 0xA0..0xFF match Latin-1 and 0x80..0x9F hold the
@@ -387,8 +476,15 @@ namespace LiftoffLyrics.Core
                 }
 
                 byte[] bytes;
-                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
-                           FileShare.ReadWrite | FileShare.Delete))
+                var utfState = SafeFileState.Ok;
+                var utfMessage = string.Empty;
+                var utfStream = OpenSharedRead(path, true, out utfState, out utfMessage);
+                if (utfStream == null)
+                {
+                    return null;
+                }
+
+                using (var stream = utfStream)
                 {
                     if (maxBytes > 0 && stream.Length > maxBytes)
                     {

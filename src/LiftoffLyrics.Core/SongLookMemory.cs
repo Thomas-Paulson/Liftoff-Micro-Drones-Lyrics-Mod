@@ -20,7 +20,7 @@ namespace LiftoffLyrics.Core
         public bool HasDistance;
         public double Distance;
 
-        /// <summary>1.161.78: fields a newer build wrote that this build does not know. Kept as text on save.</summary>
+        /// <summary>1.161.79: fields a newer build wrote that this build does not know. Kept as text on save.</summary>
         public readonly List<string> ExtraFields = new List<string>();
 
         public bool HasPreset
@@ -130,7 +130,7 @@ namespace LiftoffLyrics.Core
         internal const int MaxExtraFields = 16;
         internal const string HeaderPrefix = "# LiftoffLyrics song looks v";
 
-        /// <summary>1.161.78: keep an unknown field as plain text for a newer build, never as a setting.</summary>
+        /// <summary>1.161.79: keep an unknown field as plain text for a newer build, never as a setting.</summary>
         internal static string CleanExtraField(string field)
         {
             if (string.IsNullOrEmpty(field))
@@ -143,7 +143,7 @@ namespace LiftoffLyrics.Core
             return equals > 0 ? clean : string.Empty;
         }
 
-        /// <summary>1.161.78: the current header, or a higher version header from a newer build.</summary>
+        /// <summary>1.161.79: the current header, or a higher version header from a newer build.</summary>
         internal static bool IsSupportedHeader(string line)
         {
             if (string.Equals(line, Header, StringComparison.Ordinal))
@@ -304,7 +304,7 @@ namespace LiftoffLyrics.Core
 
             try
             {
-                // 1.161.78: another game copy or the companion may have saved other songs
+                // 1.161.79: another game copy or the companion may have saved other songs
                 // since this copy loaded the file. Read those rows first, then put this
                 // snapshot over them, so a close second save keeps both and its own key wins.
                 var merged = MergeWithFile(path, store);
@@ -538,7 +538,7 @@ namespace LiftoffLyrics.Core
                 }
                 else
                 {
-                    // 1.161.78: an unknown field from a newer build is kept for its next
+                    // 1.161.79: an unknown field from a newer build is kept for its next
                     // save, but never used as a look value and never logged.
                     var extra = CleanExtraField(field);
                     if (extra.Length > 0 && item.ExtraFields.Count < MaxExtraFields)
@@ -643,7 +643,7 @@ namespace LiftoffLyrics.Core
             return sb.ToString().Trim();
         }
 
-        // 1.161.78: a song key is a lookup key, not shown text. Keep the whole key so a
+        // 1.161.79: a song key is a lookup key, not shown text. Keep the whole key so a
         // long title still matches its saved look and two long titles do not share a key.
         private static string CleanKey(string text)
         {
@@ -754,7 +754,7 @@ namespace LiftoffLyrics.Core
             var rawTitle = title ?? string.Empty;
             var rawArtist = artist ?? string.Empty;
             var noSong = string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(artist);
-            // 1.161.78: read the file again only when the song changes, like the spot
+            // 1.161.79: read the file again only when the song changes, like the spot
             // memory. Before, this reload used "_active && _load == null", which is true on
             // every call while the feature is on (every frame), so SongLooks.txt was read
             // each frame and the store was replaced each time.

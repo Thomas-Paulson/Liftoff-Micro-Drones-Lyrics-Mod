@@ -840,7 +840,7 @@ namespace LiftoffLyrics.Core
                 return result;
             }
 
-            // 1.161.78: two matched files need more than the name. A file with no cues
+            // 1.161.79: two matched files need more than the name. A file with no cues
             // loses to a file with cues, and on an equal name score a full file beats a
             // short cut copy. The cues still come from the one picked file.
             var counts = new int[matched.Count];
@@ -1042,6 +1042,17 @@ namespace LiftoffLyrics.Core
 
                 if (read.State != SafeFileState.Ok)
                 {
+                    // 1.161.79: a locked or unreadable file gets its own plain refusal, so it
+                    // is never called corrupt and the OS path text is not logged.
+                    if (read.State == SafeFileState.Busy || read.State == SafeFileState.Unreadable)
+                    {
+                        LastProblem = read.State == SafeFileState.Busy
+                            ? "Lyric file is busy or locked: " + Path.GetFileName(path) + "; skipped."
+                            : "Lyric file could not be read: " + Path.GetFileName(path) + "; skipped.";
+                        NoteOnce("file|" + path, "Lyrics: " + LastProblem);
+                        return null;
+                    }
+
                     LastProblem = "Lyric file is corrupt: " + Path.GetFileName(path) +
                                   " (" + read.Message + "); skipped.";
                     NoteOnce("file|" + path, "Lyrics: " + LastProblem);
