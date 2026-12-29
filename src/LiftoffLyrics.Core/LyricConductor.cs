@@ -110,7 +110,7 @@ namespace LiftoffLyrics.Core
         private bool _holding;
         private bool _ticked;
         private bool _dropNextDelta;
-        /// <summary>1.161.73: a 2 s or longer frame gap was thrown away and the audio kept
+        /// <summary>1.161.74: a 2 s or longer frame gap was thrown away and the audio kept
         /// moving, so the next player report is the truth even when the lag is under 2 s.</summary>
         private bool _afterGap;
         private bool _manualOwn;
@@ -302,7 +302,7 @@ namespace LiftoffLyrics.Core
             var step = _clockStep.Step(deltaSeconds);
             if (_clockStep.Suspended)
             {
-                // 1.161.73: the gap was dropped but the audio moved on. The next player
+                // 1.161.74: the gap was dropped but the audio moved on. The next player
                 // report must put the words back on the audio at once (a 2 s hitch lands
                 // right at the two second seek limit, so the limit alone missed it).
                 _afterGap = true;
@@ -452,7 +452,7 @@ namespace LiftoffLyrics.Core
                 _audioLength = newLength;
                 // 1.118.0: re-read the saved offset for this audio length when the length was
                 // not known at song start. Never override a manual nudge, align, reset or tap.
-                // 1.161.73: a refined length with no saved offset of its own must not wipe
+                // 1.161.74: a refined length with no saved offset of its own must not wipe
                 // the offset that StartSong applied for this song, so replace only with a
                 // saved offset that exists.
                 if (!_manualOwn && !_offsetTouched && !_clock.HasTapShift && Nudges != null && _key.Length > 0)
@@ -691,7 +691,7 @@ namespace LiftoffLyrics.Core
                 _clock.Start(resumeAt);
                 _clock.Settle(gameNow, 1.0);
                 _usingMediaPosition = hasPosition;
-                // 1.161.73: keep the word queue where the pause left it. Restarting the queue
+                // 1.161.74: keep the word queue where the pause left it. Restarting the queue
                 // from the line start offered a word shown at the pause again (within the
                 // late-cue limit), and the painter holds a word that is already up, so the
                 // line stalled and the old word came back. Only refresh the line and drop

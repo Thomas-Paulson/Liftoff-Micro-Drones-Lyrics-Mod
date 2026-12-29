@@ -214,7 +214,7 @@ namespace LiftoffLyrics.Core
                     continue;
                 }
 
-                sb.Append("look\t").Append(OneLine(song.Key));
+                sb.Append("look\t").Append(CleanKey(song.Key));
                 if (song.HasPreset)
                 {
                     sb.Append("\tpreset=").Append(OneLine(song.Preset));
@@ -382,7 +382,7 @@ namespace LiftoffLyrics.Core
                 return false;
             }
 
-            var key = TitleClean.StoredKey(CleanText(parts[1]));
+            var key = TitleClean.StoredKey(CleanKey(parts[1]));
             if (key.Length == 0)
             {
                 return false;
@@ -445,7 +445,7 @@ namespace LiftoffLyrics.Core
         {
             var clean = new SongLookRecord
             {
-                Key = TitleClean.StoredKey(CleanText(source.Key))
+                Key = TitleClean.StoredKey(CleanKey(source.Key))
             };
             if (clean.Key.Length == 0)
             {
@@ -510,6 +510,25 @@ namespace LiftoffLyrics.Core
 
             var sb = new StringBuilder(text.Length);
             for (var i = 0; i < text.Length && sb.Length < MaxTextChars; i++)
+            {
+                var c = text[i];
+                sb.Append(c == '\t' || c == '\r' || c == '\n' ? ' ' : c);
+            }
+
+            return sb.ToString().Trim();
+        }
+
+        // 1.161.74: a song key is a lookup key, not shown text. Keep the whole key so a
+        // long title still matches its saved look and two long titles do not share a key.
+        private static string CleanKey(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return string.Empty;
+            }
+
+            var sb = new StringBuilder(text.Length);
+            for (var i = 0; i < text.Length; i++)
             {
                 var c = text[i];
                 sb.Append(c == '\t' || c == '\r' || c == '\n' ? ' ' : c);
@@ -610,7 +629,7 @@ namespace LiftoffLyrics.Core
             var rawTitle = title ?? string.Empty;
             var rawArtist = artist ?? string.Empty;
             var noSong = string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(artist);
-            // 1.161.73: read the file again only when the song changes, like the spot
+            // 1.161.74: read the file again only when the song changes, like the spot
             // memory. Before, this reload used "_active && _load == null", which is true on
             // every call while the feature is on (every frame), so SongLooks.txt was read
             // each frame and the store was replaced each time.

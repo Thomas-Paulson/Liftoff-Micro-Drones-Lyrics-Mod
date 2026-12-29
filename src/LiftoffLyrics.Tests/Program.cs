@@ -727,6 +727,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round60-song-keys") >= 0)
+            {
+                RoundSixtySongKeyCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -871,6 +879,7 @@ namespace LiftoffLyrics.Tests
             RoundFiftySevenDenseCheck.Run();
             RoundFiftyEightLongCheck.Run();
             RoundFiftyNineControlCheck.Run();
+            RoundSixtySongKeyCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();
