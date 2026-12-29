@@ -110,7 +110,7 @@ namespace LiftoffLyrics.Core
         private bool _holding;
         private bool _ticked;
         private bool _dropNextDelta;
-        /// <summary>1.161.75: a 2 s or longer frame gap was thrown away and the audio kept
+        /// <summary>1.161.76: a 2 s or longer frame gap was thrown away and the audio kept
         /// moving, so the next player report is the truth even when the lag is under 2 s.</summary>
         private bool _afterGap;
         private bool _manualOwn;
@@ -123,10 +123,26 @@ namespace LiftoffLyrics.Core
         private double _playbackRate = 1.0;
         private double _finishingStop = -1.0;
 
+        // 1.161.76: the Windows wall clock can step by seconds (time sync). Report age and
+        // position must run on the steady game clock, so a wall step is not a seek.
+        private const double ClockStepToleranceSeconds = 0.25;
+        private bool _hasSteadyWall;
+        private double _steadyWall;
+        private double _steadyGame;
+        private bool _hasSnapshotAge;
+        private double _snapshotStamp;
+        private double _snapshotAge;
+        private double _snapshotGameAt;
+
         /// <summary>1.156.18: the playback rate the conductor is using, for the F10 report.</summary>
         public double PlaybackRate
         {
             get { return _playbackRate; }
+        }
+
+        private static bool Finite(double value)
+        {
+            return !double.IsNaN(value) && !double.IsInfinity(value);
         }
 
         private static double PlaybackRateOf(NowPlayingSnapshot snapshot)
@@ -302,7 +318,7 @@ namespace LiftoffLyrics.Core
             var step = _clockStep.Step(deltaSeconds);
             if (_clockStep.Suspended)
             {
-                // 1.161.75: the gap was dropped but the audio moved on. The next player
+                // 1.161.76: the gap was dropped but the audio moved on. The next player
                 // report must put the words back on the audio at once (a 2 s hitch lands
                 // right at the two second seek limit, so the limit alone missed it).
                 _afterGap = true;
@@ -340,6 +356,99 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
+        /// 1.161.76: keep the wall clock steady across a Windows time step. When the wall
+        /// clock moves with the game clock it is followed; when it steps, the old offset is
+        /// kept and only the steady game time moves it on.
+        /// </summary>
+        private double SteadyWallUnix(double wallUnix, double gameNow)
+        {
+            if (!Finite(wallUnix) || !Finite(gameNow))
+            {
+                return wallUnix;
+            }
+
+            if (!_hasSteadyWall)
+            {
+                _hasSteadyWall = true;
+                _steadyWall = wallUnix;
+                _steadyGame = gameNow;
+                return wallUnix;
+            }
+
+            var gameDelta = gameNow - _steadyGame;
+            if (gameDelta < 0.0 || gameDelta > 3600.0)
+            {
+                _steadyWall = wallUnix;
+                _steadyGame = gameNow;
+                return wallUnix;
+            }
+
+            var wallDelta = wallUnix - _steadyWall;
+            if (Math.Abs(wallDelta - gameDelta) <= ClockStepToleranceSeconds)
+            {
+                _steadyWall = wallUnix;
+                _steadyGame = gameNow;
+                return wallUnix;
+            }
+
+            _steadyWall += gameDelta;
+            _steadyGame = gameNow;
+            return _steadyWall;
+        }
+
+        /// <summary>
+        /// 1.161.76: the steady equivalent of the wall clock for this player report. Its
+        /// stamp is seen on the wall clock once, then its age grows on the steady game clock.
+        /// This keeps a report old or new across a wall clock step without a jump.
+        /// </summary>
+        private double SnapshotWallNow(NowPlayingSnapshot snapshot, double wallNow, double gameNow, double steadyNow)
+        {
+            if (!Finite(snapshot.UpdatedUnix) || snapshot.UpdatedUnix <= 0.0)
+            {
+                return steadyNow;
+            }
+
+            if (_hasSnapshotAge && snapshot.UpdatedUnix == _snapshotStamp)
+            {
+                var delta = gameNow - _snapshotGameAt;
+                if (Finite(delta) && delta > 0.0)
+                {
+                    _snapshotAge += delta;
+                }
+
+                _snapshotGameAt = gameNow;
+                return snapshot.UpdatedUnix + _snapshotAge;
+            }
+
+            _hasSnapshotAge = true;
+            _snapshotStamp = snapshot.UpdatedUnix;
+            _snapshotGameAt = gameNow;
+            var wallAge = wallNow - snapshot.UpdatedUnix;
+            var steadyAge = steadyNow - snapshot.UpdatedUnix;
+            var age = -1.0;
+            if (wallAge >= 0.0 && steadyAge >= 0.0)
+            {
+                age = Math.Min(wallAge, steadyAge);
+            }
+            else if (wallAge >= 0.0)
+            {
+                age = wallAge;
+            }
+            else if (steadyAge >= 0.0)
+            {
+                age = steadyAge;
+            }
+
+            if (!Finite(age) || age < 0.0)
+            {
+                age = 0.0;
+            }
+
+            _snapshotAge = age;
+            return snapshot.UpdatedUnix + _snapshotAge;
+        }
+
+        /// <summary>
         /// Feed one media session snapshot. <paramref name="gameNow"/> is the game clock,
         /// <paramref name="unixNow"/> the wall clock the snapshot was stamped with.
         /// </summary>
@@ -350,6 +459,9 @@ namespace LiftoffLyrics.Core
             var ticked = _ticked;
             _ticked = false;
             PauseMoved = false;
+            var wallNow = unixNow;
+            var steadyNow = SteadyWallUnix(wallNow, gameNow);
+            unixNow = SnapshotWallNow(snapshot, wallNow, gameNow, steadyNow);
             UpdateCleanNames(snapshot);
 
             if (string.IsNullOrEmpty(snapshot.Title))
@@ -368,12 +480,12 @@ namespace LiftoffLyrics.Core
 
                 if (_missingSince < 0.0)
                 {
-                    _missingSince = unixNow;
+                    _missingSince = steadyNow;
                     _positionNotice = "no player report; own clock from the last good position " +
                                       _clock.Position.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s";
                 }
 
-                if (unixNow - _missingSince > NoReportEndSeconds)
+                if (steadyNow - _missingSince > NoReportEndSeconds)
                 {
                     return EndSong();
                 }
@@ -400,10 +512,10 @@ namespace LiftoffLyrics.Core
                 _holding = true;
                 if (_holdingSince < 0.0)
                 {
-                    _holdingSince = unixNow;
+                    _holdingSince = steadyNow;
                 }
 
-                if (_track != null && unixNow - _holdingSince >= HeldEndSeconds)
+                if (_track != null && steadyNow - _holdingSince >= HeldEndSeconds)
                 {
                     return EndSong();
                 }
@@ -452,7 +564,7 @@ namespace LiftoffLyrics.Core
                 _audioLength = newLength;
                 // 1.118.0: re-read the saved offset for this audio length when the length was
                 // not known at song start. Never override a manual nudge, align, reset or tap.
-                // 1.161.75: a refined length with no saved offset of its own must not wipe
+                // 1.161.76: a refined length with no saved offset of its own must not wipe
                 // the offset that StartSong applied for this song, so replace only with a
                 // saved offset that exists.
                 if (!_manualOwn && !_offsetTouched && !_clock.HasTapShift && Nudges != null && _key.Length > 0)
@@ -691,7 +803,7 @@ namespace LiftoffLyrics.Core
                 _clock.Start(resumeAt);
                 _clock.Settle(gameNow, 1.0);
                 _usingMediaPosition = hasPosition;
-                // 1.161.75: keep the word queue where the pause left it. Restarting the queue
+                // 1.161.76: keep the word queue where the pause left it. Restarting the queue
                 // from the line start offered a word shown at the pause again (within the
                 // late-cue limit), and the painter holds a word that is already up, so the
                 // line stalled and the old word came back. Only refresh the line and drop
@@ -881,6 +993,8 @@ namespace LiftoffLyrics.Core
             _clockStep.Reset();
             _afterGap = false;
             _dropNextDelta = false;
+            _hasSteadyWall = false;
+            _hasSnapshotAge = false;
             _clock.ResetOffset();
             _clock.ClearTapShift();
             _clock.Seek(0.0);
@@ -1222,6 +1336,8 @@ namespace LiftoffLyrics.Core
             _usingMediaPosition = false;
             _queue.Reset(null);
             _clockStep.Reset();
+            _hasSteadyWall = false;
+            _hasSnapshotAge = false;
             _clock.ResetOffset();
             _clock.ClearTapShift();
             _clock.Seek(0.0);

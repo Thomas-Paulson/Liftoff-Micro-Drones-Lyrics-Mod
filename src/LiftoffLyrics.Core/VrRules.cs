@@ -221,7 +221,7 @@ namespace LiftoffLyrics.Core
                 return from;
             }
 
-            // 1.161.75: opposite directions (a full roll of the view, or a 180 degree turn)
+            // 1.161.76: opposite directions (a full roll of the view, or a 180 degree turn)
             // have no straight blend: the blend stays on the old axis and never turns, so
             // the scan gaze up stayed inverted after the roll ended. Turn by the step
             // fraction about a fixed axis across both directions instead.

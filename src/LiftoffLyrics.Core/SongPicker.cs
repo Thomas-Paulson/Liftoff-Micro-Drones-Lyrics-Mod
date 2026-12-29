@@ -404,7 +404,7 @@ namespace LiftoffLyrics.Core
             }
             else
             {
-                // 1.161.75: a refresh keeps the scroll place when the selected song is still
+                // 1.161.76: a refresh keeps the scroll place when the selected song is still
                 // the same row; only a moved selection follows the list.
                 _scrollTarget = ClampScroll(_scrollTarget);
                 if (Selected != previousIndex)
@@ -510,7 +510,7 @@ namespace LiftoffLyrics.Core
 
             Selected = index;
             SetScroll(row);
-            // 1.161.75: a saved scroll place is kept. Only a list left at the top pulls
+            // 1.161.76: a saved scroll place is kept. Only a list left at the top pulls
             // the scroll to the selected row, so opening the list no longer jumps to row 0.
             if (row <= 0)
             {
