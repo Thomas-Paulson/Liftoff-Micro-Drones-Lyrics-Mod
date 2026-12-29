@@ -94,16 +94,16 @@ namespace LiftoffLyrics.Tests
             var space = new FreshRun();
             var spacePlugin = string.Empty;
 
+            var required = new[]
+            {
+                "LiftoffLyrics.dll", "LiftoffLyricsControl.exe", "ArchivoBlack-Regular.ttf",
+                "NeonGlyphs.txt", "MediaWatcher.ps1", "SourceCheck.exe"
+            };
             if (zipExists)
             {
                 var exactRoot = Path.Combine(root, "exact");
                 ZipFile.ExtractToDirectory(zipPath, exactRoot);
                 exactPlugin = Path.Combine(exactRoot, "BepInEx", "plugins", "LiftoffLyrics");
-                var required = new[]
-                {
-                    "LiftoffLyrics.dll", "LiftoffLyricsControl.exe", "ArchivoBlack-Regular.ttf",
-                    "NeonGlyphs.txt", "MediaWatcher.ps1", "SourceCheck.exe"
-                };
                 var sixThere = true;
                 for (var i = 0; i < required.Length; i++)
                 {
@@ -121,10 +121,15 @@ namespace LiftoffLyrics.Tests
                                 !Directory.Exists(Path.Combine(exactPlugin, "control")) &&
                                 !File.Exists(Path.Combine(exactPlugin, "report.txt"));
                 exact = RunStartup(exactRoot, exactPlugin, false);
+            }
 
-                var emptyRoot = Path.Combine(root, "empty");
+            // 1.161.76: the empty-start and idle checks do not need the release zip. When
+            // the zip is missing they run on an empty fresh plugin folder of their own.
+            var emptyRoot = Path.Combine(root, "empty");
+            emptyPlugin = Path.Combine(emptyRoot, "BepInEx", "plugins", "LiftoffLyrics");
+            if (zipExists)
+            {
                 ZipFile.ExtractToDirectory(zipPath, emptyRoot);
-                emptyPlugin = Path.Combine(emptyRoot, "BepInEx", "plugins", "LiftoffLyrics");
                 var sample = Path.Combine(emptyPlugin, "lyrics", "example.lrc");
                 if (File.Exists(sample))
                 {
@@ -135,15 +140,22 @@ namespace LiftoffLyrics.Tests
                 {
                     Directory.Delete(Path.Combine(emptyPlugin, "lyrics"), true);
                 }
+            }
+            else
+            {
+                Directory.CreateDirectory(emptyPlugin);
+            }
 
-                emptyUnpackOk = !Directory.Exists(Path.Combine(emptyPlugin, "lyrics")) &&
-                                !Directory.Exists(Path.Combine(emptyPlugin, "Music")) &&
-                                !Directory.Exists(Path.Combine(emptyRoot, "BepInEx", "config")) &&
-                                !Directory.Exists(Path.Combine(emptyPlugin, "logs")) &&
-                                !Directory.Exists(Path.Combine(emptyPlugin, "control")) &&
-                                !File.Exists(Path.Combine(emptyPlugin, "report.txt"));
-                empty = RunStartup(emptyRoot, emptyPlugin, true);
+            emptyUnpackOk = !Directory.Exists(Path.Combine(emptyPlugin, "lyrics")) &&
+                            !Directory.Exists(Path.Combine(emptyPlugin, "Music")) &&
+                            !Directory.Exists(Path.Combine(emptyRoot, "BepInEx", "config")) &&
+                            !Directory.Exists(Path.Combine(emptyPlugin, "logs")) &&
+                            !Directory.Exists(Path.Combine(emptyPlugin, "control")) &&
+                            !File.Exists(Path.Combine(emptyPlugin, "report.txt"));
+            empty = RunStartup(emptyRoot, emptyPlugin, true);
 
+            if (zipExists)
+            {
                 // 1.161.76 fresh-install check: a game folder and plugin folder with spaces,
                 // and no Music, lyrics or config before the first run. The user folders and
                 // config guard must work in a path with spaces, and the plugin folder must
@@ -367,7 +379,7 @@ namespace LiftoffLyrics.Tests
                           exact.StatusCommands == 0 && exact.StatusNotes == 0 && exact.Problem.Length == 0 &&
                           exact.FirstRunState == "Loaded: LED style; songs: 0; lyric files: 1; next: put songs in Music.",
                 "1.161.76: an exact zip unpack starts cleanly, creates Music, logs, control and report once, writes one log line and reports one sample lyric file with no failure");
-            Program.Check(zipExists && emptyUnpackOk &&
+            Program.Check(emptyUnpackOk &&
                           empty.BeforeConfigAbsent && empty.BeforeMusicAbsent && empty.BeforeLyricsAbsent &&
                           empty.BeforeLogsAbsent && empty.BeforeControlAbsent && empty.BeforeReportAbsent &&
                           empty.ConfigGuardMissing && empty.CacheMatchesLyrics &&
@@ -379,7 +391,7 @@ namespace LiftoffLyrics.Tests
                           empty.Problem.Length == 0 &&
                           empty.FirstRunState == "Loaded: LED style; songs: 0; lyric files: 0; next: put songs in Music and .lrc files in lyrics.",
                 "1.161.76: an empty start with no Music, no lyrics and no config starts cleanly, creates what it needs, logs one start line, and shows the first-run next step");
-            Program.Check(zipExists && emptyUnpackOk && empty.Frames == IdleFrames &&
+            Program.Check(emptyUnpackOk && empty.Frames == IdleFrames &&
                           empty.ReportWrites == 10 && empty.ReportRefreshDue == 20 &&
                           empty.StatusBuilds == 40 &&
                           empty.StatusCommands == 0 && empty.StatusNotes == 0 &&
