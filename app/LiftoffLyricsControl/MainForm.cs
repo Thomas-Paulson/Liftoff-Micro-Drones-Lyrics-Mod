@@ -226,7 +226,7 @@ namespace LiftoffLyrics.Desktop
         {
             base.OnLoad(e);
             FitToWorkingArea();
-            // 1.161.76: the display can change while the app stays open: a scale or
+            // 1.161.77: the display can change while the app stays open: a scale or
             // resolution change, or a monitor switched off. Re-fit on each change.
             SystemEvents.DisplaySettingsChanged += DisplayChanged;
             SystemEvents.UserPreferenceChanged += PreferenceChanged;

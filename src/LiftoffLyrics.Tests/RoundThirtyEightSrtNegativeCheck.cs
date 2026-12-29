@@ -4,7 +4,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.76 round 38: an SRT timestamp before 0.0 s was accepted as a positive time.
+    /// 1.161.77 round 38: an SRT timestamp before 0.0 s was accepted as a positive time.
     /// SrtParser.TryParseTime rejected a field only when its parsed value was below zero,
     /// and double.TryParse reads "-00" as negative zero, so "-00:00:01,000" loaded at
     /// +1.0 s instead of being skipped as a bad timestamp. The check rejects a sign on any
@@ -14,7 +14,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 38 SRT line before 0.0 s (1.161.76)");
+            Program.Section("round 38 SRT line before 0.0 s (1.161.77)");
             CheckSrtTimes();
             CheckSrtNegativeCue();
             CheckSrtNegativeEnd();

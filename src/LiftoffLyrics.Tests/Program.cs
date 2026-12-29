@@ -751,6 +751,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round66-newer-files") >= 0)
+            {
+                RoundSixtySixNewerFilesCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             BuildCheck.Run();
             TestLrc();
             TestSrt();
@@ -898,6 +906,7 @@ namespace LiftoffLyrics.Tests
             RoundSixtySongKeyCheck.Run();
             RoundSixtyOneTwoWriterCheck.Run();
             RoundSixtyTwoSystemClockCheck.Run();
+            RoundSixtySixNewerFilesCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();

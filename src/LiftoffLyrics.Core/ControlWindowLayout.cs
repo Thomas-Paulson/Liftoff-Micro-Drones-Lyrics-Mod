@@ -60,7 +60,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.161.76: fit the control window inside a new screen size. The window keeps its
+        /// 1.161.77: fit the control window inside a new screen size. The window keeps its
         /// place and size when it still fits; it shrinks and moves only as far as the new
         /// screen edge needs, so no part of it stays off the screen after a resize.
         /// </summary>
@@ -81,7 +81,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.161.76: fit the desktop control app window inside the working area of the
+        /// 1.161.77: fit the desktop control app window inside the working area of the
         /// screen it is on. A display change can shrink that area (a scale or resolution
         /// change, or an unplugged monitor), so the window is moved and shrunk only as far
         /// as the new edge needs. A zero or negative area leaves the window alone.

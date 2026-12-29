@@ -20,6 +20,9 @@ namespace LiftoffLyrics.Core
         public bool HasDistance;
         public double Distance;
 
+        /// <summary>1.161.77: fields a newer build wrote that this build does not know. Kept as text on save.</summary>
+        public readonly List<string> ExtraFields = new List<string>();
+
         public bool HasPreset
         {
             get { return !string.IsNullOrEmpty(Preset); }
@@ -32,7 +35,7 @@ namespace LiftoffLyrics.Core
 
         public SongLookRecord Clone()
         {
-            return new SongLookRecord
+            var copy = new SongLookRecord
             {
                 Key = Key ?? string.Empty,
                 Preset = Preset ?? string.Empty,
@@ -41,6 +44,16 @@ namespace LiftoffLyrics.Core
                 HasDistance = HasDistance,
                 Distance = Distance
             };
+            for (var i = 0; i < ExtraFields.Count; i++)
+            {
+                var extra = SongLookStore.CleanExtraField(ExtraFields[i]);
+                if (extra.Length > 0 && copy.ExtraFields.Count < SongLookStore.MaxExtraFields)
+                {
+                    copy.ExtraFields.Add(extra);
+                }
+            }
+
+            return copy;
         }
     }
 
@@ -114,6 +127,40 @@ namespace LiftoffLyrics.Core
         public const int MaxSongs = SpotCache.MaxSongs;
         private const int MaxTextChars = 120;
         private const int MaxPresetChars = 16;
+        internal const int MaxExtraFields = 16;
+        internal const string HeaderPrefix = "# LiftoffLyrics song looks v";
+
+        /// <summary>1.161.77: keep an unknown field as plain text for a newer build, never as a setting.</summary>
+        internal static string CleanExtraField(string field)
+        {
+            if (string.IsNullOrEmpty(field))
+            {
+                return string.Empty;
+            }
+
+            var clean = CleanField(field, MaxTextChars);
+            var equals = clean.IndexOf('=');
+            return equals > 0 ? clean : string.Empty;
+        }
+
+        /// <summary>1.161.77: the current header, or a higher version header from a newer build.</summary>
+        internal static bool IsSupportedHeader(string line)
+        {
+            if (string.Equals(line, Header, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            if (string.IsNullOrEmpty(line) ||
+                !line.StartsWith(HeaderPrefix, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            int version;
+            return int.TryParse(line.Substring(HeaderPrefix.Length).Trim(), NumberStyles.Integer,
+                       CultureInfo.InvariantCulture, out version) && version >= 1;
+        }
 
         private readonly Dictionary<string, SongLookRecord> _songs =
             new Dictionary<string, SongLookRecord>(StringComparer.Ordinal);
@@ -231,6 +278,15 @@ namespace LiftoffLyrics.Core
                     sb.Append("\tdistance=").Append(song.Distance.ToString("0.###", inv));
                 }
 
+                for (var e = 0; e < song.ExtraFields.Count; e++)
+                {
+                    var extra = CleanExtraField(song.ExtraFields[e]);
+                    if (extra.Length > 0)
+                    {
+                        sb.Append('\t').Append(extra);
+                    }
+                }
+
                 sb.AppendLine();
             }
 
@@ -248,7 +304,7 @@ namespace LiftoffLyrics.Core
 
             try
             {
-                // 1.161.76: another game copy or the companion may have saved other songs
+                // 1.161.77: another game copy or the companion may have saved other songs
                 // since this copy loaded the file. Read those rows first, then put this
                 // snapshot over them, so a close second save keeps both and its own key wins.
                 var merged = MergeWithFile(path, store);
@@ -391,7 +447,7 @@ namespace LiftoffLyrics.Core
 
                 if (raw[0] == '#')
                 {
-                    if (string.Equals(raw, Header, StringComparison.Ordinal))
+                    if (IsSupportedHeader(raw))
                     {
                         headerOk = true;
                     }
@@ -480,6 +536,16 @@ namespace LiftoffLyrics.Core
                             ControlSettings.MaxDistanceMax, ControlSettings.MaxDistanceDefault);
                     }
                 }
+                else
+                {
+                    // 1.161.77: an unknown field from a newer build is kept for its next
+                    // save, but never used as a look value and never logged.
+                    var extra = CleanExtraField(field);
+                    if (extra.Length > 0 && item.ExtraFields.Count < MaxExtraFields)
+                    {
+                        item.ExtraFields.Add(extra);
+                    }
+                }
             }
 
             if (item.IsEmpty)
@@ -520,6 +586,15 @@ namespace LiftoffLyrics.Core
                 clean.HasDistance = true;
                 clean.Distance = Clamp(source.Distance, ControlSettings.MaxDistanceMin,
                     ControlSettings.MaxDistanceMax, ControlSettings.MaxDistanceDefault);
+            }
+
+            for (var i = 0; i < source.ExtraFields.Count; i++)
+            {
+                var extra = CleanExtraField(source.ExtraFields[i]);
+                if (extra.Length > 0 && clean.ExtraFields.Count < MaxExtraFields)
+                {
+                    clean.ExtraFields.Add(extra);
+                }
             }
 
             return clean;
@@ -568,7 +643,7 @@ namespace LiftoffLyrics.Core
             return sb.ToString().Trim();
         }
 
-        // 1.161.76: a song key is a lookup key, not shown text. Keep the whole key so a
+        // 1.161.77: a song key is a lookup key, not shown text. Keep the whole key so a
         // long title still matches its saved look and two long titles do not share a key.
         private static string CleanKey(string text)
         {
@@ -679,7 +754,7 @@ namespace LiftoffLyrics.Core
             var rawTitle = title ?? string.Empty;
             var rawArtist = artist ?? string.Empty;
             var noSong = string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(artist);
-            // 1.161.76: read the file again only when the song changes, like the spot
+            // 1.161.77: read the file again only when the song changes, like the spot
             // memory. Before, this reload used "_active && _load == null", which is true on
             // every call while the feature is on (every frame), so SongLooks.txt was read
             // each frame and the store was replaced each time.
