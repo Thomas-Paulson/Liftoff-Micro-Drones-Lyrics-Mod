@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
@@ -82,7 +83,12 @@ namespace LiftoffLyrics.Tests
                               "BepInEx ConfigFile is not part of this runner.");
             report.AppendLine();
 
-            var zipExists = File.Exists(zipPath);
+            // 1.161.76: the unpack checks make the real release zip from the Release build
+            // output first, the same way a real install does. Missing build output is built
+            // here before zipping.
+            var zipExists = EnsureReleaseZip(zipPath);
+            report.AppendLine("Release zip made by the check from the Release build output: " +
+                              (zipExists ? "PASS (" + zipPath + ")" : "FAIL"));
             var exact = new FreshRun();
             var empty = new FreshRun();
             var exactPlugin = string.Empty;
@@ -366,7 +372,7 @@ namespace LiftoffLyrics.Tests
 
             Program.Check(zipExists && exactUnpackOk,
                 "1.161.76: the release zip unpacks into an empty game folder with the six plugin files and the shipped sample lyric, and no Music, config, logs, control or report before start" +
-                (zipExists ? string.Empty : " (zip missing)"));
+                (zipExists ? string.Empty : " (zip not built)"));
             Program.Check(zipExists && exactUnpackOk &&
                           exact.BeforeConfigAbsent && exact.BeforeMusicAbsent && exact.BeforeLogsAbsent &&
                           exact.BeforeControlAbsent && exact.BeforeReportAbsent &&
@@ -428,11 +434,154 @@ namespace LiftoffLyrics.Tests
             Program.Check(zipExists && spaceSafe,
                 "1.161.76: the release zip in a folder path with spaces finds the plugin folder and its files, makes empty Music and lyrics folders on first run, writes the log, report and control files there, and quotes the watcher path for spaces" +
                 (zipExists ? (spaceSafe ? string.Empty : " (problem: " + space.Problem + ", unpack " + spaceUnpackOk +
-                    ", found " + spaceFound + ", folders " + spaceFoldersOk + ", watcher quoted " + watcherQuoted + ")") : " (zip missing)"));
+                    ", found " + spaceFound + ", folders " + spaceFoldersOk + ", watcher quoted " + watcherQuoted + ")") : " (zip not built)"));
             Program.Check(sourceOk,
                 "1.161.76: source proof shows startup saves the config once, allows only the start log line in normal play, creates the folders under one-time guards and schedules report/control work on timers, not every frame");
             Program.Check(docOk,
                 "1.161.76: docs/TUESDAY-CHECK.md is short and plain for Thomas, with the zip, the exact folder, how to start, ten check steps covering every requested item, what to send back, short lines and no em dash");
+        }
+
+        private static bool EnsureReleaseZip(string zipPath)
+        {
+            var pluginDll = Path.Combine("src", "LiftoffLyrics", "bin", "Release", "netstandard2.1", "LiftoffLyrics.dll");
+            var controlExe = Path.Combine("app", "LiftoffLyricsControl", "bin", "Release", "net472", "LiftoffLyricsControl.exe");
+            var sourceCheckExe = Path.Combine("tools", "SourceCheck", "bin", "Release", "net472", "SourceCheck.exe");
+            var built = true;
+            if (!File.Exists(pluginDll))
+            {
+                built = Build("src", "LiftoffLyrics", "LiftoffLyrics.csproj", "-p:UseOfflineRefs=true") && built;
+            }
+
+            if (!File.Exists(controlExe))
+            {
+                built = Build("app", "LiftoffLyricsControl", "LiftoffLyricsControl.csproj") && built;
+            }
+
+            if (!File.Exists(sourceCheckExe))
+            {
+                built = Build("tools", "SourceCheck", "SourceCheck.csproj") && built;
+            }
+
+            if (!built || !File.Exists(pluginDll) || !File.Exists(controlExe) || !File.Exists(sourceCheckExe) ||
+                !File.Exists("RELEASE-FILES.txt"))
+            {
+                return false;
+            }
+
+            var plugin = "BepInEx/plugins/LiftoffLyrics";
+            var sources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                { plugin + "/LiftoffLyrics.dll", pluginDll },
+                { plugin + "/LiftoffLyricsControl.exe", controlExe },
+                { plugin + "/MediaWatcher.ps1", Path.Combine("src", "LiftoffLyrics", "MediaWatcher.ps1") },
+                { plugin + "/ArchivoBlack-Regular.ttf", Path.Combine("tools", "fonts", "ArchivoBlack-Regular.ttf") },
+                { plugin + "/NeonGlyphs.txt", Path.Combine("src", "LiftoffLyrics", "NeonGlyphs.txt") },
+                { plugin + "/SourceCheck.exe", sourceCheckExe },
+                { plugin + "/lyrics/example.lrc", Path.Combine("samples", "example.lrc") },
+                { "SourceCheck.exe", sourceCheckExe }
+            };
+
+            var staging = Path.Combine("testout", "round65-zip-staging");
+            try
+            {
+                if (Directory.Exists(staging))
+                {
+                    Directory.Delete(staging, true);
+                }
+
+                Directory.CreateDirectory(staging);
+                var manifest = File.ReadAllLines("RELEASE-FILES.txt");
+                for (var i = 0; i < manifest.Length; i++)
+                {
+                    var key = manifest[i].Trim().Replace('\\', '/');
+                    if (key.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    string source;
+                    if (!sources.TryGetValue(key, out source))
+                    {
+                        source = key.Replace('/', Path.DirectorySeparatorChar);
+                    }
+
+                    if (!File.Exists(source))
+                    {
+                        return false;
+                    }
+
+                    var dest = Path.Combine(staging, key.Replace('/', Path.DirectorySeparatorChar));
+                    Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                    File.Copy(source, dest, true);
+                }
+
+                var dist = Path.GetDirectoryName(zipPath);
+                if (!string.IsNullOrEmpty(dist))
+                {
+                    Directory.CreateDirectory(dist);
+                }
+
+                if (File.Exists(zipPath))
+                {
+                    File.Delete(zipPath);
+                }
+
+                ZipFile.CreateFromDirectory(staging, zipPath);
+                return File.Exists(zipPath);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+            finally
+            {
+                if (Directory.Exists(staging))
+                {
+                    Directory.Delete(staging, true);
+                }
+            }
+        }
+
+        private static bool Build(string folder, string projectName, string projectFile, params string[] extra)
+        {
+            try
+            {
+                var dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
+                if (string.IsNullOrEmpty(dotnet))
+                {
+                    dotnet = "dotnet";
+                }
+
+                var arguments = "build \"" + Path.Combine(folder, projectFile) + "\" -c Release -v q --nologo";
+                for (var i = 0; i < extra.Length; i++)
+                {
+                    arguments += " " + extra[i];
+                }
+
+                var info = new ProcessStartInfo(dotnet, arguments)
+                {
+                    WorkingDirectory = Directory.GetCurrentDirectory(),
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                using (var process = Process.Start(info))
+                {
+                    if (process == null)
+                    {
+                        return false;
+                    }
+
+                    process.StandardOutput.ReadToEnd();
+                    process.StandardError.ReadToEnd();
+                    return process.WaitForExit(240000) && process.ExitCode == 0;
+                }
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         private static FreshRun RunStartup(string gameRoot, string pluginFolder, bool removeSample)
