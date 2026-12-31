@@ -4876,7 +4876,7 @@ namespace LiftoffLyrics
         /// <summary>Push the current text look into every piece already on a wall.</summary>
         public void RefreshTextLook()
         {
-            // 1.161.80: a preset, a per-song look or a remembered word height changes the fit
+            // 1.161.81: a preset, a per-song look or a remembered word height changes the fit
             // box and word height. The search reads its numbers once in ReloadSettings, so
             // reload them here too; otherwise new words are searched at the old size.
             _scanner.ReloadSettings();
@@ -5492,12 +5492,10 @@ namespace LiftoffLyrics
             if (track != null && phrase.FirstLine >= 0 && phrase.FirstLine < track.Count)
             {
                 var lineStart = track.Lines[phrase.FirstLine].Start;
-                if (songTime > lineStart && timing.FadeStart < songTime)
-                {
-                    var delay = songTime - lineStart;
-                    timing.FadeStart += delay;
-                    timing.HideAt += delay;
-                }
+                var cue = phrase.WordTimes != null && phrase.WordTimes.Length > 0
+                    ? phrase.WordTimes[0]
+                    : lineStart;
+                timing = LineLife.ShiftForLatePlacement(timing, cue, songTime);
             }
 
             // Nothing up yet is allowed: the wall stands ready and the first cue fills it.
@@ -5928,7 +5926,7 @@ namespace LiftoffLyrics
             // FillHudGaps do the one SyncHudItems pass of the frame.
             PrepareHudView(cam);
             ReorderDocked(_currentLine);
-            // 1.161.80: a new window aspect or field of view changes the HUD view size.
+            // 1.161.81: a new window aspect or field of view changes the HUD view size.
             // Re-fit the docked words for the new size, so their word height follows it
             // and no word is drawn past the safe edge at the old width.
             if (_dockOrder.Count > 0 &&
@@ -6366,7 +6364,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            // 1.161.80: remember the view size this placement was fitted for.
+            // 1.161.81: remember the view size this placement was fitted for.
             _hudPlanAspect = aspect;
             _hudPlanViewHeight = viewHeight;
 

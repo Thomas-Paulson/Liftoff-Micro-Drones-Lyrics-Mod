@@ -4,7 +4,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.80 check for a negative [offset:] that moves a line start below zero.
+    /// 1.161.81 check for a negative [offset:] that moves a line start below zero.
     /// The LRC parser leaves End at 0 when a line has no end tag; Finish repairs that
     /// placeholder only when End &lt;= Start. With Start = -4 the default End 0 passes
     /// that test and is kept, so line 0 ends at 0 s while line 1 is at 4 s. The OSD
@@ -14,7 +14,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("Negative offset keeps the first line's end time (1.161.80)");
+            Program.Section("Negative offset keeps the first line's end time (1.161.81)");
             var track = LyricFormat.Parse("[offset:-5000]\n[00:01.00]line one\n[00:09.00]line two\n",
                 "offset-end.lrc", 3.4);
             var linesOk = track.Count == 2 &&

@@ -117,6 +117,24 @@ namespace LiftoffLyrics.Core
             };
         }
 
+        /// <summary>
+        /// 1.161.81: timing for a piece placed after its line's fade has started. The piece
+        /// gets back only the time it missed, counted from its own first cue, so a later
+        /// phrase of a long line does not gain the whole line length and stay up through
+        /// the next line.
+        /// </summary>
+        public static PatchTiming ShiftForLatePlacement(PatchTiming timing, double cueTime, double songTime)
+        {
+            if (songTime > cueTime && timing.FadeStart < songTime)
+            {
+                var delay = songTime - cueTime;
+                timing.FadeStart += delay;
+                timing.HideAt += delay;
+            }
+
+            return timing;
+        }
+
         /// <summary>True while the line is still inside its own reading time and must not go early.</summary>
         public static bool InOwnTime(PatchTiming timing, double songTime)
         {

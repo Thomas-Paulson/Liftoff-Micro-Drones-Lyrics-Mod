@@ -7,7 +7,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.80 round 46: the control app stays open while the game closes and starts
+    /// 1.161.81 round 46: the control app stays open while the game closes and starts
     /// again. The status reader trusted a status time up to 60 s in the future, so a
     /// status file stamped ahead of the PC clock showed an old song and a live state
     /// as if the game were still writing it. The reader now rejects a status time
@@ -17,7 +17,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 46 control app across a game restart (1.161.80)");
+            Program.Section("round 46 control app across a game restart (1.161.81)");
 
             var root = Path.Combine(Path.GetTempPath(), "ll-round46-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);

@@ -124,7 +124,7 @@ namespace LiftoffLyrics.Core
 
         /// own "status file is corrupt: " label. The app adds that label itself, so the
 
-        /// footer shows the label once. 1.161.80.</summary>
+        /// footer shows the label once. 1.161.81.</summary>
 
         public static string CorruptDetail(string value)
 
