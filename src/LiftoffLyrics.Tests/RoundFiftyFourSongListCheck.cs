@@ -8,7 +8,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.79 round 54: a very large song list in the F2 song list and a list that changes
+    /// 1.161.80 round 54: a very large song list in the F2 song list and a list that changes
     /// while the app runs. One fault is proved: the saved scroll row was thrown away when the
     /// list opened. The last picked song sits at the top of the recent rows, so the saved
     /// scroll row was far off the selected row; Restore, SetCatalog and SetRecents called
@@ -19,7 +19,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 54 large song list and changing player (1.161.79)");
+            Program.Section("round 54 large song list and changing player (1.161.80)");
 
             var songs = MakeLibrary(320);
 

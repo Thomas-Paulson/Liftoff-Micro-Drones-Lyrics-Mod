@@ -330,7 +330,7 @@ namespace LiftoffLyrics.Core
             var read = FileResilience.ReadTextWithLatin1Fallback(lyricPath);
             if (read.State != SafeFileState.Ok)
             {
-                // 1.161.79: name a missing, empty or locked file plainly instead of one
+                // 1.161.80: name a missing, empty or locked file plainly instead of one
                 // catch-all "could not be read" line.
                 var why = "could not be read";
                 if (read.State == SafeFileState.Missing)

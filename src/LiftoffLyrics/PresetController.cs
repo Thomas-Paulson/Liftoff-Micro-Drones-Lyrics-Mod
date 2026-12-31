@@ -31,10 +31,22 @@ namespace LiftoffLyrics
 
         public PresetValues Current { get; private set; }
 
+        // 1.161.80: Start preset Off keeps the hand numbers from the config. No preset is
+        // active then, so the label reads the saved word height, not the Medium default.
+        private bool _manual;
+
         /// <summary>Short label for the hint and the flat test panel.</summary>
         public string Label
         {
-            get { return Current.Name + " " + Current.WordHeight.ToString("0.00") + " m"; }
+            get
+            {
+                if (_manual && _settings != null)
+                {
+                    return "Off " + _settings.WordHeight.Value.ToString("0.00") + " m";
+                }
+
+                return Current.Name + " " + Current.WordHeight.ToString("0.00") + " m";
+            }
         }
 
         /// <summary>Apply the preset named in the config, or nothing if it says Off.</summary>
@@ -43,10 +55,12 @@ namespace LiftoffLyrics
             PresetKind kind;
             if (!Presets.TryParse(_settings.StartPreset.Value, out kind))
             {
+                _manual = true;
                 _log.Info("Preset: Off. The numbers in the config are used as they are.");
                 return;
             }
 
+            _manual = false;
             Apply(kind, false);
             _log.Info("Preset: " + Current.Describe() + ". Press " + _settings.KeyPreset.Value +
                          " for the next size.");
@@ -60,6 +74,7 @@ namespace LiftoffLyrics
         public void Apply(PresetKind kind, bool announce)
         {
             var preset = Presets.Get(kind);
+            _manual = false;
             _settings.StartPreset.Value = preset.Name;
 
             _settings.WordHeight.Value = (float)preset.WordHeight;

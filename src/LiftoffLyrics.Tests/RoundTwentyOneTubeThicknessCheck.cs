@@ -4,7 +4,7 @@ using System.IO;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.79 check for the neon tube thickness. The companion app slider and the F2 menu
+    /// 1.161.80 check for the neon tube thickness. The companion app slider and the F2 menu
     /// row "Tube thickness" write NeonTubeThickness (control setting tube_thickness), and
     /// Settings.LookNow and the status line read NeonTubeThickness. The sign tube geometry
     /// (NeonMounting.For and the mesh cache) took its radius from NeonWorkshop.TubeRatio,
@@ -15,7 +15,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("The tube geometry reads the tube thickness the app writes (1.161.79)");
+            Program.Section("The tube geometry reads the tube thickness the app writes (1.161.80)");
             var workshop = Read("src/LiftoffLyrics/NeonWorkshop.cs");
             var settings = Read("src/LiftoffLyrics/Settings.cs");
             var runtime = Read("src/LiftoffLyrics/LyricRuntime.cs");
