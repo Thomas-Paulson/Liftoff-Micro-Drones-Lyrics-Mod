@@ -6,7 +6,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.85 round 47: the display changes while the desktop control app is open.
+    /// 1.161.86 round 47: the display changes while the desktop control app is open.
     /// MainForm fitted its window to the working area only in OnLoad and Shown. It had
     /// no hook for a display change, so after a scale change (for example 100 to 150%),
     /// a resolution change or an unplugged monitor, the window kept its old size and
@@ -18,7 +18,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 47 control app after a display change (1.161.85)");
+            Program.Section("round 47 control app after a display change (1.161.86)");
 
             // 1. Scale change on the second monitor: the working area shrinks from
             //    1920 x 1040 to 1280 x 720 and the window is left low and right.

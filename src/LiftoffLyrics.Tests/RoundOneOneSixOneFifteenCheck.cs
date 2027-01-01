@@ -12,7 +12,7 @@ namespace LiftoffLyrics.Tests
     /// </summary>
     internal static class RoundOneOneSixOneFifteenCheck
     {
-        private const string ExpectedVersion = "1.161.85";
+        private const string ExpectedVersion = "1.161.86";
         private const string Lrc =
             "[00:00.00]first line here\n" +
             "[00:05.00]second line here\n" +
@@ -335,7 +335,7 @@ namespace LiftoffLyrics.Tests
             var controls = Norm(Read("docs", "CONTROLS.md"));
             var testing = Norm(Read("docs", "TESTING.md"));
             var changelog = Norm(Read("CHANGELOG.md"));
-            var install = Norm(Read("INSTALL_1.161.85.md"));
+            var install = Norm(Read("INSTALL_1.161.86.md"));
             var plugin = Norm(Read("src", "LiftoffLyrics", "Plugin.cs"));
             var protocol = Norm(Read("src", "LiftoffLyrics.Core", "ControlProtocol.cs"));
             var ok = ExtractVersion(plugin, "PluginVersion") == ExpectedVersion &&
@@ -345,11 +345,11 @@ namespace LiftoffLyrics.Tests
                      testing.Contains("**1o. Quiet while paused or in a menu (1.161.16).**") &&
                      testing.Contains("`RoundOneOneSixOneFifteenCheck`") &&
                      changelog.StartsWith("## 1.161.16 - 2026-12-22") &&
-                     install.Contains("## What changed in 1.161.85") &&
+                     install.Contains("## What changed in 1.161.86") &&
                      install.Contains("## What changed in 1.161.16") &&
                      install.Contains("6091 checks, 0 failed.");
             Program.Check(ok,
-                "docs and version: version 1.161.85 matches the plugin and app, docs/CONTROLS.md has the plain Look tab switch and quiet behaviour, docs/TESTING.md has Windows check 1o, and the changelog and 1.161.85 install note match");
+                "docs and version: version 1.161.86 matches the plugin and app, docs/CONTROLS.md has the plain Look tab switch and quiet behaviour, docs/TESTING.md has Windows check 1o, and the changelog and 1.161.86 install note match");
         }
 
         // ------------------------------------------------------------------ helpers

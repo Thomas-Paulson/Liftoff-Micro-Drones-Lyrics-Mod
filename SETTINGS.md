@@ -74,7 +74,7 @@ Every setting and its default is in this one table.
 | Use Harmony camera hooks (advanced) | 1 - General | on or off | false (off) |
 | Play the song in the Music folder at start | 1 - General | on or off | false (off) |
 | On-screen lyrics at start | 1 - General | on or off | false (off: starts hidden; on: starts shown) |
-| Rays per second | 1 - General | 1 to 4000 | 600 |
+| Rays per second | 1 - General | 100 to 4000 | 600 |
 | Curve flatness (m) | 1 - General | 0.01 to 0.30 | 0.05 |
 | Max surfaces with words | 1 - General | 1 to 24 | 14 |
 | Visible words | 1 - General | 1 to 24 | 12 (or the current line, if it has fewer words) |

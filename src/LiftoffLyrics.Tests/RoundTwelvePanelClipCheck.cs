@@ -4,7 +4,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.85 check for the corner panel line clip. PanelText.Clip cuts a long detail
+    /// 1.161.86 check for the corner panel line clip. PanelText.Clip cuts a long detail
     /// at MaxDetail = 110 UTF-16 units with value.Substring(0, most). When an emoji (two
     /// UTF-16 units, one glyph) straddles that cut, the line keeps the high surrogate and
     /// drops the low one, so the panel shows a broken half-glyph before "...". The other
@@ -34,13 +34,13 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("Panel detail clip keeps an emoji whole (1.161.85)");
+            Program.Section("Panel detail clip keeps an emoji whole (1.161.86)");
             // 109 plain chars then one emoji: the high surrogate is at index 109 and the
             // low surrogate at index 110, so a 110-unit cut lands between the pair.
             var detail = new string('a', 109) + "\U0001F600" + new string('b', 20);
             var facts = new PanelFacts
             {
-                Version = "1.161.85",
+                Version = "1.161.86",
                 Loop = true,
                 Shader = detail,
                 Fault = detail

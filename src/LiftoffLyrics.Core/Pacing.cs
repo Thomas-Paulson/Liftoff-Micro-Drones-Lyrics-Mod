@@ -118,7 +118,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.161.85: timing for a piece placed after its line's fade has started. The piece
+        /// 1.161.86: timing for a piece placed after its line's fade has started. The piece
         /// gets back only the time it missed, counted from its own first cue, so a later
         /// phrase of a long line does not gain the whole line length and stay up through
         /// the next line.

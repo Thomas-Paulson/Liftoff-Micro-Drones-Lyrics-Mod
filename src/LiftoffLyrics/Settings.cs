@@ -510,11 +510,12 @@ namespace LiftoffLyrics
             // while he flies at it. Lower it if the frame time falls on a slow machine.
             RaysPerSecond = config.Bind(general, "Rays per second", 600f,
                 "Surface search cost. 600 looks over the whole view about twice a second; 120 is " +
-                "cheaper but finds fewer places. Keep it between 1 and 4000.");
+                "cheaper but finds fewer places. Keep it between 100 and 4000. Values under 100 " +
+                "are raised to 600 so the dense scan still finds walls.");
             if (RaysPerSecond.Value < 100f)
             {
                 // The old search used 30 a second for a fan of 15 points. The grid needs more,
-                // so an old settings file is brought up to the dense scan once.
+                // so any saved value under 100 is raised to the dense scan of 600 on load.
                 RaysPerSecond.Value = 600f;
             }
 

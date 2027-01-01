@@ -87,7 +87,7 @@ namespace LiftoffLyrics.Core
         public static readonly ConfigRule LineGap = Rule("Gap between lines (m)", 0.5, 30.0, 4.0);
         public static readonly ConfigRule ViewAngle = Rule("View fan (degrees)", 20.0, 180.0, 90.0);
         public static readonly ConfigRule LookaheadLines = Whole("Lookahead lines", 1, 6, 2);
-        public static readonly ConfigRule RaysPerSecond = Rule("Rays per second", 1.0, 4000.0, 600.0);
+        public static readonly ConfigRule RaysPerSecond = Rule("Rays per second", 100.0, 4000.0, 600.0);
 
         /// <summary>How far a curved surface may fall away from the piece, in metres.</summary>
         public static readonly ConfigRule CurveFlatness = Rule("Curve flatness (m)", 0.01, 0.30, 0.05);
