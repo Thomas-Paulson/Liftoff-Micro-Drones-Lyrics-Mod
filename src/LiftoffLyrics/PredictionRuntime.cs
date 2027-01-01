@@ -108,7 +108,7 @@ namespace LiftoffLyrics
                 return;
             }
 
-            // 1.161.87: no song, no prediction work. An ended song clears the title and
+            // 1.161.88: no song, no prediction work. An ended song clears the title and
             // artist. SpotMemory and SongLookMemory stop on that empty song; this step
             // did not, so it switched to a bogus "unknown song" cache, logged a new
             // prediction line at song end, sampled the flight during the gap and saved

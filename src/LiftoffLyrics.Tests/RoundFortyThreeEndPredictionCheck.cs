@@ -5,7 +5,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.87 round 43: prediction state at the end of a song with no next track.
+    /// 1.161.88 round 43: prediction state at the end of a song with no next track.
     /// The conductor clears the title and artist when a song ends. SpotMemory and
     /// SongLookMemory both stop on that empty song, but PredictionRuntime.Update did not:
     /// it turned the empty song into the "unknown song" key, saved and forgot the finished
@@ -17,7 +17,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 43 song end keeps prediction quiet until the next song (1.161.87)");
+            Program.Section("round 43 song end keeps prediction quiet until the next song (1.161.88)");
             var runtime = Norm(Read("src", "LiftoffLyrics", "LyricRuntime.cs"));
             var predictor = Norm(Read("src", "LiftoffLyrics", "PredictionRuntime.cs"));
             var spots = Norm(Read("src", "LiftoffLyrics.Core", "SpotMemory.cs"));

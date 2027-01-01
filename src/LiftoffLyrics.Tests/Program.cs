@@ -695,6 +695,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round46-scan-cost") >= 0)
+            {
+                RoundFortySixScanCostCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--round46-reconnect-status") >= 0)
             {
                 RoundFortySixReconnectStatusCheck.Run();
@@ -976,6 +984,7 @@ namespace LiftoffLyrics.Tests
             RoundFortyFourScanRateCheck.Run();
             RoundFortyFiveSongChangeLyricStateCheck.Run();
             RoundFortyFiveWindowResizeCheck.Run();
+            RoundFortySixScanCostCheck.Run();
             RoundFortySixReconnectStatusCheck.Run();
             RoundFortySevenDisplayChangeCheck.Run();
             RoundFortyEightLyricEncodingCheck.Run();

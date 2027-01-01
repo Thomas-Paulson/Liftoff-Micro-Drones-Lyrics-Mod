@@ -6,7 +6,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.87 checks for the on-screen line bright range on a line split by punctuation.
+    /// 1.161.88 checks for the on-screen line bright range on a line split by punctuation.
     /// CueTiming.Syllables returned 0 for a word with no letter, such as "..." or ",".
     /// CueTiming.WordTime spreads a line-only line by syllable weight, so the punctuation
     /// word and the next word got the same time. CurrentWordAt then skipped the punctuation
@@ -16,7 +16,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("on-screen line bright range with a punctuation word (1.161.87)");
+            Program.Section("on-screen line bright range with a punctuation word (1.161.88)");
 
             var track = LyricFormat.Parse(
                 "[00:10.00]oh ... yeah, come on!\n[00:14.00]next line here\n", "punct.lrc", 3.4).Finish();

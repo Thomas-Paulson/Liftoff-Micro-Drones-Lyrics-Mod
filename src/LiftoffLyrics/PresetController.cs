@@ -31,7 +31,7 @@ namespace LiftoffLyrics
 
         public PresetValues Current { get; private set; }
 
-        // 1.161.87: Start preset Off keeps the hand numbers from the config. No preset is
+        // 1.161.88: Start preset Off keeps the hand numbers from the config. No preset is
         // active then, so the label reads the saved word height, not the Medium default.
         private bool _manual;
 

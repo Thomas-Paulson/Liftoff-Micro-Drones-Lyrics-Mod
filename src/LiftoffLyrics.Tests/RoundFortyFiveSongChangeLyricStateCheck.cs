@@ -6,7 +6,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.87 round 45: the next song's lyric state at a queued song change. StartSong
+    /// 1.161.88 round 45: the next song's lyric state at a queued song change. StartSong
     /// calls the runtime's FindLyrics (and the lookup request) for the new song before
     /// Poll returns SongChanged. The runtime's SongChanged branch then cleared
     /// _lyricChoices, _lyricChoiceIndex, _lyricPath, _lyricFit, _lyricOrigin and
@@ -20,7 +20,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 45 queued song change keeps the new song's lyric state (1.161.87)");
+            Program.Section("round 45 queued song change keeps the new song's lyric state (1.161.88)");
             var runtime = Norm(Read("src", "LiftoffLyrics", "LyricRuntime.cs"));
 
             // Premise, real conductor: a song change straight from song A to a playing

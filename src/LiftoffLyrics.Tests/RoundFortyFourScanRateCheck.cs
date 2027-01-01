@@ -9,7 +9,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.87 round 44: the "Rays per second" setting text against what the loader does.
+    /// 1.161.88 round 44: the "Rays per second" setting text against what the loader does.
     /// The config help said "Keep it between 1 and 4000" and the config rule allowed 1 to
     /// 4000, but the settings constructor raised every saved value under 100 to 600 for the
     /// dense scan. A player who lowered the surface scan cost on a heavy map to 60 got 600
@@ -20,7 +20,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 44 rays-per-second help text against the loader (1.161.87)");
+            Program.Section("round 44 rays-per-second help text against the loader (1.161.88)");
 
             var settingsSource = Norm(Read("src", "LiftoffLyrics", "Settings.cs"));
             var doc = Norm(Read("SETTINGS.md"));

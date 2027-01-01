@@ -948,6 +948,23 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
+            // 1.161.88: a ray that lands on the same wall within the least spacing the
+            // repeat rule can use is a repeat of a kept sample. Drop it before the curve
+            // probes run, instead of after them, so a heavy wall is not probed twice.
+            if (!_floorOnly)
+            {
+                var floorSpacing = _wordMode ? 0.75 : 1.1;
+                for (var k = 0; k < _pending.Count; k++)
+                {
+                    var other = _pending[k];
+                    if (other.ColliderId == rayHit.Id &&
+                        (other.SurfacePoint - rayHit.Point).Length < floorSpacing)
+                    {
+                        return;
+                    }
+                }
+            }
+
             // Curves: a wall that falls away from the plane of the hit gets a narrower piece.
             // A standing Rooftop floor sign is flat by rule and uses the floor footprint probe.
             if (!_floorOnly)
