@@ -17,7 +17,7 @@ namespace LiftoffLyrics
     internal sealed class ControlBridge
     {
         private const double PollSeconds = 0.5;
-        // 1.161.83: the same command sent twice within one poll is one press, not two.
+        // 1.161.84: the same command sent twice within one poll is one press, not two.
         private const double RepeatWindowSeconds = 0.5;
         private const int MaxCommandsPerPoll = 16;
         private readonly string _folder;
@@ -522,7 +522,7 @@ namespace LiftoffLyrics
                     continue;
                 }
 
-                // 1.161.83: a fast double click or a repeated send from one app instance
+                // 1.161.84: a fast double click or a repeated send from one app instance
                 // writes two identical command files. Run the first and drop the copy.
                 var commandKey = CommandKey(command);
                 var sender = CommandSender(path);

@@ -226,7 +226,7 @@ namespace LiftoffLyrics.Desktop
         {
             base.OnLoad(e);
             FitToWorkingArea();
-            // 1.161.83: the display can change while the app stays open: a scale or
+            // 1.161.84: the display can change while the app stays open: a scale or
             // resolution change, or a monitor switched off. Re-fit on each change.
             SystemEvents.DisplaySettingsChanged += DisplayChanged;
             SystemEvents.UserPreferenceChanged += PreferenceChanged;
@@ -1649,7 +1649,7 @@ namespace LiftoffLyrics.Desktop
             public string FallbackHex = string.Empty;
         }
 
-        /// <summary>One colour picker button: shows the chosen hex and sends it to the mod. 1.161.83: the click handler updates the button text as well as the swatch, so the label never shows the old hex after a colour change.</summary>
+        /// <summary>One colour picker button: shows the chosen hex and sends it to the mod. 1.161.84: the click handler updates the button text as well as the swatch, so the label never shows the old hex after a colour change.</summary>
         private Button MakeColourButton(Control parent, string name, int x, int y, int width, int height,
             string key, string fallbackHex)
         {

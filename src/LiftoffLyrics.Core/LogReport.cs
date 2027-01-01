@@ -415,7 +415,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.161.83: cut a line that is longer than maxChars at the last word boundary
+        /// 1.161.84: cut a line that is longer than maxChars at the last word boundary
         /// before the limit, so the viewer never sees part of a word or a number.
         /// A long run with no space near the limit is cut at the limit.
         /// </summary>
@@ -438,7 +438,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.161.83: the fold count note of a repeated long line is kept whole: the line
+        /// 1.161.84: the fold count note of a repeated long line is kept whole: the line
         /// is cut first, then the note is added inside the line limit.
         /// </summary>
         private static string RepeatSummary(string lastText, int count)

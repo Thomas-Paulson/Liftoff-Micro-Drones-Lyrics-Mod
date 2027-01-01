@@ -10,14 +10,14 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.83 checks: mixed install and protocol, old leftovers, release zip hash and
+    /// 1.161.84 checks: mixed install and protocol, old leftovers, release zip hash and
     /// the app version mismatch warning.
     /// </summary>
     internal static class RoundOneOneFiveSix40Check
     {
         public static void Run()
         {
-            Program.Section("1.161.83 mixed install, old leftovers, zip hash and version warning checks");
+            Program.Section("1.161.84 mixed install, old leftovers, zip hash and version warning checks");
             MixedProtocolRejectsBeforeAnyChange();
             OldLeftoversAreNotTrusted();
             ReleaseZipUnpacksCleanWithMatchingHash();
@@ -31,24 +31,24 @@ namespace LiftoffLyrics.Tests
             string problem;
             var oldCommand = "protocol=1\napp_version=1.156.39\naction=set\nkey=word_height\nvalue=0.60\n";
             Program.Check(ControlProtocol.ProtocolVersion == 2 &&
-                          ControlProtocol.AppVersion == "1.161.83" &&
+                          ControlProtocol.AppVersion == "1.161.84" &&
                           !ControlProtocol.TryParseCommand(oldCommand, out command, out problem) &&
                           command == null &&
                           problem.Contains("protocol 1 is older than") &&
-                          problem.Contains("plugin 1.161.83") &&
+                          problem.Contains("plugin 1.161.84") &&
                           problem.Contains("control app is 1.156.39"),
                 "an old protocol 1 command from app 1.156.39 is rejected before any change with one plain message naming both versions");
 
             var oldNoVersion = "protocol=1\naction=set\nkey=word_height\nvalue=0.60\n";
             Program.Check(!ControlProtocol.TryParseCommand(oldNoVersion, out command, out problem) &&
-                          problem.Contains("plugin 1.161.83") &&
+                          problem.Contains("plugin 1.161.84") &&
                           problem.Contains("control app version is not stated"),
                 "an old app command with no app version still names the plugin and says the app version is not stated");
 
             var unknown = "protocol=9\napp_version=9.9.9\naction=nudge\nvalue=0.1\n";
             Program.Check(!ControlProtocol.TryParseCommand(unknown, out command, out problem) &&
                           problem.Contains("protocol 9 is unknown to") &&
-                          problem.Contains("plugin 1.161.83") &&
+                          problem.Contains("plugin 1.161.84") &&
                           problem.Contains("control app is 9.9.9"),
                 "an unknown protocol command is rejected with one plain message naming both versions");
 
@@ -57,9 +57,9 @@ namespace LiftoffLyrics.Tests
             var sentText = ControlProtocol.FormatCommand(sent);
             ControlCommand parsed;
             Program.Check(sentText.Contains("protocol=2\n") &&
-                          sentText.Contains("app_version=1.161.83\n") &&
+                          sentText.Contains("app_version=1.161.84\n") &&
                           ControlProtocol.TryParseCommand(sentText, out parsed, out problem) &&
-                          parsed != null && parsed.AppVersion == "1.161.83",
+                          parsed != null && parsed.AppVersion == "1.161.84",
                 "the new app sends protocol 2 and its own version, and the plugin accepts it");
 
             // The bridge never calls apply for an old command, and it writes nothing to the
@@ -85,7 +85,7 @@ namespace LiftoffLyrics.Tests
                 Program.Check(applied == 0 && notes.Count == 1 &&
                               notes[0].IndexOf("Control command ignored", StringComparison.Ordinal) >= 0 &&
                               notes[0].IndexOf("protocol 1 is older than", StringComparison.Ordinal) >= 0 &&
-                              notes[0].IndexOf("plugin 1.161.83", StringComparison.Ordinal) >= 0 &&
+                              notes[0].IndexOf("plugin 1.161.84", StringComparison.Ordinal) >= 0 &&
                               notes[0].IndexOf("control app is 1.156.39", StringComparison.Ordinal) >= 0 &&
                               File.ReadAllText(settings) == "Setting = Saved\n" &&
                               File.ReadAllText(emph).Contains("\"effect\":\"accent\""),
@@ -113,16 +113,16 @@ namespace LiftoffLyrics.Tests
                 Program.Check(result != null && result.State == ControlStatusReadState.Invalid &&
                               result.Status == null &&
                               result.Message.Contains("Protocol 1 from plugin 1.156.39 is older than") &&
-                              result.Message.Contains("this app 1.161.83 (protocol 2)") &&
+                              result.Message.Contains("this app 1.161.84 (protocol 2)") &&
                               result.Message.Contains("Use one release for the mod and the app."),
-                    "the new app rejects an old protocol 1 status with one plain message naming plugin 1.156.39 and app 1.161.83, and applies nothing");
+                    "the new app rejects an old protocol 1 status with one plain message naming plugin 1.156.39 and app 1.161.84, and applies nothing");
 
                 var missingProtocol = oldStatus.Replace("protocol=1\n", string.Empty);
                 File.WriteAllText(statusPath, missingProtocol);
                 var missing = ControlStatusReader.Read(statusPath, 2000.5);
                 Program.Check(missing != null && missing.State == ControlStatusReadState.Invalid &&
                               missing.Status == null && missing.Message.Contains("Protocol is missing from plugin 1.156.39") &&
-                              missing.Message.Contains("This app is 1.161.83 and uses protocol 2"),
+                              missing.Message.Contains("This app is 1.161.84 and uses protocol 2"),
                     "a status with no protocol is rejected with one plain message naming both versions");
             }
             finally
@@ -140,21 +140,21 @@ namespace LiftoffLyrics.Tests
             var old = "title=Old Song\nartist=Old Artist\nposition=12\nduration=200\nplaying=1\nupdated=1000.0\n";
             Program.Check(NowPlayingFile.HasCurrentWatcherMarker(current) &&
                           !NowPlayingFile.HasCurrentWatcherMarker(old) &&
-                          current.StartsWith(NowPlayingFile.WatcherMarkerPrefix + "1.161.83\n", StringComparison.Ordinal) &&
+                          current.StartsWith(NowPlayingFile.WatcherMarkerPrefix + "1.161.84\n", StringComparison.Ordinal) &&
                           NowPlayingFile.Parse(old).Title == "Old Song",
-                "only a watcher file with the current 1.161.83 marker is trusted, while old files still parse as data only");
+                "only a watcher file with the current 1.161.84 marker is trusted, while old files still parse as data only");
 
             var watcher = Read("src", "LiftoffLyrics", "MediaWatcher.ps1");
             var mediaSource = Read("src", "LiftoffLyrics", "MediaSource.cs");
-            Program.Check(watcher.StartsWith("# Liftoff Lyrics MediaWatcher 1.161.83", StringComparison.Ordinal) &&
-                          watcher.Contains("$WatcherVersion = \"1.161.83\"") &&
+            Program.Check(watcher.StartsWith("# Liftoff Lyrics MediaWatcher 1.161.84", StringComparison.Ordinal) &&
+                          watcher.Contains("$WatcherVersion = \"1.161.84\"") &&
                           watcher.Contains("# liftofflyrics-watcher=$WatcherVersion") &&
                           mediaSource.Contains("private const string WatcherHeader = \"# Liftoff Lyrics MediaWatcher \"") &&
                           mediaSource.Contains("scriptText.IndexOf(WatcherHeader + ControlProtocol.AppVersion") &&
                           mediaSource.Contains("if (!scriptCurrent)") &&
                           mediaSource.Contains("Media: ignored old or wrong ") &&
                           mediaSource.Contains("if (!NowPlayingFile.HasCurrentWatcherMarker(raw))"),
-                "the current MediaWatcher.ps1 names 1.161.83, and the plugin never starts an old script or trusts an old nowplaying.txt");
+                "the current MediaWatcher.ps1 names 1.161.84, and the plugin never starts an old script or trusts an old nowplaying.txt");
 
             var install = Read("Install.ps1");
             Program.Check(install.Contains("$oldStale = ($oldFile.Name -match '(?i)^sync')") &&
@@ -174,19 +174,19 @@ namespace LiftoffLyrics.Tests
                 "Verify checks the installed SourceCheck.exe version and the report version, so an old SourceCheck report is not trusted as a PASS");
 
             var program = Read("tools", "SourceCheck", "Program.cs");
-            Program.Check(program.Contains("Version = \"1.161.83\"") &&
+            Program.Check(program.Contains("Version = \"1.161.84\"") &&
                           program.Contains("Liftoff Lyrics SourceCheck \" + Version"),
-                "the current SourceCheck.exe names version 1.161.83 in its report");
+                "the current SourceCheck.exe names version 1.161.84 in its report");
         }
 
         private static void ReleaseZipUnpacksCleanWithMatchingHash()
         {
             var manifest = File.ReadAllLines("RELEASE-FILES.txt")
                 .Select(l => l.Trim()).Where(l => l.Length > 0).OrderBy(l => l, StringComparer.Ordinal).ToList();
-            var zipPath = Path.Combine("dist", "LiftoffLyrics-1.161.83.zip");
+            var zipPath = Path.Combine("dist", "LiftoffLyrics-1.161.84.zip");
             if (!File.Exists(zipPath))
             {
-                Program.Skip("dist/LiftoffLyrics-1.161.83.zip is not present here; zip unpack and hash check skipped");
+                Program.Skip("dist/LiftoffLyrics-1.161.84.zip is not present here; zip unpack and hash check skipped");
                 return;
             }
 
@@ -248,7 +248,7 @@ namespace LiftoffLyrics.Tests
                 Program.Check(allFilesExist && noForbidden && hashMatch &&
                               actual.Contains("BepInEx/plugins/LiftoffLyrics/lyrics/example.lrc") &&
                               actual.Contains("BepInEx/plugins/LiftoffLyrics/LiftoffLyricsControl.exe") &&
-                              actual.Contains("INSTALL_1.161.83.md") &&
+                              actual.Contains("INSTALL_1.161.84.md") &&
                               !actual.Contains("INSTALL_1.156.39.md") &&
                               !actual.Contains("RELEASE-FILES.txt"),
                     "the 29 zip entries unpack to the right folders, the plugin DLL SHA-256 matches the built Release DLL, and no .key, dev-only or test-output file is inside");
@@ -289,10 +289,10 @@ namespace LiftoffLyrics.Tests
 
         private static void InstallDocHasCurrentSteps()
         {
-            var doc = Read("INSTALL_1.161.83.md");
-            Program.Check(doc.Contains("# Liftoff Lyrics 1.161.83 - install and quick try") &&
-                          doc.Contains("LiftoffLyrics-1.161.83.zip") &&
-                          doc.Contains("## What changed in 1.161.83") &&
+            var doc = Read("INSTALL_1.161.84.md");
+            Program.Check(doc.Contains("# Liftoff Lyrics 1.161.84 - install and quick try") &&
+                          doc.Contains("LiftoffLyrics-1.161.84.zip") &&
+                          doc.Contains("## What changed in 1.161.84") &&
                           doc.Contains("## What changed in 1.156.45") &&
                           doc.Contains("## What changed in 1.156.39") &&
                           doc.Contains("BepInEx\\plugins\\LiftoffLyrics") &&
@@ -304,7 +304,7 @@ namespace LiftoffLyrics.Tests
                           doc.Contains("protocol 2") &&
                           doc.Contains("VERSION MISMATCH") &&
                           !Directory.Exists(Path.Combine("docs", "install-history")),
-                "INSTALL_1.161.83.md gives exact paths, upgrade steps and the mixed version and old leftover rules, and old duplicate install notes are out of the tree");
+                "INSTALL_1.161.84.md gives exact paths, upgrade steps and the mixed version and old leftover rules, and old duplicate install notes are out of the tree");
         }
 
         private static bool HasCleanDebugPaths(string binaryPath)

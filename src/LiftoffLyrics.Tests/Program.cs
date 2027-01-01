@@ -639,6 +639,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round42-map-reload-lyrics") >= 0)
+            {
+                RoundFortyTwoMapReloadLyricsCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--round43-map-load-words") >= 0)
             {
                 RoundFortyThreeMapLoadWordsCheck.Run();
@@ -937,6 +945,7 @@ namespace LiftoffLyrics.Tests
             RoundFortySurfaceSlotReuseCheck.Run();
             RoundFortyOneCorruptStatusTextCheck.Run();
             RoundFortyTwoSongListNameCheck.Run();
+            RoundFortyTwoMapReloadLyricsCheck.Run();
             RoundFortyThreeMapLoadWordsCheck.Run();
             RoundFortyFourFocusHitchCheck.Run();
             RoundFortyFiveWindowResizeCheck.Run();
