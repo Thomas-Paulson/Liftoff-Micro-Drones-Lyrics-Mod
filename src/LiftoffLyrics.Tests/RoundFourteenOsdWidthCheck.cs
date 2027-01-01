@@ -4,7 +4,7 @@ using System.IO;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.84 check for the on-screen line box width. OsdView.Attach read the on-screen
+    /// 1.161.85 check for the on-screen line box width. OsdView.Attach read the on-screen
     /// distance setting once, when the camera object changed, and stored the line box
     /// width in _width. BuildLine wraps the words with SurfaceCapacity(_width, ...).
     /// After the user changed the on-screen distance (or the camera aspect or FOV
@@ -17,7 +17,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("On-screen line re-reads its width and row height after a change (1.161.84)");
+            Program.Section("On-screen line re-reads its width and row height after a change (1.161.85)");
             var source = File.Exists("src/LiftoffLyrics/OsdView.cs")
                 ? File.ReadAllText("src/LiftoffLyrics/OsdView.cs")
                 : string.Empty;

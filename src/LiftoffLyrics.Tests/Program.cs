@@ -655,6 +655,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round43-end-prediction") >= 0)
+            {
+                RoundFortyThreeEndPredictionCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--round44-focus-hitch") >= 0)
             {
                 RoundFortyFourFocusHitchCheck.Run();
@@ -947,6 +955,7 @@ namespace LiftoffLyrics.Tests
             RoundFortyTwoSongListNameCheck.Run();
             RoundFortyTwoMapReloadLyricsCheck.Run();
             RoundFortyThreeMapLoadWordsCheck.Run();
+            RoundFortyThreeEndPredictionCheck.Run();
             RoundFortyFourFocusHitchCheck.Run();
             RoundFortyFiveWindowResizeCheck.Run();
             RoundFortySixReconnectStatusCheck.Run();

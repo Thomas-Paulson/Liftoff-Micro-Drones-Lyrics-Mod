@@ -254,7 +254,7 @@ namespace LiftoffLyrics.Core
         /// <summary>
         /// 1.156.22: spoken weight of one word. A Latin word counts vowel groups (a, e, i,
         /// o, u); a wide character counts as its own syllable; a word with no vowel still
-        /// counts one syllable. 1.161.84: a word with no letter, such as "..." or ",",
+        /// counts one syllable. 1.161.85: a word with no letter, such as "..." or ",",
         /// counts one syllable too, so it never shares the next word's start time. Two
         /// words with the same syllable count get the same time.
         /// </summary>
@@ -573,7 +573,7 @@ namespace LiftoffLyrics.Core
                 // or a line-timed line's last group would be due after that line is gone.
                 var cap = gap > 0.0 ? gap * 0.92 : 0.3;
                 // An explicit cue end bounds the words too: a dense SRT or VTT cue must
-                // finish its words before the cue ends, not in the gap. 1.161.84: the last
+                // finish its words before the cue ends, not in the gap. 1.161.85: the last
                 // cue has no next line, so its own end bounds it as well; otherwise its
                 // last words land after the song ends and keep the surface live past the end.
                 if (line.End > line.Start &&

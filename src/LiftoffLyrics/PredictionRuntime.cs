@@ -108,6 +108,18 @@ namespace LiftoffLyrics
                 return;
             }
 
+            // 1.161.85: no song, no prediction work. An ended song clears the title and
+            // artist. SpotMemory and SongLookMemory stop on that empty song; this step
+            // did not, so it switched to a bogus "unknown song" cache, logged a new
+            // prediction line at song end, sampled the flight during the gap and saved
+            // cells for that gap into the unknown-song cache file. The finished song's
+            // cache stays in memory until the next song change saves and forgets it.
+            if (string.IsNullOrEmpty(title) && string.IsNullOrEmpty(artist))
+            {
+                ClearGhost();
+                return;
+            }
+
             // 1.156.10: cached so a steady frame does not concatenate and trim the title again.
             var song = _songKeyCache.Key(artist, title);
 
