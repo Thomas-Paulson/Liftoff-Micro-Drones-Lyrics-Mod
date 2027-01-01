@@ -158,9 +158,9 @@ Then press `Numpad 1` to turn the level words on or off.
 5. In the control app, open `Words & HUD` and turn `HUD docking` and
    `Occlusion docking over 35% hidden` off. Then words stay on the wall when
    they leave your view or are partly hidden. With docking on, the docked word
-   sits centre-left and slides smoothly from its wall spot to the HUD. If it pops in or sits top-left, check that the installed plugin and control app are 1.161.86.
-   If a HUD line is missing a word from the gap (for example `with` in `Never a frown with golden brown`), check that the installed plugin is 1.161.86.
-   If duplicate HUD words show or a word hidden by an object does not dock, check that the installed plugin is 1.161.86.
+   sits centre-left and slides smoothly from its wall spot to the HUD. If it pops in or sits top-left, check that the installed plugin and control app are 1.161.87.
+   If a HUD line is missing a word from the gap (for example `with` in `Never a frown with golden brown`), check that the installed plugin is 1.161.87.
+   If duplicate HUD words show or a word hidden by an object does not dock, check that the installed plugin is 1.161.87.
    If an extra intro makes the words early, press `F3` once when the first sung line starts (or click `Align first line to now`); `Numpad 9` undoes it if needed. With `Remember timing per song` on, the mod saves the offset for this audio length, so the album version and a long-intro video of the same song keep separate offsets; with it off, it applies live only and is not saved. Old song-only lines still work as a fallback.
    If the app shows `Length differs; align if line one is off.`, the audio and timed lyric lengths differ by more than 3 s and no offset is active; press `F3` once at the first sung line if the words are early. The line is a quiet hint only and does not change timing.
    The control app shows `Timing:` with `word timing` or `line timing` beside the lyric

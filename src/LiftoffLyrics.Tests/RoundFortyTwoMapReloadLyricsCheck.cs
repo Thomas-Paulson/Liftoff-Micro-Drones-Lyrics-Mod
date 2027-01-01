@@ -4,7 +4,7 @@ using System.IO;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.86 round 42: the lyric choices of a song that keeps playing across a map reload.
+    /// 1.161.87 round 42: the lyric choices of a song that keeps playing across a map reload.
     /// A scene reset clears map objects and wall state, but it also cleared the playing
     /// song's built lyric choices, choice position and fit state while the conductor keeps
     /// the same track. After a map reload the next-file key then finds no lyric choices
@@ -16,7 +16,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 42 map reload keeps the playing song's lyric state (1.161.86)");
+            Program.Section("round 42 map reload keeps the playing song's lyric state (1.161.87)");
             var runtime = Norm(Read("src", "LiftoffLyrics", "LyricRuntime.cs"));
             var conductor = Norm(Read("src", "LiftoffLyrics.Core", "LyricConductor.cs"));
 

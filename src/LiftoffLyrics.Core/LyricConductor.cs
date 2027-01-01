@@ -110,7 +110,7 @@ namespace LiftoffLyrics.Core
         private bool _holding;
         private bool _ticked;
         private bool _dropNextDelta;
-        /// <summary>1.161.86: a 2 s or longer frame gap was thrown away and the audio kept
+        /// <summary>1.161.87: a 2 s or longer frame gap was thrown away and the audio kept
         /// moving, so the next player report is the truth even when the lag is under 2 s.</summary>
         private bool _afterGap;
         private bool _manualOwn;
@@ -123,7 +123,7 @@ namespace LiftoffLyrics.Core
         private double _playbackRate = 1.0;
         private double _finishingStop = -1.0;
 
-        // 1.161.86: the Windows wall clock can step by seconds (time sync). Report age and
+        // 1.161.87: the Windows wall clock can step by seconds (time sync). Report age and
         // position must run on the steady game clock, so a wall step is not a seek.
         private const double ClockStepToleranceSeconds = 0.25;
         private bool _hasSteadyWall;
@@ -318,7 +318,7 @@ namespace LiftoffLyrics.Core
             var step = _clockStep.Step(deltaSeconds);
             if (_clockStep.Suspended)
             {
-                // 1.161.86: the gap was dropped but the audio moved on. The next player
+                // 1.161.87: the gap was dropped but the audio moved on. The next player
                 // report must put the words back on the audio at once (a 2 s hitch lands
                 // right at the two second seek limit, so the limit alone missed it).
                 _afterGap = true;
@@ -356,7 +356,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.161.86: keep the wall clock steady across a Windows time step. When the wall
+        /// 1.161.87: keep the wall clock steady across a Windows time step. When the wall
         /// clock moves with the game clock it is followed; when it steps, the old offset is
         /// kept and only the steady game time moves it on.
         /// </summary>
@@ -397,7 +397,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.161.86: the steady equivalent of the wall clock for this player report. Its
+        /// 1.161.87: the steady equivalent of the wall clock for this player report. Its
         /// stamp is seen on the wall clock once, then its age grows on the steady game clock.
         /// This keeps a report old or new across a wall clock step without a jump.
         /// </summary>
@@ -564,7 +564,7 @@ namespace LiftoffLyrics.Core
                 _audioLength = newLength;
                 // 1.118.0: re-read the saved offset for this audio length when the length was
                 // not known at song start. Never override a manual nudge, align, reset or tap.
-                // 1.161.86: a refined length with no saved offset of its own must not wipe
+                // 1.161.87: a refined length with no saved offset of its own must not wipe
                 // the offset that StartSong applied for this song, so replace only with a
                 // saved offset that exists.
                 if (!_manualOwn && !_offsetTouched && !_clock.HasTapShift && Nudges != null && _key.Length > 0)
@@ -803,7 +803,7 @@ namespace LiftoffLyrics.Core
                 _clock.Start(resumeAt);
                 _clock.Settle(gameNow, 1.0);
                 _usingMediaPosition = hasPosition;
-                // 1.161.86: keep the word queue where the pause left it. Restarting the queue
+                // 1.161.87: keep the word queue where the pause left it. Restarting the queue
                 // from the line start offered a word shown at the pause again (within the
                 // late-cue limit), and the painter holds a word that is already up, so the
                 // line stalled and the old word came back. Only refresh the line and drop
