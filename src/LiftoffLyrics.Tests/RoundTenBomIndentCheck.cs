@@ -4,7 +4,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.88 check for a UTF-8 BOM followed by leading spaces before a time tag.
+    /// 1.161.89 check for a UTF-8 BOM followed by leading spaces before a time tag.
     /// The parsers ran Trim() before TrimStart('\uFEFF'); Trim stops at the BOM, so the
     /// spaces after it stayed and the line no longer began with '['. The first line and its
     /// metadata were skipped as "no time stamp", and a file with only that timed line was
@@ -14,7 +14,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("BOM and leading spaces before a time tag (1.161.88)");
+            Program.Section("BOM and leading spaces before a time tag (1.161.89)");
             const string input =
                 "\uFEFF   [ti:Bom Indent Song]\r\n" +
                 "   [00:01.00]  first line  \r\n" +

@@ -5,7 +5,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.88 check for the "Current colour" value shown by the companion app and the
+    /// 1.161.89 check for the "Current colour" value shown by the companion app and the
     /// F2/F6 menu. LyricRuntime.ColourName returned palette[index] directly, while
     /// SurfacePainter.ColourFor draws Normal words through EmphasisPalette.Pick, which
     /// skips palette entries that look like the emphasis gold when emphasis colour is on.
@@ -16,7 +16,7 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("Shown line colour matches the colour the words use (1.161.88)");
+            Program.Section("Shown line colour matches the colour the words use (1.161.89)");
             var source = File.Exists("src/LiftoffLyrics/LyricRuntime.cs")
                 ? File.ReadAllText("src/LiftoffLyrics/LyricRuntime.cs")
                 : string.Empty;

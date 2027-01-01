@@ -6,7 +6,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.88 round 46: the surface scan on a heavy map. The word scan casts a grid of rays
+    /// 1.161.89 round 46: the surface scan on a heavy map. The word scan casts a grid of rays
     /// across the view. On a heavy wall many grid rays land on the same wall close to a sample
     /// already kept, and each one ran the 12 curve probes (FlatHalfWidth) before the repeat
     /// check threw it away. VectorHit now drops a repeat inside the least spacing of the repeat
@@ -18,9 +18,9 @@ namespace LiftoffLyrics.Tests
     {
         public static void Run()
         {
-            Program.Section("round 46 surface scan cost on a heavy map (1.161.88)");
+            Program.Section("round 46 surface scan cost on a heavy map (1.161.89)");
             var font = TrueTypeFont.Load(Path.Combine("tools", "fonts", "ArchivoBlack-Regular.ttf"));
-            Program.Check(font != null, "the real font loads for the 1.161.88 heavy map scan cost check");
+            Program.Check(font != null, "the real font loads for the 1.161.89 heavy map scan cost check");
             if (font == null)
             {
                 return;
@@ -65,11 +65,11 @@ namespace LiftoffLyrics.Tests
                           Math.Abs(chosen.SurfacePoint.Y - 3.110783216303167) < 1e-9 &&
                           Math.Abs(chosen.SurfacePoint.Z - 6.5) < 1e-9 &&
                           Math.Abs(chosen.WordScore - 0.9031146674247313) < 1e-9,
-                "1.161.88: the heavy map scan keeps the exact same chosen spot and score (panel 4, score " +
+                "1.161.89: the heavy map scan keeps the exact same chosen spot and score (panel 4, score " +
                 (hasChosen ? chosen.WordScore.ToString("0.000000", System.Globalization.CultureInfo.InvariantCulture) : "none") + ")");
 
             Program.Check(chosenCurve <= 700 && chosenCasts <= 1700,
-                "1.161.88: a repeat landmark on the same wall is dropped before its curve probes run " +
+                "1.161.89: a repeat landmark on the same wall is dropped before its curve probes run " +
                 "(curve probes " + chosenCurve + " <= 700, all casts " + chosenCasts + " <= 1700; before the fix 1197 and 2172)");
 
             int rejectedCasts;
@@ -80,7 +80,7 @@ namespace LiftoffLyrics.Tests
                 out hasRejected, out rejected);
 
             Program.Check(!hasRejected && rejectedCurve <= 700 && rejectedCasts <= 1500,
-                "1.161.88: a word that fits no panel is still refused with the same rule and casts no repeat curve probes " +
+                "1.161.89: a word that fits no panel is still refused with the same rule and casts no repeat curve probes " +
                 "(curve probes " + rejectedCurve + " <= 700, all casts " + rejectedCasts + " <= 1500; before the fix 1197 and 1954)");
         }
 

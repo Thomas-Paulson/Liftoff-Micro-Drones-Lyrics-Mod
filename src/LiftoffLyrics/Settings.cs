@@ -982,7 +982,7 @@ namespace LiftoffLyrics
             KeyProof = config.Bind(keys, "Run the 12 second demo proof", KeyCode.KeypadPeriod,
                 "Default Numpad . (period). Stops the current song line, plays the built-in 12 second " +
                 "demo with whichever draw path passed the self-test, and writes liftofflyrics-proof.txt " +
-                "with six PASS or FAIL lines. No music and no internet are needed.");
+                "with nine PASS or FAIL check lines and one plain final PASS or FAIL line. No music and no internet are needed.");
             KeyWordsToggle = config.Bind(keys, "All words off and on (cost meter)", KeyCode.KeypadEquals,
                 "Default Numpad =. Turns every word off, then back on, while the cost meter keeps " +
                 "counting, so one flight gives both numbers in liftofflyrics-report.txt.");

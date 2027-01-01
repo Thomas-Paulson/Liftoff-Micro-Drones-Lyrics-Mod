@@ -948,7 +948,7 @@ namespace LiftoffLyrics.Core
                 return;
             }
 
-            // 1.161.88: a ray that lands on the same wall within the least spacing the
+            // 1.161.89: a ray that lands on the same wall within the least spacing the
             // repeat rule can use is a repeat of a kept sample. Drop it before the curve
             // probes run, instead of after them, so a heavy wall is not probed twice.
             if (!_floorOnly)

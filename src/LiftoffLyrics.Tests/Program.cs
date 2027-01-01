@@ -711,6 +711,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round47-help-proof-lines") >= 0)
+            {
+                RoundFortySevenHelpProofLinesCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--round47-display-change") >= 0)
             {
                 RoundFortySevenDisplayChangeCheck.Run();
@@ -986,6 +994,7 @@ namespace LiftoffLyrics.Tests
             RoundFortyFiveWindowResizeCheck.Run();
             RoundFortySixScanCostCheck.Run();
             RoundFortySixReconnectStatusCheck.Run();
+            RoundFortySevenHelpProofLinesCheck.Run();
             RoundFortySevenDisplayChangeCheck.Run();
             RoundFortyEightLyricEncodingCheck.Run();
             RoundFortyNineLyricPickCheck.Run();

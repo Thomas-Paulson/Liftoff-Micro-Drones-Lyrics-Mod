@@ -63,7 +63,7 @@ namespace LiftoffLyrics.Core
         }
 
         /// <summary>
-        /// 1.161.88: open a file for a shared read. When retryBusy is true, a file another
+        /// 1.161.89: open a file for a shared read. When retryBusy is true, a file another
         /// app holds for a moment is tried a bounded number of times (the same short backoff
         /// as the shared writers), so a lyric file locked during a save still loads; a file
         /// that stays locked gives a plain busy result and never throws. Never sleeps when
@@ -381,7 +381,7 @@ namespace LiftoffLyrics.Core
             }
         }
 
-        // 1.161.88: one broken byte must not garble the good lines of a UTF-8 file, and a
+        // 1.161.89: one broken byte must not garble the good lines of a UTF-8 file, and a
         // Windows-1252 curly quote or dash in 0x80..0x9F must keep its words. Each line is
         // read as strict UTF-8 when that line is valid; a line that is not valid UTF-8 is
         // read as Windows-1252, where 0xA0..0xFF match Latin-1 and 0x80..0x9F hold the

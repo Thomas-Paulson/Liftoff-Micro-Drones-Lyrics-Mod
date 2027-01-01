@@ -331,7 +331,7 @@ namespace LiftoffLyrics.Core
             var read = FileResilience.ReadTextWithLatin1Fallback(lyricPath);
             if (read.State != SafeFileState.Ok)
             {
-                // 1.161.88: name a missing, empty or locked file plainly instead of one
+                // 1.161.89: name a missing, empty or locked file plainly instead of one
                 // catch-all "could not be read" line.
                 var why = "could not be read";
                 if (read.State == SafeFileState.Missing)
@@ -375,7 +375,7 @@ namespace LiftoffLyrics.Core
             }
 
             var emphasis = EmphasisFile.LoadForTrack(track, lyricPath);
-            // 1.161.88: when only the .emph.json changed and another program holds it or it
+            // 1.161.89: when only the .emph.json changed and another program holds it or it
             // cannot be read, keep the old emphasis instead of switching to rule-based marks.
             if ((kind & AutoRefreshKind.Lyric) == AutoRefreshKind.None &&
                 (emphasis.State == SafeFileState.Busy || emphasis.State == SafeFileState.Unreadable))

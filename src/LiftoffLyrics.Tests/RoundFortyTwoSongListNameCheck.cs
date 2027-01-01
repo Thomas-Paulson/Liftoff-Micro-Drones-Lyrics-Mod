@@ -8,7 +8,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.88 check for the song list picked from the song folder. The player
+    /// 1.161.89 check for the song list picked from the song folder. The player
     /// (LocalPlayback + TitleClean) reads the artist and title of a local file with a
     /// leading track number ("01 - Daft Punk - Get Lucky") and with no artist ("Loose
     /// Track"). SongName.Parse did not: it gave artist "01" and title "Daft Punk - Get
@@ -43,7 +43,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("round 42 song list names agree with the played song (1.161.88)");
+            Program.Section("round 42 song list names agree with the played song (1.161.89)");
 
             string title;
             string artist;

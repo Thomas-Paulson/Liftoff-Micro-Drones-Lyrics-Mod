@@ -125,14 +125,14 @@ namespace LiftoffLyrics.Core
     {
         // 1.156.45: protocol 2. An older or unknown protocol is rejected before any change.
         public const int ProtocolVersion = 2;
-        public const string AppVersion = "1.161.88";
+        public const string AppVersion = "1.161.89";
         public const string FolderName = "control";
         public const string CommandsFolderName = "commands";
         public const string StatusFileName = "status.txt";
         public const string CommandExtension = ".cmd";
         public const string PresenceFileName = "app.txt";
         public const double StatusStaleSeconds = 2.5;
-        // 1.161.88: the game and the app share one PC clock, so a status time ahead
+        // 1.161.89: the game and the app share one PC clock, so a status time ahead
         // of the app clock is not trusted beyond this small write/read gap.
         public const double StatusFutureSeconds = 1.0;
         // 1.156.45: the app heartbeat and abandoned command temp cleanup.
@@ -1212,7 +1212,7 @@ namespace LiftoffLyrics.Core
             }
 
             seconds = Math.Round(seconds, 2, MidpointRounding.AwayFromZero);
-            // 1.161.88: the step is 0.01 s, so a value that rounds to 0.00 s is a zero step.
+            // 1.161.89: the step is 0.01 s, so a value that rounds to 0.00 s is a zero step.
             if (Math.Abs(seconds) < 0.0001)
             {
                 seconds = 0.0;
