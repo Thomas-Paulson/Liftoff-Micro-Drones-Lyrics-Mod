@@ -7,7 +7,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.82 round 49: two lyric files that could match the same song.
+    /// 1.161.83 round 49: two lyric files that could match the same song.
     /// LyricLibrary.FindSong chose only by name score and then by file name and path.
     /// It never looked at the file content, so an empty or metadata-only lyric file
     /// with a better name beat a full one, and a short cut with the same name and score
@@ -33,7 +33,7 @@ namespace LiftoffLyrics.Tests
 
         public static void Run()
         {
-            Program.Section("round 49 lyric file pick when two files match (1.161.82)");
+            Program.Section("round 49 lyric file pick when two files match (1.161.83)");
 
             var root = Path.Combine("testout", "round49-lyric-pick");
             if (Directory.Exists(root))

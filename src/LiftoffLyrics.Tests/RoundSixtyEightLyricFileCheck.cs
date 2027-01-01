@@ -9,7 +9,7 @@ using LiftoffLyrics.Core;
 namespace LiftoffLyrics.Tests
 {
     /// <summary>
-    /// 1.161.82 check for a lyric file that is written, locked, deleted or replaced on disk
+    /// 1.161.83 check for a lyric file that is written, locked, deleted or replaced on disk
     /// while the mod has it open or is playing it. A lyric file locked for a moment by
     /// another app was not retried and was refused as "corrupt" with the OS path text, and
     /// the auto refresh only said "could not be read" for a missing or locked lyric file.

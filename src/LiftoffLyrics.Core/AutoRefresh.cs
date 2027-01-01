@@ -295,7 +295,7 @@ namespace LiftoffLyrics.Core
             if ((kind & lyricKind) != AutoRefreshKind.None)
             {
                 var problem = string.Empty;
-                var track = LoadTrack(lyricPath, target.PlainLineSeconds, out problem);
+                var track = LoadTrack(lyricPath, target.PlainLineSeconds, out problem, kind);
                 result.Track = track;
                 result.LogLine = BuildLogLine(kind, lyricPath, target.AudioPath,
                     track == null, problem);
@@ -317,7 +317,8 @@ namespace LiftoffLyrics.Core
             return true;
         }
 
-        private static LyricTrack LoadTrack(string lyricPath, double plainLineSeconds, out string problem)
+        private static LyricTrack LoadTrack(string lyricPath, double plainLineSeconds, out string problem,
+            AutoRefreshKind kind)
         {
             problem = string.Empty;
             if (string.IsNullOrEmpty(lyricPath))
@@ -330,7 +331,7 @@ namespace LiftoffLyrics.Core
             var read = FileResilience.ReadTextWithLatin1Fallback(lyricPath);
             if (read.State != SafeFileState.Ok)
             {
-                // 1.161.82: name a missing, empty or locked file plainly instead of one
+                // 1.161.83: name a missing, empty or locked file plainly instead of one
                 // catch-all "could not be read" line.
                 var why = "could not be read";
                 if (read.State == SafeFileState.Missing)
@@ -373,8 +374,36 @@ namespace LiftoffLyrics.Core
                 track.Title = Path.GetFileNameWithoutExtension(lyricPath);
             }
 
-            EmphasisFile.LoadForTrack(track, lyricPath);
+            var emphasis = EmphasisFile.LoadForTrack(track, lyricPath);
+            // 1.161.83: when only the .emph.json changed and another program holds it or it
+            // cannot be read, keep the old emphasis instead of switching to rule-based marks.
+            if ((kind & AutoRefreshKind.Lyric) == AutoRefreshKind.None &&
+                (emphasis.State == SafeFileState.Busy || emphasis.State == SafeFileState.Unreadable))
+            {
+                problem = "the emphasis file " + EmphasisFileName(lyricPath) + " " +
+                    (emphasis.State == SafeFileState.Busy ? "is busy or locked" : "could not be read") +
+                    "; the old emphasis stays.";
+                return null;
+            }
+
             return track;
+        }
+
+        private static string EmphasisFileName(string lyricPath)
+        {
+            if (string.IsNullOrEmpty(lyricPath))
+            {
+                return "file";
+            }
+
+            try
+            {
+                return FileNameOnly(EmphasisExport.JsonPathFor(lyricPath));
+            }
+            catch (Exception)
+            {
+                return "file";
+            }
         }
 
         private static string BuildLogLine(AutoRefreshKind kind, string lyricPath, string audioPath,

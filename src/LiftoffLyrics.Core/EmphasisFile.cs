@@ -11,6 +11,7 @@ namespace LiftoffLyrics.Core
     {
         public bool Found;
         public bool Valid;
+        public SafeFileState State = SafeFileState.Ok;
         public string Path = string.Empty;
         public string Source = string.Empty;
         public string Message = string.Empty;
@@ -132,6 +133,7 @@ namespace LiftoffLyrics.Core
 
             result.Found = true;
             var read = FileResilience.ReadText(path, 512 * 1024);
+            result.State = read.State;
             if (read.State != SafeFileState.Ok)
             {
                 result.Message = "Emphasis file could not be read; rule-based emphasis used.";

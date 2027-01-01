@@ -591,6 +591,14 @@ namespace LiftoffLyrics.Tests
                 return _failures == 0 ? 0 : 1;
             }
 
+            if (args != null && Array.IndexOf(args, "--round41-emphasis-lock") >= 0)
+            {
+                RoundFortyOneEmphasisLockCheck.Run();
+                Line(string.Empty);
+                Line(_checks + " checks, " + _failures + " failed.");
+                return _failures == 0 ? 0 : 1;
+            }
+
             if (args != null && Array.IndexOf(args, "--round34-look-load") >= 0)
             {
                 RoundThirtyFourLookMemoryLoadCheck.Run();
@@ -952,6 +960,7 @@ namespace LiftoffLyrics.Tests
             RoundThirtyEightOffPresetCheck.Run();
             RoundThirtyNineLateShiftCheck.Run();
             RoundFortyColourPickerCheck.Run();
+            RoundFortyOneEmphasisLockCheck.Run();
             SceneChangeCheck.Run();
             SongFinderCheck.Run();
             SongPickerCheck.Run();

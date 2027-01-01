@@ -4,7 +4,7 @@ using System.Globalization;
 namespace LiftoffLyrics.Core
 {
     /// <summary>
-    /// 1.161.82: bounded readout helpers. A long title, word or frame cost is fitted to
+    /// 1.161.83: bounded readout helpers. A long title, word or frame cost is fitted to
     /// its box or written in a short form instead of being cut by the fixed GUI box.
     /// </summary>
     public static class ReadoutFit
